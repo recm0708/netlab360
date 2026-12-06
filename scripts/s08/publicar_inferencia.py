@@ -10,6 +10,7 @@ import math
 import os
 from pathlib import Path
 import pwd
+import signal
 import stat
 import subprocess
 import tempfile
@@ -130,14 +131,20 @@ def main():
                "OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}
         # stdout no es un archivo que el worker pueda abrir por nombre.
         with tempfile.TemporaryFile() as output:
-            result = subprocess.run(
-                [str(PREFIX / "venv/bin/python"), "-I", "-B",
-                 str(PREFIX / "repo/scripts/s08/preparar_inferencia.py"),
-                 "--collect", "--installed"], user=worker.pw_uid, group=worker.pw_gid,
-                extra_groups=[], umask=0o077, cwd=PREFIX, env=env,
-                stdin=subprocess.DEVNULL, stdout=output, timeout=28, check=False)
-            if result.returncode != 0:
-                raise RuntimeError("WORKER_FAILED")
+            with subprocess.Popen(
+                    [str(PREFIX / "venv/bin/python"), "-I", "-B",
+                     str(PREFIX / "repo/scripts/s08/preparar_inferencia.py"),
+                     "--collect", "--installed"], user=worker.pw_uid, group=worker.pw_gid,
+                    extra_groups=[], umask=0o077, cwd=PREFIX, env=env,
+                    stdin=subprocess.DEVNULL, stdout=output, start_new_session=True) as child:
+                try:
+                    result = child.wait(timeout=28)
+                except subprocess.TimeoutExpired:
+                    os.killpg(child.pid, signal.SIGKILL)
+                    child.wait()
+                    raise RuntimeError("WORKER_TIMEOUT") from None
+                if result != 0:
+                    raise RuntimeError("WORKER_FAILED")
             output.seek(0)
             raw = output.read(MAX_BYTES + 1)
         data = validate(raw)
