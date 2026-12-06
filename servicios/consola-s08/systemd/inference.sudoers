@@ -1,0 +1,4 @@
+# Únicamente lecturas y dos mediciones ICMP de tres paquetes.
+# El usuario de la consola no pertenece a esta identidad.
+Defaults:netlab360-s08-infer !use_pty, env_reset, secure_path="/usr/sbin:/usr/bin"
+netlab360-s08-infer ALL=(root) NOPASSWD:NOSETENV: /usr/sbin/ip netns list, /usr/sbin/ip netns exec nl360-s02-h-hq-120 tc -j qdisc show dev eth0, /usr/sbin/ip -n nl360-s02-h-hq-120 -j -4 route get 10.71.20.20, /usr/sbin/ip -n nl360-s02-h-hq-120 -j -4 route get 10.72.20.20, /usr/sbin/ip netns exec nl360-s02-h-hq-120 ping -n -c 3 -i 0.25 -W 2 -w 6 10.71.20.20, /usr/sbin/ip netns exec nl360-s02-h-hq-120 ping -n -c 3 -i 0.25 -W 2 -w 6 10.72.20.20, /usr/local/libexec/netlab360/s06-hq-controlador.py status
