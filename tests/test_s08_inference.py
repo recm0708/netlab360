@@ -207,6 +207,11 @@ class InferenceTests(unittest.TestCase):
         self.assertIn("Type=oneshot",service)
         self.assertIn("KillMode=control-group",service)
         self.assertIn("ProtectHome=yes",service)
+        self.assertIn("ProtectSystem=strict",service)
+        writable = [line.split("=",1)[1].split() for line in service.splitlines()
+                    if line.startswith("ReadWritePaths=")]
+        self.assertEqual(writable,[["/run/netlab360-s08-inference",
+                                    "/run/netlab360-s06-hq/lock"]])
         self.assertIn("OnUnitInactiveSec=12s",timer)
         self.assertIn("Persistent=false",timer)
 
