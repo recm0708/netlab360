@@ -173,6 +173,43 @@ class InferenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             producer.build_snapshot(raw,STAMP,now=datetime.fromisoformat(NOW))
 
+    def test_publisher_contract(self):
+        spec = importlib.util.spec_from_file_location(
+            "s08_publicar_inferencia", ROOT / "scripts/s08/publicar_inferencia.py")
+        publisher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(publisher)
+        payload = {**fixture(),"source":m.SOURCE}
+        self.assertEqual(publisher.validate(json.dumps(payload).encode(),
+                                             now=datetime.fromisoformat(NOW)),payload)
+        for key, value in (("consensus","DEGRADED"),("state","UNKNOWN"),
+                           ("loss_pct",1),("rtt_avg_ms",float("inf")),
+                           ("observed_at_utc","2025-01-01T00:00:00+00:00")):
+            bad = {**fixture(),"source":m.SOURCE}
+            bad["routes"]["HQ_A_S1"][key] = value
+            with self.assertRaises(ValueError):
+                publisher.validate(json.dumps(bad).encode(),now=datetime.fromisoformat(NOW))
+        with self.assertRaises(ValueError):
+            publisher.validate(b'{"source":1,"source":2}',now=datetime.fromisoformat(NOW))
+        with self.assertRaises(ValueError):
+            publisher.validate(b" "*32769,now=datetime.fromisoformat(NOW))
+
+    def test_periodic_service_policy(self):
+        directory = ROOT / "servicios/consola-s08/systemd"
+        policy = (directory / "inference.sudoers").read_text()
+        self.assertIn("NOPASSWD:NOSETENV:",policy)
+        self.assertNotIn("*",policy)
+        self.assertNotIn("netlab360-s08-api ALL",policy)
+        self.assertEqual(policy.count("ping -n -c 3"),2)
+        self.assertIn("s06-hq-controlador.py status",policy)
+        self.assertNotIn("qdisc add",policy)
+        service = (directory / "netlab360-s08-inference.service").read_text()
+        timer = (directory / "netlab360-s08-inference.timer").read_text()
+        self.assertIn("Type=oneshot",service)
+        self.assertIn("KillMode=control-group",service)
+        self.assertIn("ProtectHome=yes",service)
+        self.assertIn("OnUnitInactiveSec=12s",timer)
+        self.assertIn("Persistent=false",timer)
+
 
 AVAILABLE = all(importlib.util.find_spec(name) is not None for name in ("fastapi","httpx","pydantic"))
 if AVAILABLE:
