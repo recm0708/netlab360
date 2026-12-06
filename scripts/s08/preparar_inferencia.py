@@ -81,13 +81,20 @@ def build_snapshot(results, stamp, *, now=None):
             "routes": {route: project_live(route, results[route], stamp) for route in ROUTES}}
 
 
-def capture():
+def capture(*, installed=False):
     """Una sola adquisición autorizada; la telemetría histórica queda intacta."""
     if os.geteuid() == 0:
         raise RuntimeError("INFERENCE_MUST_NOT_RUN_AS_ROOT")
     sys.path.insert(0, str(ROOT / "scripts/s06"))
     import telemetria_hq_live as telemetry
     import inferencia_hq_readonly as inference
+
+    if installed:
+        # El supervisor usa una copia instalada de solo lectura, no un worktree.
+        import medir_rendimiento as measurements
+        if ROOT != Path("/opt/netlab360-s08-inference/repo"):
+            raise ValueError("UNEXPECTED_INSTALLED_ROOT")
+        telemetry.preflight = lambda: measurements.preflight(verify_repo=False)
 
     snapshot = telemetry.capture_once()
     telemetry.validate_snapshot(snapshot)
@@ -109,9 +116,10 @@ def capture():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--collect", action="store_true", required=True)
-    parser.parse_args()
+    parser.add_argument("--installed", action="store_true")
+    args = parser.parse_args()
     os.umask(0o077)
-    data = capture()
+    data = capture(installed=args.installed)
     print(json.dumps(data, ensure_ascii=False, allow_nan=False))
 
 
