@@ -808,6 +808,9 @@ function initializeConsole() {
     "Health":"Salud","Capabilities":"Capacidades","Probes":"Sondas","Notifications":"Notificaciones",
     "Job Catalog":"Catálogo de pruebas","Job History":"Historial de pruebas",
     "Submit":"Enviar prueba","Read Job":"Consultar prueba","Cancel Job":"Cancelar prueba",
+    "Me":"Identidad actual","Resume":"Reanudar sesión","Record Activity":"Registrar actividad",
+    "Continue Session":"Continuar sesión","Operator Check":"Verificar rol de operador",
+    "History":"Históricos","List Catalog":"Consultar catálogo","Probe":"Consultar recurso",
     "Response Code":"Código de respuesta","Response Description":"Descripción de respuesta",
     "Response content type":"Tipo de contenido de respuesta","Request content type":"Tipo de contenido de solicitud",
     "Undocumented":"Sin documentar","Copy":"Copiar","Copy to clipboard":"Copiar al portapapeles",
@@ -825,8 +828,8 @@ function initializeConsole() {
       servers.classList.add("netlab-docs-servers");
     }
     // Swagger anida rótulos en spans y em; las cabeceras también pueden ser td.
-    const selectors=".servers-title,.opblock-summary-description,.opblock-section-header h4,.opblock-section-header .tab-header,.parameters-container p,.responses-inner h4,.responses-inner h5,.responses-inner thead th,.responses-inner thead td,.response-col_description__inner p,.response-col_links,.tab li button,.tab li,.model-title,section.models h4,.response-control-media-type__title,.response-control-media-type__accept-message,.response-control-media-type__accept-message-wrapper,.btn,.curl-command h4,.request-url h4,.live-responses-table h4,.live-responses-table thead th,.live-responses-table thead td";
-    const excluded="pre,code,input,textarea,select,.highlight-code,.microlight,.json-schema-2020-12,.model-box";
+    const selectors=".servers-title,.opblock-summary-description,.opblock-section-header h4,.opblock-section-header .tab-header,.parameters-container p,.responses-inner h4,.responses-inner h5,.responses-inner thead th,.responses-inner thead td,.response-col_description__inner p,.response-col_links,.tab li button,.tab li,section.models > h4,.response-control-media-type__title,.response-control-media-type__accept-message,.response-control-media-type__accept-message-wrapper,.btn,.curl-command h4,.request-url h4,.live-responses-table h4,.live-responses-table thead th,.live-responses-table thead td";
+    const excluded="pre,code,input,textarea,select,.highlight-code,.microlight,.json-schema-2020-12,.model-box,.model-title";
     const visited=new Set();
     for(const element of root.querySelectorAll(selectors)){
       if(element.closest("pre,code,input,textarea,select,.highlight-code,.microlight,.json-schema-2020-12"))continue;
@@ -841,6 +844,15 @@ function initializeConsole() {
           const fragments={"Controls":"Controla la cabecera","header.":".","Controls Accept header":"Controla la cabecera Accept"};
           if(Object.hasOwn(fragments,label))node.nodeValue=node.nodeValue.replace(label,fragments[label]);
         }
+      }
+    }
+    // Los controles de expansión de esquemas son rótulos, no identificadores de datos.
+    const schemaActions={"Expand all":"Expandir todo","Collapse all":"Contraer todo"};
+    for(const button of root.querySelectorAll("section.models button")){
+      for(const node of button.childNodes){
+        if(node.nodeType!==3)continue;
+        const label=node.nodeValue.trim();
+        if(Object.hasOwn(schemaActions,label))node.nodeValue=node.nodeValue.replace(label,schemaActions[label]);
       }
     }
     const intro=doc.querySelector(".docs-heading p");

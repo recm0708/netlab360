@@ -128,6 +128,14 @@ class AssetTests(unittest.TestCase):
         self.assertIn("node.parentElement?.closest(excluded)", js)
         self.assertIn('"Submit":"Enviar prueba"', js)
         self.assertIn('"Read Job":"Consultar prueba"', js)
+        for label in ('"Me":"Identidad actual"', '"Resume":"Reanudar sesión"',
+                      '"Record Activity":"Registrar actividad"', '"Continue Session":"Continuar sesión"',
+                      '"Operator Check":"Verificar rol de operador"', '"History":"Históricos"',
+                      '"List Catalog":"Consultar catálogo"', '"Probe":"Consultar recurso"'):
+            self.assertIn(label, js)
+        self.assertIn('section.models button', js)
+        self.assertIn('"Expand all":"Expandir todo"', js)
+        self.assertIn('.model-box,.model-title', js)
 
     def test_no_arbitrary_destination(self):
         with self.assertRaises(ValueError):
