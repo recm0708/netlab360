@@ -75,7 +75,7 @@ assert.equal(model.NetlabNumbers.axis("jitter"),",.4f");
 assert.throws(()=>fmt(1,"unknown"),{name:"RangeError"});
 const scenario=process.argv[2];
 if(scenario==="terminology") {
-  const row={source:"IA_S06",quality:"VALID",details:{rtt_avg_ms:0.162,loss_pct:0,
+  const row={source:"IA_S06",resource:"HQ_A_S1",quality:"VALID",details:{rtt_avg_ms:0.162,loss_pct:0,
     P95_RTT:"DEGRADED",IsolationForest:"DEGRADED",LogisticRegression:"NORMAL",consensus:"UNKNOWN"}};
   const values=Object.fromEntries(model.inferencePresentation(row));
   assert.equal(values["RTT"],"0.162 ms");
