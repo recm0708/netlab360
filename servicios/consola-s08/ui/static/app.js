@@ -793,10 +793,52 @@ function initializeConsole() {
   const queryPanel = document.getElementById("debug-queries");
   const docsTab = document.getElementById("debug-tab-docs");
   const queriesTab = document.getElementById("debug-tab-queries");
-  let swaggerEpoch=0,swaggerPending=false;
+  let swaggerEpoch=0,swaggerPending=false,swaggerObserver=null;
+  // Traducimos únicamente rótulos de la interfaz; no tocamos valores, rutas ni código.
+  const swaggerLabels = Object.freeze({
+    "Servers":"Servidores","Parameters":"Parámetros","No parameters":"Sin parámetros",
+    "Responses":"Respuestas","Code":"Código","Description":"Descripción","Links":"Enlaces",
+    "No links":"Sin enlaces","Successful Response":"Respuesta exitosa","Validation Error":"Error de validación",
+    "Example Value":"Valor de ejemplo","Schema":"Esquema","Schemas":"Esquemas","Models":"Modelos",
+    "Media type":"Tipo de medio","Controls Accept header.":"Controla la cabecera Accept.",
+    "Try it out":"Probar consulta","Execute":"Ejecutar","Cancel":"Cancelar","Clear":"Limpiar",
+    "Request URL":"URL de solicitud","Server response":"Respuesta del servidor","Response body":"Cuerpo de respuesta",
+    "Response headers":"Cabeceras de respuesta","Request body":"Cuerpo de solicitud",
+    "Details":"Detalles","Name":"Nombre","Required":"Obligatorio","Download":"Descargar",
+    "Health":"Salud","Capabilities":"Capacidades","Probes":"Sondas","Notifications":"Notificaciones",
+    "Job Catalog":"Catálogo de pruebas","Job History":"Historial de pruebas",
+    "Diagnostics":"Diagnóstico","Topology":"Topología","Sources":"Fuentes","Metrics":"Métricas",
+    "Alerts":"Alertas","Advisory":"Consulta asesora","Login":"Iniciar sesión","Logout":"Cerrar sesión"
+  });
+  function decorateSwagger(doc){
+    const root=doc.getElementById("swagger-ui");
+    if(!root)return;
+    const info=root.querySelector(".info")?.closest(".wrapper");
+    const servers=root.querySelector(".scheme-container");
+    if(info&&servers&&info.parentElement===servers.parentElement){
+      info.parentElement.classList.add("netlab-docs-grid");
+      info.classList.add("netlab-docs-info");
+      servers.classList.add("netlab-docs-servers");
+    }
+    const selectors=".servers-title,.opblock-summary-description,.opblock-section-header h4,.parameters-container p,.responses-inner h4,.responses-inner h5,.responses-inner th,.response-col_description__inner p,.response-col_links,.tab li button,.tab li,.model-title,section.models h4,.response-control-media-type__title,.response-control-media-type__accept-message,.btn,.curl-command h4,.request-url h4,.live-responses-table h4";
+    for(const element of root.querySelectorAll(selectors)){
+      if(element.closest("pre,code,input,textarea,select,.highlight-code,.microlight,.json-schema-2020-12"))continue;
+      for(const node of element.childNodes){
+        if(node.nodeType!==3)continue;
+        const label=node.nodeValue.trim();
+        if(Object.hasOwn(swaggerLabels,label))node.nodeValue=node.nodeValue.replace(label,swaggerLabels[label]);
+      }
+    }
+    const intro=doc.querySelector(".docs-heading p");
+    if(intro&&intro.textContent.includes("Try it out y Execute")){
+      intro.textContent=intro.textContent.replace("Try it out y Execute","Probar consulta y Ejecutar");
+    }
+  }
+
 
   function closeSwagger() {
     swaggerEpoch++;swaggerPending=false;
+    swaggerObserver?.disconnect();swaggerObserver=null;
     swaggerHost.replaceChildren();
     swaggerPanel.hidden = true;
     queryPanel.hidden = false;
@@ -840,6 +882,12 @@ function initializeConsole() {
       }
       status.remove();
       doc.documentElement.dataset.theme = document.documentElement.dataset.theme;
+      swaggerObserver?.disconnect();
+      decorateSwagger(doc);
+      swaggerObserver=new MutationObserver(()=>{
+        if(epoch===swaggerEpoch&&debugAllowed())decorateSwagger(doc);
+      });
+      swaggerObserver.observe(doc.getElementById("swagger-ui"),{childList:true,subtree:true,characterData:true});
       for (const event of ["pointerdown", "keydown", "wheel", "touchstart"]) {
         doc.addEventListener(event, recordActivity, {passive: true});
       }

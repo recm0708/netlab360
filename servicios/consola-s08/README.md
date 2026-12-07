@@ -480,3 +480,7 @@ Conservamos `ProtectSystem=strict` y limitamos las rutas escribibles al director
 ### Terminología y lectura contextual
 
 Presentamos cada ruta de diagnóstico inteligente en una tarjeta independiente y adaptable, con latencia, pérdida, evaluación por método, consenso, vigencia y corte. Usamos nombres visibles en español y conservamos las claves originales de los contratos y la abstención ante desacuerdos. Los datos vencidos o ausentes no conservan mediciones ni resultados antiguos. Las restantes vistas de supervisión mantienen sus tablas; no incorporamos glosarios al pie de las páginas. Las respuestas técnicas y sus exportaciones conservan sus códigos originales.
+
+### Presentación de Inicio y documentación interactiva
+
+Estabilizamos las columnas de procedencia y vigencia en Inicio, manteniendo completas las palabras y el desplazamiento de la tabla. Compactamos Swagger mediante estilos exclusivos del marco, alineamos el selector de servidor con el título cuando ambos comparten contenedor y traducimos rótulos conocidos de presentación. Conservamos rutas, métodos HTTP, parámetros, valores, esquemas, ejemplos JSON y restricciones de ejecución originales. No modificamos los recursos del proveedor ni el contrato de la API.

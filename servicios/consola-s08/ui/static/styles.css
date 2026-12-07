@@ -546,3 +546,15 @@ button.secondary, .topology-action {
 .inference-footer { border-top:1px solid var(--line); padding-top:10px; font-variant-numeric:tabular-nums; }
 @media(max-width:1100px){ .inference-routes { grid-template-columns:1fr; } }
 @media(max-width:480px){ .inference-route.panel { padding:12px; } .inference-method { grid-template-columns:1fr; gap:5px; min-height:0; } .inference-method .inference-pill { justify-self:start; } .inference-metric strong { font-size:1.2rem; } }
+/* Inicio: columnas estables sin cortar palabras ni ocultar observaciones. */
+#main #home-view .dashboard-table { table-layout:fixed; min-width:1200px; max-width:none; }
+#main #home-view .dashboard-table :is(th,td) { padding:7px 10px; overflow-wrap:normal; word-break:normal; }
+#main #home-view .dashboard-table :is(th,td):nth-child(1) { width:11%; }
+#main #home-view .dashboard-table :is(th,td):nth-child(2) { width:16%; }
+#main #home-view .dashboard-table :is(th,td):nth-child(3) { width:8%; }
+#main #home-view .dashboard-table :is(th,td):nth-child(4) { width:11%; }
+#main #home-view .dashboard-table :is(th,td):nth-child(5) { width:38%; overflow-wrap:break-word; }
+#main #home-view .dashboard-table :is(th,td):nth-child(6) { width:16%; }
+#main #home-view .dashboard-table :is(th,td):is(:nth-child(1),:nth-child(3),:nth-child(4),:nth-child(6)) { white-space:nowrap; }
+#main #home-view .dashboard-table td:nth-child(2) { overflow-wrap:break-word; }
+#main #home-view .dashboard-table-wrap { overflow:auto; }

@@ -162,3 +162,42 @@ html, body { background:var(--surface); color:var(--text); }
 #swagger-ui .swagger-ui table :is(th,td) {
   vertical-align:middle; text-align:left; padding:8px 14px;
 }
+/* Cabecera compacta y operaciones densas, sin modificar el documento OpenAPI. */
+.docs-heading { padding:10px 16px 0; }
+.docs-heading p { margin:4px 0 0; line-height:1.4; }
+#swagger-ui .swagger-ui .wrapper { padding:0 16px; }
+#swagger-ui .swagger-ui .info { margin:10px 0; }
+#swagger-ui .swagger-ui .info .title { font-size:1.25rem; }
+#swagger-ui .swagger-ui .scheme-container { margin:0; padding:8px 0; }
+#swagger-ui .swagger-ui .netlab-docs-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(150px,240px); align-items:center; }
+#swagger-ui .swagger-ui .netlab-docs-grid > * { grid-column:1/-1; min-width:0; }
+#swagger-ui .swagger-ui .netlab-docs-grid > .netlab-docs-info { grid-column:1; grid-row:1; }
+#swagger-ui .swagger-ui .netlab-docs-grid > .netlab-docs-servers { grid-column:2; grid-row:1; border-bottom:0; justify-self:end; width:100%; }
+#swagger-ui .swagger-ui .netlab-docs-servers .servers { width:100%; }
+#swagger-ui .swagger-ui .netlab-docs-servers select { width:100%; max-width:100%; }
+#swagger-ui .swagger-ui .opblock-tag { font-size:1.12rem; padding:9px 8px; margin:0 0 5px; }
+#swagger-ui .swagger-ui .opblock { margin:0 0 7px; border-radius:5px; }
+#swagger-ui .swagger-ui .opblock .opblock-summary { padding:5px 7px; gap:7px; }
+#swagger-ui .swagger-ui .opblock .opblock-summary-method { min-width:58px; padding:5px 7px; font-size:.8rem; }
+#swagger-ui .swagger-ui .opblock-summary-path { font-size:.86rem; overflow-wrap:anywhere; }
+#swagger-ui .swagger-ui .opblock-summary-description { font-size:.82rem; }
+#swagger-ui .swagger-ui .opblock .opblock-section-header { min-height:0; padding:7px 12px; }
+#swagger-ui .swagger-ui .opblock .opblock-section-header h4 { font-size:.95rem; margin:0; }
+#swagger-ui .swagger-ui .opblock-body :is(.opblock-description-wrapper,.opblock-external-docs-wrapper,.opblock-title_normal) { padding:5px 12px; margin:0; }
+#swagger-ui .swagger-ui .opblock-description-wrapper:empty { display:none; }
+#swagger-ui .swagger-ui .responses-inner { padding:9px 12px; }
+#swagger-ui .swagger-ui .parameters-container .table-container { padding:7px 12px; }
+#swagger-ui .swagger-ui table :is(th,td) { padding:6px 8px; font-size:.82rem; }
+#swagger-ui .swagger-ui .response-col_links { min-width:70px; width:10%; }
+#swagger-ui .swagger-ui .response-col_status { width:65px; }
+#swagger-ui .swagger-ui .opblock-body pre { font-size:.8rem; line-height:1.45; padding:10px; max-height:340px; overflow:auto; }
+#swagger-ui .swagger-ui .tab { margin:6px 0; }
+#swagger-ui .swagger-ui .tab li { font-size:.82rem; }
+#swagger-ui .swagger-ui .btn { min-height:28px; padding:4px 9px; font-size:.82rem; }
+#swagger-ui .swagger-ui :is(.execute-wrapper,.btn-group) { padding:8px 12px; }
+#swagger-ui .swagger-ui section.models h4 { font-size:1rem; padding:9px 12px; }
+@media(max-width:700px) {
+  #swagger-ui .swagger-ui .netlab-docs-grid { grid-template-columns:minmax(0,1fr); }
+  #swagger-ui .swagger-ui .netlab-docs-grid > .netlab-docs-servers { grid-column:1; grid-row:2; justify-self:start; max-width:240px; }
+  #swagger-ui .swagger-ui .opblock-summary-description { flex-wrap:wrap; }
+}
