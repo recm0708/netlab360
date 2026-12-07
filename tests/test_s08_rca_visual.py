@@ -361,6 +361,35 @@ class RcaVisualTests(unittest.TestCase):
         self.assertIn("white-space:normal", css)
         self.assertIn("overflow-wrap:anywhere", css)
 
+    def test_table_style_consistency(self):
+        """Conservamos el formato común sin divisores verticales."""
+        css = (UI / "static/styles.css").read_text()
+
+        common = (
+            "#main table :is(th,td) { text-align:left; "
+            "vertical-align:middle; padding:8px 14px;"
+        )
+
+        self.assertIn(common, css)
+
+        rca = css.split(
+            "/* Tablas RCA:", 1
+        )[1].split(
+            "/* Evitamos reajustes", 1
+        )[0]
+
+        self.assertNotIn("text-align:center", rca)
+        self.assertNotIn("border-inline-end:", rca)
+        self.assertNotIn("padding:9px 12px", rca)
+
+        self.assertIn(
+            '[data-rca-table="pairs"] td:nth-child(3)',
+            rca
+        )
+
+        self.assertIn("white-space:normal", rca)
+        self.assertIn("overflow-wrap:anywhere", rca)
+
     def test_no_active_operations(self):
 
         js = (UI / "static/rca.js").read_text()

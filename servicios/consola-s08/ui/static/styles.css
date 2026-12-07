@@ -707,9 +707,6 @@ button.secondary, .topology-action {
   white-space:normal;
   overflow-wrap:anywhere;
   word-break:normal;
-  vertical-align:top;
-  padding:9px 12px;
-  line-height:1.45;
   min-width:0;
 }
 
@@ -812,7 +809,7 @@ button.secondary, .topology-action {
   width:29%;
 }
 
-#main #rca-panel .rca-table[data-rca-table="pairs"] :is(th,td):nth-child(3) {
+#main #rca-panel .rca-table[data-rca-table="pairs"] td:nth-child(3) {
   text-align:right;
   font-variant-numeric:tabular-nums;
 }
@@ -869,48 +866,6 @@ button.secondary, .topology-action {
   #main #rca-panel .rca-table-wrap {
     max-height:42vh;
   }
-}
-
-/* Refinamiento RCA: encabezados centrados y separación numérica.
-   Conservamos la alineación natural de las descripciones. */
-#main #rca-panel .rca-table th {
-  text-align:center;
-  vertical-align:middle;
-}
-
-#main #rca-panel .rca-table td {
-  vertical-align:middle;
-}
-
-#main #rca-panel .rca-table[data-rca-table="evidence"] td:nth-child(1),
-#main #rca-panel .rca-table[data-rca-table="evidence"] td:nth-child(8),
-#main #rca-panel .rca-table[data-rca-table="evidence"] td:nth-child(9),
-#main #rca-panel .rca-table[data-rca-table="sources"] td:nth-child(3),
-#main #rca-panel .rca-table[data-rca-table="sources"] td:nth-child(4) {
-  text-align:center;
-}
-
-#main #rca-panel .rca-table[data-rca-table="pairs"] :is(th,td):nth-child(3) {
-  text-align:center;
-  padding-inline:16px;
-  border-inline-end:1px solid var(--line);
-}
-
-#main #rca-panel .rca-table[data-rca-table="pairs"] :is(th,td):nth-child(4) {
-  padding-inline-start:20px;
-}
-
-#main #rca-panel .rca-table[data-rca-table="pairs"] th:nth-child(1),
-#main #rca-panel .rca-table[data-rca-table="pairs"] th:nth-child(2) {
-  width:27%;
-}
-
-#main #rca-panel .rca-table[data-rca-table="pairs"] th:nth-child(3) {
-  width:14%;
-}
-
-#main #rca-panel .rca-table[data-rca-table="pairs"] th:nth-child(4) {
-  width:32%;
 }
 
 /* Evitamos reajustes automáticos del navegador durante

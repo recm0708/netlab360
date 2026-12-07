@@ -239,10 +239,13 @@ los contratos ni los resultados del diagnóstico.
 
 ### Conservación de la posición de consulta
 
-Centramos las cabeceras de las tablas RCA y separamos
-visualmente los intervalos temporales de las descripciones
-de dependencia. Presentamos la separación temporal con
-seis posiciones decimales, conservando el valor original.
+Reutilizamos la alineación izquierda, el espaciado y las
+reglas tipográficas comunes de las tablas de la consola.
+Mantenemos distribuciones propias para evitar desbordamientos
+de los identificadores y las descripciones. Los intervalos
+temporales se alinean a la derecha, sin divisores verticales,
+y se presentan con seis posiciones decimales, conservando
+el valor original.
 
 Reutilizamos un mecanismo de conservación del desplazamiento
 en los repintados sincrónicos de la consola. Recuperamos
