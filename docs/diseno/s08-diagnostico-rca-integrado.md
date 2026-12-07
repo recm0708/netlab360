@@ -173,3 +173,49 @@ inferencia y una indicación inferencial de degradación
 no confirmada. Conservamos los resultados originales y
 la compatibilidad con la ejecución directa de las
 herramientas compartidas.
+
+## Presentación del diagnóstico operacional
+
+Conservamos separadas la inferencia exploratoria de las rutas
+HQ y la correlación operacional de las cuatro fuentes.
+La presentación del diagnóstico no convierte inferencias
+ni correlaciones en causas raíz confirmadas.
+
+Mostramos la cobertura de observaciones, los contextos,
+los pares correlacionados, las hipótesis, los incidentes
+candidatos y las brechas de cobertura.
+
+Las hipótesis conservan referencias a sus evidencias
+principales, favorables, contrarias y desconocidas,
+junto con su alcance y sus limitaciones.
+
+La presentación distingue la vigencia original del corte
+de la elegibilidad al momento de consultar. Aplicamos el
+tiempo monotónico transcurrido para evitar que una consulta
+conservada permanezca indefinidamente como diagnóstico actual.
+
+Utilizamos componentes de texto y tablas de solo lectura,
+sin interpretar contenido HTML recibido ni ejecutar acciones.
+Los estilos reutilizan las variables de los temas existentes.
+
+Implementación: [modelo visual RCA](../../servicios/consola-s08/ui/static/rca.js).
+Pruebas: [presentación RCA](../../tests/test_s08_rca_visual.py).
+
+### Integración con la consola autenticada
+
+Integramos el panel operacional en la vista de diagnóstico
+inteligente, conservando las tarjetas de inferencia exploratoria.
+
+Reutilizamos el control global de actualización y limitamos
+la lectura al endpoint autenticado. La caducidad visual
+continúa evaluándose aunque desactivemos la actualización
+automática.
+
+Invalidamos respuestas pendientes al retirar o cambiar
+la identidad de sesión. Si una consulta está ocupada,
+conservamos el resultado anterior sin prolongar su vigencia.
+
+Preservamos las secciones desplegadas durante el repintado.
+La consulta utiliza el transporte HTTP existente, con un
+límite de respuesta acotado y sin almacenar resultados
+privados en el navegador.

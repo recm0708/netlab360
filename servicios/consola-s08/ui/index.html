@@ -11,6 +11,7 @@
   <script src="/ui/static/history.js"></script>
   <script src="/ui/static/observation.js"></script>
   <script src="/ui/static/topology.js"></script>
+  <script src="/ui/static/rca.js"></script>
 </head>
 <body>
   <!-- Estructura inicial sin datos privados ni acciones operacionales. -->
@@ -172,6 +173,12 @@
           <p id="network-status" class="muted" role="status">Esperando observaciones autenticadas.</p>
           <div id="network-filter" class="filter-row" hidden><label for="network-site">Sede <select id="network-site"><option value="all">Todas las sedes</option><option value="HQ">HQ</option><option value="S1">S1</option><option value="S2">S2</option></select></label></div>
           <section class="panel"><h2>Observaciones por recurso</h2><div class="dashboard-table-wrap"><table class="dashboard-table"><thead><tr><th>Fuente</th><th>Recurso</th><th>Vigencia</th><th>Estado</th><th>Observación</th><th>Fecha y hora</th></tr></thead><tbody id="network-rows"></tbody></table></div></section>
+          <section id="rca-panel" class="panel" hidden aria-labelledby="rca-title">
+            <h2 id="rca-title">Diagnóstico operacional RCA</h2>
+            <p class="muted">Correlación de cuatro fuentes. Solo lectura; no confirma causas raíz.</p>
+            <p id="rca-notice" class="muted" role="status">Sin diagnóstico autenticado.</p>
+            <div id="rca-content"></div>
+          </section>
           <p><a href="/topology">Consultar topología e inspector</a> · <a href="/observability">Consultar históricos</a></p>
         </section>
         <section id="topology-view" hidden>

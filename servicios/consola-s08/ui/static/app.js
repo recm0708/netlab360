@@ -548,8 +548,10 @@ function initializeConsole() {
       throw new Error("INVALID_IDENTITY");
     }
     const first = session === null;
-    if (session && (session.username !== data.username || session.role !== data.role)) {
+    const identityChanged = session !== null && (session.username !== data.username || session.role !== data.role || session.csrf !== data.csrf_token);
+    if (identityChanged) {
       observationInitialized=false;observationView.clear();clearHistory();
+      clearDashboard();clearTopology();clearNetwork();resetDebug();
     }
     session = {
       username: data.username, role: data.role, csrf: data.csrf_token,
@@ -572,7 +574,7 @@ function initializeConsole() {
     accessState.dataset.state = "ok";
     shell.hidden = false;
     recoveryPanel.hidden = true;
-    if (first) {
+    if (first || identityChanged) {
       restorePresentation();
       if (location.pathname !== "/home") void update();
       refreshCurrent("initial").then(() => restoreContentIfUnchanged());
@@ -1230,7 +1232,64 @@ function initializeConsole() {
     document.getElementById("network-scope").textContent=networkCurrent.scope;
   }
   function networkAllowed(){return !!networkCurrent&&session!==null&&serverNow()<session.expiresAt;}
+  // RCA comparte la sesión y el refresco de la vista de inferencia.
+  const rcaPanel=document.getElementById("rca-panel");
+  const rcaRoot=document.getElementById("rca-content");
+  const rcaNotice=document.getElementById("rca-notice");
+
+  if(rcaPanel)rcaPanel.hidden=!inferencePage;
+
+  function renderRca(view){
+    const openKeys=new Set(
+      Array.from(rcaRoot.querySelectorAll("details[open]"))
+        .map(item=>item.dataset.rcaKey)
+    );
+
+    const focused=document.activeElement;
+    const focusKey=focused?.tagName==="SUMMARY"&&rcaRoot.contains(focused)
+      ? focused.parentElement.dataset.rcaKey : null;
+
+    const scrollPositions=Array.from(
+      rcaRoot.querySelectorAll(".dashboard-table-wrap"),
+      item=>[item.scrollLeft,item.scrollTop]
+    );
+
+    window.NetlabRca.render(
+      rcaRoot,view,stamp=>formatPanama(new Date(stamp))
+    );
+
+    for(const item of rcaRoot.querySelectorAll("details")){
+      item.open=openKeys.has(item.dataset.rcaKey);
+
+      if(focusKey&&item.dataset.rcaKey===focusKey)
+        item.querySelector("summary")?.focus({preventScroll:true});
+    }
+
+    Array.from(rcaRoot.querySelectorAll(".dashboard-table-wrap"))
+      .forEach((item,index)=>{
+        if(scrollPositions[index]){
+          item.scrollLeft=scrollPositions[index][0];
+          item.scrollTop=scrollPositions[index][1];
+        }
+      });
+  }
+
+  const rcaView=inferencePage&&rcaRoot&&rcaNotice&&window.NetlabRca
+    ? window.NetlabRca.createController({
+        read:()=>debugRead("/api/v1/rca",4194304),
+        allowed:()=>inferencePage&&networkAllowed(),
+        clock:()=>performance.now(),
+        present:renderRca,
+        notice:message=>{rcaNotice.textContent=message;},
+        erase:()=>rcaRoot.replaceChildren(),
+        unauthorized:()=>{clearNetwork();void recover();}
+      })
+    : {refresh:async()=>{},tick(){},clear(){}};
+
+  window.addEventListener("pagehide",()=>rcaView.clear());
+
   function clearNetwork(){
+    rcaView.clear();
     networkEpoch++;networkBusy=false;networkBatches={};networkSignature="";
     networkBody.replaceChildren();if(inferenceGrid)inferenceGrid.replaceChildren();networkStatus.textContent="Sin observaciones autenticadas.";
   }
@@ -1278,7 +1337,10 @@ function initializeConsole() {
       if(epoch===networkEpoch){networkBusy=false;renderNetwork();}
     }
   }
-  setInterval(()=>{if(networkAllowed())renderNetwork();},1000);
+  setInterval(()=>{
+    if(networkAllowed())renderNetwork();
+    rcaView.tick();
+  },1000);
 
   // El grafo y las observaciones LACP/SDN tienen cortes independientes.
   const topologyMap=document.getElementById("topology-map");
@@ -1734,7 +1796,7 @@ function initializeConsole() {
 
   // Comprobar la sesión también al volver desde la caché de navegación.
   window.addEventListener("pageshow", event => {
-    if (event.persisted) recover().then(()=>{if(session&&observationPage)void refreshCurrent("initial");});
+    if (event.persisted) recover().then(()=>{if(session&&(observationPage||inferencePage))void refreshCurrent("initial");});
   });
   // Un solo temporizador de adquisición; la caducidad visual continúa sin consultas.
   const refreshControls=document.getElementById("refresh-controls");
@@ -1768,7 +1830,9 @@ function initializeConsole() {
     try{
       if(dashboardAllowed())await updateDashboard();
       else if(topologyAllowed())await updateTopology();
-      else if(networkAllowed())await updateNetwork();
+      else if(networkAllowed())await Promise.all([
+        updateNetwork(),rcaView.refresh()
+      ]);
       else if(historyAllowed()){
         if(reason==="initial"||!observationInitialized){
           observationInitialized=true;
