@@ -1,7 +1,7 @@
 /* Consola de trabajos: autoridad del servidor, sondeo sin renovar sesión y muestras reales. */
 "use strict";
 
-function createJobsView(context, request, formatDate) {
+function createJobsView(context, request, formatDate, preserve = operation => operation()) {
   const byId = id => document.getElementById("jobs-" + id);
   const fields = ["action", "route", "profile"].map(byId);
   const start = byId("start"), cancel = byId("cancel"), notice = byId("notice");
@@ -104,6 +104,10 @@ function createJobsView(context, request, formatDate) {
     return metrics.filter(x=>x[1]!==null&&x[1]!==undefined).map(x=>x[0]+": "+(x[2]?number(x[1],x[2]):x[1])).join(" · ");
   }
   function render(job) {
+    return preserve(()=>renderContent(job));
+  }
+
+  function renderContent(job) {
     if (!uuid(job?.job_id) || job?.actor_id!==owner || !job.data?.selection) throw new Error("INVALID_JOB");
     selected=job;
     const data=job.data, m=data.result?.measurement, points=samples(job);
@@ -165,6 +169,7 @@ function createJobsView(context, request, formatDate) {
     occupied=body.jobs.some(active);
     const fingerprint=JSON.stringify(body.jobs);
     if(fingerprint!==historyFingerprint){
+    preserve(()=>{
     const focused=document.activeElement?.closest("tr[data-job-id]")?.dataset.jobId;
     const rows=body.jobs.map(job=>{
       if(!uuid(job.job_id))throw new Error("INVALID_HISTORY_ID");
@@ -188,6 +193,7 @@ function createJobsView(context, request, formatDate) {
     if(historical&&!body.jobs.some(job=>job.job_id===historical.job_id))historical=null;
     mountHistorical();
     if(focused)Array.from(history.querySelectorAll("tr[data-job-id]")).find(row=>row.dataset.jobId===focused)?.querySelector("button")?.focus({preventScroll:true});
+    });
     }
     text("history-status",number(body.jobs.length,"count")+" trabajos · Historial actualizado automáticamente.");
     const id=preferred || body.jobs.find(active)?.job_id || selected?.job_id;
@@ -204,6 +210,10 @@ function createJobsView(context, request, formatDate) {
     }
   }
   function mountHistorical(){
+    return preserve(()=>mountHistoricalContent());
+  }
+
+  function mountHistoricalContent(){
     const previous=history.querySelector(".jobs-history-detail");
     previous?.remove();
     for(const row of history.querySelectorAll("tr[data-job-id]")){

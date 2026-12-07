@@ -95,7 +95,10 @@ class StructureTests(unittest.TestCase):
                          '"fecha_utc","fecha_panama","accion_id","prueba"'):
             self.assertIn(fragment, jobs_js)
         self.assertNotIn("scrollIntoView", jobs_js)
-        self.assertIn("authRequest, formatPanama)", js)
+        self.assertIn(
+            "authRequest, formatPanama, preserveConsoleScroll)",
+            js
+        )
 
     def test_dashboard_structure_and_read_only_polling(self):
         html = (UI / "index.html").read_text(encoding="utf-8")

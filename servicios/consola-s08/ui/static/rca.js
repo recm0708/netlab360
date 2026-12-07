@@ -709,7 +709,10 @@
             return [
               reference(pair.event_ids[0]),
               reference(pair.event_ids[1]),
-              pair.gap_seconds,
+              {
+                text: pair.gap_seconds.toFixed(6),
+                title: String(pair.gap_seconds)
+              },
               dependence[pair.dependence]
             ];
           })

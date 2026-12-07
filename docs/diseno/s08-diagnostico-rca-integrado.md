@@ -236,3 +236,21 @@ Mantenemos el desplazamiento dentro de las tablas cuando
 el espacio disponible es reducido. Los estilos reutilizan
 las variables de los temas de la consola sin modificar
 los contratos ni los resultados del diagnóstico.
+
+### Conservación de la posición de consulta
+
+Centramos las cabeceras de las tablas RCA y separamos
+visualmente los intervalos temporales de las descripciones
+de dependencia. Presentamos la separación temporal con
+seis posiciones decimales, conservando el valor original.
+
+Reutilizamos un mecanismo de conservación del desplazamiento
+en los repintados sincrónicos de la consola. Recuperamos
+la posición del área principal y de las tablas mediante
+referencias estables, sin asociar una posición a una espera
+de red que pueda coincidir con el desplazamiento del usuario.
+
+Preservamos las restricciones de sesión, los contratos HTTP
+y la eliminación de contenido privado al perder la identidad.
+Las pruebas de presentación comprueban la restauración de
+coordenadas y la independencia de los contextos reconstruidos.
