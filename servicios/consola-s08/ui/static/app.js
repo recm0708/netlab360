@@ -586,6 +586,10 @@ const portalGlossary=Object.freeze({
     [
       "UTC / Panamá",
       "Referencia temporal universal y zona horaria de presentación local."
+    ],
+    [
+      "Auditoría",
+      "Registro de eventos que permite verificar acciones y conservar su trazabilidad; no acredita por sí solo el estado actual de la red."
     ]
   ],
   "/administration": [
