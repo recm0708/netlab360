@@ -96,8 +96,8 @@ function createJobsView(context, request, formatDate) {
       ["RTT p95 (ms)",m.rtt_p95_ms,"latency"],["Pérdida (%)",m.loss_pct,"loss"],
       ["Saltos",Array.isArray(m.hops)?m.hops.length:null,"count"],
       ["Destino alcanzado",typeof m.reached==="boolean"?(m.reached?"Sí":"No"):null],
-      ["Tiempo HTTP (ms)",m.elapsed_ms,"latency"],["Backend activo",m.active_backend],
-      ["Jitter (ms)",m.jitter_ms,"jitter"],["Retransmisiones TCP",m.retransmissions,"count"],["HTTP",m.http_status],
+      ["Tiempo HTTP (ms)",m.elapsed_ms,"latency"],["Servidor activo",m.active_backend],
+      ["Variación de retardo (ms)",m.jitter_ms,"jitter"],["Retransmisiones TCP",m.retransmissions,"count"],["HTTP",m.http_status],
       ["Integridad de contenido",data.selection.action==="test.content.tcp" && typeof m.content_integrity_verified==="boolean"?(m.content_integrity_verified?"Verificada":"No verificada"):null]]:
       [];
     if(job.status==="CANCELLED")metrics.push(["Limpieza",data.cleanup_verified===true?"Verificada":"Sin confirmar"]);

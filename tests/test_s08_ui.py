@@ -465,7 +465,7 @@ class NetworkViewStructureTests(unittest.TestCase):
             self.assertIn(f'"{route}":{{title:', js)
         self.assertIn("dashboardBatch(key,data,started)", js)
         self.assertIn("clearNetwork();", js)
-        self.assertIn("No acredita forwarding ni cumplimiento de ACL", js)
+        self.assertIn("No acredita reenvío de tráfico ni cumplimiento de ACL", js)
 
 
 class GlobalRefreshTests(unittest.TestCase):

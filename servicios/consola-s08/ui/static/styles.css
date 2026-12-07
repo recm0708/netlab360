@@ -514,13 +514,13 @@ button.secondary, .topology-action {
 .topology-inspector dt { color:var(--muted); font-size:.79rem; font-weight:700; border-top:1px solid var(--line); padding-top:8px; margin-top:8px; }
 .topology-inspector dd { color:var(--text); font-size:.94rem; line-height:1.45; margin:3px 0 0; text-align:left; }
 /* Estabilizamos las columnas de supervisión ante observaciones de longitud variable. */
-#main #network-view .dashboard-table { table-layout:fixed; min-width:1200px; max-width:none; }
+#main #network-view .dashboard-table { table-layout:fixed; min-width:1280px; max-width:none; }
 #main #network-view .dashboard-table :is(th,td) { overflow-wrap:normal; word-break:normal; }
-#main #network-view .dashboard-table :is(th,td):nth-child(1) { width:9%; }
-#main #network-view .dashboard-table :is(th,td):nth-child(2) { width:9%; }
+#main #network-view .dashboard-table :is(th,td):nth-child(1) { width:10%; }
+#main #network-view .dashboard-table :is(th,td):nth-child(2) { width:13%; }
 #main #network-view .dashboard-table :is(th,td):nth-child(3) { width:9%; }
 #main #network-view .dashboard-table :is(th,td):nth-child(4) { width:12%; }
-#main #network-view .dashboard-table :is(th,td):nth-child(5) { width:45%; }
+#main #network-view .dashboard-table :is(th,td):nth-child(5) { width:40%; }
 #main #network-view .dashboard-table :is(th,td):nth-child(6) { width:16%; }
 #main #network-view .dashboard-table :is(th,td):not(:nth-child(5)) { white-space:nowrap; }
 #main #network-view .dashboard-table td:nth-child(5) { overflow-wrap:break-word; }

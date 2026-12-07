@@ -194,7 +194,7 @@ function dashboardSummary(rows) {
   const values = sites.map(k=>routers?.details[k]);
   const present = valid(routers) && values.every(v=>v===0||v===1);
   const running = present ? values.reduce((a,b)=>a+b,0):null;
-  item("routers",present?NetlabNumbers.format(running,"count")+" / 3":"Sin datos","unknown","Contenedores detectados; no acredita OSPF ni forwarding.");
+  item("routers",present?NetlabNumbers.format(running,"count")+" / 3":"Sin datos","unknown","Contenedores detectados; no acredita OSPF ni reenvío de tráfico.");
   for (const [id,prefix,total] of [["wan","WAN-END-",8],["vlan","VLAN-",9]]) {
     const subset = items("PROMETHEUS_S04",prefix);
     const known = count(subset,r=>[0,1].includes(r.details.admin_up));
@@ -216,7 +216,7 @@ function dashboardSummary(rows) {
   const connected=valid(sdn)&&typeof sdn.details.connected==="boolean";
   item("sdn",connected?(sdn.details.connected?"Conectado":"Desconectado"):"Sin datos",
     connected?sdn.state.toLowerCase():"unknown",
-    connected&&Number.isSafeInteger(sdn.details.flow_count)?NetlabNumbers.format(sdn.details.flow_count,"count")+" flujos observados; no acredita forwarding.":"Estado del controlador, no de la red completa.");
+    connected&&Number.isSafeInteger(sdn.details.flow_count)?NetlabNumbers.format(sdn.details.flow_count,"count")+" flujos observados; no acredita reenvío de tráfico.":"Estado del controlador, no de la red completa.");
   for (const [id,source,detail] of [["inference","IA_S06","Inferencias exploratorias; no confirman incidentes."],["advisory","ADVISORY_S07","Resúmenes históricos; no acreditan salud actual."]]) {
     const subset=rows.filter(r=>r.source===source);
     const available=subset.filter(valid).length;
@@ -681,10 +681,10 @@ function dashboardDetail(row) {
   if(row.quality!=="VALID") return "—";
   const d=row.details;
   if (row.resource.startsWith("LACP-") && Number.isInteger(d.switch_members) && Number.isInteger(d.client_members))
-    return "Switch "+NetlabNumbers.format(d.switch_members,"count")+" / cliente "+NetlabNumbers.format(d.client_members,"count")+" miembros";
+    return "Conmutador "+NetlabNumbers.format(d.switch_members,"count")+" / cliente "+NetlabNumbers.format(d.client_members,"count")+" miembros";
   if (row.resource==="FAUCET" && typeof d.connected==="boolean")
     return d.connected?"Conectado · "+(Number.isSafeInteger(d.flow_count)?NetlabNumbers.format(d.flow_count,"count")+" flujos":"flujos no disponibles"):"Desconectado";
-  if (row.resource==="FRONTAL_HQ") return {BACKEND_HQ:"HQ · principal",BACKEND_S1:"S1 · respaldo"}[d.active_backend] || "Sin backend confirmado";
+  if (row.resource==="FRONTAL_HQ") return {BACKEND_HQ:"HQ · principal",BACKEND_S1:"S1 · respaldo"}[d.active_backend] || "Sin servidor activo confirmado";
   if ([0,1].includes(d.admin_up)) return d.admin_up===1?"Admin. activa":"Admin. inactiva";
   if ([0,1].includes(d.running)) return d.running===1?"Contenedor activo":"Contenedor inactivo";
   if ([0,1].includes(d.up)) return d.up===1?"Adquisición disponible":"Adquisición fallida";
@@ -1512,10 +1512,10 @@ function initializeConsole() {
   // Vistas de dominio: reutilizamos los contratos validados del panel inicial.
   const networkConfig=Object.freeze({
     "/wan":{title:"WAN / OSPF",key:"metrics",prefix:"WAN-END-",scope:"Estado administrativo de extremos WAN. Adyacencias OSPF y conectividad extremo a extremo aún no verificadas en esta vista."},
-    "/lan":{title:"LAN / VLAN / ACL",key:"metrics",prefix:"VLAN-",scope:"Estado administrativo de subinterfaces VLAN. No acredita forwarding ni cumplimiento de ACL."},
-    "/services":{title:"Servicios HTTP / HA",key:"sources",prefix:"FRONTAL_HQ",scope:"Selección de backend observada desde S2; no acredita disponibilidad desde todas las sedes."},
-    "/lacp":{title:"Agregación LACP",key:"sources",prefix:"LACP-",scope:"Miembros de bond observados en switch y cliente. No acredita capacidad agregada ni tráfico."},
-    "/sdn":{title:"SDN / OVS / Faucet",key:"sources",prefix:"FAUCET",scope:"Conexión al controlador y flujos observados; no acredita forwarding."},
+    "/lan":{title:"LAN / VLAN / ACL",key:"metrics",prefix:"VLAN-",scope:"Estado administrativo de subinterfaces VLAN. No acredita reenvío de tráfico ni cumplimiento de ACL."},
+    "/services":{title:"Servicios HTTP / HA",key:"sources",prefix:"FRONTAL_HQ",scope:"Selección del servidor activo observada desde S2; no acredita disponibilidad desde todas las sedes."},
+    "/lacp":{title:"Agregación LACP",key:"sources",prefix:"LACP-",scope:"Miembros de la agregación observados en conmutador y cliente. No acredita capacidad agregada ni tráfico."},
+    "/sdn":{title:"SDN / OVS / Faucet",key:"sources",prefix:"FAUCET",scope:"Conexión al controlador y flujos observados; no acredita reenvío de tráfico."},
     "/intelligence":{title:"Diagnóstico inteligente",key:"diagnostics",prefix:"HQ_A_",scope:"Inferencia exploratoria del egreso HQ a S1 y S2. Verdad de terreno desconocida; ninguna predicción confirma un incidente ni autoriza cambios."}
   });
   const networkCurrent=networkConfig[location.pathname];

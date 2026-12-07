@@ -229,7 +229,7 @@
       for(const item of display.nodes){
         const [x,y]=layout[item.id],g=element("g",{class:"topology-item topology-node"});
         g.append(element("rect",{x:x-54,y:y-23,width:108,height:46,rx:8,class:"topology-node-box"}));
-        g.append(element("text",{x,y:y-3,"text-anchor":"middle",class:"topology-node-label"},item.type==="server"?(item.id==="FRONTAL_HQ"?"Frontal HA":"Backend "+item.site):name(item)));
+        g.append(element("text",{x,y:y-3,"text-anchor":"middle",class:"topology-node-label"},item.type==="server"?(item.id==="FRONTAL_HQ"?"Frontal HA":"Servidor "+item.site):name(item)));
         const sub=item.type==="router"?"FRR":item.type==="switch"?"Bridge L2":item.type==="server"?"HTTP":item.type==="lacp-client"?"bond0 · VLAN "+({HQ:120,S1:220,S2:320}[item.site]):item.type==="controller"?"OpenFlow 1.3":item.type==="ovs"?"br-s05-sdn":item.type==="sdn-host"?"VLAN "+(item.id==="SDN-C"?420:410):"Host de prueba";
         g.append(element("text",{x,y:y+13,"text-anchor":"middle",class:"topology-node-sub"},sub));
         activate(g,item,selected,onSelect);svg.append(g);elements.set(item.id,g);
