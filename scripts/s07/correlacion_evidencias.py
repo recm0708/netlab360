@@ -2,10 +2,22 @@
 from collections import Counter
 from itertools import combinations
 
-from contexto_rca import build_context
-from contrato_eventos import utc
-from adaptador_frr import LINKS, LOOPS, STATES
-from adaptadores_noc import METHODS
+if __package__:
+    from .contexto_rca import build_context
+else:
+    from contexto_rca import build_context
+if __package__:
+    from .contrato_eventos import utc
+else:
+    from contrato_eventos import utc
+if __package__:
+    from .adaptador_frr import LINKS, LOOPS, STATES
+else:
+    from adaptador_frr import LINKS, LOOPS, STATES
+if __package__:
+    from .adaptadores_noc import METHODS
+else:
+    from adaptadores_noc import METHODS
 
 SCHEMA = "NETLAB360_S07_RCA_EVIDENCE_V1"
 MAX_PAIR_GAP = 10

@@ -3,9 +3,18 @@ from __future__ import annotations
 
 from uuid import uuid5, NAMESPACE_URL
 
-from adquisicion_integrada import assess
-from almacen_eventos import checked_event
-from contrato_eventos import utc
+if __package__:
+    from .adquisicion_integrada import assess
+else:
+    from adquisicion_integrada import assess
+if __package__:
+    from .almacen_eventos import checked_event
+else:
+    from almacen_eventos import checked_event
+if __package__:
+    from .contrato_eventos import utc
+else:
+    from contrato_eventos import utc
 
 SCHEMA="NETLAB360_S07_INCIDENT_V1"
 

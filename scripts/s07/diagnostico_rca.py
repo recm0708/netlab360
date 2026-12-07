@@ -2,7 +2,10 @@
 from collections import Counter
 from uuid import NAMESPACE_URL, uuid5
 
-from correlacion_evidencias import correlate
+if __package__:
+    from .correlacion_evidencias import correlate
+else:
+    from correlacion_evidencias import correlate
 
 SCHEMA = "NETLAB360_S07_RCA_V1"
 UNKNOWN = {"UNAVAILABLE", "INCONSISTENT", "ADMIN_UNKNOWN", "ICMP_UNKNOWN",

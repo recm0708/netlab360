@@ -7,7 +7,10 @@ import json
 from pathlib import Path
 import sqlite3
 
-from contrato_eventos import make_event, utc
+if __package__:
+    from .contrato_eventos import make_event, utc
+else:
+    from contrato_eventos import make_event, utc
 
 VERSION = 1
 BATCH_SCHEMA = "NETLAB360_S07_EVENT_BATCH_V1"

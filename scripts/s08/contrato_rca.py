@@ -4,13 +4,34 @@ from __future__ import annotations
 
 import json
 
-from adquisicion_integrada import assess
-from adaptadores_noc import ia_events
-from contexto_rca import build_context
-from contrato_eventos import utc
-from contrato_incidentes import candidates
-from correlacion_evidencias import correlate
-from diagnostico_rca import diagnose
+if __package__:
+    from .adquisicion_integrada import assess
+else:
+    from adquisicion_integrada import assess
+if __package__:
+    from .adaptadores_noc import ia_events
+else:
+    from adaptadores_noc import ia_events
+if __package__:
+    from .contexto_rca import build_context
+else:
+    from contexto_rca import build_context
+if __package__:
+    from .contrato_eventos import utc
+else:
+    from contrato_eventos import utc
+if __package__:
+    from .contrato_incidentes import candidates
+else:
+    from contrato_incidentes import candidates
+if __package__:
+    from .correlacion_evidencias import correlate
+else:
+    from correlacion_evidencias import correlate
+if __package__:
+    from .diagnostico_rca import diagnose
+else:
+    from diagnostico_rca import diagnose
 
 
 SCHEMA = "NETLAB360_S08_RCA_SNAPSHOT_V1"

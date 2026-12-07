@@ -127,3 +127,36 @@ servicio web.
 
 La unidad limita los archivos producidos a 2 MiB; el contrato
 de publicación conserva su límite independiente de 1 MiB.
+
+## Consulta HTTP autenticada
+
+Exponemos el diagnóstico operacional mediante `GET /api/v1/rca`.
+La consulta admite sesiones de visualización y operación, sin
+conceder autoridad para intervenir la infraestructura.
+
+El lector utiliza una ruta fija, verifica propietario, grupo,
+permisos, tipo y tamaño del archivo. Rechaza enlaces simbólicos
+y vuelve a validar el contrato de correlación publicado.
+
+Importamos los módulos compartidos mediante un espacio de
+nombres propio, conservando la ejecución directa de las
+herramientas originales y evitando cambios en las rutas
+globales de importación.
+
+Separamos el resultado de la ventana original de su vigencia
+al momento de consultar. Una ventana histórica conserva
+sus observaciones para revisión, pero no aporta un diagnóstico
+actual. Los resultados futuros no se exponen como observaciones
+utilizables.
+
+La consulta no admite parámetros, comandos, rutas alternativas
+ni solicitudes para iniciar nuevas adquisiciones. La ausencia
+de datos no se interpreta como fallo de infraestructura.
+
+Mantenemos independientes las consultas de inferencia
+exploratoria, asesoramiento histórico y diagnóstico operacional
+integrado.
+
+Implementación: [lector RCA](../../servicios/consola-s08/api/rca_reader.py)
+y [ruta autenticada](../../servicios/consola-s08/api/rca_http.py).
+Pruebas: [contrato HTTP](../../tests/test_s08_rca_api.py).
