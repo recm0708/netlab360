@@ -160,3 +160,16 @@ integrado.
 Implementación: [lector RCA](../../servicios/consola-s08/api/rca_reader.py)
 y [ruta autenticada](../../servicios/consola-s08/api/rca_http.py).
 Pruebas: [contrato HTTP](../../tests/test_s08_rca_api.py).
+
+### Compatibilidad de importaciones
+
+Verificamos la reutilización del contrato RCA mediante un
+intérprete independiente, sin directorios compartidos en
+las rutas globales de importación ni módulos absolutos
+precargados por las pruebas.
+
+Contrastamos la operación de referencia, la ausencia de
+inferencia y una indicación inferencial de degradación
+no confirmada. Conservamos los resultados originales y
+la compatibilidad con la ejecución directa de las
+herramientas compartidas.

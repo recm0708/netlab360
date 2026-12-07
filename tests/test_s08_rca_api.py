@@ -91,6 +91,132 @@ class RcaReaderTests(unittest.TestCase):
             value
         )
 
+    def test_clean_isolated_subprocess(self):
+        """Validar el lector sin rutas heredadas de los fixtures."""
+        import subprocess
+
+        from adaptadores_noc import METHODS
+        from test_s07_adaptadores_noc import ia
+
+        baseline = snapshot()
+
+        missing = original_contract.build(
+            fixture(transport="UNAVAILABLE")
+        )
+
+        payload = ia()
+        payload["source"] = original_contract.INFERENCE_SOURCE
+
+        payload["routes"]["HQ_A_S1"].update(
+            methods={method: "DEGRADED" for method in METHODS},
+            state="UNKNOWN",
+            consensus="DEGRADED",
+            reason="DEGRADATION_INDICATION_UNCONFIRMED"
+        )
+
+        degraded = original_contract.build(fixture(payload))
+
+        cases = {
+            "baseline": baseline,
+            "missing": missing,
+            "degraded": degraded,
+        }
+
+        self.assertEqual(
+            len(degraded["candidate_incidents"]), 1
+        )
+
+        child = """
+import importlib.util
+import json
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+directory = root / "servicios/consola-s08/api"
+package = "netlab360_clean_rca_test"
+
+names = {
+    "adquisicion_integrada", "adaptador_frr",
+    "adaptadores_noc", "adaptador_prometheus",
+    "contrato_eventos", "contrato_incidentes",
+    "almacen_eventos", "contexto_rca",
+    "correlacion_evidencias", "diagnostico_rca",
+    "contrato_rca",
+}
+
+before = list(sys.path)
+
+assert str(root / "scripts/s07") not in sys.path
+assert str(root / "scripts/s08") not in sys.path
+assert not names.intersection(sys.modules)
+
+spec = importlib.util.spec_from_file_location(
+    package,
+    directory / "__init__.py",
+    submodule_search_locations=[str(directory)],
+)
+
+module = importlib.util.module_from_spec(spec)
+sys.modules[package] = module
+spec.loader.exec_module(module)
+
+reader = __import__(
+    package + ".rca_reader",
+    fromlist=["rca_reader"]
+)
+
+cases = json.load(sys.stdin)
+
+for name, original in cases.items():
+    result = reader.contract.validate(
+        reader.contract.canonical(original)
+    )
+
+    assert result == original, name
+
+    response = reader.response(
+        result, "OK", result["evaluated_at_utc"]
+    )
+
+    assert response["network_mutations_authorized"] is False
+    assert response["root_cause"] is None
+    assert response["confirmed_incidents"] == 0
+
+assert cases["baseline"]["candidate_incidents"] == []
+assert cases["missing"]["diagnosis"]["coverage_gaps"]
+assert len(cases["degraded"]["candidate_incidents"]) == 1
+assert cases["degraded"]["candidate_incidents"][0]["confirmed"] is False
+
+assert sys.path == before
+assert not names.intersection(sys.modules)
+
+print("CLEAN_ISOLATED_CASES=3/3")
+"""
+
+        with tempfile.TemporaryDirectory() as working:
+            result = subprocess.run(
+                [
+                    sys.executable, "-I", "-B",
+                    "-c", child, str(ROOT)
+                ],
+                input=original_contract.canonical(cases),
+                capture_output=True,
+                cwd=working,
+                timeout=30,
+                check=False
+            )
+
+        self.assertEqual(
+            result.returncode, 0,
+            result.stderr.decode("utf-8", errors="replace")
+        )
+
+        self.assertIn(
+            b"CLEAN_ISOLATED_CASES=3/3",
+            result.stdout
+        )
+
     def test_recent_response(self):
 
         value = snapshot()
