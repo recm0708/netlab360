@@ -123,6 +123,95 @@ assert(flatten(root).includes("Sin hipótesis identificadas"));
 assert(flatten(root).includes("58 / 58"));
 assert(flatten(root).includes("La correlación no demuestra causalidad"));
 
+
+// Contrastar estructura, referencias y trazabilidad de las tablas.
+const walk=(element,tag)=>[
+  ...(element.tag===tag?[element]:[]),
+  ...element.children.flatMap(child=>walk(child,tag))
+];
+
+const tables=walk(root,"table");
+
+assert(tables.length>=3);
+
+assert(tables.every(
+  table=>table.className==="rca-table"
+));
+
+const kinds=new Set(tables.map(
+  table=>table.dataset.rcaTable
+));
+
+assert.equal(kinds.size,3);
+assert(kinds.has("sources"));
+assert(kinds.has("evidence"));
+assert(kinds.has("pairs"));
+
+const evidenceTable=tables.find(
+  table=>table.dataset.rcaTable==="evidence"
+);
+
+assert.equal(walk(evidenceTable,"th").length,9);
+
+const evidenceRows=walk(
+  walk(evidenceTable,"tbody")[0],"tr"
+);
+
+assert.equal(evidenceRows.length,58);
+
+const idMap=new Map();
+
+for(const row of evidenceRows){
+  const cells=walk(row,"td");
+
+  assert.equal(cells.length,9);
+  assert(/^E\d{2}$/.test(cells[0].textContent));
+
+  idMap.set(cells[0].textContent,cells[1].textContent);
+}
+
+assert.equal(idMap.size,58);
+assert.equal(new Set(idMap.values()).size,58);
+
+for(const event of normal.evidence){
+  assert([...idMap.values()].includes(event.event_id));
+}
+
+let renderedPairs=0;
+
+for(const table of tables.filter(
+  table=>table.dataset.rcaTable==="pairs"
+)){
+  assert.equal(walk(table,"th").length,4);
+
+  for(const row of walk(walk(table,"tbody")[0],"tr")){
+    const cells=walk(row,"td");
+
+    assert.equal(cells.length,4);
+
+    for(const cell of cells.slice(0,2)){
+      const ref=cell.textContent.split(" · ")[0];
+
+      assert(idMap.has(ref));
+      assert.equal(cell.attrs.title,idMap.get(ref));
+    }
+
+    assert(Number.isFinite(Number(cells[2].textContent)));
+
+    renderedPairs++;
+  }
+}
+
+assert.equal(
+  renderedPairs,
+  normal.groups.reduce((n,g)=>n+g.pair_ids.length,0)
+);
+
+assert(flatten(root).includes(
+  "corresponden al corte mostrado"
+));
+
+
 m.render(root,degraded,x=>x);
 
 assert(flatten(root).includes("Candidato no confirmado"));
@@ -249,6 +338,28 @@ class RcaVisualTests(unittest.TestCase):
             "RCA_VISUAL_CONTRACT=OK",
             result.stdout
         )
+
+    def test_table_styles_are_isolated(self):
+        """Las tablas RCA no heredan los anchos de las vistas WAN/LAN."""
+        js = (UI / "static/rca.js").read_text()
+        css = (UI / "static/styles.css").read_text()
+
+        self.assertNotIn('"dashboard-table rca-table"', js)
+        self.assertIn('"rca-table"', js)
+        self.assertIn("element.dataset.rcaTable = kind", js)
+
+        for kind in ("sources", "evidence", "pairs"):
+            self.assertIn(
+                f'#main #rca-panel .rca-table[data-rca-table="{kind}"]',
+                css
+            )
+
+        self.assertIn(
+            "#main #rca-panel .rca-table :is(th,td)",
+            css
+        )
+        self.assertIn("white-space:normal", css)
+        self.assertIn("overflow-wrap:anywhere", css)
 
     def test_no_active_operations(self):
 

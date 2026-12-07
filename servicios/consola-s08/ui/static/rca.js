@@ -397,9 +397,21 @@
     return element;
   }
 
-  function table(headers, rows) {
-    const wrapper = node("div", undefined, "dashboard-table-wrap");
-    const element = node("table", undefined, "dashboard-table rca-table");
+  // Cada tabla RCA tiene columnas propias y no hereda
+  // las dimensiones de las tablas de supervisión WAN/LAN.
+  function table(kind, headers, rows) {
+    const wrapper = node("div", undefined, "dashboard-table-wrap rca-table-wrap");
+    const element = node("table", undefined, "rca-table");
+
+    element.dataset.rcaTable = kind;
+
+    wrapper.setAttribute("role", "region");
+    wrapper.setAttribute("aria-label", {
+      sources: "Fuentes y procedencia",
+      evidence: "Evidencias del corte",
+      pairs: "Pares de evidencias correlacionadas"
+    }[kind]);
+    wrapper.setAttribute("tabindex", "0");
     const head = node("thead");
     const heading = node("tr");
 
@@ -417,7 +429,15 @@
       const tr = node("tr");
 
       for (const value of values) {
-        tr.append(node("td", value ?? "—"));
+        const cell = object(value)
+          ? node("td", value.text ?? "—")
+          : node("td", value ?? "—");
+
+        if (object(value) && value.title !== undefined) {
+          cell.setAttribute("title", String(value.title));
+        }
+
+        tr.append(cell);
       }
 
       body.append(tr);
@@ -438,6 +458,75 @@
     );
 
     return element;
+  }
+
+  // Traducciones de presentación: conservamos el código del contrato.
+  const natureLabels = Object.freeze({
+    ADMINISTRATIVE: "Administrativa",
+    OPERATIONAL: "Operacional",
+    INFERENCE: "Inferencial",
+    ACQUISITION: "Adquisición",
+    CONTROL_PLANE: "Plano de control",
+    EXISTENCE: "Existencia",
+    SERVICE: "Servicio",
+    UNUSABLE: "No utilizable"
+  });
+
+  const contextLabels = Object.freeze({
+    DATA_SOURCE: "Adquisición de fuentes",
+    SITE: "Sede",
+    WAN_LINK: "Enlace WAN",
+    FIB_SELECTION: "Selección de ruta FIB",
+    ICMP_INFERENCE: "Inferencia ICMP",
+    HTTP_SERVICE: "Servicio HTTP",
+    CONTROL_PLANE: "Plano de control"
+  });
+
+  const transportLabels = Object.freeze({
+    HTTP_OK: "HTTP disponible",
+    LOCAL_READ: "Lectura local",
+    OK: "Disponible",
+    INVALID: "Inválido",
+    UNAVAILABLE: "No disponible",
+    NOT_STARTED: "Sin publicación"
+  });
+
+  const classificationLabels = Object.freeze({
+    ADMIN_UP: "Administrativamente activo",
+    ADMIN_DOWN: "Administrativamente inactivo",
+    ADMIN_UNKNOWN: "Estado administrativo desconocido",
+    OSPF_FULL: "Adyacencia OSPF completa",
+    OSPF_NON_FULL: "Adyacencia OSPF no completa",
+    FIB_PRIMARY: "Ruta principal seleccionada",
+    FIB_BACKUP: "Ruta de respaldo seleccionada",
+    LACP_FULL: "Agregación completa",
+    LACP_REDUCED: "Agregación reducida",
+    LACP_DOWN: "Agregación inactiva",
+    SDN_CONNECTED: "Controlador conectado",
+    SDN_DISCONNECTED: "Controlador desconectado",
+    HTTP_PRIMARY: "Backend principal",
+    HTTP_BACKUP: "Backend de respaldo",
+    HTTP_OFFLINE: "Servicio no disponible",
+    HTTP_UNKNOWN: "Estado HTTP desconocido",
+    ICMP_NORMAL: "Inferencia normal",
+    ICMP_DEGRADED: "Indicación de degradación",
+    ICMP_UNKNOWN: "Consenso no determinado",
+    SCRAPE_UP: "Exporter disponible",
+    SCRAPE_DOWN: "Exporter no disponible",
+    COLLECTOR_UP: "Colector disponible",
+    COLLECTOR_DOWN: "Colector no disponible",
+    ROUTER_RUNNING: "Router en ejecución",
+    ROUTER_STOPPED: "Router detenido",
+    TOPOLOGY_ACTIVE: "Topología activa",
+    INCONSISTENT: "Evidencia inconsistente",
+    UNAVAILABLE: "Evidencia no disponible"
+  });
+
+  function translated(dictionary, value) {
+    return {
+      text: label(dictionary, value),
+      title: value
+    };
   }
 
   function render(root, view, formatDate) {
@@ -528,19 +617,38 @@
       ])
     );
 
-    const describe = id => evidenceIds.get(id) + " · " + id;
+    const byId = new Map(
+      view.evidence.map(row => [row.event_id, row])
+    );
+
+    // Las referencias compactas son locales al corte mostrado.
+    // El UUID completo permanece visible en la tabla de evidencias.
+    const reference = id => ({
+      text: evidenceIds.get(id) + " · " + byId.get(id).resource_id,
+      title: id
+    });
 
     const refs = ids =>
-      ids.length ? ids.map(describe).join(" | ") : "Ninguna";
+      ids.length
+        ? ids.map(id => evidenceIds.get(id)).join(" · ")
+        : "Ninguna";
+
+    content.append(node(
+      "p",
+      "Las referencias E01, E02 y siguientes corresponden al corte mostrado. " +
+      "El UUID completo identifica cada observación en la tabla de evidencias.",
+      "rca-reference-note muted"
+    ));
 
     content.append(disclosure(
       "Fuentes y procedencia",
       "sources",
       table(
-        ["Fuente", "Transporte", "Al corte", "Al consultar", "Procedencia"],
+        "sources",
+        ["Fuente", "Transporte", "Al corte", "Al presentar", "Procedencia"],
         view.sourceRows.map(row => [
           row.name,
-          row.transport,
+          translated(transportLabels, row.transport),
           row.original + " / " + row.total,
           row.current + " / " + row.total,
           row.provenance
@@ -552,19 +660,21 @@
       "Evidencias — " + view.evidence.length,
       "evidence",
       table(
+        "evidence",
         [
-          "Referencia", "Fuente", "Recurso", "Fecha y hora",
+          "Referencia", "UUID completo", "Fuente", "Recurso", "Fecha y hora",
           "Naturaleza", "Clasificación del corte",
           "Vigencia al corte", "Vigencia al presentar"
         ],
         view.evidence.map(row => [
-          describe(row.event_id),
+          evidenceIds.get(row.event_id),
+          row.event_id,
           label(sources, row.source),
           row.resource_id,
           row.observed_at_utc
             ? formatDate(row.observed_at_utc) : "—",
-          row.nature,
-          row.classification,
+          translated(natureLabels, row.nature),
+          translated(classificationLabels, row.classification),
           label(eligibility, row.original),
           label(eligibility, row.current)
         ])
@@ -581,18 +691,24 @@
       const details = node("div");
 
       details.append(
-        node("p", "Tipo: " + group.kind, "muted"),
+        node(
+          "p",
+          label(contextLabels, group.kind) + " · " + group.kind,
+          "rca-context-kind muted"
+        ),
         node("p", "Evidencias: " + refs(group.event_ids))
       );
 
       if (group.pair_ids.length) {
         details.append(table(
-          ["Evidencias relacionadas", "Separación (s)", "Dependencia"],
+          "pairs",
+          ["Evidencia A", "Evidencia B", "Separación (s)", "Dependencia"],
           group.pair_ids.map(id => {
             const pair = pairIndex.get(id);
 
             return [
-              refs(pair.event_ids),
+              reference(pair.event_ids[0]),
+              reference(pair.event_ids[1]),
               pair.gap_seconds,
               dependence[pair.dependence]
             ];

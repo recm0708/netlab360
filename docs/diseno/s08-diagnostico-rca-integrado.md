@@ -219,3 +219,20 @@ Preservamos las secciones desplegadas durante el repintado.
 La consulta utiliza el transporte HTTP existente, con un
 límite de respuesta acotado y sin almacenar resultados
 privados en el navegador.
+
+### Legibilidad y trazabilidad de las correlaciones
+
+Utilizamos distribuciones independientes para las tablas de
+fuentes, evidencias y pares correlacionados, evitando que
+hereden los anchos de las vistas de supervisión WAN y LAN.
+
+Presentamos las evidencias relacionadas en columnas separadas,
+con referencias compactas asociadas al corte consultado.
+Conservamos los UUID completos en la tabla de evidencias y
+los códigos originales de clasificación como información
+complementaria de la presentación.
+
+Mantenemos el desplazamiento dentro de las tablas cuando
+el espacio disponible es reducido. Los estilos reutilizan
+las variables de los temas de la consola sin modificar
+los contratos ni los resultados del diagnóstico.
