@@ -17,7 +17,7 @@ const start = source.indexOf("const NetlabNumbers =");
 const end = source.indexOf("/* Fin de la proyección pura del dashboard. */");
 assert(start >= 0 && end > start);
 const model = vm.runInNewContext(source.slice(start,end) +
-  "\n({NetlabNumbers,dashboardInventory,dashboardBatch,dashboardRows,dashboardSummary,dashboardDetail});");
+  "\n({NetlabNumbers,dashboardInventory,dashboardBatch,dashboardRows,dashboardSummary,dashboardDetail,inferencePresentation,portalGlossary});");
 const {dashboardInventory: inventory, dashboardBatch: batch,
        dashboardRows: rows, dashboardSummary: summary, dashboardDetail: detail} = model;
 const stamp = "2026-11-24T23:00:00Z";
@@ -74,6 +74,22 @@ assert.equal(fmt(45.24,"temperature"),"45.2");
 assert.equal(model.NetlabNumbers.axis("jitter"),",.4f");
 assert.throws(()=>fmt(1,"unknown"),{name:"RangeError"});
 const scenario=process.argv[2];
+if(scenario==="terminology") {
+  const row={source:"IA_S06",quality:"VALID",details:{rtt_avg_ms:0.162,loss_pct:0,
+    P95_RTT:"DEGRADED",IsolationForest:"DEGRADED",LogisticRegression:"NORMAL",consensus:"UNKNOWN"}};
+  const values=Object.fromEntries(model.inferencePresentation(row));
+  assert.equal(values["RTT"],"0.162 ms");
+  assert.equal(values["Percentil 95 de latencia (P95)"],"Indicio de degradación");
+  assert.equal(values["Bosque de aislamiento"],"Indicio de degradación");
+  assert.equal(values["Regresión logística"],"Normal");
+  assert.equal(values["Consenso"],"Sin consenso");
+  assert.equal(detail({...row,quality:"STALE"}),"—");
+  assert.equal(model.inferencePresentation({...row,quality:"MISSING"}),null);
+  assert.equal(model.inferencePresentation({...row,details:{...row.details,consensus:"FAULT"}}),null);
+  assert.match(detail(row),/Verdad de terreno desconocida/);
+  assert.equal(Object.keys(model.portalGlossary).length,15);
+  assert(Object.values(model.portalGlossary).every(terms=>terms.length>=5&&terms.every(pair=>pair.length===2&&pair.every(Boolean))));
+}
 if(scenario==="inventory") {
   const r=rows(all(),1000), s=summary(r);
   assert.equal(r.length,35);
@@ -164,6 +180,9 @@ class DashboardTests(unittest.TestCase):
             ["node", "-e", SCRIPT, str(JS), scenario],
             capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_contextual_terminology_and_abstention(self):
+        self.run_case("terminology")
 
     def test_inventory_and_indicators(self):
         self.run_case("inventory")

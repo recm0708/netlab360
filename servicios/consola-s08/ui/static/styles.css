@@ -513,3 +513,29 @@ button.secondary, .topology-action {
 #topology-selection { color:var(--text); font-size:1rem; font-weight:700; margin:8px 0 12px; overflow-wrap:anywhere; }
 .topology-inspector dt { color:var(--muted); font-size:.79rem; font-weight:700; border-top:1px solid var(--line); padding-top:8px; margin-top:8px; }
 .topology-inspector dd { color:var(--text); font-size:.94rem; line-height:1.45; margin:3px 0 0; text-align:left; }
+/* Estabilizamos las columnas de supervisión ante observaciones de longitud variable. */
+#main #network-view .dashboard-table { table-layout:fixed; min-width:1200px; max-width:none; }
+#main #network-view .dashboard-table :is(th,td) { overflow-wrap:normal; word-break:normal; }
+#main #network-view .dashboard-table :is(th,td):nth-child(1) { width:9%; }
+#main #network-view .dashboard-table :is(th,td):nth-child(2) { width:9%; }
+#main #network-view .dashboard-table :is(th,td):nth-child(3) { width:9%; }
+#main #network-view .dashboard-table :is(th,td):nth-child(4) { width:12%; }
+#main #network-view .dashboard-table :is(th,td):nth-child(5) { width:45%; }
+#main #network-view .dashboard-table :is(th,td):nth-child(6) { width:16%; }
+#main #network-view .dashboard-table :is(th,td):not(:nth-child(5)) { white-space:nowrap; }
+#main #network-view .dashboard-table td:nth-child(5) { overflow-wrap:break-word; }
+.inference-detail { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 12px; margin:0; }
+.inference-detail > div { min-width:0; padding:4px 7px; border:1px solid var(--line); border-radius:5px; }
+.inference-detail dt { color:var(--muted); font-size:.78rem; font-weight:600; overflow-wrap:normal; }
+.inference-detail dd { margin:2px 0 0; font-weight:600; min-height:2.6em; overflow-wrap:normal; }
+.inference-detail dd[data-state="normal"] { color:var(--ok); }
+.inference-detail dd[data-state="warn"] { color:var(--warn); }
+.inference-detail dd[data-state="unknown"] { color:var(--unknown); }
+.inference-note { font-size:.8rem; margin:6px 0 0; }
+/* Ayuda contextual plegable, con los mismos colores semánticos de ambos temas. */
+.contextual-glossary { margin-block:18px 8px; }
+.contextual-glossary summary { cursor:pointer; color:var(--text); font-weight:700; }
+.contextual-glossary dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:12px 18px; margin:12px 0 0; }
+.contextual-glossary dl > div { min-width:0; border-top:1px solid var(--line); padding-block:8px 2px; }
+.contextual-glossary dt { color:var(--text); font-weight:700; }
+.contextual-glossary dd { color:var(--muted); margin:4px 0 0; line-height:1.5; }
