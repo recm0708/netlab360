@@ -536,7 +536,7 @@ button.secondary, .topology-action {
 .inference-pill[data-state="unknown"] { background:var(--unknown-bg); }
 .inference-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding-block:14px; border-block:1px solid var(--line); }
 .inference-metric { min-width:0; display:grid; gap:5px; padding-inline:4px; }
-.inference-metric + .inference-metric { border-left:1px solid var(--line); padding-left:16px; }
+.inference-metric + .inference-metric { padding-inline-start:16px; }
 .inference-metric strong { color:var(--text); font-size:1.55rem; font-variant-numeric:tabular-nums; font-weight:700; overflow-wrap:normal; }
 .inference-methods h3 { font-size:.88rem; color:var(--muted); margin:0 0 4px; }
 .inference-method { display:grid; grid-template-columns:minmax(0,1fr) minmax(8rem,43%); align-items:center; gap:12px; min-height:48px; border-bottom:1px solid var(--line); padding-block:5px; }
