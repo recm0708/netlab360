@@ -84,7 +84,7 @@ evidencias, correlaciones e hipótesis. El supervisor comprueba
 la identidad de los routers y consulta exclusivamente las
 adyacencias OSPF y selecciones FIB previstas.
 
-El manifiesto de propiedad se instala bajo control de root.
+El registro protegido de identidad de los routers se instala bajo control de root.
 No se utiliza el directorio personal del operador como fuente
 de identidad de un servicio privilegiado.
 
@@ -117,11 +117,11 @@ Implementación: [proveedor RCA](../../scripts/s08/proveedor_rca.py)
 y [supervisor de publicación](../../scripts/s08/publicar_rca.py).
 Pruebas: [proveedor protegido](../../tests/test_s08_rca_provider.py).
 
-## Separación del código y el manifiesto privado
+## Separación del código y el registro privado de identidad
 
 Instalamos el código con propiedad administrativa y permisos
 de lectura y recorrido para el trabajador no privilegiado.
-El manifiesto de propiedad permanece en un subdirectorio
+El registro de identidad permanece en un subdirectorio
 privado de root, sin acceso para el trabajador ni para el
 servicio web.
 

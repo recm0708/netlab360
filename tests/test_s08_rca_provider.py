@@ -87,6 +87,141 @@ class ProviderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             provider.assemble(**args)
 
+    def test_collect_complete_worker_path(self):
+        args = observations()
+
+        request = {
+            "started_at_utc": START,
+            "started_monotonic": 100.0,
+            "frr_records": args["frr_records"],
+            "inference": args["inference"],
+        }
+
+        with patch.object(
+            provider.time, "monotonic", return_value=102.0
+        ):
+            with patch.object(
+                provider.acquisition, "now", return_value=END
+            ):
+                with patch.object(
+                    provider.noc, "read_source",
+                    return_value=args["graph"]
+                ) as noc_reader:
+                    with patch.object(
+                        provider.prom, "read_prometheus",
+                        return_value=args["prometheus"]
+                    ) as prom_reader:
+                        with patch.object(
+                            provider.frr, "collect"
+                        ) as privileged_reader:
+                            result = provider.collect(request)
+
+        noc_reader.assert_called_once_with("NOC_S05")
+        prom_reader.assert_called_once_with()
+        privileged_reader.assert_not_called()
+
+        self.assertEqual(len(result["batch"]["events"]), 58)
+
+        self.assertEqual(
+            result["diagnosis"]["status"],
+            "NO_CANDIDATE"
+        )
+
+        self.assertEqual(
+            result,
+            provider.assemble(**args)
+        )
+
+    def test_collect_missing_inference_worker_path(self):
+        args = observations()
+
+        request = {
+            "started_at_utc": START,
+            "started_monotonic": 100.0,
+            "frr_records": args["frr_records"],
+            "inference": (None, NOW, "NOT_STARTED"),
+        }
+
+        with patch.object(
+            provider.time, "monotonic", return_value=102.0
+        ):
+            with patch.object(
+                provider.acquisition, "now", return_value=END
+            ):
+                with patch.object(
+                    provider.noc, "read_source",
+                    return_value=args["graph"]
+                ):
+                    with patch.object(
+                        provider.prom, "read_prometheus",
+                        return_value=args["prometheus"]
+                    ):
+                        result = provider.collect(request)
+
+        self.assertEqual(
+            result["diagnosis"]["status"],
+            "NO_CANDIDATE_WITH_GAPS"
+        )
+
+        self.assertEqual(
+            len(result["diagnosis"]["coverage_gaps"]),
+            2
+        )
+
+        self.assertEqual(result["candidate_incidents"], [])
+
+    def test_worker_json_channel(self):
+        from io import BytesIO
+        from types import SimpleNamespace
+
+        args = observations()
+
+        request = {
+            "started_at_utc": START,
+            "started_monotonic": 100.0,
+            "frr_records": args["frr_records"],
+            "inference": args["inference"],
+        }
+
+        incoming = BytesIO(contract.canonical(request))
+        outgoing = BytesIO()
+
+        with patch.object(
+            provider.sys, "argv", ["proveedor_rca.py"]
+        ):
+            with patch.object(
+                provider.sys, "stdin",
+                SimpleNamespace(buffer=incoming)
+            ):
+                with patch.object(
+                    provider.sys, "stdout",
+                    SimpleNamespace(buffer=outgoing)
+                ):
+                    with patch.object(
+                        provider.time, "monotonic",
+                        return_value=102.0
+                    ):
+                        with patch.object(
+                            provider.acquisition, "now",
+                            return_value=END
+                        ):
+                            with patch.object(
+                                provider.noc, "read_source",
+                                return_value=args["graph"]
+                            ):
+                                with patch.object(
+                                    provider.prom, "read_prometheus",
+                                    return_value=args["prometheus"]
+                                ):
+                                    provider.main()
+
+        result = contract.validate(outgoing.getvalue())
+
+        self.assertEqual(
+            result,
+            provider.assemble(**args)
+        )
+
     def test_worker_rejects_extra_parameters(self):
         with self.assertRaises(ValueError):
             provider.collect({"command": "ip link set"})

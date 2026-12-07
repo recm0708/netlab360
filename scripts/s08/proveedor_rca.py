@@ -93,12 +93,12 @@ def collect(request):
     elapsed = time.monotonic() - stamp
 
     return assemble(
-        request["started_at_utc"],
-        ended,
-        elapsed,
-        request["frr_records"],
-        request["inference"],
+        started=request["started_at_utc"],
+        ended=ended,
+        elapsed=elapsed,
+        frr_records=request["frr_records"],
         graph=graph,
+        inference=request["inference"],
         prometheus=prometheus,
     )
 
