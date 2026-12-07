@@ -240,445 +240,59 @@ function inferencePresentation(row){
     ...inferenceMethods.map(([key,label])=>[label,labels[d[key]]]),
     ["Consenso",labels[d.consensus]]];
 }
-// Cada ruta tiene un glosario local; no se realizan solicitudes adicionales.
-const portalGlossary=Object.freeze({
-  "/home": [
-    [
-      "FastAPI",
-      "Proceso que atiende la API y el portal; su disponibilidad no confirma la salud de toda la red."
-    ],
-    [
-      "Telemetría vigente",
-      "Observaciones cuya antigüedad está dentro del límite de su fuente."
-    ],
-    [
-      "HQ, S1 y S2",
-      "Sede principal y dos sucursales del laboratorio."
-    ],
-    [
-      "WAN / VLAN",
-      "Red de área amplia y redes locales virtuales; un estado administrativo activo no garantiza conectividad."
-    ],
-    [
-      "HTTP / HA",
-      "Protocolo web y alta disponibilidad del servicio."
-    ],
-    [
-      "LACP / SDN",
-      "Agregación de enlaces y redes definidas por software."
-    ],
-    [
-      "Inferencia exploratoria",
-      "Predicción de alcance limitado; no confirma incidentes ni permite cambios."
-    ],
-    [
-      "Consulta asesora",
-      "Resumen histórico que no acredita salud actual."
-    ]
-  ],
-  "/topology": [
-    [
-      "Nodo / enlace",
-      "Equipo lógico o conexión representada en el inventario."
-    ],
-    [
-      "WAN / VLAN",
-      "Red de área amplia y segmentación lógica de una red local."
-    ],
-    [
-      "LACP",
-      "Protocolo de control de agregación de enlaces."
-    ],
-    [
-      "SDN / OpenFlow",
-      "Red definida por software y protocolo de control de flujos."
-    ],
-    [
-      "HTTP / HA",
-      "Servicio web y alta disponibilidad."
-    ],
-    [
-      "Inspector",
-      "Detalles del elemento seleccionado; conserva la procedencia y vigencia."
-    ],
-    [
-      "Estado desconocido",
-      "No hay evidencia suficiente para confirmar el estado; no significa falla."
-    ]
-  ],
-  "/wan": [
-    [
-      "WAN",
-      "Red de área amplia que conecta las sedes."
-    ],
-    [
-      "OSPF",
-      "Protocolo de enrutamiento dinámico de estado de enlace."
-    ],
-    [
-      "Extremo WAN",
-      "Interfaz situada en uno de los extremos de una conexión."
-    ],
-    [
-      "Estado administrativo",
-      "Configuración activa o inactiva de la interfaz; no verifica adyacencias ni tráfico."
-    ],
-    [
-      "Vigencia",
-      "Antigüedad de la observación respecto al límite de su fuente."
-    ]
-  ],
-  "/lan": [
-    [
-      "LAN",
-      "Red de área local."
-    ],
-    [
-      "VLAN",
-      "Red local virtual que separa dominios de capa 2."
-    ],
-    [
-      "ACL",
-      "Lista de control de acceso que define reglas de tráfico."
-    ],
-    [
-      "Subinterfaz",
-      "Interfaz lógica asociada a una interfaz física o virtual."
-    ],
-    [
-      "Reenvío de tráfico (forwarding)",
-      "Transferencia efectiva de paquetes; no se confirma por el estado administrativo."
-    ],
-    [
-      "Estado administrativo",
-      "Indica si la interfaz está habilitada, no si las reglas de acceso funcionan."
-    ]
-  ],
-  "/services": [
-    [
-      "HTTP",
-      "Protocolo de transferencia utilizado por servicios web."
-    ],
-    [
-      "HA",
-      "Alta disponibilidad mediante servicio principal y respaldo."
-    ],
-    [
-      "Frontal",
-      "Punto de entrada al servicio HTTP."
-    ],
-    [
-      "Servidor de servicio (backend)",
-      "Componente principal o de respaldo que atiende las solicitudes."
-    ],
-    [
-      "S2 → HQ",
-      "Observación del frontal desde la sucursal S2; no certifica todas las sedes."
-    ]
-  ],
-  "/lacp": [
-    [
-      "LACP",
-      "Protocolo de control de agregación de enlaces físicos o virtuales."
-    ],
-    [
-      "Bond",
-      "Interfaz lógica que agrupa enlaces miembros."
-    ],
-    [
-      "Switch",
-      "Conmutador que reenvía tramas de red."
-    ],
-    [
-      "Miembros",
-      "Enlaces que pertenecen a la agregación; su recuento no mide rendimiento ni capacidad efectiva."
-    ],
-    [
-      "Vigencia",
-      "Indica si la observación sigue siendo reciente."
-    ]
-  ],
-  "/sdn": [
-    [
-      "SDN",
-      "Red definida por software, con control programable separado del plano de datos."
-    ],
-    [
-      "OVS",
-      "Open vSwitch, conmutador virtual."
-    ],
-    [
-      "Faucet",
-      "Controlador SDN que programa reglas de OpenFlow."
-    ],
-    [
-      "OpenFlow / flujo",
-      "Protocolo de control y regla de procesamiento de tráfico; observar reglas no confirma su uso efectivo."
-    ],
-    [
-      "Reenvío de tráfico",
-      "Transferencia de paquetes por el plano de datos."
-    ]
-  ],
-  "/diagnostics": [
-    [
-      "ICMP / ping",
-      "Mensajes de control usados para comprobar respuesta y medir ida y vuelta."
-    ],
-    [
-      "RTT (ms)",
-      "Tiempo de ida y vuelta de una medición, en milisegundos."
-    ],
-    [
-      "TCP / UDP",
-      "Protocolos de transporte con y sin conexión, respectivamente."
-    ],
-    [
-      "Mbit/s",
-      "Millones de bits por segundo; unidad de velocidad de transferencia."
-    ],
-    [
-      "Jitter",
-      "Variación temporal de llegada de paquetes, en ms."
-    ],
-    [
-      "Retransmisión TCP",
-      "Reenvío de datos TCP cuando se requiere recuperarlos."
-    ],
-    [
-      "Pérdida de paquetes",
-      "Porcentaje de paquetes enviados que no se recibieron en la medición."
-    ],
-    [
-      "HTTP",
-      "Protocolo web; el código de respuesta identifica el resultado de la solicitud."
-    ]
-  ],
-  "/observability": [
-    [
-      "Prometheus",
-      "Sistema de adquisición y almacenamiento de métricas temporales."
-    ],
-    [
-      "Blackbox Exporter",
-      "Sondas externas; la duración total de una sonda no equivale al RTT ICMP."
-    ],
-    [
-      "Scrape (adquisición)",
-      "Lectura periódica de métricas por Prometheus."
-    ],
-    [
-      "SLI / SLO",
-      "Indicador medido de servicio y objetivo de nivel de servicio; el objetivo puede ser provisional."
-    ],
-    [
-      "Cobertura",
-      "Proporción de muestras disponibles respecto a las esperadas."
-    ],
-    [
-      "Alertmanager",
-      "Componente de gestión de notificaciones de alertas."
-    ],
-    [
-      "Grafana",
-      "Herramienta de visualización de métricas e históricos."
-    ],
-    [
-      "Alerta histórica",
-      "Evento registrado anteriormente; no equivale necesariamente a una alerta vigente."
-    ]
-  ],
-  "/intelligence": [
-    [
-      "RTT",
-      "Tiempo de ida y vuelta de una medición ICMP, en milisegundos (ms)."
-    ],
-    [
-      "Pérdida",
-      "Porcentaje de paquetes sin respuesta durante la medición."
-    ],
-    [
-      "Percentil 95 de latencia (P95_RTT)",
-      "Umbral estadístico de referencia: el percentil 95 deja aproximadamente el 95 % de los valores de referencia en o por debajo de ese valor. No es un clasificador entrenado equivalente a los otros métodos."
-    ],
-    [
-      "Bosque de aislamiento (IsolationForest)",
-      "Modelo de detección de anomalías que identifica observaciones poco habituales."
-    ],
-    [
-      "Regresión logística (LogisticRegression)",
-      "Modelo de clasificación que estima la pertenencia a una clase a partir de características medidas."
-    ],
-    [
-      "Indicio de degradación",
-      "Resultado exploratorio de un método, no un incidente confirmado."
-    ],
-    [
-      "Consenso",
-      "Coincidencia de los tres métodos. Si discrepan, el estado operativo permanece desconocido."
-    ],
-    [
-      "Verdad de terreno",
-      "Estado real confirmado por evidencia independiente. En esta inferencia es desconocida."
-    ],
-    [
-      "Vigencia / corte",
-      "La inferencia tiene un límite de 30 segundos desde la muestra; una consulta nueva no renueva una muestra antigua."
-    ]
-  ],
-  "/incidents": [
-    [
-      "AIOps",
-      "Aplicación de técnicas de análisis e IA a las operaciones de TI."
-    ],
-    [
-      "Incidente candidato",
-      "Evento que requiere revisión y evidencia independiente antes de confirmarse."
-    ],
-    [
-      "Correlación",
-      "Relación de observaciones por contexto o tiempo; no implica causalidad."
-    ],
-    [
-      "RCA",
-      "Análisis de causa raíz."
-    ],
-    [
-      "Guía de actuación (runbook)",
-      "Procedimiento de diagnóstico o respuesta; no implica ejecución automática."
-    ]
-  ],
-  "/copilot": [
-    [
-      "RAG",
-      "Generación aumentada por recuperación de información."
-    ],
-    [
-      "LLM",
-      "Modelo de lenguaje de gran escala."
-    ],
-    [
-      "Recuperación",
-      "Selección de documentos relevantes antes de generar una respuesta."
-    ],
-    [
-      "Fuente / cita",
-      "Referencia que permite comprobar la información recuperada."
-    ],
-    [
-      "Respuesta asesora",
-      "Orientación que requiere validación humana; no autoriza cambios de red."
-    ]
-  ],
-  "/system": [
-    [
-      "Evidencia",
-      "Registro verificable de una prueba o de un estado observado."
-    ],
-    [
-      "Inventario",
-      "Lista de recursos identificados; no certifica su disponibilidad."
-    ],
-    [
-      "Integridad",
-      "Conservación y consistencia verificables de datos o archivos."
-    ],
-    [
-      "UTC / Panamá",
-      "Referencia temporal universal y zona horaria de presentación local."
-    ],
-    [
-      "Auditoría",
-      "Registro de eventos que permite verificar acciones y conservar su trazabilidad; no acredita por sí solo el estado actual de la red."
-    ]
-  ],
-  "/administration": [
-    [
-      "VIEWER",
-      "Rol de consulta; no concede privilegios de red."
-    ],
-    [
-      "OPERATOR",
-      "Rol con acceso a pruebas autorizadas dentro de límites explícitos."
-    ],
-    [
-      "RBAC",
-      "Control de acceso basado en roles."
-    ],
-    [
-      "Sesión",
-      "Acceso autenticado con plazos de vigencia y revocación."
-    ],
-    [
-      "CSRF",
-      "Protección frente a solicitudes de escritura originadas fuera de la sesión prevista."
-    ],
-    [
-      "OTP",
-      "Contraseña de un solo uso; el término no implica que esté habilitada."
-    ]
-  ],
-  "/debug": [
-    [
-      "API",
-      "Interfaz de programación de aplicaciones."
-    ],
-    [
-      "HTTP / GET",
-      "Protocolo web y método de consulta de lectura."
-    ],
-    [
-      "JSON / CSV",
-      "Formatos de representación y exportación de datos."
-    ],
-    [
-      "cURL",
-      "Herramienta de línea de comandos para solicitudes HTTP."
-    ],
-    [
-      "401 / 403 / 405",
-      "No autenticado, acceso prohibido y método no permitido, respectivamente."
-    ],
-    [
-      "VALID / STALE / MISSING",
-      "Dato vigente, caducado o ausente; se conservan los códigos originales en las respuestas técnicas."
-    ]
-  ]
-});
-function renderGlossary(path,main){
-  const terms=portalGlossary[path];
-  if(!terms||!main)return;
-  const panel=document.createElement("details");
-  panel.className="panel contextual-glossary";
-  panel.open=true;
-  const title=document.createElement("summary");
-  title.textContent="Glosario técnico de esta vista";
-  const intro=document.createElement("p");
-  intro.className="muted";
-  intro.textContent="Significado de los términos y alcance de las observaciones.";
-  const list=document.createElement("dl");
-  for(const [term,definition] of terms){
-    const entry=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");
-    dt.textContent=term;dd.textContent=definition;entry.append(dt,dd);list.append(entry);
-  }
-  panel.append(title,intro,list);main.append(panel);
-}
-function renderInferenceDetail(cell,row){
+// Una tarjeta por ruta: las métricas y los estados no compiten por el ancho de una tabla.
+function inferenceCardModel(row){
   const values=inferencePresentation(row);
-  if(!values){cell.textContent=dashboardDetail(row);return;}
-  const list=document.createElement("dl");
-  list.className="inference-detail";
-  for(const [label,value] of values){
-    const entry=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");
-    dt.textContent=label;dd.textContent=value;
-    if(value==="Normal")dd.dataset.state="normal";
-    if(value==="Indicio de degradación")dd.dataset.state="warn";
-    if(value==="Sin consenso")dd.dataset.state="unknown";
-    entry.append(dt,dd);list.append(entry);
+  const details=values?Object.fromEntries(values):{};
+  const state=values&&row.state==="NORMAL"&&row.details.consensus==="NORMAL"?"NORMAL":"UNKNOWN";
+  return {
+    route:row.name,quality:row.quality,state,stamp:row.stamp,
+    metrics:[["Latencia (RTT)",details.RTT||"—"],["Pérdida de paquetes",details["Pérdida"]||"—"]],
+    methods:inferenceMethods.map(([key,label])=>({
+      label,value:details[label]||"—",
+      state:values?(row.details[key]==="NORMAL"?"normal":"warn"):"unknown"
+    })),
+    consensus:details.Consenso||"—",
+    consensusState:values&&row.details.consensus==="NORMAL"?"normal":values&&row.details.consensus==="DEGRADED"?"warn":"unknown"
+  };
+}
+function renderInferenceCard(row,qualityLabels,formatStamp){
+  const model=inferenceCardModel(row);
+  function element(tag,cls,value){
+    const node=document.createElement(tag);
+    if(cls)node.className=cls;
+    if(value!==undefined)node.textContent=value;
+    return node;
   }
-  const note=document.createElement("p");
-  note.className="inference-note muted";note.textContent="Verdad de terreno desconocida";
-  cell.append(list,note);
+  function pill(text,state){
+    const node=element("span","inference-pill",text);
+    node.dataset.state=state;
+    return node;
+  }
+  const card=element("article","panel inference-route");
+  const header=element("header","inference-route-header");
+  const title=element("h2",null,model.route);
+  const status=element("div","inference-status");
+  status.append(pill(qualityLabels[model.quality]||"Sin datos",model.quality==="VALID"?"ok":model.quality==="STALE"?"warn":"unknown"),
+    pill(model.state==="NORMAL"?"Normal":"Desconocido",model.state.toLowerCase()));
+  header.append(title,status);
+  const metrics=element("div","inference-metrics");
+  for(const [label,value] of model.metrics){
+    const metric=element("div","inference-metric");
+    metric.append(element("span","muted",label),element("strong",null,value));metrics.append(metric);
+  }
+  const methods=element("div","inference-methods");
+  methods.append(element("h3",null,"Evaluación por método"));
+  for(const method of model.methods){
+    const item=element("div","inference-method");
+    item.append(element("span",null,method.label),pill(method.value,method.state));methods.append(item);
+  }
+  const consensus=element("div","inference-consensus");
+  consensus.append(element("span",null,"Consenso"),pill(model.consensus,model.consensusState));
+  const footer=element("footer","inference-footer muted");
+  footer.textContent="Corte de inferencia: "+(model.stamp?formatStamp(model.stamp):"—");
+  card.append(header,metrics,methods,consensus,footer);
+  return card;
 }
 
 function dashboardDetail(row) {
@@ -1133,7 +747,6 @@ function initializeConsole() {
     const label = active.querySelector(".nav-text").textContent;
     document.getElementById("module-title").textContent = label;
     document.title = "NETLAB360 | " + label;
-    renderGlossary(location.pathname,document.getElementById("main"));
   }
 
   // El explorador nunca toma URLs del usuario ni exporta respuestas de error.
@@ -1525,6 +1138,16 @@ function initializeConsole() {
   const networkCurrent=networkConfig[location.pathname];
   const networkBody=document.getElementById("network-rows"),networkStatus=document.getElementById("network-status");
   const networkSite=document.getElementById("network-site");
+  const inferencePage=location.pathname==="/intelligence";
+  let inferenceGrid=null;
+  if(inferencePage){
+    const tablePanel=networkBody.closest(".panel");
+    tablePanel.hidden=true;
+    inferenceGrid=document.createElement("div");
+    inferenceGrid.className="inference-routes";
+    inferenceGrid.setAttribute("aria-label","Inferencia por ruta");
+    tablePanel.after(inferenceGrid);
+  }
   document.getElementById("network-filter").hidden=!["/wan","/lan","/lacp"].includes(location.pathname);
   networkSite.addEventListener("change",()=>{networkSignature="";renderNetwork();});
   let networkEpoch=0,networkBusy=false,networkBatches={},networkSignature="";
@@ -1535,7 +1158,7 @@ function initializeConsole() {
   function networkAllowed(){return !!networkCurrent&&session!==null&&serverNow()<session.expiresAt;}
   function clearNetwork(){
     networkEpoch++;networkBusy=false;networkBatches={};networkSignature="";
-    networkBody.replaceChildren();networkStatus.textContent="Sin observaciones autenticadas.";
+    networkBody.replaceChildren();if(inferenceGrid)inferenceGrid.replaceChildren();networkStatus.textContent="Sin observaciones autenticadas.";
   }
   function renderNetwork(){
     if(!networkAllowed())return;
@@ -1546,12 +1169,15 @@ function initializeConsole() {
     if(signature===networkSignature)return;
     networkSignature=signature;
     const fragment=document.createDocumentFragment();
+    if(inferenceGrid){
+      for(const row of rows)fragment.append(renderInferenceCard(row,qualityLabels,stamp=>formatPanama(new Date(stamp))));
+      inferenceGrid.replaceChildren(fragment);
+      return;
+    }
     for(const row of rows){
       const tr=document.createElement("tr");
       for(const [i,value] of [row.label,row.name,qualityLabels[row.quality],stateLabels[row.state],dashboardDetail(row),row.stamp?formatPanama(new Date(row.stamp)):"—"].entries()){
-        const td=document.createElement("td");
-        if(i===4&&row.source==="IA_S06")renderInferenceDetail(td,row);
-        else td.textContent=value;
+        const td=document.createElement("td");td.textContent=value;
         if(i===2)td.dataset.state=row.quality==="VALID"?"ok":row.quality==="STALE"?"warn":"unknown";
         if(i===3)td.dataset.state=row.state.toLowerCase();
         tr.append(td);

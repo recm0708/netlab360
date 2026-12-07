@@ -17,7 +17,7 @@ const start = source.indexOf("const NetlabNumbers =");
 const end = source.indexOf("/* Fin de la proyección pura del dashboard. */");
 assert(start >= 0 && end > start);
 const model = vm.runInNewContext(source.slice(start,end) +
-  "\n({NetlabNumbers,dashboardInventory,dashboardBatch,dashboardRows,dashboardSummary,dashboardDetail,inferencePresentation,portalGlossary});");
+  "\n({NetlabNumbers,dashboardInventory,dashboardBatch,dashboardRows,dashboardSummary,dashboardDetail,inferencePresentation,inferenceCardModel,renderInferenceCard});");
 const {dashboardInventory: inventory, dashboardBatch: batch,
        dashboardRows: rows, dashboardSummary: summary, dashboardDetail: detail} = model;
 const stamp = "2026-11-24T23:00:00Z";
@@ -87,8 +87,23 @@ if(scenario==="terminology") {
   assert.equal(model.inferencePresentation({...row,quality:"MISSING"}),null);
   assert.equal(model.inferencePresentation({...row,details:{...row.details,consensus:"FAULT"}}),null);
   assert.match(detail(row),/Verdad de terreno desconocida/);
-  assert.equal(Object.keys(model.portalGlossary).length,15);
-  assert(Object.values(model.portalGlossary).every(terms=>terms.length>=5&&terms.every(pair=>pair.length===2&&pair.every(Boolean))));
+  assert(!source.includes("portalGlossary"));
+  assert(!source.includes("renderGlossary"));
+  const card=model.inferenceCardModel({...row,name:"HQ → S1",state:"UNKNOWN",stamp});
+  assert.equal(card.state,"UNKNOWN");
+  assert.equal(card.consensus,"Sin consenso");
+  assert.equal(card.methods.length,3);
+  assert.equal(card.methods[0].state,"warn");
+  assert.equal(card.methods[2].state,"normal");
+  const stale=model.inferenceCardModel({...row,quality:"STALE",state:"NORMAL"});
+  assert.equal(stale.state,"UNKNOWN");
+  assert(stale.metrics.every(pair=>pair[1]==="—"));
+  assert(stale.methods.every(m=>m.value==="—"&&m.state==="unknown"));
+  assert.equal(stale.consensus,"—");
+  const normal=model.inferenceCardModel({...row,state:"NORMAL",details:{...row.details,P95_RTT:"NORMAL",IsolationForest:"NORMAL",consensus:"NORMAL"}});
+  assert.equal(normal.state,"NORMAL");
+  assert.equal(normal.consensus,"Normal");
+  assert.equal(normal.consensusState,"normal");
 }
 if(scenario==="inventory") {
   const r=rows(all(),1000), s=summary(r);

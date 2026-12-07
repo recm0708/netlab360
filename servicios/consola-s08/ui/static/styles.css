@@ -524,18 +524,25 @@ button.secondary, .topology-action {
 #main #network-view .dashboard-table :is(th,td):nth-child(6) { width:16%; }
 #main #network-view .dashboard-table :is(th,td):not(:nth-child(5)) { white-space:nowrap; }
 #main #network-view .dashboard-table td:nth-child(5) { overflow-wrap:break-word; }
-.inference-detail { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 12px; margin:0; }
-.inference-detail > div { min-width:0; padding:4px 7px; border:1px solid var(--line); border-radius:5px; }
-.inference-detail dt { color:var(--muted); font-size:.78rem; font-weight:600; overflow-wrap:normal; }
-.inference-detail dd { margin:2px 0 0; font-weight:600; min-height:2.6em; overflow-wrap:normal; }
-.inference-detail dd[data-state="normal"] { color:var(--ok); }
-.inference-detail dd[data-state="warn"] { color:var(--warn); }
-.inference-detail dd[data-state="unknown"] { color:var(--unknown); }
-.inference-note { font-size:.8rem; margin:6px 0 0; }
-/* Ayuda contextual plegable, con los mismos colores semánticos de ambos temas. */
-.contextual-glossary { margin-block:18px 8px; }
-.contextual-glossary summary { cursor:pointer; color:var(--text); font-weight:700; }
-.contextual-glossary dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:12px 18px; margin:12px 0 0; }
-.contextual-glossary dl > div { min-width:0; border-top:1px solid var(--line); padding-block:8px 2px; }
-.contextual-glossary dt { color:var(--text); font-weight:700; }
-.contextual-glossary dd { color:var(--muted); margin:4px 0 0; line-height:1.5; }
+/* Tarjetas independientes de inferencia, sin fondos de estado de fila completa. */
+.inference-routes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-block:12px 16px; align-items:stretch; }
+.inference-route.panel { margin:0; padding:18px; display:flex; flex-direction:column; gap:14px; }
+.inference-route-header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
+.inference-route-header h2 { margin:0; font-size:1.2rem; }
+.inference-status { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.inference-pill { display:inline-block; max-width:100%; border:1px solid var(--line); padding:4px 9px; border-radius:5px; font-size:.82rem; font-weight:600; line-height:1.35; background:var(--bg); overflow-wrap:normal; }
+.inference-pill[data-state="ok"], .inference-pill[data-state="normal"] { background:var(--ok-bg); }
+.inference-pill[data-state="warn"] { background:var(--warn-bg); }
+.inference-pill[data-state="unknown"] { background:var(--unknown-bg); }
+.inference-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding-block:14px; border-block:1px solid var(--line); }
+.inference-metric { min-width:0; display:grid; gap:5px; padding-inline:4px; }
+.inference-metric + .inference-metric { border-left:1px solid var(--line); padding-left:16px; }
+.inference-metric strong { color:var(--text); font-size:1.55rem; font-variant-numeric:tabular-nums; font-weight:700; overflow-wrap:normal; }
+.inference-methods h3 { font-size:.88rem; color:var(--muted); margin:0 0 4px; }
+.inference-method { display:grid; grid-template-columns:minmax(0,1fr) minmax(8rem,43%); align-items:center; gap:12px; min-height:48px; border-bottom:1px solid var(--line); padding-block:5px; }
+.inference-method > span:first-child { font-weight:500; overflow-wrap:normal; }
+.inference-method .inference-pill { justify-self:end; text-align:center; }
+.inference-consensus { display:flex; justify-content:space-between; align-items:center; gap:10px; font-weight:700; margin-top:auto; }
+.inference-footer { border-top:1px solid var(--line); padding-top:10px; font-variant-numeric:tabular-nums; }
+@media(max-width:1100px){ .inference-routes { grid-template-columns:1fr; } }
+@media(max-width:480px){ .inference-route.panel { padding:12px; } .inference-method { grid-template-columns:1fr; gap:5px; min-height:0; } .inference-method .inference-pill { justify-self:start; } .inference-metric strong { font-size:1.2rem; } }
