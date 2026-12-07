@@ -1,0 +1,129 @@
+# Diagnóstico operacional y correlación de evidencias
+
+## Alcance
+
+Integramos las observaciones topológicas, la telemetría,
+las lecturas FRR y la inferencia exploratoria en un contrato
+común de diagnóstico operacional. Reutilizamos el motor RCA
+existente y conservamos sus identidades y resultados históricos.
+
+El contrato permite distinguir observaciones, inferencias,
+hipótesis e incidentes candidatos. No confirma automáticamente
+causas raíz ni concede autorización para intervenir la red.
+
+## Fuentes y procedencia
+
+| Fuente | Alcance |
+|---|---|
+| NOC | Topología, estados administrativos y servicios |
+| Prometheus | Telemetría y estado de adquisición |
+| FRR | Adyacencias OSPF y selecciones FIB |
+| Inferencia interna | Dos rutas ICMP desde HQ |
+
+Conservamos el inventario de 58 señales y 18 contextos.
+La procedencia efectiva de la inferencia corresponde al snapshot
+interno protegido. Las identidades históricas del contrato
+de eventos permanecen sin modificaciones.
+
+## Contrato de integración
+
+El esquema `NETLAB360_S08_RCA_SNAPSHOT_V1` contiene la ventana
+de adquisición, la procedencia, las observaciones normalizadas,
+los contextos, las correlaciones, las hipótesis y los incidentes
+candidatos.
+
+La serialización se limita a 1 MiB. Rechazamos claves JSON
+duplicadas, valores no finitos y proyecciones incompatibles
+con los resultados recalculados.
+
+No publicamos las respuestas originales completas de las fuentes.
+La procedencia inferencial se contrasta con las dos observaciones
+normalizadas durante la construcción del snapshot.
+
+Un incidente candidato requiere referencias utilizables según
+el clasificador de evidencias. Los candidatos excluidos se
+conservan identificados para revisión técnica.
+
+## Vigencia e incertidumbre
+
+La correlación conserva un máximo de 10 segundos entre
+observaciones relacionadas. La ventana de adquisición admite
+hasta 30 segundos de duración y 60 segundos de amplitud.
+
+La vigencia individual conserva los límites originales:
+30 segundos para inferencia y 60 segundos para las demás
+observaciones.
+
+Diferenciamos una ventana reciente de un resultado histórico,
+una ventana futura o una abstención temporal. Una ventana
+reciente no representa una medición simultánea ni acredita
+disponibilidad global de la red.
+
+Los pares correlacionados no constituyen mediciones
+estadísticamente independientes. El orden de las hipótesis
+es ordinal, no una probabilidad de causalidad ni una prioridad
+automática de intervención.
+
+## Seguridad y aceptación
+
+El contrato es independiente del servicio HTTP, no ejecuta
+consultas de adquisición y no modifica bases históricas.
+La publicación protegida y la presentación autenticada
+requieren validaciones posteriores.
+
+La verificación del contenido no sustituye el control de
+propiedad, permisos y procedencia del archivo publicado.
+
+Implementación: [contrato RCA](../../scripts/s08/contrato_rca.py).
+Pruebas: [contrato de integración](../../tests/test_s08_rca_contract.py).
+
+## Proveedor operacional protegido
+
+Separamos la lectura privilegiada de FRR del cálculo de
+evidencias, correlaciones e hipótesis. El supervisor comprueba
+la identidad de los routers y consulta exclusivamente las
+adyacencias OSPF y selecciones FIB previstas.
+
+El manifiesto de propiedad se instala bajo control de root.
+No se utiliza el directorio personal del operador como fuente
+de identidad de un servicio privilegiado.
+
+El proceso de cálculo recibe las observaciones FRR y el snapshot
+de inferencia mediante un canal local acotado. Consulta NOC y
+Prometheus mediante los adaptadores existentes. No requiere
+privilegios administrativos, acceso Docker ni autorización
+para ejecutar pruebas activas.
+
+Compartimos el bloqueo de exclusión con el broker y el proveedor
+de inferencia. Ante ocupación, omitimos el ciclo sin iniciar
+consultas concurrentes protegidas. La ventana anterior conserva
+su fecha y se evalúa nuevamente al consultarla.
+
+La publicación utiliza un archivo temporal con permisos
+restrictivos y sustitución atómica dentro del directorio protegido.
+Recalculamos las proyecciones y contrastamos las observaciones
+FRR e inferenciales antes de publicar.
+
+La cadencia inicial propuesta es de 15 segundos, con un límite
+de ejecución del servicio de 35 segundos. Validaremos el
+comportamiento temporal y la coexistencia operacional antes
+de acreditar disponibilidad periódica.
+
+La instalación, las identidades de ejecución, los controles
+del sistema de archivos y la recuperación autónoma requieren
+aceptación en el entorno operacional.
+
+Implementación: [proveedor RCA](../../scripts/s08/proveedor_rca.py)
+y [supervisor de publicación](../../scripts/s08/publicar_rca.py).
+Pruebas: [proveedor protegido](../../tests/test_s08_rca_provider.py).
+
+## Separación del código y el manifiesto privado
+
+Instalamos el código con propiedad administrativa y permisos
+de lectura y recorrido para el trabajador no privilegiado.
+El manifiesto de propiedad permanece en un subdirectorio
+privado de root, sin acceso para el trabajador ni para el
+servicio web.
+
+La unidad limita los archivos producidos a 2 MiB; el contrato
+de publicación conserva su límite independiente de 1 MiB.

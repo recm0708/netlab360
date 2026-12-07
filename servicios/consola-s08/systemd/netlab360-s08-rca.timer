@@ -1,0 +1,12 @@
+[Unit]
+Description=NETLAB360 - Cadencia de diagnóstico operacional
+
+[Timer]
+OnActiveSec=3s
+OnUnitInactiveSec=15s
+AccuracySec=1s
+Persistent=false
+Unit=netlab360-s08-rca.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,23 @@
+# Adquisición FRR delimitada y cálculo RCA bajo una identidad sin privilegios.
+[Unit]
+Description=NETLAB360 - Correlación y diagnóstico operacional
+After=netlab360-s08-console.service netlab360-s05-noc.service netlab360-s08-inference.service
+ConditionPathIsDirectory=/opt/netlab360-s08-rca
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+ExecStart=/usr/bin/python3 -I -B /opt/netlab360-s08-rca/repo/scripts/s08/publicar_rca.py
+TimeoutStartSec=35s
+# Acotar la salida temporal del trabajador y la publicacion.
+LimitFSIZE=2097152
+KillMode=control-group
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/run/netlab360-s08-rca
+PrivateTmp=yes
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PATH=/usr/sbin:/usr/bin
