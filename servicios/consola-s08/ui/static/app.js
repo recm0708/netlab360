@@ -807,6 +807,10 @@ function initializeConsole() {
     "Details":"Detalles","Name":"Nombre","Required":"Obligatorio","Download":"Descargar",
     "Health":"Salud","Capabilities":"Capacidades","Probes":"Sondas","Notifications":"Notificaciones",
     "Job Catalog":"Catálogo de pruebas","Job History":"Historial de pruebas",
+    "Submit":"Enviar prueba","Read Job":"Consultar prueba","Cancel Job":"Cancelar prueba",
+    "Response Code":"Código de respuesta","Response Description":"Descripción de respuesta",
+    "Response content type":"Tipo de contenido de respuesta","Request content type":"Tipo de contenido de solicitud",
+    "Undocumented":"Sin documentar","Copy":"Copiar","Copy to clipboard":"Copiar al portapapeles",
     "Diagnostics":"Diagnóstico","Topology":"Topología","Sources":"Fuentes","Metrics":"Métricas",
     "Alerts":"Alertas","Advisory":"Consulta asesora","Login":"Iniciar sesión","Logout":"Cerrar sesión"
   });
@@ -820,13 +824,23 @@ function initializeConsole() {
       info.classList.add("netlab-docs-info");
       servers.classList.add("netlab-docs-servers");
     }
-    const selectors=".servers-title,.opblock-summary-description,.opblock-section-header h4,.parameters-container p,.responses-inner h4,.responses-inner h5,.responses-inner th,.response-col_description__inner p,.response-col_links,.tab li button,.tab li,.model-title,section.models h4,.response-control-media-type__title,.response-control-media-type__accept-message,.btn,.curl-command h4,.request-url h4,.live-responses-table h4";
+    // Swagger anida rótulos en spans y em; las cabeceras también pueden ser td.
+    const selectors=".servers-title,.opblock-summary-description,.opblock-section-header h4,.opblock-section-header .tab-header,.parameters-container p,.responses-inner h4,.responses-inner h5,.responses-inner thead th,.responses-inner thead td,.response-col_description__inner p,.response-col_links,.tab li button,.tab li,.model-title,section.models h4,.response-control-media-type__title,.response-control-media-type__accept-message,.response-control-media-type__accept-message-wrapper,.btn,.curl-command h4,.request-url h4,.live-responses-table h4,.live-responses-table thead th,.live-responses-table thead td";
+    const excluded="pre,code,input,textarea,select,.highlight-code,.microlight,.json-schema-2020-12,.model-box";
+    const visited=new Set();
     for(const element of root.querySelectorAll(selectors)){
       if(element.closest("pre,code,input,textarea,select,.highlight-code,.microlight,.json-schema-2020-12"))continue;
-      for(const node of element.childNodes){
-        if(node.nodeType!==3)continue;
+      const walker=doc.createTreeWalker(element,4);
+      for(let node=walker.nextNode();node;node=walker.nextNode()){
+        if(visited.has(node)||node.parentElement?.closest(excluded))continue;
+        visited.add(node);
         const label=node.nodeValue.trim();
         if(Object.hasOwn(swaggerLabels,label))node.nodeValue=node.nodeValue.replace(label,swaggerLabels[label]);
+        else if(node.parentElement?.closest(".response-control-media-type__accept-message,.response-control-media-type__accept-message-wrapper")){
+          // Cuando Accept está en un nodo separado, conservamos la palabra reservada.
+          const fragments={"Controls":"Controla la cabecera","header.":".","Controls Accept header":"Controla la cabecera Accept"};
+          if(Object.hasOwn(fragments,label))node.nodeValue=node.nodeValue.replace(label,fragments[label]);
+        }
       }
     }
     const intro=doc.querySelector(".docs-heading p");

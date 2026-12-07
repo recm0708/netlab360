@@ -122,6 +122,12 @@ class AssetTests(unittest.TestCase):
         self.assertIn('element.closest("pre,code,input,textarea,select', js)
         self.assertIn("swaggerObserver?.disconnect()", js)
         self.assertIn('Object.hasOwn(swaggerLabels,label)', js)
+        self.assertIn("doc.createTreeWalker(element,4)", js)
+        self.assertIn(".responses-inner thead td", js)
+        self.assertIn(".opblock-section-header .tab-header", js)
+        self.assertIn("node.parentElement?.closest(excluded)", js)
+        self.assertIn('"Submit":"Enviar prueba"', js)
+        self.assertIn('"Read Job":"Consultar prueba"', js)
 
     def test_no_arbitrary_destination(self):
         with self.assertRaises(ValueError):
