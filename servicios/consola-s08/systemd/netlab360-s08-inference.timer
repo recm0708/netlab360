@@ -1,0 +1,12 @@
+[Unit]
+Description=NETLAB360 - Cadencia de inferencia exploratoria
+
+[Timer]
+OnActiveSec=1s
+OnUnitInactiveSec=12s
+AccuracySec=1s
+Persistent=false
+Unit=netlab360-s08-inference.service
+
+[Install]
+WantedBy=timers.target

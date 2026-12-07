@@ -143,13 +143,14 @@ def check_management() -> None:
         raise RuntimeError("Red administrativa fuera de estado esperado")
 
 
-def preflight() -> None:
+def preflight(*, verify_repo: bool = True) -> None:
     if os.geteuid() == 0:
         raise RuntimeError("No ejecutar como root, usar sudo -v antes")
     check_management()
-    state = run("git", "-C", str(ROOT), "status", "--porcelain")
-    if state.returncode or state.stdout.strip():
-        raise RuntimeError("Repositorio con cambios locales o inaccesible")
+    if verify_repo:
+        state = run("git", "-C", str(ROOT), "status", "--porcelain")
+        if state.returncode or state.stdout.strip():
+            raise RuntimeError("Repositorio con cambios locales o inaccesible")
     namespaces = run("sudo", "-n", "ip", "netns", "list")
     if namespaces.returncode:
         raise RuntimeError("No se pudo consultar namespaces con sudo -n")

@@ -18,7 +18,7 @@
 
   function stateLabel(scope,value) {
     const labels={
-      SCRAPE_AVAILABILITY:["Scrape no disponible","Scrape disponible"],
+      SCRAPE_AVAILABILITY:["Adquisición no disponible","Adquisición disponible"],
       COLLECTOR_READ:["Lectura fallida","Lectura disponible"],
       CONTAINER_RUNNING_ONLY:["Contenedor detenido","Contenedor en ejecución"],
       ADMIN_STATE_ONLY:["Administrativamente inactiva","Administrativamente activa"]
@@ -67,7 +67,7 @@
   }
 
   function description(group) {
-    return {collection:"Disponibilidad de scrape y lectura del colector.",
+    return {collection:"Disponibilidad de adquisición de métricas y lectura del colector.",
       routers:"Existencia de contenedores; no acredita adyacencias OSPF.",
       wan:"Estado administrativo de los extremos WAN; no acredita tráfico ni conectividad.",
       vlan:"Estado administrativo de subinterfaces; no acredita ACL ni conectividad."}[group];

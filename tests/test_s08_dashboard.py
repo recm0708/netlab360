@@ -17,7 +17,7 @@ const start = source.indexOf("const NetlabNumbers =");
 const end = source.indexOf("/* Fin de la proyección pura del dashboard. */");
 assert(start >= 0 && end > start);
 const model = vm.runInNewContext(source.slice(start,end) +
-  "\n({NetlabNumbers,dashboardInventory,dashboardBatch,dashboardRows,dashboardSummary,dashboardDetail});");
+  "\n({NetlabNumbers,dashboardInventory,dashboardBatch,dashboardRows,dashboardSummary,dashboardDetail,inferencePresentation,inferenceCardModel,renderInferenceCard});");
 const {dashboardInventory: inventory, dashboardBatch: batch,
        dashboardRows: rows, dashboardSummary: summary, dashboardDetail: detail} = model;
 const stamp = "2026-11-24T23:00:00Z";
@@ -74,6 +74,37 @@ assert.equal(fmt(45.24,"temperature"),"45.2");
 assert.equal(model.NetlabNumbers.axis("jitter"),",.4f");
 assert.throws(()=>fmt(1,"unknown"),{name:"RangeError"});
 const scenario=process.argv[2];
+if(scenario==="terminology") {
+  const row={source:"IA_S06",resource:"HQ_A_S1",quality:"VALID",details:{rtt_avg_ms:0.162,loss_pct:0,
+    P95_RTT:"DEGRADED",IsolationForest:"DEGRADED",LogisticRegression:"NORMAL",consensus:"UNKNOWN"}};
+  const values=Object.fromEntries(model.inferencePresentation(row));
+  assert.equal(values["RTT"],"0.162 ms");
+  assert.equal(values["Percentil 95 de latencia (P95)"],"Indicio de degradación");
+  assert.equal(values["Bosque de aislamiento"],"Indicio de degradación");
+  assert.equal(values["Regresión logística"],"Normal");
+  assert.equal(values["Consenso"],"Sin consenso");
+  assert.equal(detail({...row,quality:"STALE"}),"—");
+  assert.equal(model.inferencePresentation({...row,quality:"MISSING"}),null);
+  assert.equal(model.inferencePresentation({...row,details:{...row.details,consensus:"FAULT"}}),null);
+  assert.match(detail(row),/Verdad de terreno desconocida/);
+  assert(!source.includes("portalGlossary"));
+  assert(!source.includes("renderGlossary"));
+  const card=model.inferenceCardModel({...row,name:"HQ → S1",state:"UNKNOWN",stamp});
+  assert.equal(card.state,"UNKNOWN");
+  assert.equal(card.consensus,"Sin consenso");
+  assert.equal(card.methods.length,3);
+  assert.equal(card.methods[0].state,"warn");
+  assert.equal(card.methods[2].state,"normal");
+  const stale=model.inferenceCardModel({...row,quality:"STALE",state:"NORMAL"});
+  assert.equal(stale.state,"UNKNOWN");
+  assert(stale.metrics.every(pair=>pair[1]==="—"));
+  assert(stale.methods.every(m=>m.value==="—"&&m.state==="unknown"));
+  assert.equal(stale.consensus,"—");
+  const normal=model.inferenceCardModel({...row,state:"NORMAL",details:{...row.details,P95_RTT:"NORMAL",IsolationForest:"NORMAL",consensus:"NORMAL"}});
+  assert.equal(normal.state,"NORMAL");
+  assert.equal(normal.consensus,"Normal");
+  assert.equal(normal.consensusState,"normal");
+}
 if(scenario==="inventory") {
   const r=rows(all(),1000), s=summary(r);
   assert.equal(r.length,35);
@@ -164,6 +195,9 @@ class DashboardTests(unittest.TestCase):
             ["node", "-e", SCRIPT, str(JS), scenario],
             capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_contextual_terminology_and_abstention(self):
+        self.run_case("terminology")
 
     def test_inventory_and_indicators(self):
         self.run_case("inventory")

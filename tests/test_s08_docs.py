@@ -108,6 +108,35 @@ class AssetTests(unittest.TestCase):
         self.assertIn('doc?.getElementById("swagger-ui")', js)
         self.assertIn('frame.src = "/docs?embedded=1"', js)
 
+    def test_compact_home_and_swagger_presentation(self):
+        static = ROOT / "servicios/consola-s08/ui/static"
+        shared = (static / "styles.css").read_text()
+        css = (static / "swagger-theme.css").read_text()
+        js = (static / "app.js").read_text()
+        self.assertIn("#main #home-view .dashboard-table { table-layout:fixed", shared)
+        self.assertIn("white-space:nowrap", shared.split("/* Inicio:")[1])
+        self.assertIn(".netlab-docs-grid > .netlab-docs-servers", css)
+        self.assertIn(".opblock .opblock-section-header { min-height:0", css)
+        self.assertIn('"Try it out":"Probar consulta"', js)
+        self.assertIn('"Servers":"Servidores"', js)
+        self.assertIn('element.closest("pre,code,input,textarea,select', js)
+        self.assertIn("swaggerObserver?.disconnect()", js)
+        self.assertIn('Object.hasOwn(swaggerLabels,label)', js)
+        self.assertIn("doc.createTreeWalker(element,4)", js)
+        self.assertIn(".responses-inner thead td", js)
+        self.assertIn(".opblock-section-header .tab-header", js)
+        self.assertIn("node.parentElement?.closest(excluded)", js)
+        self.assertIn('"Submit":"Enviar prueba"', js)
+        self.assertIn('"Read Job":"Consultar prueba"', js)
+        for label in ('"Me":"Identidad actual"', '"Resume":"Reanudar sesión"',
+                      '"Record Activity":"Registrar actividad"', '"Continue Session":"Continuar sesión"',
+                      '"Operator Check":"Verificar rol de operador"', '"History":"Históricos"',
+                      '"List Catalog":"Consultar catálogo"', '"Probe":"Consultar recurso"'):
+            self.assertIn(label, js)
+        self.assertIn('section.models button', js)
+        self.assertIn('"Expand all":"Expandir todo"', js)
+        self.assertIn('.model-box,.model-title', js)
+
     def test_no_arbitrary_destination(self):
         with self.assertRaises(ValueError):
             swagger_assets.download("https://example.invalid/file", 10)

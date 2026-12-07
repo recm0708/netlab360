@@ -1,0 +1,20 @@
+# Ejecuta un supervisor de publicación que arbitra el broker y delega la adquisición a una identidad dedicada.
+[Unit]
+Description=NETLAB360 - Adquisición acotada y publicación de inferencia exploratoria
+After=netlab360-s08-console.service netlab360-s05-noc.service
+ConditionPathIsDirectory=/opt/netlab360-s08-inference
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+ExecStart=/usr/bin/python3 -I -B /opt/netlab360-s08-inference/repo/scripts/s08/publicar_inferencia.py
+TimeoutStartSec=35s
+KillMode=control-group
+ProtectHome=yes
+ProtectSystem=strict
+# La consulta status de S06 abre el lock existente con O_RDWR; no se concede escritura sobre su directorio ni estado.
+ReadWritePaths=/run/netlab360-s08-inference /run/netlab360-s06-hq/lock
+PrivateTmp=yes
+Environment=PYTHONDONTWRITEBYTECODE=1

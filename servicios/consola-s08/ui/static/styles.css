@@ -513,3 +513,48 @@ button.secondary, .topology-action {
 #topology-selection { color:var(--text); font-size:1rem; font-weight:700; margin:8px 0 12px; overflow-wrap:anywhere; }
 .topology-inspector dt { color:var(--muted); font-size:.79rem; font-weight:700; border-top:1px solid var(--line); padding-top:8px; margin-top:8px; }
 .topology-inspector dd { color:var(--text); font-size:.94rem; line-height:1.45; margin:3px 0 0; text-align:left; }
+/* Estabilizamos las columnas de supervisión ante observaciones de longitud variable. */
+#main #network-view .dashboard-table { table-layout:fixed; min-width:1280px; max-width:none; }
+#main #network-view .dashboard-table :is(th,td) { overflow-wrap:normal; word-break:normal; }
+#main #network-view .dashboard-table :is(th,td):nth-child(1) { width:10%; }
+#main #network-view .dashboard-table :is(th,td):nth-child(2) { width:13%; }
+#main #network-view .dashboard-table :is(th,td):nth-child(3) { width:9%; }
+#main #network-view .dashboard-table :is(th,td):nth-child(4) { width:12%; }
+#main #network-view .dashboard-table :is(th,td):nth-child(5) { width:40%; }
+#main #network-view .dashboard-table :is(th,td):nth-child(6) { width:16%; }
+#main #network-view .dashboard-table :is(th,td):not(:nth-child(5)) { white-space:nowrap; }
+#main #network-view .dashboard-table td:nth-child(5) { overflow-wrap:break-word; }
+/* Tarjetas independientes de inferencia, sin fondos de estado de fila completa. */
+.inference-routes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-block:12px 16px; align-items:stretch; }
+.inference-route.panel { margin:0; padding:18px; display:flex; flex-direction:column; gap:14px; }
+.inference-route-header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
+.inference-route-header h2 { margin:0; font-size:1.2rem; }
+.inference-status { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.inference-pill { display:inline-block; max-width:100%; border:1px solid var(--line); padding:4px 9px; border-radius:5px; font-size:.82rem; font-weight:600; line-height:1.35; background:var(--bg); overflow-wrap:normal; }
+.inference-pill[data-state="ok"], .inference-pill[data-state="normal"] { background:var(--ok-bg); }
+.inference-pill[data-state="warn"] { background:var(--warn-bg); }
+.inference-pill[data-state="unknown"] { background:var(--unknown-bg); }
+.inference-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding-block:14px; border-block:1px solid var(--line); }
+.inference-metric { min-width:0; display:grid; gap:5px; padding-inline:4px; }
+.inference-metric + .inference-metric { padding-inline-start:16px; }
+.inference-metric strong { color:var(--text); font-size:1.55rem; font-variant-numeric:tabular-nums; font-weight:700; overflow-wrap:normal; }
+.inference-methods h3 { font-size:.88rem; color:var(--muted); margin:0 0 4px; }
+.inference-method { display:grid; grid-template-columns:minmax(0,1fr) minmax(8rem,43%); align-items:center; gap:12px; min-height:48px; border-bottom:1px solid var(--line); padding-block:5px; }
+.inference-method > span:first-child { font-weight:500; overflow-wrap:normal; }
+.inference-method .inference-pill { justify-self:end; text-align:center; }
+.inference-consensus { display:flex; justify-content:space-between; align-items:center; gap:10px; font-weight:700; margin-top:auto; }
+.inference-footer { border-top:1px solid var(--line); padding-top:10px; font-variant-numeric:tabular-nums; }
+@media(max-width:1100px){ .inference-routes { grid-template-columns:1fr; } }
+@media(max-width:480px){ .inference-route.panel { padding:12px; } .inference-method { grid-template-columns:1fr; gap:5px; min-height:0; } .inference-method .inference-pill { justify-self:start; } .inference-metric strong { font-size:1.2rem; } }
+/* Inicio: columnas estables sin cortar palabras ni ocultar observaciones. */
+#main #home-view .dashboard-table { table-layout:fixed; min-width:1200px; max-width:none; }
+#main #home-view .dashboard-table :is(th,td) { padding:7px 10px; overflow-wrap:normal; word-break:normal; }
+#main #home-view .dashboard-table :is(th,td):nth-child(1) { width:11%; }
+#main #home-view .dashboard-table :is(th,td):nth-child(2) { width:16%; }
+#main #home-view .dashboard-table :is(th,td):nth-child(3) { width:8%; }
+#main #home-view .dashboard-table :is(th,td):nth-child(4) { width:11%; }
+#main #home-view .dashboard-table :is(th,td):nth-child(5) { width:38%; overflow-wrap:break-word; }
+#main #home-view .dashboard-table :is(th,td):nth-child(6) { width:16%; }
+#main #home-view .dashboard-table :is(th,td):is(:nth-child(1),:nth-child(3),:nth-child(4),:nth-child(6)) { white-space:nowrap; }
+#main #home-view .dashboard-table td:nth-child(2) { overflow-wrap:break-word; }
+#main #home-view .dashboard-table-wrap { overflow:auto; }

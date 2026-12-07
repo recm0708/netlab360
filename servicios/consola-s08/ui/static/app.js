@@ -108,7 +108,7 @@ const dashboardInventory = {
   ],
   diagnostics: ["S1","S2"].map(s => ["IA_S06","HQ_A_"+s,"Inferencia","HQ → "+s,30]),
   advisory: ["INCIDENTS","HYPOTHESES","RUNBOOKS"].map((r,i) =>
-    ["ADVISORY_S07",r,"Asesor",["Incidentes candidatos","Hipótesis","Runbooks"][i],60])
+    ["ADVISORY_S07",r,"Asesor",["Incidentes candidatos","Hipótesis","Guías de actuación"][i],60])
 };
 
 function dashboardBatch(key, payload, started) {
@@ -194,7 +194,7 @@ function dashboardSummary(rows) {
   const values = sites.map(k=>routers?.details[k]);
   const present = valid(routers) && values.every(v=>v===0||v===1);
   const running = present ? values.reduce((a,b)=>a+b,0):null;
-  item("routers",present?NetlabNumbers.format(running,"count")+" / 3":"Sin datos","unknown","Contenedores detectados; no acredita OSPF ni forwarding.");
+  item("routers",present?NetlabNumbers.format(running,"count")+" / 3":"Sin datos","unknown","Contenedores detectados; no acredita OSPF ni reenvío de tráfico.");
   for (const [id,prefix,total] of [["wan","WAN-END-",8],["vlan","VLAN-",9]]) {
     const subset = items("PROMETHEUS_S04",prefix);
     const known = count(subset,r=>[0,1].includes(r.details.admin_up));
@@ -216,7 +216,7 @@ function dashboardSummary(rows) {
   const connected=valid(sdn)&&typeof sdn.details.connected==="boolean";
   item("sdn",connected?(sdn.details.connected?"Conectado":"Desconectado"):"Sin datos",
     connected?sdn.state.toLowerCase():"unknown",
-    connected&&Number.isSafeInteger(sdn.details.flow_count)?NetlabNumbers.format(sdn.details.flow_count,"count")+" flujos observados; no acredita forwarding.":"Estado del controlador, no de la red completa.");
+    connected&&Number.isSafeInteger(sdn.details.flow_count)?NetlabNumbers.format(sdn.details.flow_count,"count")+" flujos observados; no acredita reenvío de tráfico.":"Estado del controlador, no de la red completa.");
   for (const [id,source,detail] of [["inference","IA_S06","Inferencias exploratorias; no confirman incidentes."],["advisory","ADVISORY_S07","Resúmenes históricos; no acreditan salud actual."]]) {
     const subset=rows.filter(r=>r.source===source);
     const available=subset.filter(valid).length;
@@ -225,27 +225,93 @@ function dashboardSummary(rows) {
   return result;
 }
 
+// Nombres de presentación: conservamos las claves del contrato y sus predicciones.
+const inferenceMethods=Object.freeze([["P95_RTT","Percentil 95 de latencia (P95)"],
+  ["IsolationForest","Bosque de aislamiento"],["LogisticRegression","Regresión logística"]]);
+function inferencePresentation(row){
+  const d=row.details||{};
+  const labels={NORMAL:"Normal",DEGRADED:"Indicio de degradación",UNKNOWN:"Sin consenso"};
+  if(row.source!=="IA_S06"||row.quality!=="VALID"||
+     !inferenceMethods.every(([key])=>["NORMAL","DEGRADED"].includes(d[key]))||
+     !Number.isFinite(d.rtt_avg_ms)||!Number.isFinite(d.loss_pct)||
+     !Object.hasOwn(labels,d.consensus))return null;
+  return [["RTT",NetlabNumbers.format(d.rtt_avg_ms,"latency")+" ms"],
+    ["Pérdida",NetlabNumbers.format(d.loss_pct,"loss")+" %"],
+    ...inferenceMethods.map(([key,label])=>[label,labels[d[key]]]),
+    ["Consenso",labels[d.consensus]]];
+}
+// Una tarjeta por ruta: las métricas y los estados no compiten por el ancho de una tabla.
+function inferenceCardModel(row){
+  const values=inferencePresentation(row);
+  const details=values?Object.fromEntries(values):{};
+  const state=values&&row.state==="NORMAL"&&row.details.consensus==="NORMAL"?"NORMAL":"UNKNOWN";
+  return {
+    route:row.name,quality:row.quality,state,stamp:row.stamp,
+    metrics:[["Latencia (RTT)",details.RTT||"—"],["Pérdida de paquetes",details["Pérdida"]||"—"]],
+    methods:inferenceMethods.map(([key,label])=>({
+      label,value:details[label]||"—",
+      state:values?(row.details[key]==="NORMAL"?"normal":"warn"):"unknown"
+    })),
+    consensus:details.Consenso||"—",
+    consensusState:values&&row.details.consensus==="NORMAL"?"normal":values&&row.details.consensus==="DEGRADED"?"warn":"unknown"
+  };
+}
+function renderInferenceCard(row,qualityLabels,formatStamp){
+  const model=inferenceCardModel(row);
+  function element(tag,cls,value){
+    const node=document.createElement(tag);
+    if(cls)node.className=cls;
+    if(value!==undefined)node.textContent=value;
+    return node;
+  }
+  function pill(text,state){
+    const node=element("span","inference-pill",text);
+    node.dataset.state=state;
+    return node;
+  }
+  const card=element("article","panel inference-route");
+  const header=element("header","inference-route-header");
+  const title=element("h2",null,model.route);
+  const status=element("div","inference-status");
+  status.append(pill(qualityLabels[model.quality]||"Sin datos",model.quality==="VALID"?"ok":model.quality==="STALE"?"warn":"unknown"),
+    pill(model.state==="NORMAL"?"Normal":"Desconocido",model.state.toLowerCase()));
+  header.append(title,status);
+  const metrics=element("div","inference-metrics");
+  for(const [label,value] of model.metrics){
+    const metric=element("div","inference-metric");
+    metric.append(element("span","muted",label),element("strong",null,value));metrics.append(metric);
+  }
+  const methods=element("div","inference-methods");
+  methods.append(element("h3",null,"Evaluación por método"));
+  for(const method of model.methods){
+    const item=element("div","inference-method");
+    item.append(element("span",null,method.label),pill(method.value,method.state));methods.append(item);
+  }
+  const consensus=element("div","inference-consensus");
+  consensus.append(element("span",null,"Consenso"),pill(model.consensus,model.consensusState));
+  const footer=element("footer","inference-footer muted");
+  footer.textContent="Corte de inferencia: "+(model.stamp?formatStamp(model.stamp):"—");
+  card.append(header,metrics,methods,consensus,footer);
+  return card;
+}
+
 function dashboardDetail(row) {
   if(row.quality!=="VALID") return "—";
   const d=row.details;
   if (row.resource.startsWith("LACP-") && Number.isInteger(d.switch_members) && Number.isInteger(d.client_members))
-    return "Switch "+NetlabNumbers.format(d.switch_members,"count")+" / cliente "+NetlabNumbers.format(d.client_members,"count")+" miembros";
+    return "Conmutador "+NetlabNumbers.format(d.switch_members,"count")+" / cliente "+NetlabNumbers.format(d.client_members,"count")+" miembros";
   if (row.resource==="FAUCET" && typeof d.connected==="boolean")
     return d.connected?"Conectado · "+(Number.isSafeInteger(d.flow_count)?NetlabNumbers.format(d.flow_count,"count")+" flujos":"flujos no disponibles"):"Desconectado";
-  if (row.resource==="FRONTAL_HQ") return {BACKEND_HQ:"HQ · principal",BACKEND_S1:"S1 · respaldo"}[d.active_backend] || "Sin backend confirmado";
+  if (row.resource==="FRONTAL_HQ") return {BACKEND_HQ:"HQ · principal",BACKEND_S1:"S1 · respaldo"}[d.active_backend] || "Sin servidor activo confirmado";
   if ([0,1].includes(d.admin_up)) return d.admin_up===1?"Admin. activa":"Admin. inactiva";
   if ([0,1].includes(d.running)) return d.running===1?"Contenedor activo":"Contenedor inactivo";
-  if ([0,1].includes(d.up)) return d.up===1?"Scrape disponible":"Scrape fallido";
+  if ([0,1].includes(d.up)) return d.up===1?"Adquisición disponible":"Adquisición fallida";
   if ([0,1].includes(d.source_up)) return d.source_up===1?"Lectura disponible":"Lectura fallida";
   if (["active","partial","offline"].includes(d.reported_topology))
     return {active:"Inventario activo",partial:"Inventario parcial",offline:"Inventario inactivo"}[d.reported_topology];
   if(row.source==="IA_S06"){
-    const methods=["P95_RTT","IsolationForest","LogisticRegression"];
-    const labels={NORMAL:"Normal",DEGRADED:"Indicio de degradación",UNKNOWN:"Sin consenso"};
-    if(!methods.every(m=>["NORMAL","DEGRADED"].includes(d[m]))||
-       !Number.isFinite(d.rtt_avg_ms)||!Number.isFinite(d.loss_pct))return "Inferencia sin detalle confirmado";
-    return "RTT "+NetlabNumbers.format(d.rtt_avg_ms,"latency")+" ms · Pérdida "+NetlabNumbers.format(d.loss_pct,"loss")+" % · "+
-      methods.map(m=>m+": "+labels[d[m]]).join(" · ")+" · Consenso: "+(labels[d.consensus]||"Desconocido")+" · Verdad de terreno desconocida";
+    const values=inferencePresentation(row);
+    return values?values.map(([label,value])=>label+": "+value).join(" · ")+" · Verdad de terreno desconocida":"Inferencia sin detalle confirmado";
   }
   return row.source==="ADVISORY_S07"?"Resumen histórico":"Observación delimitada";
 }
@@ -347,7 +413,7 @@ function initializeConsole() {
       const value = document.createElement("dd");
       title.textContent = label;
       value.textContent = data[key] === true ? "Habilitada" :
-        data[key] === false ? "No habilitada" : "UNKNOWN";
+        data[key] === false ? "No habilitada" : "Desconocido";
       capabilities.append(title, value);
     }
   }
@@ -372,14 +438,14 @@ function initializeConsole() {
       }
       const stamp = new Date(health.generated_at_utc);
       if (!Number.isFinite(stamp.getTime())) throw new Error("INVALID_TIMESTAMP");
-      apiState.textContent = health.healthy === true ? "Disponible" : "UNKNOWN";
+      apiState.textContent = health.healthy === true ? "Disponible" : "Desconocido";
       apiState.dataset.state = health.healthy === true ? "ok" : "unknown";
       observed.textContent = "Respuesta del proceso (Panamá): " + formatPanama(stamp);
       showCapabilities(caps);
       document.getElementById("console-mode").textContent = health.mode === "AUTHENTICATED_JOBS" ? "Pruebas autorizadas" : "Solo lectura";
-      notice.textContent = "Metadatos recibidos. La salud global de red sigue siendo UNKNOWN.";
+      notice.textContent = "Metadatos recibidos. La salud global de red sigue siendo desconocida.";
     } catch {
-      apiState.textContent = "UNKNOWN";
+      apiState.textContent = "Desconocido";
       apiState.dataset.state = "unknown";
       showCapabilities({});
       document.getElementById("console-mode").textContent = "Modo no confirmado";
@@ -727,10 +793,78 @@ function initializeConsole() {
   const queryPanel = document.getElementById("debug-queries");
   const docsTab = document.getElementById("debug-tab-docs");
   const queriesTab = document.getElementById("debug-tab-queries");
-  let swaggerEpoch=0,swaggerPending=false;
+  let swaggerEpoch=0,swaggerPending=false,swaggerObserver=null;
+  // Traducimos únicamente rótulos de la interfaz; no tocamos valores, rutas ni código.
+  const swaggerLabels = Object.freeze({
+    "Servers":"Servidores","Parameters":"Parámetros","No parameters":"Sin parámetros",
+    "Responses":"Respuestas","Code":"Código","Description":"Descripción","Links":"Enlaces",
+    "No links":"Sin enlaces","Successful Response":"Respuesta exitosa","Validation Error":"Error de validación",
+    "Example Value":"Valor de ejemplo","Schema":"Esquema","Schemas":"Esquemas","Models":"Modelos",
+    "Media type":"Tipo de medio","Controls Accept header.":"Controla la cabecera Accept.",
+    "Try it out":"Probar consulta","Execute":"Ejecutar","Cancel":"Cancelar","Clear":"Limpiar",
+    "Request URL":"URL de solicitud","Server response":"Respuesta del servidor","Response body":"Cuerpo de respuesta",
+    "Response headers":"Cabeceras de respuesta","Request body":"Cuerpo de solicitud",
+    "Details":"Detalles","Name":"Nombre","Required":"Obligatorio","Download":"Descargar",
+    "Health":"Salud","Capabilities":"Capacidades","Probes":"Sondas","Notifications":"Notificaciones",
+    "Job Catalog":"Catálogo de pruebas","Job History":"Historial de pruebas",
+    "Submit":"Enviar prueba","Read Job":"Consultar prueba","Cancel Job":"Cancelar prueba",
+    "Me":"Identidad actual","Resume":"Reanudar sesión","Record Activity":"Registrar actividad",
+    "Continue Session":"Continuar sesión","Operator Check":"Verificar rol de operador",
+    "History":"Históricos","List Catalog":"Consultar catálogo","Probe":"Consultar recurso",
+    "Response Code":"Código de respuesta","Response Description":"Descripción de respuesta",
+    "Response content type":"Tipo de contenido de respuesta","Request content type":"Tipo de contenido de solicitud",
+    "Undocumented":"Sin documentar","Copy":"Copiar","Copy to clipboard":"Copiar al portapapeles",
+    "Diagnostics":"Diagnóstico","Topology":"Topología","Sources":"Fuentes","Metrics":"Métricas",
+    "Alerts":"Alertas","Advisory":"Consulta asesora","Login":"Iniciar sesión","Logout":"Cerrar sesión"
+  });
+  function decorateSwagger(doc){
+    const root=doc.getElementById("swagger-ui");
+    if(!root)return;
+    const info=root.querySelector(".info")?.closest(".wrapper");
+    const servers=root.querySelector(".scheme-container");
+    if(info&&servers&&info.parentElement===servers.parentElement){
+      info.parentElement.classList.add("netlab-docs-grid");
+      info.classList.add("netlab-docs-info");
+      servers.classList.add("netlab-docs-servers");
+    }
+    // Swagger anida rótulos en spans y em; las cabeceras también pueden ser td.
+    const selectors=".servers-title,.opblock-summary-description,.opblock-section-header h4,.opblock-section-header .tab-header,.parameters-container p,.responses-inner h4,.responses-inner h5,.responses-inner thead th,.responses-inner thead td,.response-col_description__inner p,.response-col_links,.tab li button,.tab li,section.models > h4,.response-control-media-type__title,.response-control-media-type__accept-message,.response-control-media-type__accept-message-wrapper,.btn,.curl-command h4,.request-url h4,.live-responses-table h4,.live-responses-table thead th,.live-responses-table thead td";
+    const excluded="pre,code,input,textarea,select,.highlight-code,.microlight,.json-schema-2020-12,.model-box,.model-title";
+    const visited=new Set();
+    for(const element of root.querySelectorAll(selectors)){
+      if(element.closest("pre,code,input,textarea,select,.highlight-code,.microlight,.json-schema-2020-12"))continue;
+      const walker=doc.createTreeWalker(element,4);
+      for(let node=walker.nextNode();node;node=walker.nextNode()){
+        if(visited.has(node)||node.parentElement?.closest(excluded))continue;
+        visited.add(node);
+        const label=node.nodeValue.trim();
+        if(Object.hasOwn(swaggerLabels,label))node.nodeValue=node.nodeValue.replace(label,swaggerLabels[label]);
+        else if(node.parentElement?.closest(".response-control-media-type__accept-message,.response-control-media-type__accept-message-wrapper")){
+          // Cuando Accept está en un nodo separado, conservamos la palabra reservada.
+          const fragments={"Controls":"Controla la cabecera","header.":".","Controls Accept header":"Controla la cabecera Accept"};
+          if(Object.hasOwn(fragments,label))node.nodeValue=node.nodeValue.replace(label,fragments[label]);
+        }
+      }
+    }
+    // Los controles de expansión de esquemas son rótulos, no identificadores de datos.
+    const schemaActions={"Expand all":"Expandir todo","Collapse all":"Contraer todo"};
+    for(const button of root.querySelectorAll("section.models button")){
+      for(const node of button.childNodes){
+        if(node.nodeType!==3)continue;
+        const label=node.nodeValue.trim();
+        if(Object.hasOwn(schemaActions,label))node.nodeValue=node.nodeValue.replace(label,schemaActions[label]);
+      }
+    }
+    const intro=doc.querySelector(".docs-heading p");
+    if(intro&&intro.textContent.includes("Try it out y Execute")){
+      intro.textContent=intro.textContent.replace("Try it out y Execute","Probar consulta y Ejecutar");
+    }
+  }
+
 
   function closeSwagger() {
     swaggerEpoch++;swaggerPending=false;
+    swaggerObserver?.disconnect();swaggerObserver=null;
     swaggerHost.replaceChildren();
     swaggerPanel.hidden = true;
     queryPanel.hidden = false;
@@ -774,6 +908,12 @@ function initializeConsole() {
       }
       status.remove();
       doc.documentElement.dataset.theme = document.documentElement.dataset.theme;
+      swaggerObserver?.disconnect();
+      decorateSwagger(doc);
+      swaggerObserver=new MutationObserver(()=>{
+        if(epoch===swaggerEpoch&&debugAllowed())decorateSwagger(doc);
+      });
+      swaggerObserver.observe(doc.getElementById("swagger-ui"),{childList:true,subtree:true,characterData:true});
       for (const event of ["pointerdown", "keydown", "wheel", "touchstart"]) {
         doc.addEventListener(event, recordActivity, {passive: true});
       }
@@ -1063,15 +1203,25 @@ function initializeConsole() {
   // Vistas de dominio: reutilizamos los contratos validados del panel inicial.
   const networkConfig=Object.freeze({
     "/wan":{title:"WAN / OSPF",key:"metrics",prefix:"WAN-END-",scope:"Estado administrativo de extremos WAN. Adyacencias OSPF y conectividad extremo a extremo aún no verificadas en esta vista."},
-    "/lan":{title:"LAN / VLAN / ACL",key:"metrics",prefix:"VLAN-",scope:"Estado administrativo de subinterfaces VLAN. No acredita forwarding ni cumplimiento de ACL."},
-    "/services":{title:"Servicios HTTP / HA",key:"sources",prefix:"FRONTAL_HQ",scope:"Selección de backend observada desde S2; no acredita disponibilidad desde todas las sedes."},
-    "/lacp":{title:"Agregación LACP",key:"sources",prefix:"LACP-",scope:"Miembros de bond observados en switch y cliente. No acredita capacidad agregada ni tráfico."},
-    "/sdn":{title:"SDN / OVS / Faucet",key:"sources",prefix:"FAUCET",scope:"Conexión al controlador y flujos observados; no acredita forwarding."},
+    "/lan":{title:"LAN / VLAN / ACL",key:"metrics",prefix:"VLAN-",scope:"Estado administrativo de subinterfaces VLAN. No acredita reenvío de tráfico ni cumplimiento de ACL."},
+    "/services":{title:"Servicios HTTP / HA",key:"sources",prefix:"FRONTAL_HQ",scope:"Selección del servidor activo observada desde S2; no acredita disponibilidad desde todas las sedes."},
+    "/lacp":{title:"Agregación LACP",key:"sources",prefix:"LACP-",scope:"Miembros de la agregación observados en conmutador y cliente. No acredita capacidad agregada ni tráfico."},
+    "/sdn":{title:"SDN / OVS / Faucet",key:"sources",prefix:"FAUCET",scope:"Conexión al controlador y flujos observados; no acredita reenvío de tráfico."},
     "/intelligence":{title:"Diagnóstico inteligente",key:"diagnostics",prefix:"HQ_A_",scope:"Inferencia exploratoria del egreso HQ a S1 y S2. Verdad de terreno desconocida; ninguna predicción confirma un incidente ni autoriza cambios."}
   });
   const networkCurrent=networkConfig[location.pathname];
   const networkBody=document.getElementById("network-rows"),networkStatus=document.getElementById("network-status");
   const networkSite=document.getElementById("network-site");
+  const inferencePage=location.pathname==="/intelligence";
+  let inferenceGrid=null;
+  if(inferencePage){
+    const tablePanel=networkBody.closest(".panel");
+    tablePanel.hidden=true;
+    inferenceGrid=document.createElement("div");
+    inferenceGrid.className="inference-routes";
+    inferenceGrid.setAttribute("aria-label","Inferencia por ruta");
+    tablePanel.after(inferenceGrid);
+  }
   document.getElementById("network-filter").hidden=!["/wan","/lan","/lacp"].includes(location.pathname);
   networkSite.addEventListener("change",()=>{networkSignature="";renderNetwork();});
   let networkEpoch=0,networkBusy=false,networkBatches={},networkSignature="";
@@ -1082,7 +1232,7 @@ function initializeConsole() {
   function networkAllowed(){return !!networkCurrent&&session!==null&&serverNow()<session.expiresAt;}
   function clearNetwork(){
     networkEpoch++;networkBusy=false;networkBatches={};networkSignature="";
-    networkBody.replaceChildren();networkStatus.textContent="Sin observaciones autenticadas.";
+    networkBody.replaceChildren();if(inferenceGrid)inferenceGrid.replaceChildren();networkStatus.textContent="Sin observaciones autenticadas.";
   }
   function renderNetwork(){
     if(!networkAllowed())return;
@@ -1093,6 +1243,11 @@ function initializeConsole() {
     if(signature===networkSignature)return;
     networkSignature=signature;
     const fragment=document.createDocumentFragment();
+    if(inferenceGrid){
+      for(const row of rows)fragment.append(renderInferenceCard(row,qualityLabels,stamp=>formatPanama(new Date(stamp))));
+      inferenceGrid.replaceChildren(fragment);
+      return;
+    }
     for(const row of rows){
       const tr=document.createElement("tr");
       for(const [i,value] of [row.label,row.name,qualityLabels[row.quality],stateLabels[row.state],dashboardDetail(row),row.stamp?formatPanama(new Date(row.stamp)):"—"].entries()){
