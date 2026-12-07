@@ -152,7 +152,7 @@ function dashboardBatch(key, payload, started) {
     }
     const state = valid && key !== "advisory" &&
       (key !== "diagnostics" || row.state === "NORMAL") &&
-      !["ADMIN_STATE_ONLY","CONTAINER_RUNNING_ONLY","ROUTER_EXISTENCE_ONLY","TOPOLOGY_OBSERVATION"].includes(row.scope) ? row.state : "Desconocido";
+      !["ADMIN_STATE_ONLY","CONTAINER_RUNNING_ONLY","ROUTER_EXISTENCE_ONLY","TOPOLOGY_OBSERVATION"].includes(row.scope) ? row.state : "UNKNOWN";
     map.set(id, {source:expected[0],resource:expected[1],label:expected[2],
       name:expected[3],maxAge:expected[4],started,transport:row.transport,
       quality:row.quality,state,stamp:valid?row.observed_at_utc:null,
