@@ -96,3 +96,37 @@ La caducidad visual utiliza límites conservadores de vigencia.
 Los resultados históricos pueden consultarse con su condición
 explícita, sin presentarlos como estado actual ni conceder
 autorización de intervención.
+
+## Continuidad visual de las consultas operacionales
+
+Actualizamos los componentes de presentación mediante
+reconciliación incremental de sus nodos. Conservamos las
+estructuras, posiciones y desplegables cuando la identidad
+de sus elementos no cambia.
+
+Evitamos reconstrucciones generales durante las consultas
+periódicas. Las vistas actualizan sus observaciones, estados
+y fechas de adquisición sin navegar nuevamente al documento.
+
+Las gráficas y los controles interactivos conservan sus
+controladores específicos. No aplicamos indiscriminadamente
+la reconciliación de presentación a controles que poseen
+manejadores propios de ejecución o exportación.
+
+Cuando una evaluación de intención no corresponde al corte
+RCA disponible, mantenemos la estructura de las cinco
+dimensiones y ocho interfaces WAN, indicando ausencia de
+datos en lugar de conservar valores ajenos al corte.
+
+Distinguimos los estados históricos de los vigentes.
+La continuidad visual no altera las políticas de caducidad
+ni la eliminación de información al finalizar una sesión.
+
+Presentamos las referencias documentales mediante títulos
+descriptivos y extractos consultables. Conservamos sus
+identificadores, procedencia y contenido original sin
+interpretar los datos documentales como código ejecutable.
+
+Aplicamos este criterio de presentación a las nuevas vistas
+operacionales y exigimos pruebas de continuidad antes de
+aceptar sus actualizaciones automáticas.

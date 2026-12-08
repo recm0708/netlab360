@@ -992,3 +992,153 @@ button.secondary, .topology-action {
     grid-template-columns:1fr;
   }
 }
+
+/* Continuidad visual de la consulta y presentación compacta. */
+
+#refresh {
+  min-inline-size:8rem;
+}
+
+#aiops-view .aiops-content {
+  gap:10px;
+}
+
+#aiops-view .aiops-content .panel {
+  margin-bottom:0;
+}
+
+#aiops-view .aiops-metric {
+  padding:12px 14px;
+}
+
+#aiops-view .aiops-metric h2,
+#aiops-view .aiops-metric p {
+  margin-block:4px;
+}
+
+#aiops-view .aiops-section h2 {
+  margin-block:0 8px;
+}
+
+#aiops-view .aiops-section p {
+  margin-block:6px;
+}
+
+#main #aiops-table-costs .aiops-table {
+  table-layout:fixed;
+  min-width:620px;
+}
+
+#main #aiops-table-costs th:nth-child(1) {
+  width:19%;
+}
+
+#main #aiops-table-costs th:nth-child(2) {
+  width:19%;
+}
+
+#main #aiops-table-costs th:nth-child(3),
+#main #aiops-table-costs th:nth-child(4) {
+  width:15%;
+}
+
+#main #aiops-table-costs :is(th,td):nth-child(3),
+#main #aiops-table-costs :is(th,td):nth-child(4) {
+  text-align:center;
+  font-variant-numeric:tabular-nums;
+}
+
+#main #aiops-table-costs th:nth-child(5) {
+  width:32%;
+}
+
+#main #aiops-table-dimensions .aiops-table {
+  table-layout:fixed;
+}
+
+#main #aiops-table-dimensions th:first-child {
+  width:70%;
+}
+
+#main #aiops-table-evidence .aiops-table {
+  table-layout:fixed;
+}
+
+#main #aiops-table-evidence th:nth-child(1) {
+  width:25%;
+}
+
+#main #aiops-table-evidence th:nth-child(2) {
+  width:16%;
+}
+
+#main #aiops-table-evidence th:nth-child(3) {
+  width:36%;
+}
+
+#main #aiops-table-evidence th:nth-child(4) {
+  width:23%;
+}
+
+#aiops-view .aiops-disclosure {
+  padding:8px 12px;
+  margin-block:6px;
+}
+
+#aiops-view .aiops-reference {
+  padding-block:8px;
+}
+
+#aiops-view .aiops-reference .aiops-disclosure {
+  padding:6px 10px;
+}
+
+#aiops-view .aiops-excerpt {
+  margin-block:8px;
+  line-height:1.55;
+}
+
+#aiops-view .aiops-excerpt pre {
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  max-height:40vh;
+  overflow:auto;
+  padding:10px;
+  background:var(--bg);
+  color:var(--text);
+  border:1px solid var(--line);
+  border-radius:6px;
+}
+
+#aiops-view .aiops-excerpt code {
+  background:var(--bg);
+  padding:1px 3px;
+  border-radius:3px;
+  overflow-wrap:anywhere;
+}
+
+#aiops-view .aiops-document-table {
+  width:100%;
+  border-collapse:separate;
+  border-spacing:0;
+}
+
+#aiops-view .aiops-provenance {
+  overflow-wrap:anywhere;
+}
+
+#aiops-view .aiops-intent-note {
+  min-height:1.5em;
+}
+
+#aiops-view [data-state="ok"] {
+  color:var(--ok);
+}
+
+#aiops-view [data-state="fault"] {
+  color:var(--fault);
+}
+
+#aiops-view [data-state="unknown"] {
+  color:var(--unknown);
+}

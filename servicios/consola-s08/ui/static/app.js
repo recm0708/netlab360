@@ -466,6 +466,124 @@ function preserveConsoleScroll(operation, doc = document) {
 
 /* Fin de conservación del desplazamiento operacional. */
 
+/* Inicio de reconciliación incremental operacional. */
+
+/*
+ * Actualizamos árboles de presentación sin desmontar sus nodos.
+ * Los controles con manejadores de eventos propios no deben
+ * reconciliarse mediante esta función de presentación pasiva.
+ */
+
+function reconcileConsole(parent, ...incoming) {
+  const desired = incoming.flatMap(item =>
+    item.nodeType === 11 ? Array.from(item.childNodes) : [item]
+  );
+
+  const existing = Array.from(parent.childNodes);
+  const used = new Set();
+
+  function key(node) {
+    if (node.nodeType !== 1) return null;
+
+    return node.getAttribute("id") ||
+      node.getAttribute("data-refresh-key") ||
+      node.getAttribute("data-rca-key") ||
+      null;
+  }
+
+  function compatible(oldNode, newNode) {
+    return oldNode.nodeType === newNode.nodeType &&
+      oldNode.nodeName === newNode.nodeName &&
+      oldNode.namespaceURI === newNode.namespaceURI &&
+      key(oldNode) === key(newNode);
+  }
+
+  function synchronize(oldNode, newNode) {
+    if (oldNode.isEqualNode(newNode)) return;
+
+    if (oldNode.nodeType === 3 ||
+        oldNode.nodeType === 8) {
+
+      if (oldNode.nodeValue !== newNode.nodeValue)
+        oldNode.nodeValue = newNode.nodeValue;
+
+      return;
+    }
+
+    if (oldNode.nodeType !== 1) return;
+
+    const preserveOpen = oldNode.localName === "details";
+
+    for (const attr of Array.from(oldNode.attributes)) {
+
+      if (preserveOpen && attr.name === "open") continue;
+
+      if (!newNode.hasAttribute(attr.name))
+        oldNode.removeAttribute(attr.name);
+    }
+
+    for (const attr of Array.from(newNode.attributes)) {
+
+      if (preserveOpen && attr.name === "open") continue;
+
+      if (oldNode.getAttribute(attr.name) !== attr.value)
+        oldNode.setAttribute(attr.name, attr.value);
+    }
+
+    reconcileConsole(
+      oldNode,
+      ...Array.from(newNode.childNodes)
+    );
+  }
+
+  let cursor = parent.firstChild;
+
+  for (const fresh of desired) {
+    let chosen = null;
+
+    if (
+      cursor &&
+      !used.has(cursor) &&
+      compatible(cursor,fresh)
+    ) {
+
+      chosen = cursor;
+
+    } else {
+
+      chosen = existing.find(item =>
+        !used.has(item) && compatible(item,fresh)
+      ) || null;
+    }
+
+    if (chosen === null) {
+
+      chosen = fresh;
+      parent.insertBefore(chosen,cursor);
+
+    } else {
+
+      used.add(chosen);
+
+      if (chosen !== cursor)
+        parent.insertBefore(chosen,cursor);
+
+      synchronize(chosen,fresh);
+    }
+
+    cursor = chosen.nextSibling;
+  }
+
+  while (cursor) {
+
+    const next = cursor.nextSibling;
+    parent.removeChild(cursor);
+    cursor = next;
+  }
+}
+
+/* Fin de reconciliación incremental operacional. */
+
 /* La consola solo se inicializa en su documento autenticado. */
 function initializeConsole() {
   const refresh = document.getElementById("refresh");
@@ -511,23 +629,22 @@ function initializeConsole() {
   }
 
   function showCapabilitiesContent(data) {
-    capabilities.replaceChildren();
+    const fragment=document.createDocumentFragment();
     for (const [key, label] of fields) {
       const title = document.createElement("dt");
       const value = document.createElement("dd");
       title.textContent = label;
       value.textContent = data[key] === true ? "Habilitada" :
         data[key] === false ? "No habilitada" : "Desconocido";
-      capabilities.append(title, value);
+      fragment.append(title, value);
     }
+    reconcileConsole(capabilities,fragment);
   }
 
   async function update() {
     notice.textContent = "Consultando metadatos locales…";
-    apiState.textContent = "Consultando";
-    apiState.dataset.state = "unknown";
-    observed.textContent = "Sin timestamp de respuesta.";
-    showCapabilities({});
+    // Conservamos el último corte identificado hasta recibir
+    // la siguiente respuesta o confirmar un error de adquisición.
     try {
       const [health, caps] = await Promise.all([
         readPublic("/healthz"), readPublic("/api/v1/capabilities")
@@ -1241,7 +1358,7 @@ function initializeConsole() {
       }
       cards.append(card);
     }
-    siteOverview.replaceChildren(cards);
+    reconcileConsole(siteOverview,cards);
     const fragment=document.createDocumentFragment();
     for(const row of rows.filter(row=>selected==="all"||observationSite(row)===selected)) {
       const tr=document.createElement("tr");
@@ -1256,7 +1373,7 @@ function initializeConsole() {
       }
       fragment.append(tr);
     }
-    dashboardTable.replaceChildren(fragment);
+    reconcileConsole(dashboardTable,fragment);
   }
 
   function clearDashboard() {
@@ -1293,11 +1410,11 @@ function initializeConsole() {
       }
       if(epoch!==dashboardEpoch||!dashboardAllowed()) return;
       dashboardBatches[key]=batch;
-      renderDashboard(true);
     });
     try {
       await Promise.allSettled([update(),...requests]);
       if(epoch===dashboardEpoch&&dashboardAllowed()) {
+        renderDashboard(true);
         dashboardStatus.textContent="Última consulta: "+formatPanama(new Date(serverNow()*1000))+
           " · La vigencia se calcula por muestra.";
       }
@@ -1364,7 +1481,8 @@ function initializeConsole() {
       ? focused.parentElement.dataset.rcaKey : null;
 
     window.NetlabRca.render(
-      rcaRoot,view,stamp=>formatPanama(new Date(stamp))
+      rcaRoot,view,stamp=>formatPanama(new Date(stamp)),
+      reconcileConsole
     );
 
     for(const item of rcaRoot.querySelectorAll("details")){
@@ -1409,7 +1527,8 @@ function initializeConsole() {
         ? focused.parentElement.dataset.rcaKey : null;
 
       window.NetlabAiops.render(
-        aiopsRoot,view,stamp=>formatPanama(new Date(stamp))
+        aiopsRoot,view,stamp=>formatPanama(new Date(stamp)),
+        reconcileConsole
       );
 
       for(const item of aiopsRoot.querySelectorAll("details")){
@@ -1458,7 +1577,7 @@ function initializeConsole() {
     const fragment=document.createDocumentFragment();
     if(inferenceGrid){
       for(const row of rows)fragment.append(renderInferenceCard(row,qualityLabels,stamp=>formatPanama(new Date(stamp))));
-      inferenceGrid.replaceChildren(fragment);
+      reconcileConsole(inferenceGrid,fragment);
       return;
     }
     for(const row of rows){
@@ -1471,7 +1590,7 @@ function initializeConsole() {
       }
       fragment.append(tr);
     }
-    networkBody.replaceChildren(fragment);
+    reconcileConsole(networkBody,fragment);
   }
   async function updateNetwork(){
     if(!networkAllowed()||networkBusy||serverNow()>=session.warningAt)return;
@@ -1562,11 +1681,12 @@ function initializeConsole() {
     const key=JSON.stringify([label,detailRows]);
     if(key!==topologyInspectorKey){
       topologyInspectorKey=key;topologySelection.textContent=label;
-      topologyDetails.replaceChildren();
+      const fragment=document.createDocumentFragment();
       for(const [name,value] of detailRows){
         const dt=document.createElement("dt"),dd=document.createElement("dd");
-        dt.textContent=name;dd.textContent=value;topologyDetails.append(dt,dd);
+        dt.textContent=name;dd.textContent=value;fragment.append(dt,dd);
       }
+      reconcileConsole(topologyDetails,fragment);
     }
   }
 
@@ -1685,7 +1805,7 @@ function initializeConsole() {
         }
         fragment.append(tr);
       }
-      body.replaceChildren(fragment);
+      reconcileConsole(body,fragment);
       const status=document.getElementById("alerts-"+key+"-status");
       status.textContent=batch.transport!=="OK"?"Fuente no disponible; no equivale a cero alertas.":
         historical?NetlabNumbers.format(rows.length,"count")+" registros de la copia · "+NetlabNumbers.format(batch.total,"count")+" registrados en origen · Copia: "+formatPanama(new Date(batch.captured_at_utc)):
@@ -1704,7 +1824,7 @@ function initializeConsole() {
   });
   async function updateAlerts(retry=true){
     if(!historyAllowed()||historyBusy||serverNow()>=session.warningAt)return;
-    const epoch=historyEpoch;historyBusy=true;clearAlerts();
+    const epoch=historyEpoch;historyBusy=true;alertsExport.disabled=true;
     historyStatus.textContent="Consultando alertas y transiciones…";
     try{
       const {status,data}=await debugRead("/api/v1/alerts");
@@ -1984,7 +2104,9 @@ function initializeConsole() {
   }
   function syncRefreshControls(){
     refresh.disabled=refreshBusy||!refreshAvailable()||!session||serverNow()>=session.warningAt;
-    refresh.textContent=refreshBusy?"Consultando…":manualLabel;
+    refresh.setAttribute("aria-busy",String(refreshBusy));
+    const label=refreshBusy?"Consultando…":manualLabel;
+    if(refresh.textContent!==label)refresh.textContent=label;
   }
   async function refreshCurrent(reason="manual"){
     if(refreshBusy||!refreshAvailable()||document.hidden||serverNow()>=session.warningAt)return;

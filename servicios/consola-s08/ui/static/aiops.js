@@ -167,6 +167,7 @@
 
   function section(title) {
     const result = node("section",undefined,"panel aiops-section");
+    result.dataset.refreshKey=title;
     result.append(node("h2",title));
     return result;
   }
@@ -220,23 +221,193 @@
 
   function metric(title,value) {
     const card = node("section",undefined,"panel aiops-metric");
+    card.dataset.refreshKey=title;
     card.append(node("h2",title),node("p",value,"metric"));
     return card;
   }
 
-  function references(rows) {
-    const content = node("div");
+  const documentNames = Object.freeze({
+    ARCH:"Arquitectura y red de gestión",
+    COST:"Auditoría de costos OSPF",
+    HA:"Alta disponibilidad HTTP",
+    IA:"Validación y alcance de la inferencia",
+    INVENTORY:"Inventario de enlaces WAN",
+    LACP:"Agregación de enlaces",
+    POLICY:"Política de autorización",
+    SCOPE:"Alcance y limitaciones de evidencia",
+    SDN:"Control de red mediante SDN",
+    TELEMETRY:"Adquisición de telemetría",
+    WAN:"Enrutamiento y redundancia WAN"
+  });
 
-    for (const row of rows) {
-      const item = node("div",undefined,"aiops-reference");
+  const documentSummaries = Object.freeze({
+    ARCH:"La red administrativa permanece separada de los segmentos experimentales.",
+    COST:"Comparamos los ocho costos WAN explícitos con el perfil deseado. Los costos ausentes o no verificables permanecen desconocidos.",
+    HA:"El servicio dispone de instancias principal y alternativa. La observación HTTP no implica una intervención sobre el backend.",
+    IA:"La inferencia utiliza modelos congelados y ensayos controlados. Su validez se limita al alcance experimental documentado.",
+    INVENTORY:"Inventario de cuatro enlaces WAN, con subredes y costos principales y de respaldo.",
+    LACP:"Los enlaces agregados pertenecen a las redes de servicio y no reemplazan el enrutamiento WAN.",
+    POLICY:"Las recomendaciones no conceden autoridad de cambio. Se requieren políticas, aprobación, ejecución controlada y reversión verificada.",
+    SCOPE:"Las fuentes pueden compartir dependencias. Una coincidencia temporal no demuestra causalidad ni conectividad extremo a extremo.",
+    SDN:"Faucet controla las reglas de conmutación y FRRouting conserva su función de encaminamiento.",
+    TELEMETRY:"La observación utiliza el exporter, Prometheus y el NOC para los recursos documentados.",
+    WAN:"OSPF mantiene adyacencias entre las sedes y preferencias por los enlaces principales."
+  });
+
+  const sourceNames = Object.freeze({
+    IA_S06:"Inferencia ICMP",
+    NOC_S05:"NOC",
+    PROMETHEUS_S04:"Prometheus",
+    FRR_S02:"FRRouting"
+  });
+
+  function documentName(id) {
+    return documentNames[id] || id;
+  }
+
+  function procedureName(id,row) {
+    if(id==="S07_AUDIT_OSPF_COST_V1")
+      return "Comparar costos OSPF con el estado deseado";
+
+    if(id==="S07_RESTORE_OSPF_COST_V1")
+      return "Restauración controlada de costos OSPF";
+
+    return row.description;
+  }
+
+  // Representación segura: nunca interpretar contenido documental
+  // como HTML ejecutable ni como instrucciones del sistema.
+  function inlineDocument(value) {
+    const span=node("span");
+
+    const parts=String(value).split(/(\\*\\*[^*]+\\*\\*|`[^`]+`)/g);
+
+    for(const part of parts) {
+      if(part.startsWith("**")&&part.endsWith("**"))
+        span.append(node("strong",part.slice(2,-2)));
+      else if(part.startsWith("`")&&part.endsWith("`"))
+        span.append(node("code",part.slice(1,-1)));
+      else
+        span.append(document.createTextNode(part));
+    }
+
+    return span;
+  }
+
+  function excerpt(row) {
+    const content=node("div",undefined,"aiops-excerpt");
+
+    if(row.path.endsWith(".yaml")||row.path.endsWith(".yml")) {
+      content.append(node("pre",row.excerpt));
+      return content;
+    }
+
+    const lines=String(row.excerpt).split(/\\r?\\n/);
+
+    for(let index=0;index<lines.length;) {
+      const line=lines[index];
+
+      if(!line.trim()) {
+        index++;
+        continue;
+      }
+
+      if(line.startsWith("|")) {
+        const rows=[];
+
+        while(index<lines.length&&lines[index].startsWith("|")) {
+          const cells=lines[index].trim().slice(1,-1)
+            .split("|").map(cell=>cell.trim());
+
+          if(!cells.every(cell=>/^:?-+:?$/.test(cell)))
+            rows.push(cells);
+
+          index++;
+        }
+
+        const uniform=rows.length>1&&
+          rows.every(cells=>cells.length===rows[0].length);
+
+        if(uniform) {
+          const wrapper=node("div",undefined,"dashboard-table-wrap");
+          const element=node("table",undefined,"aiops-document-table");
+          const head=node("thead"),body=node("tbody");
+          const header=node("tr");
+
+          for(const value of rows[0]) {
+            const th=node("th");
+            th.append(inlineDocument(value));
+            header.append(th);
+          }
+
+          head.append(header);
+
+          for(const values of rows.slice(1)) {
+            const tr=node("tr");
+            for(const value of values) {
+              const td=node("td");
+              td.append(inlineDocument(value));
+              tr.append(td);
+            }
+            body.append(tr);
+          }
+
+          element.append(head,body);
+          wrapper.append(element);
+          content.append(wrapper);
+
+        } else {
+
+          const paragraph=node("p");
+          paragraph.append(inlineDocument(rows.map(r=>r.join(" · ")).join(" · ")));
+          content.append(paragraph);
+        }
+
+        continue;
+      }
+
+      if(/^#{1,6} /.test(line)) {
+        content.append(node("strong",line.replace(/^#+ /,"")));
+      } else {
+        const paragraph=node("p");
+        paragraph.append(inlineDocument(line));
+        content.append(paragraph);
+      }
+
+      index++;
+    }
+
+    return content;
+  }
+
+  function references(rows,scope="general") {
+    const content=node("div");
+
+    for(const row of rows) {
+      const item=node("article",undefined,"aiops-reference");
+
+      item.dataset.refreshKey=scope+"-"+row.id;
+
+      const original=node("div");
+
+      original.append(
+        excerpt(row),
+        node("p",
+          row.path+" · Líneas "+
+          row.line_start+"–"+row.line_end,
+          "muted aiops-provenance"
+        ),
+        node("p","Identificador documental: "+row.id,"muted")
+      );
 
       item.append(
-        node("strong",row.id),
-        node("p",row.excerpt),
-        node("p",
-          row.path + " · Líneas " +
-          row.line_start + "–" + row.line_end,
-          "muted"
+        node("strong",documentName(row.id)),
+        node("p",documentSummaries[row.id]||
+          "Consultar el extracto documental."),
+        disclosure(
+          "source-"+scope+"-"+row.id,
+          "Extracto original y procedencia",
+          original
         )
       );
 
@@ -246,7 +417,8 @@
     return content;
   }
 
-  function render(root,view,formatDate) {
+  function render(root,view,formatDate,
+    commit=(target,...children)=>target.replaceChildren(...children)) {
     const content = node("div",undefined,"aiops-content");
     const current = view.status === "RECENT_WINDOW";
     const cut = view.cut;
@@ -290,54 +462,102 @@
       "Evaluación de intención (Intent Assurance)"
     );
 
-    intentPanel.append(node("p",label(view.intent_status),"muted"));
+    const intentCurrent=view.intent_status==="RECENT_WINDOW";
+    const evaluation=view.intent?.evaluation;
+    const statusLine=node("p",label(view.intent_status),"aiops-intent-state");
 
-    if (view.intent !== null) {
+    statusLine.dataset.state=intentCurrent?"ok":"unknown";
 
-      const evaluation = view.intent.evaluation;
+    intentPanel.append(statusLine);
 
-      intentPanel.append(
-        node("p",
-          "Corte de auditoría: " +
-          formatDate(view.intent.evaluated_at_utc),
-          "muted"
-        ),
-        table("dimensions",["Dimensión","Resultado"],
-          dimensions.map(([key,title]) => [
-            title,label(evaluation[key])
-          ])
-        )
-      );
+    intentPanel.append(node("p",
+      "Corte de auditoría: "+(
+        view.intent?formatDate(view.intent.evaluated_at_utc):"—"
+      ),
+      "muted"
+    ));
 
-      if (view.intent_status !== "RECENT_WINDOW") {
-        intentPanel.append(node("p",
-          "Valores históricos; no representan cumplimiento actual.",
-          "muted"
-        ));
-      }
+    intentPanel.append(node("p",
+      !evaluation
+        ? "Esperando una auditoría correspondiente al mismo corte RCA."
+        : intentCurrent
+          ? "Evaluación vigente dentro del alcance observado."
+          : "Evaluación histórica; no representa cumplimiento actual.",
+      "muted aiops-intent-note"
+    ));
 
-      const costs = section("Auditoría de costos OSPF");
+    const dimensionTable=table(
+      "dimensions",["Dimensión","Resultado"],
+      dimensions.map(([key,title])=>[
+        title,
+        evaluation?label(evaluation[key]):"Sin datos"
+      ])
+    );
 
-      costs.append(table(
-        "costs",
-        ["Router","Interfaz","Esperado","Observado","Estado"],
-        evaluation.cost_rows.map(row => [
-          "R-" + row.site,
-          row.interface,
-          row.expected,
-          row.observed,
-          label(row.status)
-        ])
-      ));
+    for(const [index,row] of Array.from(
+      dimensionTable.querySelectorAll("tbody tr")
+    ).entries()) {
 
-      intentPanel.append(costs);
+      const value=evaluation?.[dimensions[index][0]];
 
-    } else {
-      intentPanel.append(node("p",
-        "No se combinan auditorías correspondientes a cortes diferentes.",
-        "muted"
-      ));
+      row.lastElementChild.dataset.state=!intentCurrent
+        ?"unknown"
+        :value==="MET"?"ok"
+        :value==="NOT_MET"?"fault":"unknown";
     }
+
+    intentPanel.append(dimensionTable);
+
+    const costs=section("Auditoría de costos OSPF");
+
+    const interfaces=[
+      ["HQ","s1p"],["HQ","s1b"],
+      ["HQ","s2p"],["HQ","s2b"],
+      ["S1","s1p"],["S1","s1b"],
+      ["S2","s2p"],["S2","s2b"]
+    ];
+
+    const measured=new Map(
+      (evaluation?.cost_rows||[]).map(
+        row=>[row.site+":"+row.interface,row]
+      )
+    );
+
+    const rows=interfaces.map(([site,iface])=>{
+      const row=measured.get(site+":"+iface);
+
+      return [
+        "R-"+site,iface,
+        row?.expected??"—",
+        row?.observed??"—",
+        row?label(row.status):"Sin datos"
+      ];
+    });
+
+    const costTable=table(
+      "costs",
+      ["Router","Interfaz","Esperado","Observado","Estado"],
+      rows
+    );
+
+    for(const [index,row] of Array.from(
+      costTable.querySelectorAll("tbody tr")
+    ).entries()) {
+
+      const [site,iface]=interfaces[index];
+
+      row.dataset.refreshKey=site+":"+iface;
+
+      const status=measured.get(site+":"+iface)?.status;
+
+      row.lastElementChild.dataset.state=!intentCurrent
+        ?"unknown"
+        :status==="COMPLIANT"?"ok"
+        :status==="NON_COMPLIANT"?"fault":"unknown";
+    }
+
+    costs.append(costTable);
+    intentPanel.append(costs);
 
     content.append(intentPanel);
 
@@ -434,8 +654,13 @@
         "evidence","Evidencias del corte · " + cut.evidence.length,
         table("evidence",
           ["Recurso","Fuente","UUID","Fecha y hora"],
-          cut.evidence.map(row => [
-            row.resource_id,row.source,row.event_id,
+          [...cut.evidence].sort((a,b)=>
+            a.source.localeCompare(b.source)||
+            a.resource_id.localeCompare(b.resource_id)
+          ).map(row => [
+            row.resource_id,
+            sourceNames[row.source]||row.source,
+            row.event_id,
             row.observed_at_utc
               ? formatDate(row.observed_at_utc) : "—"
           ])
@@ -472,7 +697,7 @@
 
           item.append(node(
             "p",
-            spec.description + " · " +
+            procedureName(action.action_id,spec) + " · " +
             JSON.stringify(action.arguments)
           ));
         }
@@ -480,7 +705,7 @@
         item.append(disclosure(
           "recommendation-" + row.hypothesis_id,
           "Referencias documentales",
-          references(row.citations)
+          references(row.citations,"recommendation-"+row.hypothesis_id)
         ));
 
         advice.append(item);
@@ -494,7 +719,7 @@
 
       advice.append(disclosure(
         "policy","Referencias de la evaluación",
-        references(recommendation.citations)
+        references(recommendation.citations,"policy")
       ));
 
     } else {
@@ -522,16 +747,30 @@
 
         const item = node("div",undefined,"aiops-reference");
 
-        item.append(
-          node("strong",row.description),
-          node("p",id,"muted"),
-          node("p",
-            mutation ? "Cambio bloqueado" : "Procedimiento de lectura"
-          ),
-          node("p","Requisitos: " +
+        item.dataset.refreshKey=id;
+
+        const heading=node("strong",procedureName(id,row));
+        heading.title=id;
+
+        const technical=node("div");
+
+        technical.append(
+          node("p","Identificador: "+id,"muted"),
+          node("p","Requisitos: "+
             row.requirements.map(label).join(" · ")),
-          node("p","Referencias: " +
-            row.references.join(" · "),"muted")
+          node("p","Referencias: "+
+            row.references.map(documentName).join(" · "),"muted")
+        );
+
+        item.append(
+          heading,
+          node("p",
+            mutation?"No ejecutable desde esta consola":
+              "Consulta declarativa de solo lectura",
+            "muted"
+          ),
+          disclosure("procedure-"+id,
+            "Requisitos y referencias",technical)
         );
 
         items.append(item);
@@ -548,12 +787,12 @@
 
     runbooks.append(disclosure(
       "documents","Referencias documentales",
-      references(view.catalog.references)
+      references(view.catalog.references,"catalog")
     ));
 
     content.append(runbooks);
 
-    root.replaceChildren(content);
+    commit(root,content);
   }
 
   function createController(options) {
@@ -608,7 +847,8 @@
 
       busy = true;
 
-      notice("Consultando evaluación asesora…");
+      if(data===null)
+        notice("Consultando evaluación asesora…");
 
       try {
 
