@@ -130,3 +130,13 @@ interpretar los datos documentales como código ejecutable.
 Aplicamos este criterio de presentación a las nuevas vistas
 operacionales y exigimos pruebas de continuidad antes de
 aceptar sus actualizaciones automáticas.
+
+### Representación de los extractos
+
+Conservamos los saltos de línea del corpus para representar
+párrafos, encabezados y tablas documentales. Validamos la
+estructura del extracto de disponibilidad HTTP utilizando
+el contenido original del índice, sin modificar su procedencia.
+
+El formato en línea y los bloques YAML se presentan como
+contenido de lectura, sin interpretar HTML ejecutable.

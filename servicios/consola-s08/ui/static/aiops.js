@@ -280,7 +280,7 @@
   function inlineDocument(value) {
     const span=node("span");
 
-    const parts=String(value).split(/(\\*\\*[^*]+\\*\\*|`[^`]+`)/g);
+    const parts=String(value).split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
 
     for(const part of parts) {
       if(part.startsWith("**")&&part.endsWith("**"))
@@ -302,7 +302,7 @@
       return content;
     }
 
-    const lines=String(row.excerpt).split(/\\r?\\n/);
+    const lines=String(row.excerpt).split(/\r?\n/);
 
     for(let index=0;index<lines.length;) {
       const line=lines[index];
