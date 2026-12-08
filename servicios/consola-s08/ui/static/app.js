@@ -353,6 +353,11 @@ function parseRefresh(value){
 function refreshValue(auto,seconds){
   return (auto===true?"on":"off")+":"+(refreshIntervals.includes(seconds)?seconds:5);
 }
+// Una adquisición periódica excluye el refresco manual.
+function manualRefreshBlocked(autoPage,preference){
+  return autoPage && preference.auto === true;
+}
+
 function refreshScheduler(run,clock){
   let timer=null;
   return {
@@ -596,14 +601,14 @@ function initializeConsole() {
   const panamaClock = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/Panama", year: "numeric", month: "2-digit",
     day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
-    hourCycle: "h23"
+    hourCycle: "h12"
   });
 
   function formatPanama(date) {
     const parts = Object.fromEntries(panamaClock.formatToParts(date)
       .filter(part => part.type !== "literal").map(part => [part.type, part.value]));
     return parts.month + "/" + parts.day + "/" + parts.year + " · " +
-      parts.hour + ":" + parts.minute + ":" + parts.second;
+      parts.hour + ":" + parts.minute + ":" + parts.second + " " + parts.dayPeriod;
   }
 
   const fields = [
@@ -2103,14 +2108,19 @@ function initializeConsole() {
     return dashboardAllowed()||topologyAllowed()||networkAllowed()||historyAllowed()||debugAllowed()||aiopsAllowed();
   }
   function syncRefreshControls(){
-    refresh.disabled=refreshBusy||!refreshAvailable()||!session||serverNow()>=session.warningAt;
+    const automatic=manualRefreshBlocked(autoPage,refreshPreference);
+    refresh.disabled=automatic||refreshBusy||!refreshAvailable()||!session||serverNow()>=session.warningAt;
+    refresh.title=automatic
+      ?"Desactive la actualización automática para actualizar manualmente."
+      :"";
     refresh.setAttribute("aria-busy",String(refreshBusy));
-    const label=refreshBusy?"Consultando…":manualLabel;
+    const label=refreshBusy&&!automatic?"Consultando…":manualLabel;
     if(refresh.textContent!==label)refresh.textContent=label;
   }
   async function refreshCurrent(reason="manual"){
     if(refreshBusy||!refreshAvailable()||document.hidden||serverNow()>=session.warningAt)return;
     if(reason==="auto"&&(!autoPage||!refreshPreference.auto))return;
+    if(reason==="manual"&&manualRefreshBlocked(autoPage,refreshPreference))return;
     refreshBusy=true;syncRefreshControls();
     try{
       if(dashboardAllowed())await updateDashboard();

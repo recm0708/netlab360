@@ -1142,3 +1142,9 @@ button.secondary, .topology-action {
 #aiops-view [data-state="unknown"] {
   color:var(--unknown);
 }
+
+
+/* Actualización manual excluida durante el modo automático. */
+#refresh:disabled[aria-busy="false"] {
+  cursor:not-allowed;
+}

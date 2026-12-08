@@ -14,9 +14,9 @@ const start=js.indexOf("function observationSite(");
 const end=js.indexOf("/* Fin de preferencias de actualización. */");
 assert(start>=0&&end>start);
 const ctx=vm.createContext({});
-vm.runInContext(js.slice(start,end)+"\nthis.model={parseRefresh,refreshValue,refreshScheduler,automaticPage,observationSite,siteInventory};",ctx);
+vm.runInContext(js.slice(start,end)+"\nthis.model={parseRefresh,refreshValue,refreshScheduler,automaticPage,observationSite,siteInventory,manualRefreshBlocked};",ctx);
 const m=ctx.model;
-for(const p of ["/home","/topology","/wan","/lan","/services","/lacp","/sdn","/intelligence","/observability"])assert(m.automaticPage(p));
+for(const p of ["/home","/topology","/wan","/lan","/services","/lacp","/sdn","/intelligence","/observability","/incidents"])assert(m.automaticPage(p));
 for(const p of ["/debug","/diagnostics","/administration","/unknown"])assert(!m.automaticPage(p));
 assert.equal(m.observationSite({resource:"VLAN-230"}),"S1");
 assert.equal(m.observationSite({resource:"WAN-END-HQ-s1p"}),"HQ");
@@ -30,9 +30,21 @@ const clockStart=js.indexOf("  const panamaClock =");
 const clockEnd=js.indexOf("  const fields = [",clockStart);
 assert(clockStart>=0&&clockEnd>clockStart);
 vm.runInContext(js.slice(clockStart,clockEnd)+"\nthis.formatPanama=formatPanama;",ctx);
-assert.equal(ctx.formatPanama(new Date("2026-11-26T08:02:49Z")),"11/26/2026 · 03:02:49");
-assert.equal(ctx.formatPanama(new Date("2026-11-26T05:00:00Z")),"11/26/2026 · 00:00:00");
-assert.equal(ctx.formatPanama(new Date("2026-11-26T04:59:59Z")),"11/25/2026 · 23:59:59");
+assert.equal(ctx.formatPanama(new Date("2026-11-26T08:02:49Z")),"11/26/2026 · 03:02:49 AM");
+assert.equal(ctx.formatPanama(new Date("2026-11-26T05:00:00Z")),"11/26/2026 · 12:00:00 AM");
+assert.equal(ctx.formatPanama(new Date("2026-11-26T04:59:59Z")),"11/25/2026 · 11:59:59 PM");
+assert.equal(ctx.formatPanama(new Date("2026-11-26T17:00:00Z")),"11/26/2026 · 12:00:00 PM");
+assert.equal(ctx.formatPanama(new Date("2026-11-26T22:15:30Z")),"11/26/2026 · 05:15:30 PM");
+
+// Comprobamos todos los estados del modo de consulta.
+assert.equal(m.manualRefreshBlocked(true,{auto:true}),true);
+assert.equal(m.manualRefreshBlocked(true,{auto:false}),false);
+assert.equal(m.manualRefreshBlocked(false,{auto:true}),false);
+assert.equal(m.manualRefreshBlocked(false,{auto:false}),false);
+
+assert(js.includes("refresh.disabled=automatic||refreshBusy"));
+assert(js.includes('reason==="manual"&&manualRefreshBlocked(autoPage,refreshPreference)'));
+
 assert.equal(m.parseRefresh(null).seconds,5);
 assert.equal(m.parseRefresh(null).auto,true);
 for(const seconds of [5,10,15,30,60,300]){

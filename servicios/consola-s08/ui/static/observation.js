@@ -154,7 +154,7 @@
     return {traces,layout:{height:duration?400:215,autosize:true,paper_bgcolor:colors.surface,plot_bgcolor:colors.surface,
       font:{color:colors.text,size:12},margin:{l:duration?65:185,r:22,t:12,b:duration?105:45},
       hovermode:"closest",dragmode:"zoom",separators:".,",
-      xaxis:{type:"linear",range:[start,end],tickmode:"array",tickvals:ticks,ticktext:ticks.map(t=>new Intl.DateTimeFormat("es-PA",{timeZone:"America/Panama",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(t*1000))),gridcolor:colors.line},
+      xaxis:{type:"linear",range:[start,end],tickmode:"array",tickvals:ticks,ticktext:ticks.map(t=>new Intl.DateTimeFormat("en-US",{timeZone:"America/Panama",hour:"2-digit",minute:"2-digit",hourCycle:"h12"}).format(new Date(t*1000))),gridcolor:colors.line},
       yaxis:duration?{title:{text:"Duración (ms)"},rangemode:"tozero",gridcolor:colors.line}:
         {tickmode:"array",tickvals:ids.map((_,i)=>ids.length-1-i),ticktext:ids.map(id=>names[id]),ticklabelstandoff:12,range:[-0.6,4.6],fixedrange:true,gridcolor:colors.line,zeroline:false},
       legend:{orientation:"h",x:0.5,xanchor:"center",y:-0.24,yanchor:"top",entrywidth:138,entrywidthmode:"pixels",font:{size:11},traceorder:"normal"},uirevision:"sondas-"+key+"-"+span,showlegend:duration}};

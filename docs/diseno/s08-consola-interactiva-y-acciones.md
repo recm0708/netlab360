@@ -257,4 +257,26 @@ Validamos 204 casos específicos, topología de 18 nodos y 21 enlaces (vista res
 
 El portal oficial permanece en 127.0.0.1:9140. Conservamos un único diagrama completo de 18 nodos y 21 enlaces, incluidos los tres servidores HA y cuatro enlaces WAN del grafo NOC. Retiramos los controles de vista resumida/detallada sin retirar el origen del grafo. Diferenciamos inventario, estado administrativo, FIB y observación HTTP en el inspector. Ampliamos la proyección visual a 26 nodos y 28 relaciones mediante el inventario S05 y las observaciones autenticadas de `/api/v1/sources`. Conservamos el contrato NOC de 18/21, con tres agregados LACP (dos miembros dibujados por agregado), tres accesos SDN y una relación OpenFlow. Las fuentes mantienen sus propios cortes; el estado de los hosts SDN y de los miembros individuales no se deduce de recuentos agregados. Las tablas permiten propagar la rueda al documento cuando no tienen recorrido interno.
 
-La observabilidad carga al entrar; su temporizador independiente actualiza las sondas y los SLI, no los históricos ni las notificaciones. Estos últimos consultan por selección. Los trabajos conservan su historial y exportaciones, con resultados expandibles sin desplazamiento deliberado y sondeo de lectura. Normalizamos la fecha visible como MM/DD/AAAA · HH:mm:ss, hora de Panamá y formato de 24 horas. Conservamos los datos, los permisos y los contratos de ejecución; el retiro de las interfaces anteriores y la recuperación se acreditan mediante pruebas independientes.
+La observabilidad carga al entrar; su temporizador independiente actualiza las sondas y los SLI, no los históricos ni las notificaciones. Estos últimos consultan por selección. Los trabajos conservan su historial y exportaciones, con resultados expandibles sin desplazamiento deliberado y sondeo de lectura. Normalizamos la fecha visible como MM/DD/AAAA · hh:mm:ss AM/PM, hora de Panamá y formato de 12 horas. Conservamos los datos, los permisos y los contratos de ejecución; el retiro de las interfaces anteriores y la recuperación se acreditan mediante pruebas independientes.
+
+
+## Formato temporal y modo de actualización
+
+Adoptamos un formato horario visible de doce horas con
+indicador obligatorio AM o PM y zona America/Panama.
+Aplicamos el criterio a todas las vistas existentes y
+futuras, incluidas las fechas de sesión, evidencias,
+resultados, tablas y ejes temporales.
+
+Conservamos los timestamps originales de los contratos,
+registros técnicos y exportaciones de datos.
+
+Excluimos las consultas manuales cuando se encuentra
+habilitada la actualización automática. El controlador
+común mantiene deshabilitado el botón Actualizar hasta
+desactivar el modo automático. Conservamos las guardas
+de sesión y la exclusión de consultas simultáneas.
+
+Las vistas exclusivamente manuales mantienen su
+controlador de consulta sin depender de la preferencia
+de actualización periódica.

@@ -266,10 +266,10 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(html.count("data-view="), 15)
         js = (UI / "static/app.js").read_text(encoding="utf-8")
         self.assertIn('timeZone: "America/Panama"', js)
-        self.assertIn('hourCycle: "h23"', js)
+        self.assertIn('hourCycle: "h12"', js)
         self.assertIn('parts.month + "/" + parts.day + "/" + parts.year', js)
         self.assertIn('parts.year + " · "', js)
-        self.assertNotIn("parts.dayPeriod", js)
+        self.assertIn("parts.dayPeriod", js)
         self.assertIn("formatPanama(stamp)", js)
         self.assertIn("formatPanama(new Date(session.expiresAt * 1000))", js)
 
