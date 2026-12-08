@@ -201,3 +201,18 @@ html, body { background:var(--surface); color:var(--text); }
   #swagger-ui .swagger-ui .netlab-docs-grid > .netlab-docs-servers { grid-column:1; grid-row:2; justify-self:start; max-width:240px; }
   #swagger-ui .swagger-ui .opblock-summary-description { flex-wrap:wrap; }
 }
+
+
+/* Aplicamos la política común de foco a los controles de documentación. */
+#swagger-ui .swagger-ui :is(button,select,input,textarea,[role="button"],[role="combobox"]):focus {
+  box-shadow:none !important;
+}
+
+#swagger-ui .swagger-ui :is(button,select,input,textarea,[role="button"],[role="combobox"]):focus:not(:focus-visible) {
+  outline:none !important;
+}
+
+#swagger-ui .swagger-ui :is(button,select,input,textarea,[role="button"],[role="combobox"]):focus-visible {
+  outline:2px dashed var(--keyboard-focus) !important;
+  outline-offset:2px;
+}

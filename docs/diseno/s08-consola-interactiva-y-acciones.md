@@ -298,3 +298,20 @@ conservan su ubicación y funcionamiento.
 El modo automático excluye la actualización manual.
 La barra no crea temporizadores, no inicia mediciones
 adicionales ni modifica los permisos de ejecución.
+
+
+### Uniformidad de los controles interactivos
+
+Conservamos los bordes normales de los botones, campos,
+listas desplegables y casillas de selección durante
+la interacción. Eliminamos las líneas adicionales de
+acento y las sombras de foco sobre dichos controles.
+
+Mantenemos una indicación neutra y discreta para la
+navegación mediante teclado. Aplicamos el criterio a
+ambos temas, a la documentación interactiva y a los
+componentes incorporados posteriormente.
+
+La presentación no modifica las acciones disponibles,
+la autorización, los estados semánticos ni el
+comportamiento del controlador de actualización.

@@ -98,6 +98,12 @@ class AssetTests(unittest.TestCase):
         self.assertIn("background:var(--copy-fill)", css)
         self.assertIn("--copy-fill:var(--accent); color:var(--button-text)", css)
         self.assertIn(".swagger-ui select {\n  appearance:auto;", css)
+        self.assertIn(":focus:not(:focus-visible)", css)
+        self.assertIn(
+            "outline:2px dashed var(--keyboard-focus) !important",
+            css,
+        )
+        self.assertIn("box-shadow:none !important", css)
         self.assertNotIn(".swagger-ui .copy-to-clipboard {\n  display:none", css)
 
     def test_ui_reports_missing_local_resources(self):

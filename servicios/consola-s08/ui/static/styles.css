@@ -49,10 +49,27 @@ p { margin: 8px 0; }
 .muted { color: var(--muted); font-size: .86rem; }
 button { font: inherit; padding: 6px 11px; color: var(--button-text); background: var(--accent); border: 0; border-radius: 6px; font-weight: 600; cursor: pointer; }
 button:disabled { opacity: .6; cursor: wait; }
-/* Sin recuadro de foco adicional; el teclado conserva una señal discreta. */
-:focus { outline: none; }
-a:focus-visible, button:focus-visible, summary:focus-visible { text-decoration: underline; text-underline-offset: 4px; }
-input:focus-visible, select:focus-visible, textarea:focus-visible { border-bottom-color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
+/* El foco no altera el borde normal ni añade líneas de acento.
+   Conservamos una señal neutra para la navegación por teclado. */
+:root { --keyboard-focus: #858585; }
+
+:focus:not(:focus-visible) {
+  outline:none !important;
+}
+
+:is(button,select,input,textarea,[role="button"],[role="combobox"],[role="listbox"],[role="option"]):focus {
+  box-shadow:none !important;
+}
+
+:focus-visible {
+  outline:2px dashed var(--keyboard-focus) !important;
+  outline-offset:2px;
+}
+
+a:focus-visible, summary:focus-visible {
+  text-decoration:underline;
+  text-underline-offset:4px;
+}
 .topology-item:focus-visible .topology-node-label, .topology-item:focus-visible .topology-edge-label { text-decoration: underline; }
 .topology-item:focus-visible .topology-edge { stroke-width: 4; }
 .status-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
@@ -318,9 +335,7 @@ details.summary > summary { cursor: pointer; font-weight: 600; }
 .refresh-controls input { accent-color:var(--accent); }
 .refresh-controls select { background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:6px; font:inherit; padding:7px; }
 #topology-workspace:fullscreen .refresh-controls { margin-bottom:12px; }
-/* El foco no dibuja un segundo contorno sobre controles ni elementos SVG. */
-:focus { outline:none !important; }
-:focus:not(:focus-visible) { box-shadow:none !important; }
+/* Los controles reutilizan la política global de foco. */
 @media(max-width:700px){.refresh-controls{justify-content:flex-start;}}
 
 /* Escala compacta común; logo y menú contraído comparten el mismo eje. */
@@ -849,10 +864,7 @@ button.secondary, .topology-action {
   margin-block:6px;
 }
 
-#rca-panel .rca-table-wrap:focus-visible {
-  outline:2px solid var(--accent);
-  outline-offset:2px;
-}
+/* Las regiones desplazables reutilizan el foco neutro común. */
 
 @media(max-width:700px) {
   #rca-panel .rca-disclosure {
