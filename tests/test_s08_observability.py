@@ -138,6 +138,10 @@ for(const metric of ["scrape_up","probe_success","duration_seconds"]){
   assert(f.layout.xaxis.ticktext.every(s=>
     /^(0[1-9]|1[0-2]):/.test(s)&&/(AM|PM)$/.test(s)));
   assert.equal(f.traces.length,5);
+  assert.equal(
+    f.layout.xaxis.ticklabelstandoff,
+    metric==="duration_seconds"?12:0
+  );
   if(metric==="duration_seconds"){
     assert.equal(f.layout.height,400);
     assert.equal(f.layout.yaxis.rangemode,"tozero");

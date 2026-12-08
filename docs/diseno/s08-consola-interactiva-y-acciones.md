@@ -280,3 +280,21 @@ de sesión y la exclusión de consultas simultáneas.
 Las vistas exclusivamente manuales mantienen su
 controlador de consulta sin depender de la preferencia
 de actualización periódica.
+
+
+### Accesibilidad durante el desplazamiento
+
+Mantenemos los controles de actualización en una barra
+persistente dentro del área de contenido. Utilizamos una
+única instancia para todas las vistas con adquisición
+periódica y conservamos su traslado al espacio de
+pantalla completa de topología.
+
+Medimos la altura de la barra para reservar el espacio
+del inspector topológico y adaptamos la disposición a
+pantallas estrechas. Las vistas exclusivamente manuales
+conservan su ubicación y funcionamiento.
+
+El modo automático excluye la actualización manual.
+La barra no crea temporizadores, no inicia mediciones
+adicionales ni modifica los permisos de ejecución.

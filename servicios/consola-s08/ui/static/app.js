@@ -2103,6 +2103,41 @@ function initializeConsole() {
   slot.hidden=!autoPage;
   document.getElementById("refresh-auto-label").hidden=!autoPage;
   document.getElementById("refresh-interval-label").hidden=!autoPage;
+  // Conservamos un único control al desplazar el contenido.
+  // La altura medida evita superponer el inspector topológico.
+  const refreshBar=slot.parentElement;
+
+  function syncRefreshBarGeometry(){
+    const docked=autoPage&&!slot.hidden&&refreshControls.parentElement===slot;
+    const fullscreen=document.fullscreenElement===topologyWorkspace;
+
+    const height=docked
+      ?Math.ceil(refreshBar.getBoundingClientRect().height):0;
+
+    contentPanel.style.setProperty(
+      "--refresh-bar-height",height+"px"
+    );
+
+    const fullscreenHeight=fullscreen
+      ?Math.ceil(refreshControls.getBoundingClientRect().height):0;
+
+    topologyWorkspace.style.setProperty(
+      "--refresh-fullscreen-height",fullscreenHeight+"px"
+    );
+  }
+
+  if(autoPage){
+    syncRefreshBarGeometry();
+
+    if(typeof ResizeObserver==="function"){
+      const refreshGeometryObserver=new ResizeObserver(syncRefreshBarGeometry);
+      refreshGeometryObserver.observe(refreshBar);
+      refreshGeometryObserver.observe(refreshControls);
+    }
+
+    document.addEventListener("fullscreenchange",syncRefreshBarGeometry);
+  }
+
   const manualLabel=manualDebug?"Ejecutar consulta":"Actualizar";
   function refreshAvailable(){
     return dashboardAllowed()||topologyAllowed()||networkAllowed()||historyAllowed()||debugAllowed()||aiopsAllowed();

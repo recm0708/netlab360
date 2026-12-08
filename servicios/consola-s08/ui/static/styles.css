@@ -1148,3 +1148,102 @@ button.secondary, .topology-action {
 #refresh:disabled[aria-busy="false"] {
   cursor:not-allowed;
 }
+
+
+/* Barra operacional persistente: una sola instancia compartida. */
+#main > .content-tools:has(#refresh-slot:not([hidden]) > #refresh-controls) {
+  position:sticky;
+  top:0;
+  z-index:2;
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:8px 12px;
+  gap:10px;
+  box-shadow:0 4px 10px #0002;
+}
+
+#main:has(> .content-tools #refresh-slot:not([hidden]) > #refresh-controls) {
+  scroll-padding-top:calc(var(--refresh-bar-height,64px) + 12px);
+}
+
+#refresh-slot {
+  margin-inline-start:auto;
+}
+
+#refresh-controls {
+  gap:10px;
+  max-width:100%;
+}
+
+#refresh-controls label {
+  white-space:nowrap;
+}
+
+#refresh-controls #refresh {
+  min-height:34px;
+  min-width:108px;
+  padding:6px 14px;
+  border:1px solid transparent;
+  border-radius:6px;
+}
+
+#refresh:disabled[aria-busy="false"] {
+  background:var(--bg);
+  color:var(--muted);
+  border-color:var(--control-line,var(--line));
+  opacity:1;
+  cursor:not-allowed;
+}
+
+#refresh-interval:disabled {
+  color:var(--muted);
+  opacity:.7;
+  cursor:not-allowed;
+}
+
+/* Conservamos la barra dentro del espacio de pantalla completa. */
+#topology-workspace:fullscreen > #refresh-controls {
+  position:sticky;
+  top:0;
+  z-index:2;
+  background:var(--surface);
+  padding:8px 12px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  box-shadow:0 4px 10px #0002;
+}
+
+@media(min-width:1101px) {
+  #main:has(> .content-tools #refresh-slot:not([hidden]) > #refresh-controls)
+  .topology-inspector {
+    top:calc(var(--refresh-bar-height,64px) + 12px);
+    max-height:max(160px,calc(100dvh - 100px - var(--refresh-bar-height,64px)));
+  }
+
+  #topology-workspace:fullscreen .topology-inspector {
+    top:calc(var(--refresh-fullscreen-height,64px) + 12px);
+    max-height:max(160px,calc(100dvh - 36px - var(--refresh-fullscreen-height,64px)));
+  }
+}
+
+@media(max-width:700px) {
+  #main > .content-tools:has(#refresh-slot:not([hidden]) > #refresh-controls) {
+    padding:8px;
+    gap:6px;
+  }
+
+  #refresh-slot {
+    width:100%;
+    margin-inline-start:0;
+  }
+
+  #refresh-controls {
+    justify-content:flex-start;
+    gap:8px;
+  }
+
+  #refresh-controls label {
+    white-space:normal;
+  }
+}
