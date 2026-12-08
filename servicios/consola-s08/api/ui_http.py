@@ -107,3 +107,9 @@ def register_ui(app: FastAPI, directory) -> None:
     def observation_script():
         return Response((UI / "static/observation.js").read_text(encoding="utf-8"),
                         media_type="text/javascript")
+
+
+    @app.get("/ui/static/rca.js", include_in_schema=False)
+    def rca_script():
+        return Response((UI / "static/rca.js").read_text(encoding="utf-8"),
+                        media_type="text/javascript")

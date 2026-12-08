@@ -558,3 +558,331 @@ button.secondary, .topology-action {
 #main #home-view .dashboard-table :is(th,td):is(:nth-child(1),:nth-child(3),:nth-child(4),:nth-child(6)) { white-space:nowrap; }
 #main #home-view .dashboard-table td:nth-child(2) { overflow-wrap:break-word; }
 #main #home-view .dashboard-table-wrap { overflow:auto; }
+
+/* Diagnóstico RCA: presentación independiente y compatible con ambos temas. */
+.rca-content {
+  display:grid;
+  gap:12px;
+  min-width:0;
+}
+
+.rca-content h3,
+.rca-content p {
+  margin-block:0;
+  overflow-wrap:anywhere;
+}
+
+.rca-status {
+  padding:9px 12px;
+  border:1px solid var(--line);
+  border-radius:6px;
+  font-weight:700;
+  background:var(--surface);
+}
+
+.rca-status[data-state="ok"] {
+  background:var(--ok-bg);
+}
+
+.rca-status[data-state="unknown"] {
+  background:var(--unknown-bg);
+}
+
+.rca-metrics {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:12px;
+}
+
+.rca-metric {
+  display:grid;
+  gap:6px;
+  min-width:0;
+  padding:14px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:var(--surface);
+}
+
+.rca-metric span {
+  color:var(--muted);
+  font-size:.83rem;
+}
+
+.rca-metric strong {
+  color:var(--text);
+  font-size:1.5rem;
+  font-variant-numeric:tabular-nums;
+}
+
+.rca-limitation {
+  border-inline-start:3px solid var(--line);
+  padding:9px 12px;
+  color:var(--text);
+  line-height:1.5;
+}
+
+.rca-disclosure {
+  min-width:0;
+  border:1px solid var(--line);
+  border-radius:6px;
+  padding:10px 12px;
+}
+
+.rca-disclosure > summary {
+  cursor:pointer;
+  font-weight:600;
+  color:var(--text);
+  overflow-wrap:anywhere;
+}
+
+.rca-disclosure[open] > summary {
+  margin-bottom:12px;
+}
+
+.rca-disclosure .rca-disclosure {
+  margin-block:8px;
+}
+
+.rca-table td {
+  vertical-align:top;
+  overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums;
+}
+
+.rca-item {
+  display:grid;
+  gap:8px;
+  border:1px solid var(--line);
+  border-radius:6px;
+  padding:12px;
+  margin-block:8px;
+}
+
+@media(max-width:900px) {
+  .rca-metrics {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}
+
+@media(max-width:480px) {
+  .rca-metrics {
+    grid-template-columns:1fr;
+  }
+
+  .rca-metric {
+    padding:10px;
+  }
+}
+
+/* Tablas RCA: distribución independiente, sin reglas WAN/LAN.
+   Los identificadores largos permanecen visibles y ajustables. */
+
+#main #rca-panel,
+#main #rca-panel .rca-content,
+#main #rca-panel .rca-disclosure,
+#main #rca-panel .rca-table-wrap {
+  min-width:0;
+  max-width:100%;
+}
+
+#main #rca-panel .rca-table-wrap {
+  overflow:auto;
+  max-height:48vh;
+  border:1px solid var(--line);
+  border-radius:6px;
+  margin-block:10px 0;
+  scrollbar-color:var(--control-line) var(--surface);
+}
+
+#main #rca-panel .rca-table {
+  table-layout:fixed;
+  width:100%;
+  max-width:none;
+  border-collapse:separate;
+  border-spacing:0;
+}
+
+#main #rca-panel .rca-table :is(th,td) {
+  white-space:normal;
+  overflow-wrap:anywhere;
+  word-break:normal;
+  min-width:0;
+}
+
+#main #rca-panel .rca-table th {
+  background:var(--table-head,var(--surface));
+  position:sticky;
+  top:0;
+  z-index:1;
+}
+
+#main #rca-panel .rca-table tbody tr:hover td {
+  background:var(--table-head,var(--surface));
+}
+
+/* Fuentes: cinco columnas con procedencia flexible. */
+
+#main #rca-panel .rca-table[data-rca-table="sources"] {
+  min-width:680px;
+}
+
+#main #rca-panel .rca-table[data-rca-table="sources"] th:nth-child(1) {
+  width:18%;
+}
+
+#main #rca-panel .rca-table[data-rca-table="sources"] th:nth-child(2) {
+  width:19%;
+}
+
+#main #rca-panel .rca-table[data-rca-table="sources"] th:nth-child(3),
+#main #rca-panel .rca-table[data-rca-table="sources"] th:nth-child(4) {
+  width:11%;
+}
+
+#main #rca-panel .rca-table[data-rca-table="sources"] th:nth-child(5) {
+  width:41%;
+}
+
+/* Evidencias: UUID independiente y nueve columnas completas. */
+
+#main #rca-panel .rca-table[data-rca-table="evidence"] {
+  min-width:1260px;
+}
+
+#main #rca-panel .rca-table[data-rca-table="evidence"] th:nth-child(1) {
+  width:6%;
+}
+
+#main #rca-panel .rca-table[data-rca-table="evidence"] th:nth-child(2) {
+  width:20%;
+}
+
+#main #rca-panel .rca-table[data-rca-table="evidence"] th:nth-child(3) {
+  width:9%;
+}
+
+#main #rca-panel .rca-table[data-rca-table="evidence"] th:nth-child(4) {
+  width:11%;
+}
+
+#main #rca-panel .rca-table[data-rca-table="evidence"] th:nth-child(5) {
+  width:12%;
+}
+
+#main #rca-panel .rca-table[data-rca-table="evidence"] th:nth-child(6) {
+  width:10%;
+}
+
+#main #rca-panel .rca-table[data-rca-table="evidence"] th:nth-child(7) {
+  width:16%;
+}
+
+#main #rca-panel .rca-table[data-rca-table="evidence"] th:nth-child(8),
+#main #rca-panel .rca-table[data-rca-table="evidence"] th:nth-child(9) {
+  width:8%;
+}
+
+#main #rca-panel .rca-table[data-rca-table="evidence"] td:nth-child(2) {
+  font-family:ui-monospace,Consolas,monospace;
+  font-size:.78rem;
+  color:var(--muted);
+  user-select:text;
+}
+
+/* Pares: referencias separadas y distancia numérica legible. */
+
+#main #rca-panel .rca-table[data-rca-table="pairs"] {
+  min-width:740px;
+}
+
+#main #rca-panel .rca-table[data-rca-table="pairs"] th:nth-child(1),
+#main #rca-panel .rca-table[data-rca-table="pairs"] th:nth-child(2) {
+  width:28%;
+}
+
+#main #rca-panel .rca-table[data-rca-table="pairs"] th:nth-child(3) {
+  width:15%;
+}
+
+#main #rca-panel .rca-table[data-rca-table="pairs"] th:nth-child(4) {
+  width:29%;
+}
+
+#main #rca-panel .rca-table[data-rca-table="pairs"] td:nth-child(3) {
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+}
+
+/* Jerarquía, legibilidad y separación visual. */
+
+#rca-panel .rca-metric {
+  border-inline-start:3px solid var(--control-line);
+  background:var(--bg);
+  padding:12px 16px;
+}
+
+#rca-panel .rca-metric strong {
+  font-size:1.55rem;
+}
+
+#rca-panel .rca-reference-note {
+  padding:8px 12px;
+  border:1px solid var(--line);
+  border-radius:6px;
+}
+
+#rca-panel .rca-disclosure {
+  background:var(--surface);
+  padding:12px 14px;
+}
+
+#rca-panel .rca-disclosure > summary {
+  line-height:1.6;
+}
+
+#rca-panel .rca-disclosure > summary:hover {
+  color:var(--accent);
+}
+
+#rca-panel .rca-context-kind {
+  margin-block:6px;
+}
+
+#rca-panel .rca-table-wrap:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+
+@media(max-width:700px) {
+  #rca-panel .rca-disclosure {
+    padding:9px;
+  }
+
+  #rca-panel .rca-metric {
+    padding:10px;
+  }
+
+  #main #rca-panel .rca-table-wrap {
+    max-height:42vh;
+  }
+}
+
+/* Evitamos reajustes automáticos del navegador durante
+   los repintados que conservan explícitamente su posición. */
+#main {
+  overflow-anchor:none;
+  scroll-behavior:auto;
+}
+
+#main .dashboard-table-wrap {
+  overflow-anchor:none;
+  scroll-behavior:auto;
+}
+
+@media(max-width:700px) {
+  html:has(#console-shell:not([hidden])) {
+    overflow-anchor:none;
+    scroll-behavior:auto;
+  }
+}

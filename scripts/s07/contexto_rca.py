@@ -1,8 +1,17 @@
 """Contexto topológico de RCA S07: referencias a señales, no causalidad."""
 from collections import Counter
-from adquisicion_integrada import evaluate_window
-from contrato_eventos import utc
-from adaptador_frr import LINKS, SITES
+if __package__:
+    from .adquisicion_integrada import evaluate_window
+else:
+    from adquisicion_integrada import evaluate_window
+if __package__:
+    from .contrato_eventos import utc
+else:
+    from contrato_eventos import utc
+if __package__:
+    from .adaptador_frr import LINKS, SITES
+else:
+    from adaptador_frr import LINKS, SITES
 
 SCHEMA = "NETLAB360_S07_RCA_CONTEXT_V1"
 

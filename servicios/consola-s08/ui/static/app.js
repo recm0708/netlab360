@@ -366,6 +366,106 @@ function refreshScheduler(run,clock){
 }
 /* Fin de preferencias de actualización. */
 
+/* Inicio de conservación del desplazamiento operacional. */
+
+// Capturamos la posición antes de modificar el DOM, nunca antes
+// de esperar una respuesta HTTP. No guardamos información privada.
+let preservingConsoleScroll = false;
+
+function preserveConsoleScroll(operation, doc = document) {
+  const main = doc.getElementById("main");
+  const shell = doc.getElementById("console-shell");
+
+  if (!main || !shell || shell.hidden || preservingConsoleScroll) {
+    return operation();
+  }
+
+  const selector = [
+    ".dashboard-table-wrap",
+    ".topology-inspector",
+    "#debug-output",
+    "#jobs-output",
+    ".jobs-history-detail pre"
+  ].join(",");
+
+  const offsets = element => ({
+    left: element.scrollLeft,
+    top: element.scrollTop
+  });
+
+  // Los contextos RCA se reconstruyen en cada corte.
+  // Usamos una clave estable, no el índice de su tabla.
+  function keyOf(element) {
+    const detail = element.closest("details[data-rca-key]");
+
+    if (detail) return "rca:" + detail.dataset.rcaKey;
+
+    if (element.id) return "id:" + element.id;
+
+    const body = element.querySelector("tbody[id]");
+
+    return body ? "tbody:" + body.id : element;
+  }
+
+  const outer = Array.from(
+    new Set([doc.scrollingElement, main].filter(Boolean))
+  ).map(element => [element, offsets(element)]);
+
+  const inner = new Map();
+
+  const focused = doc.activeElement;
+  let focusKey = null;
+
+  for (const element of main.querySelectorAll(selector)) {
+    if (!element.clientWidth || !element.clientHeight) continue;
+
+    const key = keyOf(element);
+
+    inner.set(key, offsets(element));
+
+    if (element === focused) focusKey = key;
+  }
+
+  function restore(element, saved) {
+    // El navegador limita la posición si el contenido se ha reducido.
+    if (element.scrollLeft !== saved.left)
+      element.scrollLeft = saved.left;
+
+    if (element.scrollTop !== saved.top)
+      element.scrollTop = saved.top;
+  }
+
+  preservingConsoleScroll = true;
+
+  try {
+    return operation();
+  } finally {
+    try {
+      // Primero se recuperan las tablas y luego el área principal.
+      for (const element of main.querySelectorAll(selector)) {
+        const key = keyOf(element);
+
+        if (!inner.has(key)) continue;
+        if (!element.clientWidth || !element.clientHeight) continue;
+
+        if (focusKey === key && doc.activeElement !== element) {
+          element.focus?.({preventScroll:true});
+        }
+
+        restore(element, inner.get(key));
+      }
+
+      for (const [element, saved] of outer) {
+        restore(element, saved);
+      }
+    } finally {
+      preservingConsoleScroll = false;
+    }
+  }
+}
+
+/* Fin de conservación del desplazamiento operacional. */
+
 /* La consola solo se inicializa en su documento autenticado. */
 function initializeConsole() {
   const refresh = document.getElementById("refresh");
@@ -407,6 +507,10 @@ function initializeConsole() {
   }
 
   function showCapabilities(data) {
+    return preserveConsoleScroll(()=>showCapabilitiesContent(data));
+  }
+
+  function showCapabilitiesContent(data) {
     capabilities.replaceChildren();
     for (const [key, label] of fields) {
       const title = document.createElement("dt");
@@ -474,7 +578,7 @@ function initializeConsole() {
   let lastActivitySent = -Infinity;
   // El proceso previo puede servir archivos nuevos sin tener registrada la ruta del módulo.
   const jobsView = typeof createJobsView === "function"
-    ? createJobsView(() => session ? {...session, active: serverNow() < session.warningAt} : null, authRequest, formatPanama)
+    ? createJobsView(() => session ? {...session, active: serverNow() < session.warningAt} : null, authRequest, formatPanama, preserveConsoleScroll)
     : {controls(){}, reset(){}, sync(){
       if (location.pathname === "/diagnostics") document.getElementById("jobs-notice").textContent = "Ejecución de pruebas no habilitada en esta instancia.";
     }};
@@ -548,8 +652,10 @@ function initializeConsole() {
       throw new Error("INVALID_IDENTITY");
     }
     const first = session === null;
-    if (session && (session.username !== data.username || session.role !== data.role)) {
+    const identityChanged = session !== null && (session.username !== data.username || session.role !== data.role || session.csrf !== data.csrf_token);
+    if (identityChanged) {
       observationInitialized=false;observationView.clear();clearHistory();
+      clearDashboard();clearTopology();clearNetwork();resetDebug();
     }
     session = {
       username: data.username, role: data.role, csrf: data.csrf_token,
@@ -572,7 +678,7 @@ function initializeConsole() {
     accessState.dataset.state = "ok";
     shell.hidden = false;
     recoveryPanel.hidden = true;
-    if (first) {
+    if (first || identityChanged) {
       restorePresentation();
       if (location.pathname !== "/home") void update();
       refreshCurrent("initial").then(() => restoreContentIfUnchanged());
@@ -1101,6 +1207,10 @@ function initializeConsole() {
   }
 
   function renderDashboard(force=false) {
+    return preserveConsoleScroll(()=>renderDashboardContent(force));
+  }
+
+  function renderDashboardContent(force=false) {
     const rows=dashboardRows(dashboardBatches,performance.now());
     const signature=JSON.stringify([dashboardSite.value,rows.map(r=>[r.resource,r.quality,r.state,r.stamp,r.details])]);
     if(!force && signature===dashboardSignature) return;
@@ -1230,11 +1340,64 @@ function initializeConsole() {
     document.getElementById("network-scope").textContent=networkCurrent.scope;
   }
   function networkAllowed(){return !!networkCurrent&&session!==null&&serverNow()<session.expiresAt;}
+  // RCA comparte la sesión y el refresco de la vista de inferencia.
+  const rcaPanel=document.getElementById("rca-panel");
+  const rcaRoot=document.getElementById("rca-content");
+  const rcaNotice=document.getElementById("rca-notice");
+
+  if(rcaPanel)rcaPanel.hidden=!inferencePage;
+
+  function renderRca(view) {
+    return preserveConsoleScroll(()=>renderRcaContent(view));
+  }
+
+  function renderRcaContent(view) {
+    const openKeys=new Set(
+      Array.from(rcaRoot.querySelectorAll("details[open]"))
+        .map(item=>item.dataset.rcaKey)
+    );
+
+    const focused=document.activeElement;
+    const focusKey=focused?.tagName==="SUMMARY"&&rcaRoot.contains(focused)
+      ? focused.parentElement.dataset.rcaKey : null;
+
+    window.NetlabRca.render(
+      rcaRoot,view,stamp=>formatPanama(new Date(stamp))
+    );
+
+    for(const item of rcaRoot.querySelectorAll("details")){
+      item.open=openKeys.has(item.dataset.rcaKey);
+
+      if(focusKey&&item.dataset.rcaKey===focusKey)
+        item.querySelector("summary")?.focus({preventScroll:true});
+    }
+
+  }
+
+  const rcaView=inferencePage&&rcaRoot&&rcaNotice&&window.NetlabRca
+    ? window.NetlabRca.createController({
+        read:()=>debugRead("/api/v1/rca",4194304),
+        allowed:()=>inferencePage&&networkAllowed(),
+        clock:()=>performance.now(),
+        present:renderRca,
+        notice:message=>{rcaNotice.textContent=message;},
+        erase:()=>rcaRoot.replaceChildren(),
+        unauthorized:()=>{clearNetwork();void recover();}
+      })
+    : {refresh:async()=>{},tick(){},clear(){}};
+
+  window.addEventListener("pagehide",()=>rcaView.clear());
+
   function clearNetwork(){
+    rcaView.clear();
     networkEpoch++;networkBusy=false;networkBatches={};networkSignature="";
     networkBody.replaceChildren();if(inferenceGrid)inferenceGrid.replaceChildren();networkStatus.textContent="Sin observaciones autenticadas.";
   }
-  function renderNetwork(){
+  function renderNetwork() {
+    return preserveConsoleScroll(()=>renderNetworkContent());
+  }
+
+  function renderNetworkContent() {
     if(!networkAllowed())return;
     const rows=dashboardRows(networkBatches,performance.now()).filter(r=>
       r.source===({metrics:"PROMETHEUS_S04",sources:"NOC_S05",diagnostics:"IA_S06"}[networkCurrent.key])&&
@@ -1278,7 +1441,10 @@ function initializeConsole() {
       if(epoch===networkEpoch){networkBusy=false;renderNetwork();}
     }
   }
-  setInterval(()=>{if(networkAllowed())renderNetwork();},1000);
+  setInterval(()=>{
+    if(networkAllowed())renderNetwork();
+    rcaView.tick();
+  },1000);
 
   // El grafo y las observaciones LACP/SDN tienen cortes independientes.
   const topologyMap=document.getElementById("topology-map");
@@ -1322,6 +1488,10 @@ function initializeConsole() {
   }
 
   function renderTopology() {
+    return preserveConsoleScroll(()=>renderTopologyContent());
+  }
+
+  function renderTopologyContent() {
     if(!topologyData||!topologyAllowed()) return;
     const model=window.NetlabTopology;
     const elapsed=(performance.now()-topologyReceived)/1000;
@@ -1443,7 +1613,11 @@ function initializeConsole() {
   function alertRows(batch){
     return batch.records.filter(row=>alertsSite.value==="all"||row.site===alertsSite.value||row.site==="GLOBAL");
   }
-  function renderAlerts(){
+  function renderAlerts() {
+    return preserveConsoleScroll(()=>renderAlertsContent());
+  }
+
+  function renderAlertsContent() {
     if(!alertsData||!historyAllowed())return;
     for(const [batch,key,historical] of [[alertsData.current,"current",false],[alertsData.history,"history",true]]){
       const rows=alertRows(batch),body=document.getElementById("alerts-"+key+"-rows");
@@ -1500,7 +1674,7 @@ function initializeConsole() {
   let plotlyLoading = null, historyDraw = Promise.resolve();
   const observationView = window.NetlabObservation?.create(debugRead,
     () => session ? {key:session.username+":"+session.role,role:session.role,active:serverNow()<session.warningAt} : null,
-    formatPanama,loadPlotly,NetlabNumbers.format) || {clear(){},controls(){},refresh(){},refreshNotifications(){}};
+    formatPanama,loadPlotly,NetlabNumbers.format,preserveConsoleScroll) || {clear(){},controls(){},refresh(){},refreshNotifications(){}};
 
   function historyAllowed() {
     return location.pathname === "/observability" && session !== null &&
@@ -1734,7 +1908,7 @@ function initializeConsole() {
 
   // Comprobar la sesión también al volver desde la caché de navegación.
   window.addEventListener("pageshow", event => {
-    if (event.persisted) recover().then(()=>{if(session&&observationPage)void refreshCurrent("initial");});
+    if (event.persisted) recover().then(()=>{if(session&&(observationPage||inferencePage))void refreshCurrent("initial");});
   });
   // Un solo temporizador de adquisición; la caducidad visual continúa sin consultas.
   const refreshControls=document.getElementById("refresh-controls");
@@ -1768,7 +1942,9 @@ function initializeConsole() {
     try{
       if(dashboardAllowed())await updateDashboard();
       else if(topologyAllowed())await updateTopology();
-      else if(networkAllowed())await updateNetwork();
+      else if(networkAllowed())await Promise.all([
+        updateNetwork(),rcaView.refresh()
+      ]);
       else if(historyAllowed()){
         if(reason==="initial"||!observationInitialized){
           observationInitialized=true;

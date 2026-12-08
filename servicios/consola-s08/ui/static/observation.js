@@ -159,7 +159,7 @@
         {tickmode:"array",tickvals:ids.map((_,i)=>ids.length-1-i),ticktext:ids.map(id=>names[id]),ticklabelstandoff:12,range:[-0.6,4.6],fixedrange:true,gridcolor:colors.line,zeroline:false},
       legend:{orientation:"h",x:0.5,xanchor:"center",y:-0.24,yanchor:"top",entrywidth:138,entrywidthmode:"pixels",font:{size:11},traceorder:"normal"},uirevision:"sondas-"+key+"-"+span,showlegend:duration}};
   }
-  function create(read,context,format,loadPlotly,number){
+  function create(read,context,format,loadPlotly,number,preserve=operation=>operation()){
     const el=id=>document.getElementById("obs-"+id);
     const scope=el("scope");
     const charts=["scrape_up","probe_success","duration_seconds"];
@@ -173,7 +173,13 @@
       const td=document.createElement("td");td.textContent=String(value??"—");
       if(semantic)state(td,semantic);row.append(td);
     }
-    function table(id,rows){el(id).replaceChildren(...rows);}
+    function table(id,rows){
+      const update=()=>el(id).replaceChildren(...rows);
+
+      // Las notificaciones tienen un ciclo independiente.
+      if(id==="notifications"&&rows.length)preserve(update);
+      else update();
+    }
     function rowOf(values){
       const tr=document.createElement("tr");
       for(const v of values)Array.isArray(v)?cell(tr,v[0],v[1]):cell(tr,v);
@@ -205,6 +211,10 @@
       if(option.hidden&&scope.value==="validation"){scope.value="operational";table("notifications",[]);text("notify-status","Esperando notificaciones operacionales.");}
     }
     function render(result){
+      return preserve(()=>renderContent(result));
+    }
+
+    function renderContent(result){
       const summary=overview(result);
       text("fresh",summary.fresh+" / 5");
       text("acquired",summary.acquired+" / 5");
@@ -251,6 +261,10 @@
       renderInterval(result);
     }
     function renderInterval(result){
+      return preserve(()=>renderIntervalContent(result));
+    }
+
+    function renderIntervalContent(result){
       const ms=n=>n===null?"—":number(n,"latency")+" ms";
       table("duration-stats",durationStats(result,Number(el("span").value)).map(s=>rowOf([names[s.id],s.count,ms(s.last),ms(s.mean),ms(s.max)])));
       const h=httpHistory(result,Number(el("span").value));

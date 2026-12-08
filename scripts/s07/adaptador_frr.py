@@ -9,7 +9,10 @@ import re
 import socket
 import subprocess
 
-from contrato_eventos import make_event, normalize_batch
+if __package__:
+    from .contrato_eventos import make_event, normalize_batch
+else:
+    from contrato_eventos import make_event, normalize_batch
 
 SITES = ("HQ", "S1", "S2")
 LOOPS = {"HQ":"10.79.0.1", "S1":"10.79.0.2", "S2":"10.79.0.3"}

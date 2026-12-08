@@ -3,9 +3,18 @@ from __future__ import annotations
 
 from uuid import uuid5, NAMESPACE_URL
 
-from adquisicion_integrada import assess
-from almacen_eventos import checked_event
-from contrato_eventos import utc
+if __package__:
+    from .adquisicion_integrada import assess, evaluate_window
+else:
+    from adquisicion_integrada import assess, evaluate_window
+if __package__:
+    from .almacen_eventos import checked_event
+else:
+    from almacen_eventos import checked_event
+if __package__:
+    from .contrato_eventos import utc
+else:
+    from contrato_eventos import utc
 
 SCHEMA="NETLAB360_S07_INCIDENT_V1"
 
@@ -38,7 +47,6 @@ def candidate(event, as_of):
 
 def candidates(acquisition):
     """Solo proyectar candidatos desde una ventana íntegra y acotada."""
-    from adquisicion_integrada import evaluate_window
     batch,window=acquisition["batch"],acquisition["window"]
     computed=evaluate_window(batch,window["started_at_utc"],
                              window["ended_at_utc"],window["elapsed_seconds"])

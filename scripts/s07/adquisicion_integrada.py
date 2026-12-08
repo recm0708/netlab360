@@ -7,11 +7,26 @@ import json
 import math
 import time
 
-import adaptadores_noc as noc
-import adaptador_prometheus as prom
-import adaptador_frr as frr
-from contrato_eventos import SOURCES, normalize_batch, utc
-from almacen_eventos import checked_event, stream_key
+if __package__:
+    from . import adaptadores_noc as noc
+else:
+    import adaptadores_noc as noc
+if __package__:
+    from . import adaptador_prometheus as prom
+else:
+    import adaptador_prometheus as prom
+if __package__:
+    from . import adaptador_frr as frr
+else:
+    import adaptador_frr as frr
+if __package__:
+    from .contrato_eventos import SOURCES, normalize_batch, utc
+else:
+    from contrato_eventos import SOURCES, normalize_batch, utc
+if __package__:
+    from .almacen_eventos import checked_event, stream_key
+else:
+    from almacen_eventos import checked_event, stream_key
 
 EXPECTED = {"NOC_S05":19, "IA_S06":2, "PROMETHEUS_S04":23, "FRR_S02":14}
 WINDOW_SCHEMA = "NETLAB360_S07_WINDOW_V1"
