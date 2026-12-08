@@ -1,0 +1,669 @@
+/* Presentación asesora: no adquiere fuentes ni ejecuta procedimientos. */
+(function (global) {
+  "use strict";
+
+  const labels = Object.freeze({
+    RECENT_WINDOW:"Ventana reciente",
+    HISTORICAL:"Corte histórico",
+    ABSTAIN_WINDOW:"Abstención por ventana temporal",
+    FUTURE:"Fecha futura",
+    NOT_STARTED:"Sin publicación",
+    INVALID:"Resultado inválido",
+    UNAVAILABLE:"No disponible",
+    CUT_MISMATCH:"Pendiente de evaluación del mismo corte",
+    NO_RCA:"Sin corte RCA disponible",
+
+    MET:"Cumple",
+    NOT_MET:"No cumple",
+    UNKNOWN:"Desconocido",
+    NOT_MEASURED:"No medida",
+
+    COMPLIANT:"Conforme",
+    NON_COMPLIANT:"No conforme",
+
+    NO_INTERVENTION:"Sin intervención recomendada",
+    REVIEW_HYPOTHESES_NO_CHANGE:"Revisar hipótesis sin cambios",
+    COLLECT_MISSING_EVIDENCE_NO_CHANGE:"Completar evidencias sin cambios",
+    ABSTAIN_NO_CHANGE:"Abstenerse de recomendar cambios",
+
+    NO_CANDIDATE:"Sin candidatos identificados",
+    NO_CANDIDATE_WITH_GAPS:"Sin candidatos; existen brechas",
+    HYPOTHESES:"Hipótesis identificadas",
+    HYPOTHESES_WITH_GAPS:"Hipótesis con brechas",
+
+    SCOPED:"Alcance delimitado",
+    LIMITED:"Evidencia limitada",
+    AMBIGUOUS:"Evidencia ambigua",
+
+    INVESTIGATE_NO_CHANGE:"Investigar sin cambios",
+    ESCALATE_NO_CHANGE:"Escalar sin cambios",
+
+    FRESH_EVIDENCE:"Evidencia vigente",
+    OWNERSHIP_VERIFIED:"Identidad verificada",
+    MANAGEMENT_PROTECTED:"Gestión protegida",
+    SOT_VALIDATED:"SoT validado",
+    RFC_APPROVED:"RFC aprobada",
+    EXCLUSIVE_LOCK:"Bloqueo exclusivo",
+    WATCHDOG_READY:"Watchdog preparado",
+    ROLLBACK_VERIFIED:"Reversión verificada",
+    INFERENCE_SCOPE_VERIFIED:"Alcance inferencial verificado",
+
+    UNCONFIRMED_INFERENCE:"Inferencia no confirmada",
+    OBSERVED_SCOPED_DEVIATION:"Desviación observada"
+  });
+
+  const dimensions = Object.freeze([
+    ["configuration_compliance","Configuración OSPF"],
+    ["preferred_route_intent","Preferencia de rutas"],
+    ["ospf_adjacency_intent","Adyacencias OSPF"],
+    ["http_observed_availability","Disponibilidad HTTP observada"],
+    ["end_to_end_availability","Disponibilidad extremo a extremo"]
+  ]);
+
+  const label = value => labels[value] || value || "—";
+
+  function ensure(condition) {
+    if (!condition) throw Error("AIOPS_CONTRACT");
+  }
+
+  function project(data, elapsed) {
+    /* El tiempo se mide desde el inicio de la solicitud,
+       no desde el momento en que llegó la respuesta. */
+
+    ensure(data?.schema === "NETLAB360_S08_AIOPS_RESPONSE_V1");
+    ensure(data.mode === "READ_ONLY_ADVISORY");
+
+    ensure(data.network_mutations_authorized === false);
+    ensure(data.authorization_evidence === false);
+    ensure(data.approval_granted === false);
+    ensure(data.root_cause === null);
+    ensure(data.confirmed_incidents === 0);
+
+    for (const [value,max] of [
+      [data.valid_for_ms,60000],
+      [data.intent_valid_for_ms,30000]
+    ]) {
+      ensure(Number.isSafeInteger(value) && value >= 0 && value <= max);
+    }
+
+    const actions = Object.values(data.catalog?.actions || {});
+
+    ensure(actions.length === 11);
+    ensure(data.catalog.network_mutations_authorized === false);
+    ensure(actions.every(x => x.execution_authorized === false));
+    ensure(actions.filter(x => x.mutation === false).length === 10);
+    ensure(actions.filter(x => x.mutation === true).length === 1);
+
+    if (data.cut !== null) {
+      ensure(data.cut.network_mutations_authorized === false);
+
+      for (const key of [
+        "hypotheses","candidates","coverage_gaps","evidence"
+      ]) ensure(Array.isArray(data.cut[key]));
+
+      ensure(data.cut.candidates.every(x =>
+        x.confirmed === false &&
+        x.network_mutations_authorized === false
+      ));
+
+      ensure(data.cut.hypotheses.every(x =>
+        x.confirmed === false &&
+        x.network_mutations_authorized === false
+      ));
+
+      const advice = data.cut.recommendations;
+
+      ensure(advice.approval_granted === false);
+      ensure(advice.network_mutations_authorized === false);
+      ensure(advice.requires_fresh_evidence === true);
+      ensure(Array.isArray(advice.recommendations));
+    }
+
+    if (data.intent !== null) {
+      ensure(data.cut !== null);
+      ensure(data.intent.rca_cut_utc === data.cut.evaluated_at_utc);
+      ensure(data.intent.network_mutations_authorized === false);
+
+      const evaluation = data.intent.evaluation;
+
+      ensure(evaluation.network_mutations_authorized === false);
+      ensure(evaluation.root_cause === null);
+      ensure(evaluation.temporally_aligned === true);
+      ensure(Array.isArray(evaluation.cost_rows));
+      ensure(evaluation.cost_rows.length === 8);
+      ensure(evaluation.end_to_end_availability === "NOT_MEASURED");
+    }
+
+    const age = Math.max(0,elapsed);
+
+    const status =
+      data.status === "RECENT_WINDOW" &&
+      age >= data.valid_for_ms
+        ? "HISTORICAL" : data.status;
+
+    let intentStatus = data.intent_status;
+
+    if (
+      intentStatus === "RECENT_WINDOW" &&
+      (age >= data.intent_valid_for_ms || status !== "RECENT_WINDOW")
+    ) intentStatus = "HISTORICAL";
+
+    return {
+      ...data,
+      status,
+      intent_status:intentStatus
+    };
+  }
+
+  function node(tag, text, className) {
+    const element = document.createElement(tag);
+
+    if (text !== undefined) element.textContent = String(text);
+
+    if (className) element.className = className;
+
+    return element;
+  }
+
+  function section(title) {
+    const result = node("section",undefined,"panel aiops-section");
+    result.append(node("h2",title));
+    return result;
+  }
+
+  function table(key, headers, rows) {
+    const wrapper = node(
+      "div",undefined,"dashboard-table-wrap aiops-table-wrap"
+    );
+
+    wrapper.id = "aiops-table-" + key;
+    wrapper.tabIndex = 0;
+    wrapper.setAttribute("role","region");
+    wrapper.setAttribute("aria-label",key);
+
+    const element = node("table",undefined,"aiops-table");
+    const head = node("thead");
+    const header = node("tr");
+
+    for (const text of headers) header.append(node("th",text));
+
+    head.append(header);
+
+    const body = node("tbody");
+
+    for (const values of rows) {
+      const row = node("tr");
+
+      for (const value of values) {
+        row.append(node("td",value ?? "—"));
+      }
+
+      body.append(row);
+    }
+
+    element.append(head,body);
+    wrapper.append(element);
+
+    return wrapper;
+  }
+
+  function disclosure(key, title, content) {
+    const element = node("details",undefined,"aiops-disclosure");
+
+    // Reutilizamos las claves estables del mecanismo global.
+    element.dataset.rcaKey = "aiops-" + key;
+
+    element.append(node("summary",title),content);
+
+    return element;
+  }
+
+  function metric(title,value) {
+    const card = node("section",undefined,"panel aiops-metric");
+    card.append(node("h2",title),node("p",value,"metric"));
+    return card;
+  }
+
+  function references(rows) {
+    const content = node("div");
+
+    for (const row of rows) {
+      const item = node("div",undefined,"aiops-reference");
+
+      item.append(
+        node("strong",row.id),
+        node("p",row.excerpt),
+        node("p",
+          row.path + " · Líneas " +
+          row.line_start + "–" + row.line_end,
+          "muted"
+        )
+      );
+
+      content.append(item);
+    }
+
+    return content;
+  }
+
+  function render(root,view,formatDate) {
+    const content = node("div",undefined,"aiops-content");
+    const current = view.status === "RECENT_WINDOW";
+    const cut = view.cut;
+
+    const status = section("Estado de la consulta");
+
+    status.append(node("p",label(view.status),"metric"));
+
+    if (cut) {
+      status.append(node(
+        "p",
+        "Corte RCA: " + formatDate(cut.evaluated_at_utc),
+        "muted"
+      ));
+    }
+
+    status.append(node(
+      "p",
+      current
+        ? "Observaciones vigentes dentro de su alcance."
+        : "No se dispone de un diagnóstico operacional vigente.",
+      "muted"
+    ));
+
+    content.append(status);
+
+    const metrics = node("div",undefined,"aiops-metrics");
+
+    metrics.append(
+      metric("Incidentes candidatos",
+        current && cut ? cut.candidates.length : "—"),
+      metric("Hipótesis",
+        current && cut ? cut.hypotheses.length : "—"),
+      metric("Recomendaciones",
+        current && cut ? cut.recommendations.recommendations.length : "—")
+    );
+
+    content.append(metrics);
+
+    const intentPanel = section(
+      "Evaluación de intención (Intent Assurance)"
+    );
+
+    intentPanel.append(node("p",label(view.intent_status),"muted"));
+
+    if (view.intent !== null) {
+
+      const evaluation = view.intent.evaluation;
+
+      intentPanel.append(
+        node("p",
+          "Corte de auditoría: " +
+          formatDate(view.intent.evaluated_at_utc),
+          "muted"
+        ),
+        table("dimensions",["Dimensión","Resultado"],
+          dimensions.map(([key,title]) => [
+            title,label(evaluation[key])
+          ])
+        )
+      );
+
+      if (view.intent_status !== "RECENT_WINDOW") {
+        intentPanel.append(node("p",
+          "Valores históricos; no representan cumplimiento actual.",
+          "muted"
+        ));
+      }
+
+      const costs = section("Auditoría de costos OSPF");
+
+      costs.append(table(
+        "costs",
+        ["Router","Interfaz","Esperado","Observado","Estado"],
+        evaluation.cost_rows.map(row => [
+          "R-" + row.site,
+          row.interface,
+          row.expected,
+          row.observed,
+          label(row.status)
+        ])
+      ));
+
+      intentPanel.append(costs);
+
+    } else {
+      intentPanel.append(node("p",
+        "No se combinan auditorías correspondientes a cortes diferentes.",
+        "muted"
+      ));
+    }
+
+    content.append(intentPanel);
+
+    const findings = section("Incidentes e hipótesis");
+
+    if (cut) {
+
+      findings.append(node("p",label(cut.diagnosis)));
+
+      if (!current) findings.append(node(
+        "p","Resultados del corte conservado; no vigentes.","muted"
+      ));
+
+      const ids = new Map(
+        cut.evidence.map(row => [
+          row.event_id,
+          row.resource_id + " · " + row.event_id
+        ])
+      );
+
+      const describe = values => values.length
+        ? values.map(id => ids.get(id) || id).join(" · ")
+        : "Ninguna";
+
+      const candidates = node("div");
+
+      if (!cut.candidates.length) candidates.append(node(
+        "p","No se identificaron candidatos en este corte."
+      ));
+
+      for (const row of cut.candidates) {
+
+        const item = node("article",undefined,"aiops-reference");
+
+        item.append(
+          node("strong",row.resource_id),
+          node("p",label(row.reason)),
+          node("p","Candidato no confirmado."),
+          node("p",describe(row.evidence_event_ids),"muted")
+        );
+
+        candidates.append(item);
+      }
+
+      const hypotheses = node("div");
+
+      if (!cut.hypotheses.length) hypotheses.append(node(
+        "p","No se identificaron hipótesis en este corte."
+      ));
+
+      for (const row of cut.hypotheses) {
+
+        const item = node("article",undefined,"aiops-reference");
+
+        item.append(
+          node("strong",row.context_id),
+          node("p",row.explanation),
+          node("p","Incertidumbre: " + label(row.uncertainty)),
+          node("p",row.limitation,"muted"),
+          node("p","A favor: " + describe(row.support_event_ids)),
+          node("p","En contra: " + describe(row.against_event_ids)),
+          node("p","Desconocidas: " + describe(row.unknown_event_ids))
+        );
+
+        hypotheses.append(item);
+      }
+
+      findings.append(
+        disclosure("candidates",
+          "Incidentes candidatos · " + cut.candidates.length,
+          candidates),
+        disclosure("hypotheses",
+          "Hipótesis · " + cut.hypotheses.length,
+          hypotheses)
+      );
+
+      const gaps = node("div");
+
+      for (const row of cut.coverage_gaps) {
+        gaps.append(node("p",
+          row.context_id + " · " + describe(row.event_ids)
+        ));
+      }
+
+      if (!cut.coverage_gaps.length) gaps.append(node(
+        "p","No se identificaron brechas en el alcance del corte."
+      ));
+
+      findings.append(disclosure(
+        "gaps","Brechas de cobertura · " + cut.coverage_gaps.length,gaps
+      ));
+
+      findings.append(disclosure(
+        "evidence","Evidencias del corte · " + cut.evidence.length,
+        table("evidence",
+          ["Recurso","Fuente","UUID","Fecha y hora"],
+          cut.evidence.map(row => [
+            row.resource_id,row.source,row.event_id,
+            row.observed_at_utc
+              ? formatDate(row.observed_at_utc) : "—"
+          ])
+        )
+      ));
+
+    } else {
+      findings.append(node("p","Sin evidencias disponibles para la consulta."));
+    }
+
+    content.append(findings);
+
+    const advice = section("Recomendaciones operacionales");
+
+    if (cut) {
+
+      const recommendation = cut.recommendations;
+
+      advice.append(node("p",label(recommendation.decision)));
+
+      for (const row of recommendation.recommendations) {
+
+        const item = node("article",undefined,"aiops-reference");
+
+        item.append(
+          node("strong",label(row.decision)),
+          node("p","Hipótesis: " + row.hypothesis_id,"muted"),
+          node("p","Incertidumbre: " + label(row.uncertainty))
+        );
+
+        for (const action of row.suggested_read_only_actions) {
+
+          const spec = view.catalog.actions[action.action_id];
+
+          item.append(node(
+            "p",
+            spec.description + " · " +
+            JSON.stringify(action.arguments)
+          ));
+        }
+
+        item.append(disclosure(
+          "recommendation-" + row.hypothesis_id,
+          "Referencias documentales",
+          references(row.citations)
+        ));
+
+        advice.append(item);
+      }
+
+      if (!current) advice.append(node(
+        "p",
+        "Recomendaciones históricas. Requieren nueva evidencia vigente.",
+        "muted"
+      ));
+
+      advice.append(disclosure(
+        "policy","Referencias de la evaluación",
+        references(recommendation.citations)
+      ));
+
+    } else {
+      advice.append(node("p","Sin evaluación asesora disponible."));
+    }
+
+    advice.append(node(
+      "p",
+      "Ninguna recomendación autoriza cambios ni ejecuta procedimientos.",
+      "muted"
+    ));
+
+    content.append(advice);
+
+    const runbooks = section("Guías de actuación (runbooks)");
+
+    for (const mutation of [false,true]) {
+
+      const items = node("div");
+
+      const actions = Object.entries(view.catalog.actions)
+        .filter(([,row]) => row.mutation === mutation);
+
+      for (const [id,row] of actions) {
+
+        const item = node("div",undefined,"aiops-reference");
+
+        item.append(
+          node("strong",row.description),
+          node("p",id,"muted"),
+          node("p",
+            mutation ? "Cambio bloqueado" : "Procedimiento de lectura"
+          ),
+          node("p","Requisitos: " +
+            row.requirements.map(label).join(" · ")),
+          node("p","Referencias: " +
+            row.references.join(" · "),"muted")
+        );
+
+        items.append(item);
+      }
+
+      runbooks.append(disclosure(
+        mutation ? "blocked" : "readonly",
+        mutation
+          ? "Procedimientos de cambio bloqueados · " + actions.length
+          : "Procedimientos de lectura · " + actions.length,
+        items
+      ));
+    }
+
+    runbooks.append(disclosure(
+      "documents","Referencias documentales",
+      references(view.catalog.references)
+    ));
+
+    content.append(runbooks);
+
+    root.replaceChildren(content);
+  }
+
+  function createController(options) {
+    /* Compartimos el refresco global y no creamos un temporizador. */
+    const {
+      read,allowed,clock,present,notice,erase,unauthorized
+    } = options;
+
+    let epoch = 0;
+    let busy = false;
+    let data = null;
+    let started = 0;
+    let signature = "";
+
+    function clear(message="Sin consulta autenticada.") {
+      epoch++;
+      busy = false;
+      data = null;
+      signature = "";
+      erase();
+      notice(message);
+    }
+
+    function tick() {
+      if (!allowed()) {
+        if (data !== null || busy) clear();
+        return;
+      }
+
+      if (data === null) return;
+
+      const view = project(data,clock()-started);
+
+      const next = JSON.stringify([
+        view.status,view.intent_status,
+        view.cut?.evaluated_at_utc,
+        view.intent?.evaluated_at_utc
+      ]);
+
+      if (next !== signature) {
+        present(view);
+        signature = next;
+      }
+    }
+
+    async function refresh() {
+
+      if (!allowed() || busy) return;
+
+      const generation = epoch;
+      const requestedAt = clock();
+
+      busy = true;
+
+      notice("Consultando evaluación asesora…");
+
+      try {
+
+        const response = await read();
+
+        if (generation !== epoch) return;
+
+        if (!allowed()) {
+          clear();
+          return;
+        }
+
+        if ([401,403].includes(response.status)) {
+          clear("Se requiere una sesión válida.");
+          unauthorized();
+          return;
+        }
+
+        if (response.status === 429) {
+          tick();
+          notice("Consulta ocupada; se conserva el corte anterior.");
+          return;
+        }
+
+        if (response.status !== 200) {
+          clear("Consulta asesora no disponible.");
+          return;
+        }
+
+        project(response.data,clock()-requestedAt);
+
+        data = response.data;
+        started = requestedAt;
+
+        tick();
+
+        notice("Respuesta asesora recibida y validada.");
+
+      } catch {
+
+        if (generation === epoch)
+          clear("No se pudo validar la evaluación asesora.");
+
+      } finally {
+
+        if (generation === epoch) busy = false;
+
+      }
+    }
+
+    return Object.freeze({refresh,tick,clear});
+  }
+
+  global.NetlabAiops = Object.freeze({
+    project,render,createController
+  });
+
+})(globalThis);

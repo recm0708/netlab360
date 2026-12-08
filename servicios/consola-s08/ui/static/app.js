@@ -340,7 +340,7 @@ function siteInventory(rows,site){
   return {running,wan:counts("WAN-END-"),vlan:counts("VLAN-")};
 }
 function automaticPage(path){
-  return ["/home","/topology","/wan","/lan","/services","/lacp","/sdn","/intelligence","/observability"].includes(path);
+  return ["/home","/topology","/wan","/lan","/services","/lacp","/sdn","/intelligence","/observability","/incidents"].includes(path);
 }
 
 /* Preferencias de actualización global: únicamente valores de presentación. */
@@ -845,7 +845,9 @@ function initializeConsole() {
     const network = ["/wan","/lan","/services","/lacp","/sdn","/intelligence"].includes(location.pathname);
     const jobs = active.dataset.view === "diagnostics";
     document.getElementById("jobs-view").hidden = !jobs;
-    document.getElementById("module-view").hidden = home || debug || history || topology || network || jobs;
+    const aiops = active.dataset.view === "incidents";
+    document.getElementById("aiops-view").hidden = !aiops;
+    document.getElementById("module-view").hidden = home || debug || history || topology || network || jobs || aiops;
     document.getElementById("network-view").hidden = !network;
     document.getElementById("topology-view").hidden = !topology;
     document.getElementById("history-view").hidden = !history;
@@ -1386,10 +1388,58 @@ function initializeConsole() {
       })
     : {refresh:async()=>{},tick(){},clear(){}};
 
+  // La evaluación asesora comparte sesión y refresco global.
+  const aiopsPage=location.pathname==="/incidents";
+  const aiopsRoot=document.getElementById("aiops-content");
+  const aiopsNotice=document.getElementById("aiops-notice");
+
+  function aiopsAllowed(){
+    return aiopsPage&&session!==null&&serverNow()<session.expiresAt;
+  }
+
+  function renderAiops(view){
+    return preserveConsoleScroll(()=>{
+      const opened=new Set(
+        Array.from(aiopsRoot.querySelectorAll("details[open]"))
+          .map(item=>item.dataset.rcaKey)
+      );
+
+      const focused=document.activeElement;
+      const focusKey=focused?.tagName==="SUMMARY"&&aiopsRoot.contains(focused)
+        ? focused.parentElement.dataset.rcaKey : null;
+
+      window.NetlabAiops.render(
+        aiopsRoot,view,stamp=>formatPanama(new Date(stamp))
+      );
+
+      for(const item of aiopsRoot.querySelectorAll("details")){
+        item.open=opened.has(item.dataset.rcaKey);
+
+        if(focusKey&&item.dataset.rcaKey===focusKey)
+          item.querySelector("summary")?.focus({preventScroll:true});
+      }
+    });
+  }
+
+  const aiopsView=aiopsPage&&aiopsRoot&&aiopsNotice&&window.NetlabAiops
+    ? window.NetlabAiops.createController({
+        read:()=>debugRead("/api/v1/aiops",2097152),
+        allowed:aiopsAllowed,
+        clock:()=>performance.now(),
+        present:renderAiops,
+        notice:message=>{aiopsNotice.textContent=message;},
+        erase:()=>aiopsRoot.replaceChildren(),
+        unauthorized:()=>{clearNetwork();void recover();}
+      })
+    : {refresh:async()=>{},tick(){},clear(){}};
+
+  window.addEventListener("pagehide",()=>aiopsView.clear());
+
   window.addEventListener("pagehide",()=>rcaView.clear());
 
   function clearNetwork(){
     rcaView.clear();
+    aiopsView.clear();
     networkEpoch++;networkBusy=false;networkBatches={};networkSignature="";
     networkBody.replaceChildren();if(inferenceGrid)inferenceGrid.replaceChildren();networkStatus.textContent="Sin observaciones autenticadas.";
   }
@@ -1444,6 +1494,7 @@ function initializeConsole() {
   setInterval(()=>{
     if(networkAllowed())renderNetwork();
     rcaView.tick();
+    aiopsView.tick();
   },1000);
 
   // El grafo y las observaciones LACP/SDN tienen cortes independientes.
@@ -1908,7 +1959,7 @@ function initializeConsole() {
 
   // Comprobar la sesión también al volver desde la caché de navegación.
   window.addEventListener("pageshow", event => {
-    if (event.persisted) recover().then(()=>{if(session&&(observationPage||inferencePage))void refreshCurrent("initial");});
+    if (event.persisted) recover().then(()=>{if(session&&(observationPage||inferencePage||aiopsPage))void refreshCurrent("initial");});
   });
   // Un solo temporizador de adquisición; la caducidad visual continúa sin consultas.
   const refreshControls=document.getElementById("refresh-controls");
@@ -1929,7 +1980,7 @@ function initializeConsole() {
   document.getElementById("refresh-interval-label").hidden=!autoPage;
   const manualLabel=manualDebug?"Ejecutar consulta":"Actualizar";
   function refreshAvailable(){
-    return dashboardAllowed()||topologyAllowed()||networkAllowed()||historyAllowed()||debugAllowed();
+    return dashboardAllowed()||topologyAllowed()||networkAllowed()||historyAllowed()||debugAllowed()||aiopsAllowed();
   }
   function syncRefreshControls(){
     refresh.disabled=refreshBusy||!refreshAvailable()||!session||serverNow()>=session.warningAt;
@@ -1945,6 +1996,7 @@ function initializeConsole() {
       else if(networkAllowed())await Promise.all([
         updateNetwork(),rcaView.refresh()
       ]);
+      else if(aiopsAllowed())await aiopsView.refresh();
       else if(historyAllowed()){
         if(reason==="initial"||!observationInitialized){
           observationInitialized=true;

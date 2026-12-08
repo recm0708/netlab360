@@ -79,6 +79,8 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
         acquire = register_sources(app, directory)
         from .rca_http import register_rca
         register_rca(app, directory)
+        from .aiops_http import register_aiops
+        register_aiops(app, directory)
         from .debug_http import register_debug
         register_debug(app, directory, acquire, health, capabilities)
         from .history_http import register_history

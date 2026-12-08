@@ -12,6 +12,7 @@
   <script src="/ui/static/observation.js"></script>
   <script src="/ui/static/topology.js"></script>
   <script src="/ui/static/rca.js"></script>
+  <script src="/ui/static/aiops.js"></script>
 </head>
 <body>
   <!-- Estructura inicial sin datos privados ni acciones operacionales. -->
@@ -167,6 +168,11 @@
         <section id="module-view" hidden>
           <h1 id="module-title"></h1>
           <div id="module-placeholder" class="panel"><h2>Función no disponible</h2><p>La vista de este módulo aún no está habilitada. No se han realizado consultas ni acciones.</p><a href="/home">Volver al inicio</a></div>
+        </section>
+        <section id="aiops-view" hidden>
+          <h1>Incidentes y AIOps</h1>
+          <p id="aiops-notice" class="muted" role="status">Sin consulta autenticada.</p>
+          <div id="aiops-content"></div>
         </section>
         <section id="network-view" hidden>
           <div class="heading"><div><p class="eyebrow">Supervisión</p><h1 id="network-title"></h1><p id="network-scope" class="muted"></p></div></div>

@@ -1,7 +1,12 @@
 """Recomendaciones a partir de RCA recalculado; sin acciones ni aprobaciones."""
-from diagnostico_rca import diagnose
-from catalogo_runbooks import validate_action,catalog
-from recuperacion_documental import cite
+if __package__:
+    from .diagnostico_rca import diagnose
+    from .catalogo_runbooks import validate_action,catalog
+    from .recuperacion_documental import cite
+else:
+    from diagnostico_rca import diagnose
+    from catalogo_runbooks import validate_action,catalog
+    from recuperacion_documental import cite
 
 SCHEMA="NETLAB360_S07_RECOMMENDATION_V1"
 

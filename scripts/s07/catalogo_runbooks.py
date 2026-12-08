@@ -1,6 +1,9 @@
 """Catálogo declarativo: no contiene ejecutores ni acepta comandos."""
 from copy import deepcopy
-from adaptador_frr import LINKS
+if __package__:
+    from .adaptador_frr import LINKS
+else:
+    from adaptador_frr import LINKS
 
 SCHEMA="NETLAB360_S07_RUNBOOK_CATALOG_V1"
 VERSION=1

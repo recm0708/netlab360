@@ -113,3 +113,11 @@ def register_ui(app: FastAPI, directory) -> None:
     def rca_script():
         return Response((UI / "static/rca.js").read_text(encoding="utf-8"),
                         media_type="text/javascript")
+
+
+    @app.get("/ui/static/aiops.js", include_in_schema=False)
+    def aiops_script():
+        return Response(
+            (UI / "static/aiops.js").read_text(encoding="utf-8"),
+            media_type="text/javascript"
+        )

@@ -886,3 +886,109 @@ button.secondary, .topology-action {
     scroll-behavior:auto;
   }
 }
+
+/* Presentación AIOps: reutilizamos el formato común de la consola. */
+#aiops-view,
+.aiops-content,
+.aiops-section,
+.aiops-disclosure {
+  min-width:0;
+  max-width:100%;
+}
+
+.aiops-content {
+  display:grid;
+  gap:12px;
+}
+
+.aiops-metrics {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:12px;
+}
+
+.aiops-metric .metric {
+  font-variant-numeric:tabular-nums;
+}
+
+#main #aiops-view .aiops-table-wrap {
+  max-width:100%;
+  max-height:48vh;
+  overflow:auto;
+}
+
+#main #aiops-view .aiops-table {
+  width:100%;
+  table-layout:auto;
+  border-collapse:separate;
+  border-spacing:0;
+  min-width:480px;
+}
+
+#main #aiops-view .aiops-table :is(th,td) {
+  white-space:normal;
+  overflow-wrap:anywhere;
+  word-break:normal;
+}
+
+#main #aiops-view .aiops-table th {
+  position:sticky;
+  top:0;
+  z-index:1;
+  background:var(--table-head,var(--surface));
+}
+
+#aiops-table-costs .aiops-table {
+  min-width:620px;
+}
+
+#aiops-table-evidence .aiops-table {
+  min-width:860px;
+}
+
+#main #aiops-table-costs td:nth-child(3),
+#main #aiops-table-costs td:nth-child(4) {
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+}
+
+.aiops-disclosure {
+  border:1px solid var(--line);
+  border-radius:6px;
+  padding:10px 14px;
+  margin-block:8px;
+  overflow-wrap:anywhere;
+}
+
+.aiops-disclosure summary {
+  cursor:pointer;
+  font-weight:600;
+}
+
+.aiops-reference {
+  padding-block:10px;
+  border-bottom:1px solid var(--line);
+  overflow-wrap:anywhere;
+}
+
+.aiops-reference:last-child {
+  border-bottom:0;
+}
+
+.aiops-reference p {
+  margin-block:6px;
+}
+
+#aiops-view .aiops-section .aiops-section {
+  margin-top:12px;
+  padding:0;
+  border:0;
+  box-shadow:none;
+  background:transparent;
+}
+
+@media(max-width:700px) {
+  .aiops-metrics {
+    grid-template-columns:1fr;
+  }
+}
