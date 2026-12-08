@@ -142,7 +142,9 @@ function createJobsView(context, request, formatDate, preserve = operation => op
         "Paquete "+item.seq+" · "+number(item.rtt_ms,"latency")+" ms";
       return li;
     });
-    byId("diagnostic-rows").replaceChildren(...diagnosticRows);
+    if(typeof reconcileConsole==="function")
+      reconcileConsole(byId("diagnostic-rows"),...diagnosticRows);
+    else byId("diagnostic-rows").replaceChildren(...diagnosticRows);
     text("diagnostic-note",m?(diagnosticRows.length?"Mediciones individuales observadas.":"Consulte el resumen y el resultado detallado."):
       active(job)?"Esperando resultado del diagnóstico.":"Sin medición confirmada.");
     const rows=points.map(point=>{
@@ -152,7 +154,9 @@ function createJobsView(context, request, formatDate, preserve = operation => op
       }
       return tr;
     });
-    byId("events").replaceChildren(...rows);
+    if(typeof reconcileConsole==="function")
+      reconcileConsole(byId("events"),...rows);
+    else byId("events").replaceChildren(...rows);
     text("output",data.result?JSON.stringify(data.result,null,2):data.execution_quality==="UNCERTAIN"?
       "Resultado no confirmado; la reserva permanece activa.":"Sin resultado final.");
     controls();

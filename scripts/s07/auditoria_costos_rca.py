@@ -58,6 +58,12 @@ def collect():
     if path.is_symlink() or not path.is_file() or path.stat().st_size>262144:
         raise ValueError("SOT_PATH_INVALID")
     wanted=desired(json.loads(path.read_text(encoding="utf-8")))
+    return collect_profile(wanted, ids)
+
+
+def collect_profile(wanted, ids):
+    """Auditar un perfil previamente validado con identidades explícitas."""
+    frr.management()
     parser=load_parser()
     started=now()
     rows=[]

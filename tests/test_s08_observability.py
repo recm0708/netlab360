@@ -135,7 +135,13 @@ const colors={surface:"#fff",text:"#111",line:"#777",ok:"#004400",fault:"#990000
 const fmt=x=>x.toISOString();
 for(const metric of ["scrape_up","probe_success","duration_seconds"]){
   const f=M.figure(d,metric,fmt,colors,5);
+  assert(f.layout.xaxis.ticktext.every(s=>
+    /^(0[1-9]|1[0-2]):/.test(s)&&/(AM|PM)$/.test(s)));
   assert.equal(f.traces.length,5);
+  assert.equal(
+    f.layout.xaxis.ticklabelstandoff,
+    metric==="duration_seconds"?12:0
+  );
   if(metric==="duration_seconds"){
     assert.equal(f.layout.height,400);
     assert.equal(f.layout.yaxis.rangemode,"tozero");

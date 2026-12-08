@@ -340,7 +340,7 @@ function siteInventory(rows,site){
   return {running,wan:counts("WAN-END-"),vlan:counts("VLAN-")};
 }
 function automaticPage(path){
-  return ["/home","/topology","/wan","/lan","/services","/lacp","/sdn","/intelligence","/observability"].includes(path);
+  return ["/home","/topology","/wan","/lan","/services","/lacp","/sdn","/intelligence","/observability","/incidents"].includes(path);
 }
 
 /* Preferencias de actualización global: únicamente valores de presentación. */
@@ -353,6 +353,11 @@ function parseRefresh(value){
 function refreshValue(auto,seconds){
   return (auto===true?"on":"off")+":"+(refreshIntervals.includes(seconds)?seconds:5);
 }
+// Una adquisición periódica excluye el refresco manual.
+function manualRefreshBlocked(autoPage,preference){
+  return autoPage && preference.auto === true;
+}
+
 function refreshScheduler(run,clock){
   let timer=null;
   return {
@@ -466,6 +471,124 @@ function preserveConsoleScroll(operation, doc = document) {
 
 /* Fin de conservación del desplazamiento operacional. */
 
+/* Inicio de reconciliación incremental operacional. */
+
+/*
+ * Actualizamos árboles de presentación sin desmontar sus nodos.
+ * Los controles con manejadores de eventos propios no deben
+ * reconciliarse mediante esta función de presentación pasiva.
+ */
+
+function reconcileConsole(parent, ...incoming) {
+  const desired = incoming.flatMap(item =>
+    item.nodeType === 11 ? Array.from(item.childNodes) : [item]
+  );
+
+  const existing = Array.from(parent.childNodes);
+  const used = new Set();
+
+  function key(node) {
+    if (node.nodeType !== 1) return null;
+
+    return node.getAttribute("id") ||
+      node.getAttribute("data-refresh-key") ||
+      node.getAttribute("data-rca-key") ||
+      null;
+  }
+
+  function compatible(oldNode, newNode) {
+    return oldNode.nodeType === newNode.nodeType &&
+      oldNode.nodeName === newNode.nodeName &&
+      oldNode.namespaceURI === newNode.namespaceURI &&
+      key(oldNode) === key(newNode);
+  }
+
+  function synchronize(oldNode, newNode) {
+    if (oldNode.isEqualNode(newNode)) return;
+
+    if (oldNode.nodeType === 3 ||
+        oldNode.nodeType === 8) {
+
+      if (oldNode.nodeValue !== newNode.nodeValue)
+        oldNode.nodeValue = newNode.nodeValue;
+
+      return;
+    }
+
+    if (oldNode.nodeType !== 1) return;
+
+    const preserveOpen = oldNode.localName === "details";
+
+    for (const attr of Array.from(oldNode.attributes)) {
+
+      if (preserveOpen && attr.name === "open") continue;
+
+      if (!newNode.hasAttribute(attr.name))
+        oldNode.removeAttribute(attr.name);
+    }
+
+    for (const attr of Array.from(newNode.attributes)) {
+
+      if (preserveOpen && attr.name === "open") continue;
+
+      if (oldNode.getAttribute(attr.name) !== attr.value)
+        oldNode.setAttribute(attr.name, attr.value);
+    }
+
+    reconcileConsole(
+      oldNode,
+      ...Array.from(newNode.childNodes)
+    );
+  }
+
+  let cursor = parent.firstChild;
+
+  for (const fresh of desired) {
+    let chosen = null;
+
+    if (
+      cursor &&
+      !used.has(cursor) &&
+      compatible(cursor,fresh)
+    ) {
+
+      chosen = cursor;
+
+    } else {
+
+      chosen = existing.find(item =>
+        !used.has(item) && compatible(item,fresh)
+      ) || null;
+    }
+
+    if (chosen === null) {
+
+      chosen = fresh;
+      parent.insertBefore(chosen,cursor);
+
+    } else {
+
+      used.add(chosen);
+
+      if (chosen !== cursor)
+        parent.insertBefore(chosen,cursor);
+
+      synchronize(chosen,fresh);
+    }
+
+    cursor = chosen.nextSibling;
+  }
+
+  while (cursor) {
+
+    const next = cursor.nextSibling;
+    parent.removeChild(cursor);
+    cursor = next;
+  }
+}
+
+/* Fin de reconciliación incremental operacional. */
+
 /* La consola solo se inicializa en su documento autenticado. */
 function initializeConsole() {
   const refresh = document.getElementById("refresh");
@@ -478,14 +601,14 @@ function initializeConsole() {
   const panamaClock = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/Panama", year: "numeric", month: "2-digit",
     day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
-    hourCycle: "h23"
+    hourCycle: "h12"
   });
 
   function formatPanama(date) {
     const parts = Object.fromEntries(panamaClock.formatToParts(date)
       .filter(part => part.type !== "literal").map(part => [part.type, part.value]));
     return parts.month + "/" + parts.day + "/" + parts.year + " · " +
-      parts.hour + ":" + parts.minute + ":" + parts.second;
+      parts.hour + ":" + parts.minute + ":" + parts.second + " " + parts.dayPeriod;
   }
 
   const fields = [
@@ -511,23 +634,22 @@ function initializeConsole() {
   }
 
   function showCapabilitiesContent(data) {
-    capabilities.replaceChildren();
+    const fragment=document.createDocumentFragment();
     for (const [key, label] of fields) {
       const title = document.createElement("dt");
       const value = document.createElement("dd");
       title.textContent = label;
       value.textContent = data[key] === true ? "Habilitada" :
         data[key] === false ? "No habilitada" : "Desconocido";
-      capabilities.append(title, value);
+      fragment.append(title, value);
     }
+    reconcileConsole(capabilities,fragment);
   }
 
   async function update() {
     notice.textContent = "Consultando metadatos locales…";
-    apiState.textContent = "Consultando";
-    apiState.dataset.state = "unknown";
-    observed.textContent = "Sin timestamp de respuesta.";
-    showCapabilities({});
+    // Conservamos el último corte identificado hasta recibir
+    // la siguiente respuesta o confirmar un error de adquisición.
     try {
       const [health, caps] = await Promise.all([
         readPublic("/healthz"), readPublic("/api/v1/capabilities")
@@ -845,7 +967,9 @@ function initializeConsole() {
     const network = ["/wan","/lan","/services","/lacp","/sdn","/intelligence"].includes(location.pathname);
     const jobs = active.dataset.view === "diagnostics";
     document.getElementById("jobs-view").hidden = !jobs;
-    document.getElementById("module-view").hidden = home || debug || history || topology || network || jobs;
+    const aiops = active.dataset.view === "incidents";
+    document.getElementById("aiops-view").hidden = !aiops;
+    document.getElementById("module-view").hidden = home || debug || history || topology || network || jobs || aiops;
     document.getElementById("network-view").hidden = !network;
     document.getElementById("topology-view").hidden = !topology;
     document.getElementById("history-view").hidden = !history;
@@ -1239,7 +1363,7 @@ function initializeConsole() {
       }
       cards.append(card);
     }
-    siteOverview.replaceChildren(cards);
+    reconcileConsole(siteOverview,cards);
     const fragment=document.createDocumentFragment();
     for(const row of rows.filter(row=>selected==="all"||observationSite(row)===selected)) {
       const tr=document.createElement("tr");
@@ -1254,7 +1378,7 @@ function initializeConsole() {
       }
       fragment.append(tr);
     }
-    dashboardTable.replaceChildren(fragment);
+    reconcileConsole(dashboardTable,fragment);
   }
 
   function clearDashboard() {
@@ -1291,11 +1415,11 @@ function initializeConsole() {
       }
       if(epoch!==dashboardEpoch||!dashboardAllowed()) return;
       dashboardBatches[key]=batch;
-      renderDashboard(true);
     });
     try {
       await Promise.allSettled([update(),...requests]);
       if(epoch===dashboardEpoch&&dashboardAllowed()) {
+        renderDashboard(true);
         dashboardStatus.textContent="Última consulta: "+formatPanama(new Date(serverNow()*1000))+
           " · La vigencia se calcula por muestra.";
       }
@@ -1362,7 +1486,8 @@ function initializeConsole() {
       ? focused.parentElement.dataset.rcaKey : null;
 
     window.NetlabRca.render(
-      rcaRoot,view,stamp=>formatPanama(new Date(stamp))
+      rcaRoot,view,stamp=>formatPanama(new Date(stamp)),
+      reconcileConsole
     );
 
     for(const item of rcaRoot.querySelectorAll("details")){
@@ -1386,10 +1511,59 @@ function initializeConsole() {
       })
     : {refresh:async()=>{},tick(){},clear(){}};
 
+  // La evaluación asesora comparte sesión y refresco global.
+  const aiopsPage=location.pathname==="/incidents";
+  const aiopsRoot=document.getElementById("aiops-content");
+  const aiopsNotice=document.getElementById("aiops-notice");
+
+  function aiopsAllowed(){
+    return aiopsPage&&session!==null&&serverNow()<session.expiresAt;
+  }
+
+  function renderAiops(view){
+    return preserveConsoleScroll(()=>{
+      const opened=new Set(
+        Array.from(aiopsRoot.querySelectorAll("details[open]"))
+          .map(item=>item.dataset.rcaKey)
+      );
+
+      const focused=document.activeElement;
+      const focusKey=focused?.tagName==="SUMMARY"&&aiopsRoot.contains(focused)
+        ? focused.parentElement.dataset.rcaKey : null;
+
+      window.NetlabAiops.render(
+        aiopsRoot,view,stamp=>formatPanama(new Date(stamp)),
+        reconcileConsole
+      );
+
+      for(const item of aiopsRoot.querySelectorAll("details")){
+        item.open=opened.has(item.dataset.rcaKey);
+
+        if(focusKey&&item.dataset.rcaKey===focusKey)
+          item.querySelector("summary")?.focus({preventScroll:true});
+      }
+    });
+  }
+
+  const aiopsView=aiopsPage&&aiopsRoot&&aiopsNotice&&window.NetlabAiops
+    ? window.NetlabAiops.createController({
+        read:()=>debugRead("/api/v1/aiops",2097152),
+        allowed:aiopsAllowed,
+        clock:()=>performance.now(),
+        present:renderAiops,
+        notice:message=>{aiopsNotice.textContent=message;},
+        erase:()=>aiopsRoot.replaceChildren(),
+        unauthorized:()=>{clearNetwork();void recover();}
+      })
+    : {refresh:async()=>{},tick(){},clear(){}};
+
+  window.addEventListener("pagehide",()=>aiopsView.clear());
+
   window.addEventListener("pagehide",()=>rcaView.clear());
 
   function clearNetwork(){
     rcaView.clear();
+    aiopsView.clear();
     networkEpoch++;networkBusy=false;networkBatches={};networkSignature="";
     networkBody.replaceChildren();if(inferenceGrid)inferenceGrid.replaceChildren();networkStatus.textContent="Sin observaciones autenticadas.";
   }
@@ -1408,7 +1582,7 @@ function initializeConsole() {
     const fragment=document.createDocumentFragment();
     if(inferenceGrid){
       for(const row of rows)fragment.append(renderInferenceCard(row,qualityLabels,stamp=>formatPanama(new Date(stamp))));
-      inferenceGrid.replaceChildren(fragment);
+      reconcileConsole(inferenceGrid,fragment);
       return;
     }
     for(const row of rows){
@@ -1421,7 +1595,7 @@ function initializeConsole() {
       }
       fragment.append(tr);
     }
-    networkBody.replaceChildren(fragment);
+    reconcileConsole(networkBody,fragment);
   }
   async function updateNetwork(){
     if(!networkAllowed()||networkBusy||serverNow()>=session.warningAt)return;
@@ -1444,6 +1618,7 @@ function initializeConsole() {
   setInterval(()=>{
     if(networkAllowed())renderNetwork();
     rcaView.tick();
+    aiopsView.tick();
   },1000);
 
   // El grafo y las observaciones LACP/SDN tienen cortes independientes.
@@ -1511,11 +1686,12 @@ function initializeConsole() {
     const key=JSON.stringify([label,detailRows]);
     if(key!==topologyInspectorKey){
       topologyInspectorKey=key;topologySelection.textContent=label;
-      topologyDetails.replaceChildren();
+      const fragment=document.createDocumentFragment();
       for(const [name,value] of detailRows){
         const dt=document.createElement("dt"),dd=document.createElement("dd");
-        dt.textContent=name;dd.textContent=value;topologyDetails.append(dt,dd);
+        dt.textContent=name;dd.textContent=value;fragment.append(dt,dd);
       }
+      reconcileConsole(topologyDetails,fragment);
     }
   }
 
@@ -1634,7 +1810,7 @@ function initializeConsole() {
         }
         fragment.append(tr);
       }
-      body.replaceChildren(fragment);
+      reconcileConsole(body,fragment);
       const status=document.getElementById("alerts-"+key+"-status");
       status.textContent=batch.transport!=="OK"?"Fuente no disponible; no equivale a cero alertas.":
         historical?NetlabNumbers.format(rows.length,"count")+" registros de la copia · "+NetlabNumbers.format(batch.total,"count")+" registrados en origen · Copia: "+formatPanama(new Date(batch.captured_at_utc)):
@@ -1653,7 +1829,7 @@ function initializeConsole() {
   });
   async function updateAlerts(retry=true){
     if(!historyAllowed()||historyBusy||serverNow()>=session.warningAt)return;
-    const epoch=historyEpoch;historyBusy=true;clearAlerts();
+    const epoch=historyEpoch;historyBusy=true;alertsExport.disabled=true;
     historyStatus.textContent="Consultando alertas y transiciones…";
     try{
       const {status,data}=await debugRead("/api/v1/alerts");
@@ -1908,7 +2084,7 @@ function initializeConsole() {
 
   // Comprobar la sesión también al volver desde la caché de navegación.
   window.addEventListener("pageshow", event => {
-    if (event.persisted) recover().then(()=>{if(session&&(observationPage||inferencePage))void refreshCurrent("initial");});
+    if (event.persisted) recover().then(()=>{if(session&&(observationPage||inferencePage||aiopsPage))void refreshCurrent("initial");});
   });
   // Un solo temporizador de adquisición; la caducidad visual continúa sin consultas.
   const refreshControls=document.getElementById("refresh-controls");
@@ -1927,17 +2103,59 @@ function initializeConsole() {
   slot.hidden=!autoPage;
   document.getElementById("refresh-auto-label").hidden=!autoPage;
   document.getElementById("refresh-interval-label").hidden=!autoPage;
+  // Conservamos un único control al desplazar el contenido.
+  // La altura medida evita superponer el inspector topológico.
+  const refreshBar=slot.parentElement;
+
+  function syncRefreshBarGeometry(){
+    const docked=autoPage&&!slot.hidden&&refreshControls.parentElement===slot;
+    const fullscreen=document.fullscreenElement===topologyWorkspace;
+
+    const height=docked
+      ?Math.ceil(refreshBar.getBoundingClientRect().height):0;
+
+    contentPanel.style.setProperty(
+      "--refresh-bar-height",height+"px"
+    );
+
+    const fullscreenHeight=fullscreen
+      ?Math.ceil(refreshControls.getBoundingClientRect().height):0;
+
+    topologyWorkspace.style.setProperty(
+      "--refresh-fullscreen-height",fullscreenHeight+"px"
+    );
+  }
+
+  if(autoPage){
+    syncRefreshBarGeometry();
+
+    if(typeof ResizeObserver==="function"){
+      const refreshGeometryObserver=new ResizeObserver(syncRefreshBarGeometry);
+      refreshGeometryObserver.observe(refreshBar);
+      refreshGeometryObserver.observe(refreshControls);
+    }
+
+    document.addEventListener("fullscreenchange",syncRefreshBarGeometry);
+  }
+
   const manualLabel=manualDebug?"Ejecutar consulta":"Actualizar";
   function refreshAvailable(){
-    return dashboardAllowed()||topologyAllowed()||networkAllowed()||historyAllowed()||debugAllowed();
+    return dashboardAllowed()||topologyAllowed()||networkAllowed()||historyAllowed()||debugAllowed()||aiopsAllowed();
   }
   function syncRefreshControls(){
-    refresh.disabled=refreshBusy||!refreshAvailable()||!session||serverNow()>=session.warningAt;
-    refresh.textContent=refreshBusy?"Consultando…":manualLabel;
+    const automatic=manualRefreshBlocked(autoPage,refreshPreference);
+    refresh.disabled=automatic||refreshBusy||!refreshAvailable()||!session||serverNow()>=session.warningAt;
+    refresh.title=automatic
+      ?"Desactive la actualización automática para actualizar manualmente."
+      :"";
+    refresh.setAttribute("aria-busy",String(refreshBusy));
+    const label=refreshBusy&&!automatic?"Consultando…":manualLabel;
+    if(refresh.textContent!==label)refresh.textContent=label;
   }
   async function refreshCurrent(reason="manual"){
     if(refreshBusy||!refreshAvailable()||document.hidden||serverNow()>=session.warningAt)return;
     if(reason==="auto"&&(!autoPage||!refreshPreference.auto))return;
+    if(reason==="manual"&&manualRefreshBlocked(autoPage,refreshPreference))return;
     refreshBusy=true;syncRefreshControls();
     try{
       if(dashboardAllowed())await updateDashboard();
@@ -1945,6 +2163,7 @@ function initializeConsole() {
       else if(networkAllowed())await Promise.all([
         updateNetwork(),rcaView.refresh()
       ]);
+      else if(aiopsAllowed())await aiopsView.refresh();
       else if(historyAllowed()){
         if(reason==="initial"||!observationInitialized){
           observationInitialized=true;

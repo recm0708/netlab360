@@ -41,7 +41,7 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(set(parser.resources), {"/ui/static/styles.css", "/ui/static/app.js",
                                                  "/ui/static/history.js", "/ui/static/topology.js",
                                                  "/ui/static/jobs.js", "/ui/static/observation.js",
-                                                  "/ui/static/rca.js"})
+                                                  "/ui/static/rca.js", "/ui/static/aiops.js"})
         self.assertEqual(len(parser.ids), len(set(parser.ids)))
         self.assertTrue({"main", "refresh", "notice", "api-state", "capabilities", "observed"} <= set(parser.ids))
         self.assertFalse(parser.inline)
@@ -266,10 +266,10 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(html.count("data-view="), 15)
         js = (UI / "static/app.js").read_text(encoding="utf-8")
         self.assertIn('timeZone: "America/Panama"', js)
-        self.assertIn('hourCycle: "h23"', js)
+        self.assertIn('hourCycle: "h12"', js)
         self.assertIn('parts.month + "/" + parts.day + "/" + parts.year', js)
         self.assertIn('parts.year + " · "', js)
-        self.assertNotIn("parts.dayPeriod", js)
+        self.assertIn("parts.dayPeriod", js)
         self.assertIn("formatPanama(stamp)", js)
         self.assertIn("formatPanama(new Date(session.expiresAt * 1000))", js)
 
@@ -342,7 +342,8 @@ class UIHttpTests(unittest.TestCase):
                            ("/ui/static/topology.js", "text/javascript"),
                            ("/ui/static/jobs.js", "text/javascript"),
                            ("/ui/static/observation.js", "text/javascript"),
-                           ("/ui/static/rca.js", "text/javascript")):
+                           ("/ui/static/rca.js", "text/javascript"),
+                           ("/ui/static/aiops.js", "text/javascript")):
             r = self.client.get(path)
             self.assertEqual(r.status_code, 200)
             self.assertIn(mime, r.headers["content-type"])
@@ -465,6 +466,15 @@ class NetworkViewStructureTests(unittest.TestCase):
         js = (UI / "static/app.js").read_text(encoding="utf-8")
         self.assertNotIn('class="skip"', html)
         self.assertNotIn("outline: 3px solid", css)
+        self.assertNotIn("border-bottom-color: var(--accent)", css)
+        self.assertNotIn("box-shadow: inset 0 -2px var(--accent)", css)
+        self.assertNotIn("--keyboard-focus", css)
+        self.assertNotIn("outline:2px dashed", css)
+        self.assertIn(":focus,\n:focus-visible {", css)
+        self.assertIn("outline:none !important", css)
+        self.assertIn("box-shadow:none !important", css)
+        login = (UI / "login.html").read_text(encoding="utf-8")
+        self.assertIn('/ui/static/styles.css', login)
         self.assertIn('id="network-rows"', html)
         for route in ("/wan", "/lan", "/services", "/lacp", "/sdn"):
             self.assertIn(f'"{route}":{{title:', js)
@@ -495,6 +505,27 @@ class CompactConsoleTests(unittest.TestCase):
         js = (UI / "static/app.js").read_text(encoding="utf-8")
         css = (UI / "static/styles.css").read_text(encoding="utf-8")
         self.assertIn('class="content-tools"', html)
+        self.assertEqual(html.count('id="refresh-controls"'), 1)
+        self.assertEqual(html.count('id="refresh-auto"'), 1)
+        self.assertIn(
+            "#main > .content-tools:has(#refresh-slot:not([hidden]) > #refresh-controls)",
+            css,
+        )
+        self.assertIn(
+            "#topology-workspace:fullscreen > #refresh-controls",
+            css,
+        )
+        self.assertIn("function syncRefreshBarGeometry()", js)
+        self.assertIn("new ResizeObserver(syncRefreshBarGeometry)", js)
+        self.assertIn("--refresh-bar-height", css)
+        self.assertIn("--refresh-fullscreen-height", css)
+        self.assertIn(
+            "refreshControls.parentElement===slot", js
+        )
+        self.assertIn(
+            'reason==="manual"&&manualRefreshBlocked(autoPage,refreshPreference)',
+            js,
+        )
         self.assertNotIn('id="refresh-slot"', html.split("</header>")[0])
         self.assertNotIn('id="history-refresh-slot"', html)
         self.assertNotIn('id="obs-refresh"', html)

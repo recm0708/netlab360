@@ -529,7 +529,8 @@
     };
   }
 
-  function render(root, view, formatDate) {
+  function render(root,view,formatDate,
+    commit=(target,...children)=>target.replaceChildren(...children)) {
     const content = node("div", undefined, "rca-content");
 
     const status = node("p", view.statusLabel, "rca-status");
@@ -552,7 +553,7 @@
         "rca-limitation"
       ));
 
-      root.replaceChildren(content);
+      commit(root,content);
 
       return;
     }
@@ -821,7 +822,7 @@
       gaps
     ));
 
-    root.replaceChildren(content);
+    commit(root,content);
   }
 
   // Una consulta por actualización global; sin temporizador propio.

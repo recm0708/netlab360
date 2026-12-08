@@ -25,6 +25,8 @@ assert.equal(h.counts(p).valid,2);
 assert.equal(h.counts(p).missing,1);
 assert.equal(h.counts(p).series,1);
 const fig=h.figure(p,d=>d.toISOString(),{ok:"#00aa00",fault:"#ff0000",surface:"#fff",text:"#111",line:"#aaa"});
+assert(fig.layout.xaxis.ticktext.every(s=>
+  /^(0[1-9]|1[0-2]):/.test(s)&&/(AM|PM)$/.test(s)));
 assert.equal(fig.traces.length,2);
 assert.equal(fig.traces[0].mode,"markers");
 assert.equal(fig.traces[0].x.length,2);

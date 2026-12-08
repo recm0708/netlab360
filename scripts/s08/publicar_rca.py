@@ -390,6 +390,48 @@ def run_worker(request, worker):
     return raw
 
 
+def publish_intent_after_rca(snapshot, group, tick):
+    """Intent es complementario y no invalida la publicación RCA."""
+
+    try:
+
+        # Carga diferida para mantener independiente el RCA
+        # si la integración complementaria no está disponible.
+
+        from publicar_intent import publish_for_cut
+
+        deadline = min(
+            tick + 20,
+            time.monotonic() + 8
+        )
+
+        result = publish_for_cut(
+            snapshot, group, deadline
+        )
+
+    except Exception as error:
+
+        # No incluir configuraciones, rutas privadas ni
+        # mensajes de excepciones de los lectores privilegiados.
+
+        print(
+            "INTENT=OMITIDO ERROR=" + type(error).__name__,
+            flush=True
+        )
+
+        return False
+
+    print(
+        "INTENT=PUBLICADO"
+        " CORTE_RCA=" + result["rca_cut_utc"]
+        + " CONFIGURACION="
+        + result["evaluation"]["configuration_compliance"],
+        flush=True
+    )
+
+    return True
+
+
 def main():
     """Adquirir y publicar sin conceder autoridad al resultado."""
     if os.geteuid() != 0 or len(sys.argv) != 1:
@@ -455,6 +497,13 @@ def main():
             + " ESTADO=" + snapshot["diagnosis"]["status"]
             + " BYTES=" + str(len(raw)),
             flush=True
+        )
+
+        # El mismo bloqueo sigue adquirido. El diagnóstico
+        # RCA ya está publicado antes de auditar los costos.
+
+        publish_intent_after_rca(
+            snapshot, api_group, tick
         )
 
     finally:

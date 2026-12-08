@@ -1,9 +1,14 @@
 """Intent Assurance: dimensiones separadas, sin cambios de infraestructura."""
 from datetime import datetime
 from collections import Counter
-from contrato_eventos import utc
-from correlacion_evidencias import correlate
-from adaptador_frr import LINKS
+if __package__:
+    from .contrato_eventos import utc
+    from .correlacion_evidencias import correlate
+    from .adaptador_frr import LINKS
+else:
+    from contrato_eventos import utc
+    from correlacion_evidencias import correlate
+    from adaptador_frr import LINKS
 
 SCHEMA="NETLAB360_S07_INTENT_V1"
 

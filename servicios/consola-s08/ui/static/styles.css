@@ -49,12 +49,19 @@ p { margin: 8px 0; }
 .muted { color: var(--muted); font-size: .86rem; }
 button { font: inherit; padding: 6px 11px; color: var(--button-text); background: var(--accent); border: 0; border-radius: 6px; font-weight: 600; cursor: pointer; }
 button:disabled { opacity: .6; cursor: wait; }
-/* Sin recuadro de foco adicional; el teclado conserva una señal discreta. */
-:focus { outline: none; }
-a:focus-visible, button:focus-visible, summary:focus-visible { text-decoration: underline; text-underline-offset: 4px; }
-input:focus-visible, select:focus-visible, textarea:focus-visible { border-bottom-color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
-.topology-item:focus-visible .topology-node-label, .topology-item:focus-visible .topology-edge-label { text-decoration: underline; }
-.topology-item:focus-visible .topology-edge { stroke-width: 4; }
+/* Los controles conservan su apariencia normal durante el foco.
+   No añadimos contornos, halos ni líneas decorativas. */
+:focus,
+:focus-visible {
+  outline:none !important;
+  outline-offset:0 !important;
+  box-shadow:none !important;
+}
+
+:is(button,select,input,textarea,summary,a,[role="button"],[role="combobox"],[role="listbox"],[role="option"]) {
+  -webkit-tap-highlight-color:transparent;
+}
+
 .status-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
 .panel { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 20px; margin-bottom: 14px; }
 .status-grid .panel { margin: 0; }
@@ -318,9 +325,7 @@ details.summary > summary { cursor: pointer; font-weight: 600; }
 .refresh-controls input { accent-color:var(--accent); }
 .refresh-controls select { background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:6px; font:inherit; padding:7px; }
 #topology-workspace:fullscreen .refresh-controls { margin-bottom:12px; }
-/* El foco no dibuja un segundo contorno sobre controles ni elementos SVG. */
-:focus { outline:none !important; }
-:focus:not(:focus-visible) { box-shadow:none !important; }
+/* Los controles reutilizan la política global de foco. */
 @media(max-width:700px){.refresh-controls{justify-content:flex-start;}}
 
 /* Escala compacta común; logo y menú contraído comparten el mismo eje. */
@@ -410,7 +415,7 @@ button.secondary, .topology-action {
 #jobs-history tr[data-selected="true"] button { color:var(--accent); }
 #jobs-history td:first-child { white-space:nowrap; font-variant-numeric:tabular-nums; }
 #jobs-result-panel { scroll-margin-top:12px; }
-#jobs-title:focus-visible { text-decoration:underline; text-underline-offset:4px; }
+/* El título conserva su presentación durante el foco. */
 #jobs-diagnostic-rows { margin:8px 0; padding-inline-start:24px; }
 @media(max-width:700px) { #jobs-view .jobs-endpoints { grid-template-columns:1fr; } }
 
@@ -849,10 +854,7 @@ button.secondary, .topology-action {
   margin-block:6px;
 }
 
-#rca-panel .rca-table-wrap:focus-visible {
-  outline:2px solid var(--accent);
-  outline-offset:2px;
-}
+/* Las regiones desplazables reutilizan el foco neutro común. */
 
 @media(max-width:700px) {
   #rca-panel .rca-disclosure {
@@ -884,5 +886,366 @@ button.secondary, .topology-action {
   html:has(#console-shell:not([hidden])) {
     overflow-anchor:none;
     scroll-behavior:auto;
+  }
+}
+
+/* Presentación AIOps: reutilizamos el formato común de la consola. */
+#aiops-view,
+.aiops-content,
+.aiops-section,
+.aiops-disclosure {
+  min-width:0;
+  max-width:100%;
+}
+
+.aiops-content {
+  display:grid;
+  gap:12px;
+}
+
+.aiops-metrics {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:12px;
+}
+
+.aiops-metric .metric {
+  font-variant-numeric:tabular-nums;
+}
+
+#main #aiops-view .aiops-table-wrap {
+  max-width:100%;
+  max-height:48vh;
+  overflow:auto;
+}
+
+#main #aiops-view .aiops-table {
+  width:100%;
+  table-layout:auto;
+  border-collapse:separate;
+  border-spacing:0;
+  min-width:480px;
+}
+
+#main #aiops-view .aiops-table :is(th,td) {
+  white-space:normal;
+  overflow-wrap:anywhere;
+  word-break:normal;
+}
+
+#main #aiops-view .aiops-table th {
+  position:sticky;
+  top:0;
+  z-index:1;
+  background:var(--table-head,var(--surface));
+}
+
+#aiops-table-costs .aiops-table {
+  min-width:620px;
+}
+
+#aiops-table-evidence .aiops-table {
+  min-width:860px;
+}
+
+#main #aiops-table-costs td:nth-child(3),
+#main #aiops-table-costs td:nth-child(4) {
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+}
+
+.aiops-disclosure {
+  border:1px solid var(--line);
+  border-radius:6px;
+  padding:10px 14px;
+  margin-block:8px;
+  overflow-wrap:anywhere;
+}
+
+.aiops-disclosure summary {
+  cursor:pointer;
+  font-weight:600;
+}
+
+.aiops-reference {
+  padding-block:10px;
+  border-bottom:1px solid var(--line);
+  overflow-wrap:anywhere;
+}
+
+.aiops-reference:last-child {
+  border-bottom:0;
+}
+
+.aiops-reference p {
+  margin-block:6px;
+}
+
+#aiops-view .aiops-section .aiops-section {
+  margin-top:12px;
+  padding:0;
+  border:0;
+  box-shadow:none;
+  background:transparent;
+}
+
+@media(max-width:700px) {
+  .aiops-metrics {
+    grid-template-columns:1fr;
+  }
+}
+
+/* Continuidad visual de la consulta y presentación compacta. */
+
+#refresh {
+  min-inline-size:8rem;
+}
+
+#aiops-view .aiops-content {
+  gap:10px;
+}
+
+#aiops-view .aiops-content .panel {
+  margin-bottom:0;
+}
+
+#aiops-view .aiops-metric {
+  padding:12px 14px;
+}
+
+#aiops-view .aiops-metric h2,
+#aiops-view .aiops-metric p {
+  margin-block:4px;
+}
+
+#aiops-view .aiops-section h2 {
+  margin-block:0 8px;
+}
+
+#aiops-view .aiops-section p {
+  margin-block:6px;
+}
+
+#main #aiops-table-costs .aiops-table {
+  table-layout:fixed;
+  min-width:620px;
+}
+
+#main #aiops-table-costs th:nth-child(1) {
+  width:19%;
+}
+
+#main #aiops-table-costs th:nth-child(2) {
+  width:19%;
+}
+
+#main #aiops-table-costs th:nth-child(3),
+#main #aiops-table-costs th:nth-child(4) {
+  width:15%;
+}
+
+#main #aiops-table-costs :is(th,td):nth-child(3),
+#main #aiops-table-costs :is(th,td):nth-child(4) {
+  text-align:center;
+  font-variant-numeric:tabular-nums;
+}
+
+#main #aiops-table-costs th:nth-child(5) {
+  width:32%;
+}
+
+#main #aiops-table-dimensions .aiops-table {
+  table-layout:fixed;
+}
+
+#main #aiops-table-dimensions th:first-child {
+  width:70%;
+}
+
+#main #aiops-table-evidence .aiops-table {
+  table-layout:fixed;
+}
+
+#main #aiops-table-evidence th:nth-child(1) {
+  width:25%;
+}
+
+#main #aiops-table-evidence th:nth-child(2) {
+  width:16%;
+}
+
+#main #aiops-table-evidence th:nth-child(3) {
+  width:36%;
+}
+
+#main #aiops-table-evidence th:nth-child(4) {
+  width:23%;
+}
+
+#aiops-view .aiops-disclosure {
+  padding:8px 12px;
+  margin-block:6px;
+}
+
+#aiops-view .aiops-reference {
+  padding-block:8px;
+}
+
+#aiops-view .aiops-reference .aiops-disclosure {
+  padding:6px 10px;
+}
+
+#aiops-view .aiops-excerpt {
+  margin-block:8px;
+  line-height:1.55;
+}
+
+#aiops-view .aiops-excerpt pre {
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  max-height:40vh;
+  overflow:auto;
+  padding:10px;
+  background:var(--bg);
+  color:var(--text);
+  border:1px solid var(--line);
+  border-radius:6px;
+}
+
+#aiops-view .aiops-excerpt code {
+  background:var(--bg);
+  padding:1px 3px;
+  border-radius:3px;
+  overflow-wrap:anywhere;
+}
+
+#aiops-view .aiops-document-table {
+  width:100%;
+  border-collapse:separate;
+  border-spacing:0;
+}
+
+#aiops-view .aiops-provenance {
+  overflow-wrap:anywhere;
+}
+
+#aiops-view .aiops-intent-note {
+  min-height:1.5em;
+}
+
+#aiops-view [data-state="ok"] {
+  color:var(--ok);
+}
+
+#aiops-view [data-state="fault"] {
+  color:var(--fault);
+}
+
+#aiops-view [data-state="unknown"] {
+  color:var(--unknown);
+}
+
+
+/* Actualización manual excluida durante el modo automático. */
+#refresh:disabled[aria-busy="false"] {
+  cursor:not-allowed;
+}
+
+
+/* Barra operacional persistente: una sola instancia compartida. */
+#main > .content-tools:has(#refresh-slot:not([hidden]) > #refresh-controls) {
+  position:sticky;
+  top:0;
+  z-index:2;
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:8px 12px;
+  gap:10px;
+  box-shadow:0 4px 10px #0002;
+}
+
+#main:has(> .content-tools #refresh-slot:not([hidden]) > #refresh-controls) {
+  scroll-padding-top:calc(var(--refresh-bar-height,64px) + 12px);
+}
+
+#refresh-slot {
+  margin-inline-start:auto;
+}
+
+#refresh-controls {
+  gap:10px;
+  max-width:100%;
+}
+
+#refresh-controls label {
+  white-space:nowrap;
+}
+
+#refresh-controls #refresh {
+  min-height:34px;
+  min-width:108px;
+  padding:6px 14px;
+  border:1px solid transparent;
+  border-radius:6px;
+}
+
+#refresh:disabled[aria-busy="false"] {
+  background:var(--bg);
+  color:var(--muted);
+  border-color:var(--control-line,var(--line));
+  opacity:1;
+  cursor:not-allowed;
+}
+
+#refresh-interval:disabled {
+  color:var(--muted);
+  opacity:.7;
+  cursor:not-allowed;
+}
+
+/* Conservamos la barra dentro del espacio de pantalla completa. */
+#topology-workspace:fullscreen > #refresh-controls {
+  position:sticky;
+  top:0;
+  z-index:2;
+  background:var(--surface);
+  padding:8px 12px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  box-shadow:0 4px 10px #0002;
+}
+
+@media(min-width:1101px) {
+  #main:has(> .content-tools #refresh-slot:not([hidden]) > #refresh-controls)
+  .topology-inspector {
+    top:calc(var(--refresh-bar-height,64px) + 12px);
+    max-height:max(160px,calc(100dvh - 100px - var(--refresh-bar-height,64px)));
+  }
+
+  #topology-workspace:fullscreen .topology-inspector {
+    top:calc(var(--refresh-fullscreen-height,64px) + 12px);
+    max-height:max(160px,calc(100dvh - 36px - var(--refresh-fullscreen-height,64px)));
+  }
+}
+
+@media(max-width:700px) {
+  #main > .content-tools:has(#refresh-slot:not([hidden]) > #refresh-controls) {
+    padding:8px;
+    gap:6px;
+  }
+
+  #refresh-slot {
+    width:100%;
+    margin-inline-start:0;
+  }
+
+  #refresh-controls {
+    justify-content:flex-start;
+    gap:8px;
+  }
+
+  #refresh-controls label {
+    white-space:normal;
   }
 }

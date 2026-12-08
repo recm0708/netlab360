@@ -154,7 +154,7 @@
     return {traces,layout:{height:duration?400:215,autosize:true,paper_bgcolor:colors.surface,plot_bgcolor:colors.surface,
       font:{color:colors.text,size:12},margin:{l:duration?65:185,r:22,t:12,b:duration?105:45},
       hovermode:"closest",dragmode:"zoom",separators:".,",
-      xaxis:{type:"linear",range:[start,end],tickmode:"array",tickvals:ticks,ticktext:ticks.map(t=>new Intl.DateTimeFormat("es-PA",{timeZone:"America/Panama",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(t*1000))),gridcolor:colors.line},
+      xaxis:{type:"linear",range:[start,end],tickmode:"array",ticklabelstandoff:duration?12:0,tickvals:ticks,ticktext:ticks.map(t=>new Intl.DateTimeFormat("en-US",{timeZone:"America/Panama",hour:"2-digit",minute:"2-digit",hourCycle:"h12"}).format(new Date(t*1000))),gridcolor:colors.line},
       yaxis:duration?{title:{text:"Duración (ms)"},rangemode:"tozero",gridcolor:colors.line}:
         {tickmode:"array",tickvals:ids.map((_,i)=>ids.length-1-i),ticktext:ids.map(id=>names[id]),ticklabelstandoff:12,range:[-0.6,4.6],fixedrange:true,gridcolor:colors.line,zeroline:false},
       legend:{orientation:"h",x:0.5,xanchor:"center",y:-0.24,yanchor:"top",entrywidth:138,entrywidthmode:"pixels",font:{size:11},traceorder:"normal"},uirevision:"sondas-"+key+"-"+span,showlegend:duration}};
@@ -174,7 +174,11 @@
       if(semantic)state(td,semantic);row.append(td);
     }
     function table(id,rows){
-      const update=()=>el(id).replaceChildren(...rows);
+      const update=()=>{
+        if(typeof reconcileConsole==="function")
+          reconcileConsole(el(id),...rows);
+        else el(id).replaceChildren(...rows);
+      };
 
       // Las notificaciones tienen un ciclo independiente.
       if(id==="notifications"&&rows.length)preserve(update);
@@ -333,7 +337,7 @@
     function refreshNotifications(){
       const sequence=++notifySequence;
       clearTimeout(notifyTimer);
-      table("notifications",[]);text("notify-status","Consultando notificaciones…");
+      text("notify-status","Consultando notificaciones…");
       notifyRequest=notifyRequest.catch(()=>{}).then(()=>queryNotifications(sequence,true));
       return notifyRequest;
     }
@@ -341,7 +345,7 @@
       if(!permitted()||document.hidden||sequence!==notifySequence)return;
       const e=epoch,actor=context().key,selected=scope.value;
       if(!["operational","validation"].includes(selected)||(selected==="validation"&&context().role!=="OPERATOR"))return;
-      controls();table("notifications",[]);text("notify-status","Consultando notificaciones…");
+      controls();text("notify-status","Consultando notificaciones…");
       try{
         const {status,data:result}=await read("/api/v1/alerts/notifications/"+selected,2097152);
         if(!same(e,actor)||scope.value!==selected||sequence!==notifySequence)return;
@@ -367,7 +371,9 @@
             format(new Date(r.received_at_utc))]);
           const id=document.createElement("small");id.className="muted obs-alert-id";id.textContent=r.alertname;row.firstChild.append(id);return row;
         }));
-      }catch(error){if(same(e,actor)&&scope.value===selected&&sequence===notifySequence)text("notify-status",error.message==="HTTP_429"?"Consulta ocupada. Reintente después de dos segundos.":"No se pudo confirmar la fuente.");}
+      }catch(error){if(same(e,actor)&&scope.value===selected&&sequence===notifySequence){
+        table("notifications",[]);
+        text("notify-status",error.message==="HTTP_429"?"Consulta ocupada. Reintente después de dos segundos.":"No se pudo confirmar la fuente.");}}
       finally{if(epoch===e)controls();}
     }
     function downloadHttp(){
@@ -381,7 +387,10 @@
       link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }
     el("http-export").addEventListener("click",downloadHttp);
-    scope.addEventListener("change",refreshNotifications);
+    scope.addEventListener("change",()=>{
+      table("notifications",[]);
+      refreshNotifications();
+    });
     el("span").addEventListener("change",()=>{if(data&&permitted()){renderInterval(data);renderPlots();}});
     new MutationObserver(()=>{if(data&&permitted())renderPlots();}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
     return {clear,controls,refresh,refreshNotifications};

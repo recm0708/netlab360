@@ -257,4 +257,65 @@ Validamos 204 casos específicos, topología de 18 nodos y 21 enlaces (vista res
 
 El portal oficial permanece en 127.0.0.1:9140. Conservamos un único diagrama completo de 18 nodos y 21 enlaces, incluidos los tres servidores HA y cuatro enlaces WAN del grafo NOC. Retiramos los controles de vista resumida/detallada sin retirar el origen del grafo. Diferenciamos inventario, estado administrativo, FIB y observación HTTP en el inspector. Ampliamos la proyección visual a 26 nodos y 28 relaciones mediante el inventario S05 y las observaciones autenticadas de `/api/v1/sources`. Conservamos el contrato NOC de 18/21, con tres agregados LACP (dos miembros dibujados por agregado), tres accesos SDN y una relación OpenFlow. Las fuentes mantienen sus propios cortes; el estado de los hosts SDN y de los miembros individuales no se deduce de recuentos agregados. Las tablas permiten propagar la rueda al documento cuando no tienen recorrido interno.
 
-La observabilidad carga al entrar; su temporizador independiente actualiza las sondas y los SLI, no los históricos ni las notificaciones. Estos últimos consultan por selección. Los trabajos conservan su historial y exportaciones, con resultados expandibles sin desplazamiento deliberado y sondeo de lectura. Normalizamos la fecha visible como MM/DD/AAAA · HH:mm:ss, hora de Panamá y formato de 24 horas. Conservamos los datos, los permisos y los contratos de ejecución; el retiro de las interfaces anteriores y la recuperación se acreditan mediante pruebas independientes.
+La observabilidad carga al entrar; su temporizador independiente actualiza las sondas y los SLI, no los históricos ni las notificaciones. Estos últimos consultan por selección. Los trabajos conservan su historial y exportaciones, con resultados expandibles sin desplazamiento deliberado y sondeo de lectura. Normalizamos la fecha visible como MM/DD/AAAA · hh:mm:ss AM/PM, hora de Panamá y formato de 12 horas. Conservamos los datos, los permisos y los contratos de ejecución; el retiro de las interfaces anteriores y la recuperación se acreditan mediante pruebas independientes.
+
+
+## Formato temporal y modo de actualización
+
+Adoptamos un formato horario visible de doce horas con
+indicador obligatorio AM o PM y zona America/Panama.
+Aplicamos el criterio a todas las vistas existentes y
+futuras, incluidas las fechas de sesión, evidencias,
+resultados, tablas y ejes temporales.
+
+Conservamos los timestamps originales de los contratos,
+registros técnicos y exportaciones de datos.
+
+Excluimos las consultas manuales cuando se encuentra
+habilitada la actualización automática. El controlador
+común mantiene deshabilitado el botón Actualizar hasta
+desactivar el modo automático. Conservamos las guardas
+de sesión y la exclusión de consultas simultáneas.
+
+Las vistas exclusivamente manuales mantienen su
+controlador de consulta sin depender de la preferencia
+de actualización periódica.
+
+
+### Accesibilidad durante el desplazamiento
+
+Mantenemos los controles de actualización en una barra
+persistente dentro del área de contenido. Utilizamos una
+única instancia para todas las vistas con adquisición
+periódica y conservamos su traslado al espacio de
+pantalla completa de topología.
+
+Medimos la altura de la barra para reservar el espacio
+del inspector topológico y adaptamos la disposición a
+pantallas estrechas. Las vistas exclusivamente manuales
+conservan su ubicación y funcionamiento.
+
+El modo automático excluye la actualización manual.
+La barra no crea temporizadores, no inicia mediciones
+adicionales ni modifica los permisos de ejecución.
+
+
+### Uniformidad de los controles interactivos
+
+Conservamos los bordes normales de los botones, campos,
+listas desplegables y casillas de selección durante
+la interacción. Eliminamos las líneas adicionales de
+acento y las sombras de foco sobre dichos controles.
+
+Conservamos la apariencia normal de los controles sin
+contornos decorativos adicionales de foco. Aplicamos
+el criterio al inicio de sesión, ambos temas, la
+documentación interactiva y los componentes futuros.
+
+Conservamos la navegación mediante teclado y la
+semántica de los controles. La ausencia de un indicador
+visual de foco reduce su identificación mediante teclado.
+
+La presentación no modifica las acciones disponibles,
+la autorización, los estados semánticos ni el
+comportamiento del controlador de actualización.
