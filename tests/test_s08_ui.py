@@ -468,13 +468,13 @@ class NetworkViewStructureTests(unittest.TestCase):
         self.assertNotIn("outline: 3px solid", css)
         self.assertNotIn("border-bottom-color: var(--accent)", css)
         self.assertNotIn("box-shadow: inset 0 -2px var(--accent)", css)
-        self.assertNotIn(":focus { outline:none !important; }", css)
-        self.assertIn("--keyboard-focus: #858585", css)
-        self.assertIn(":focus:not(:focus-visible)", css)
-        self.assertIn(
-            "outline:2px dashed var(--keyboard-focus) !important",
-            css,
-        )
+        self.assertNotIn("--keyboard-focus", css)
+        self.assertNotIn("outline:2px dashed", css)
+        self.assertIn(":focus,\n:focus-visible {", css)
+        self.assertIn("outline:none !important", css)
+        self.assertIn("box-shadow:none !important", css)
+        login = (UI / "login.html").read_text(encoding="utf-8")
+        self.assertIn('/ui/static/styles.css', login)
         self.assertIn('id="network-rows"', html)
         for route in ("/wan", "/lan", "/services", "/lacp", "/sdn"):
             self.assertIn(f'"{route}":{{title:', js)

@@ -307,10 +307,14 @@ listas desplegables y casillas de selección durante
 la interacción. Eliminamos las líneas adicionales de
 acento y las sombras de foco sobre dichos controles.
 
-Mantenemos una indicación neutra y discreta para la
-navegación mediante teclado. Aplicamos el criterio a
-ambos temas, a la documentación interactiva y a los
-componentes incorporados posteriormente.
+Conservamos la apariencia normal de los controles sin
+contornos decorativos adicionales de foco. Aplicamos
+el criterio al inicio de sesión, ambos temas, la
+documentación interactiva y los componentes futuros.
+
+Conservamos la navegación mediante teclado y la
+semántica de los controles. La ausencia de un indicador
+visual de foco reduce su identificación mediante teclado.
 
 La presentación no modifica las acciones disponibles,
 la autorización, los estados semánticos ni el

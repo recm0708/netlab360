@@ -98,11 +98,10 @@ class AssetTests(unittest.TestCase):
         self.assertIn("background:var(--copy-fill)", css)
         self.assertIn("--copy-fill:var(--accent); color:var(--button-text)", css)
         self.assertIn(".swagger-ui select {\n  appearance:auto;", css)
-        self.assertIn(":focus:not(:focus-visible)", css)
-        self.assertIn(
-            "outline:2px dashed var(--keyboard-focus) !important",
-            css,
-        )
+        self.assertIn("#swagger-ui .swagger-ui :focus-visible", css)
+        self.assertIn("outline:none !important", css)
+        self.assertNotIn("--keyboard-focus", css)
+        self.assertNotIn("outline:2px dashed", css)
         self.assertIn("box-shadow:none !important", css)
         self.assertNotIn(".swagger-ui .copy-to-clipboard {\n  display:none", css)
 

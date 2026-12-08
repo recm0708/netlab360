@@ -49,29 +49,19 @@ p { margin: 8px 0; }
 .muted { color: var(--muted); font-size: .86rem; }
 button { font: inherit; padding: 6px 11px; color: var(--button-text); background: var(--accent); border: 0; border-radius: 6px; font-weight: 600; cursor: pointer; }
 button:disabled { opacity: .6; cursor: wait; }
-/* El foco no altera el borde normal ni añade líneas de acento.
-   Conservamos una señal neutra para la navegación por teclado. */
-:root { --keyboard-focus: #858585; }
-
-:focus:not(:focus-visible) {
+/* Los controles conservan su apariencia normal durante el foco.
+   No añadimos contornos, halos ni líneas decorativas. */
+:focus,
+:focus-visible {
   outline:none !important;
-}
-
-:is(button,select,input,textarea,[role="button"],[role="combobox"],[role="listbox"],[role="option"]):focus {
+  outline-offset:0 !important;
   box-shadow:none !important;
 }
 
-:focus-visible {
-  outline:2px dashed var(--keyboard-focus) !important;
-  outline-offset:2px;
+:is(button,select,input,textarea,summary,a,[role="button"],[role="combobox"],[role="listbox"],[role="option"]) {
+  -webkit-tap-highlight-color:transparent;
 }
 
-a:focus-visible, summary:focus-visible {
-  text-decoration:underline;
-  text-underline-offset:4px;
-}
-.topology-item:focus-visible .topology-node-label, .topology-item:focus-visible .topology-edge-label { text-decoration: underline; }
-.topology-item:focus-visible .topology-edge { stroke-width: 4; }
 .status-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
 .panel { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 20px; margin-bottom: 14px; }
 .status-grid .panel { margin: 0; }
@@ -425,7 +415,7 @@ button.secondary, .topology-action {
 #jobs-history tr[data-selected="true"] button { color:var(--accent); }
 #jobs-history td:first-child { white-space:nowrap; font-variant-numeric:tabular-nums; }
 #jobs-result-panel { scroll-margin-top:12px; }
-#jobs-title:focus-visible { text-decoration:underline; text-underline-offset:4px; }
+/* El título conserva su presentación durante el foco. */
 #jobs-diagnostic-rows { margin:8px 0; padding-inline-start:24px; }
 @media(max-width:700px) { #jobs-view .jobs-endpoints { grid-template-columns:1fr; } }
 
