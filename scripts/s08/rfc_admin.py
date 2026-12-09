@@ -693,12 +693,24 @@ class RealBackend:
                 'historical_state':d['state'],'restoration_trigger':d['restoration_trigger']}
 
 
+def bound_confirmation(verb, rid, approved_digest):
+    """Vincular la autorización CLI explícita a una única solicitud y digest."""
+    import hmac
+    require(verb in ('APROBAR', 'RECONCILIAR'), 'INVALID_APPROVAL_OPERATION')
+    require(type(rid) is str and ID.fullmatch(rid), 'INVALID_ID')
+    require(type(approved_digest) is str and re.fullmatch(r'[0-9a-f]{64}', approved_digest), 'INVALID_APPROVAL_DIGEST')
+    expected = verb+' '+rid+' '+approved_digest
+    return lambda phrase: hmac.compare_digest(phrase, expected)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest='op', required=True)
     q = sub.add_parser('prepare'); q.add_argument('action',choices=ACTIONS)
     for op in ('execute','cancel','status','recover-resource','reconcile-wan'):
         q = sub.add_parser(op); q.add_argument('id')
+        if op in ('execute', 'reconcile-wan'):
+            q.add_argument('--digest', help='Autorización CLI explícita de root, vinculada al digest')
     args = p.parse_args()
     require(os.geteuid()==0 and Path(__file__).resolve()==INSTALL,'INSTALLED_ROOT_REQUIRED')
     trusted(INSTALL)
@@ -721,6 +733,8 @@ def main():
                 output.write('Confirmación administrativa exacta: '+phrase+'\n')
             with open('/dev/tty','r') as source:
                 return source.readline(256).rstrip('\n')==phrase
+        if args.digest is not None:
+            confirm = bound_confirmation('RECONCILIAR' if args.op=='reconcile-wan' else 'APROBAR', args.id, args.digest)
         row = journal.reconcile_wan(args.id,confirm) if args.op=='reconcile-wan' else journal.execute(args.id,confirm)
     print(json.dumps(row,ensure_ascii=False,indent=2))
 

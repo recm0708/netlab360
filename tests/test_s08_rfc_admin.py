@@ -581,3 +581,44 @@ class ControllerDiagnosisTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'RECONCILIATION_WATCHDOG_ACTIVE'):
                 b.reconciliation_snapshot()
             snap.assert_not_called()
+
+
+class ExplicitRootAuthorizationTests(unittest.TestCase):
+    """Probamos el enlace exacto de la autorización CLI sin entrada interactiva."""
+    setUp = AdminTests.setUp
+    reopen = AdminTests.reopen
+    prepare = AdminTests.prepare
+
+    def test_explicit_execution(self):
+        rid=self.prepare(); d=self.j.load(rid)['digest']
+        result=self.j.execute(rid,M.bound_confirmation('APROBAR',rid,d))
+        self.assertEqual(result['state'],'VERIFIED')
+        self.assertEqual(self.backend.calls,1)
+
+    def test_wrong_digest_denied(self):
+        rid=self.prepare(); d=self.j.load(rid)['digest']; wrong=('a' if d[0]!='a' else 'b')+d[1:]
+        with self.assertRaisesRegex(ValueError,'APPROVAL_DENIED'):
+            self.j.execute(rid,M.bound_confirmation('APROBAR',rid,wrong))
+        self.assertEqual(self.backend.calls,0)
+
+    def test_wrong_operation_denied(self):
+        rid=self.prepare(); d=self.j.load(rid)['digest']
+        with self.assertRaisesRegex(ValueError,'APPROVAL_DENIED'):
+            self.j.execute(rid,M.bound_confirmation('RECONCILIAR',rid,d))
+        self.assertEqual(self.backend.calls,0)
+
+    def test_explicit_authorization_not_valid_after_expiry(self):
+        rid=self.prepare(); d=self.j.load(rid)['digest']; self.tick+=M.TTL
+        with self.assertRaisesRegex(ValueError,'EXPIRED'):
+            self.j.execute(rid,M.bound_confirmation('APROBAR',rid,d))
+        self.assertEqual(self.backend.calls,0)
+
+    def test_explicit_reconciliation(self):
+        rid=self.prepare(); self.backend.error=ValueError('RESOURCE_BUSY')
+        with self.assertRaises(ValueError):
+            self.j.execute(rid,lambda _:True)
+        self.backend.reconciliation_snapshot=lambda:self.backend.snapshot('WAN_PRIMARY')
+        result=self.j.reconcile_wan(rid,M.bound_confirmation('RECONCILIAR',rid,self.j.load(rid)['digest']))
+        self.assertEqual(result['state'],'FAILED_BASELINE_VERIFIED')
+        self.assertFalse(result['reconciliation']['cycle_accepted'])
+        self.assertEqual(self.backend.calls,1)
