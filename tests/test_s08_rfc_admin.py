@@ -494,3 +494,90 @@ class SdnNamespaceTests(unittest.TestCase):
                 self.assertEqual(M.observe_resource('SDN_PORT',up),identity)
             self.assertEqual([c.args for c in links.call_args_list],[(f'nl360-s05-sdn-{site}','eth0') for site in 'abc'])
             self.assertEqual([c.args for c in ping.call_args_list],[(M.SDN_NS,'198.18.41.12',up),('nl360-s05-sdn-b','198.18.41.13',False)])
+
+
+class ReconciliationTests(unittest.TestCase):
+    """Reconciliación de fallos sin aceptación ni reejecución del estímulo."""
+    setUp = AdminTests.setUp
+    reopen = AdminTests.reopen
+    prepare = AdminTests.prepare
+    def failed(self):
+        rid=self.prepare()
+        self.backend.error=M.ControllerFailure('s07-wan-trial.py','start',3,'RESOURCE_BUSY')
+        with self.assertRaises(M.ControllerFailure):
+            self.j.execute(rid,lambda _:True)
+        self.backend.reconciliation_snapshot=lambda:self.backend.snapshot('WAN_PRIMARY')
+        return rid
+
+    def test_reconcile_failed_baseline(self):
+        rid=self.failed(); before=self.j.load(rid)
+        result=self.j.reconcile_wan(rid,lambda p:p=='RECONCILIAR '+rid+' '+before['digest'])
+        self.assertEqual(result['state'],'FAILED_BASELINE_VERIFIED')
+        self.assertEqual(result['events'][:-1],before['events'])
+        self.assertEqual(result['binding'],before['binding'])
+        self.assertFalse(result['reconciliation']['cycle_accepted'])
+        self.assertNotIn('outcome',result)
+        self.assertEqual(self.backend.calls,1)
+        self.j.prepare('HQ_LATENCY')
+
+    def test_reconcile_requires_confirmation(self):
+        rid=self.failed()
+        with self.assertRaisesRegex(ValueError,'RECONCILIATION_DENIED'):
+            self.j.reconcile_wan(rid,lambda _:False)
+        self.assertEqual(self.j.load(rid)['state'],'REVIEW_REQUIRED')
+
+    def test_reconcile_rejects_changed_identity(self):
+        rid=self.failed(); self.backend.identity='changed'
+        with self.assertRaisesRegex(ValueError,'RECONCILIATION_BASELINE_CHANGED'):
+            self.j.reconcile_wan(rid,lambda _:True)
+        self.assertEqual(self.j.load(rid)['state'],'REVIEW_REQUIRED')
+
+    def test_reconcile_rechecks_after_confirmation(self):
+        rid=self.failed()
+        def confirm(_):
+            self.backend.identity='changed'; return True
+        with self.assertRaisesRegex(ValueError,'RECONCILIATION_BASELINE_CHANGED'):
+            self.j.reconcile_wan(rid,confirm)
+
+    def test_reconcile_expiration(self):
+        rid=self.failed()
+        def confirm(_):
+            self.tick+=M.TTL; return True
+        with self.assertRaisesRegex(ValueError,'RECONCILIATION_EXPIRED'):
+            self.j.reconcile_wan(rid,confirm)
+
+    def test_reconcile_boot_change(self):
+        rid=self.failed(); self.boot='new'
+        with self.assertRaisesRegex(ValueError,'RECONCILIATION_BOOT_CHANGED'):
+            self.j.reconcile_wan(rid,lambda _:True)
+
+    def test_reconcile_cannot_replay(self):
+        rid=self.failed(); self.j.reconcile_wan(rid,lambda _:True)
+        with self.assertRaisesRegex(ValueError,'NOT_PENDING'):
+            self.j.execute(rid,lambda _:True)
+        with self.assertRaisesRegex(ValueError,'RECONCILIATION_DENIED'):
+            self.j.reconcile_wan(rid,lambda _:True)
+
+    def test_reconcile_persists_failure_detail(self):
+        rid=self.failed(); self.assertEqual(self.j.load(rid)['failure']['reason'],'RESOURCE_BUSY')
+
+    def test_reconcile_pending_denied(self):
+        rid=self.prepare()
+        with self.assertRaisesRegex(ValueError,'RECONCILIATION_DENIED'):
+            self.j.reconcile_wan(rid,lambda _:True)
+
+class ControllerDiagnosisTests(unittest.TestCase):
+    def test_structured_reason_preserved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            import hashlib
+            p=Path(tmp)/'s07-wan-trial.py'; p.write_text('fixture')
+            with patch.object(M,'trusted',return_value=p), patch.dict(M.HASHES,{p.name:hashlib.sha256(p.read_bytes()).hexdigest()}), patch.object(subprocess,'run',return_value=subprocess.CompletedProcess([],3,'{"ok":false,"reason":"RESOURCE_BUSY"}','')):
+                with self.assertRaisesRegex(M.ControllerFailure,'RESOURCE_BUSY'):
+                    M.RealBackend().wan('start')
+
+    def test_reconciliation_active_watchdog_denied(self):
+        b=M.RealBackend()
+        with patch.object(subprocess,'run',return_value=subprocess.CompletedProcess([],0,'netlab360-s07-wan-rescue-'+'a'*32+'.service loaded active running\n','')), patch.object(b,'snapshot') as snap:
+            with self.assertRaisesRegex(ValueError,'RECONCILIATION_WATCHDOG_ACTIVE'):
+                b.reconciliation_snapshot()
+            snap.assert_not_called()

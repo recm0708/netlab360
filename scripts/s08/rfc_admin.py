@@ -23,7 +23,7 @@ STATE = Path('/var/lib/netlab360/s08-rfc-admin')
 ACTIONS = ('WAN_PRIMARY', 'OSPF_COST', 'HTTP_HA', 'LACP_MEMBER', 'SDN_PORT', 'HQ_LATENCY')
 AVAILABLE = ACTIONS
 TTL = 120_000_000_000
-TERMINAL = {'VERIFIED', 'CANCELLED', 'EXPIRED'}
+TERMINAL = {'VERIFIED', 'CANCELLED', 'EXPIRED', 'FAILED_BASELINE_VERIFIED'}
 ID = re.compile(r'[0-9a-f]{32}')
 HASHES = {
     's07-ospf-trial.py': 'c9fe8f397cd460572707ce13ae8f11bb62cb4c5a29c49d86f72ae40726ce8de0',
@@ -158,6 +158,29 @@ class AdminJournal:
             self.event(row, 'CANCELLED', 'ADMIN_CANCELLED')
             return row
 
+    def reconcile_wan(self, rid, confirm):
+        """Cerrar un fallo consumido únicamente por línea base comprobada; nunca como éxito."""
+        with self.lock():
+            row = self.load(rid)
+            binding = row['binding']
+            require(row['state'] == 'REVIEW_REQUIRED' and binding['action'] == 'WAN_PRIMARY', 'RECONCILIATION_DENIED')
+            require(binding['boot'] == self.boot(), 'RECONCILIATION_BOOT_CHANGED')
+            require([e['state'] for e in row['events']] == ['PENDING', 'EXECUTING', 'REVIEW_REQUIRED'] and 'outcome' not in row, 'RECONCILIATION_HISTORY_DENIED')
+            for path in self.directory.glob('*.json'):
+                if path.stem != rid:
+                    require(self.load(path.stem)['state'] in TERMINAL, 'OTHER_UNRESOLVED_TRANSACTION')
+            baseline = binding['baseline']
+            require(self.backend.reconciliation_snapshot() == baseline, 'RECONCILIATION_BASELINE_CHANGED')
+            tick = self.clock()
+            require(confirm('RECONCILIAR '+rid+' '+row['digest']), 'RECONCILIATION_DENIED')
+            require(self.backend.reconciliation_snapshot() == baseline, 'RECONCILIATION_BASELINE_CHANGED')
+            require(binding['boot'] == self.boot() and tick <= self.clock() < tick+TTL, 'RECONCILIATION_EXPIRED')
+            row['reconciliation'] = {'baseline_verified':True, 'cycle_accepted':False,
+                                     'stimulus_verified':False, 'network_mutations_authorized':False,
+                                     'baseline_digest':digest(baseline)}
+            self.event(row, 'FAILED_BASELINE_VERIFIED', 'ADMIN_RECONCILED_WITHOUT_CYCLE_ACCEPTANCE')
+            return row
+
     def execute(self, rid, confirm):
         with self.lock():
             row = self.load(rid)
@@ -180,7 +203,8 @@ class AdminJournal:
                 require(self.backend.snapshot(b['action']) == b['baseline'], 'POSTCONDITIONS_CHANGED')
                 row['outcome'] = outcome
                 self.event(row, 'VERIFIED', 'BASELINE_RESTORED')
-            except BaseException:
+            except BaseException as exc:
+                row['failure'] = failure_detail(exc)
                 self.event(row, 'REVIEW_REQUIRED', 'EXECUTION_OR_RESTORATION_UNCERTAIN')
                 raise
             return row
@@ -512,6 +536,20 @@ def ospf_cycle(expected):
     return {'restored':True,'stimulus_observed':True,'historical_id':rid,'coverage':'OSPF_COST_DRIFT_WATCHDOG_RETURN'}
 
 
+class ControllerFailure(ValueError):
+    """Registrar solo un motivo estructurado y acotado, sin stdout libre."""
+    def __init__(self, name, operation, rc, reason):
+        self.detail = {'controller':name, 'operation':operation, 'returncode':rc, 'reason':reason}
+        super().__init__('CONTROLLER_FAILED:'+name+':'+str(rc)+':'+reason)
+
+
+def failure_detail(exc):
+    if isinstance(exc, ControllerFailure):
+        return exc.detail
+    value = str(exc)
+    return {'type':type(exc).__name__, 'reason':value if re.fullmatch(r'[A-Z0-9_:-]{1,100}',value) else 'UNCLASSIFIED_FAILURE'}
+
+
 class RealBackend:
     """Invocar solo controladores fijos, cotejados y administrados por root."""
     def call(self, name, *args, timeout=60):
@@ -520,7 +558,16 @@ class RealBackend:
         result = subprocess.run(('/usr/bin/python3', '-I', '-B', str(path), *args),
                                 cwd='/', env={'PATH':'/usr/sbin:/usr/bin:/sbin:/bin', 'HOME':'/root', 'LC_ALL':'C.UTF-8'},
                                 text=True, capture_output=True, timeout=timeout, check=False)
-        require(result.returncode == 0, 'CONTROLLER_FAILED:'+name+':'+str(result.returncode))
+        if result.returncode:
+            reason = 'UNCLASSIFIED_FAILURE'
+            try:
+                data = json.loads(result.stdout) if len(result.stdout) <= 262144 else None
+                value = data.get('reason') if isinstance(data,dict) else None
+                if isinstance(value,str) and re.fullmatch(r'[A-Z0-9_]{1,100}',value):
+                    reason = value
+            except ValueError:
+                pass
+            raise ControllerFailure(name,args[0] if args else 'UNKNOWN',result.returncode,reason)
         return result.stdout
 
     def preflight(self):
@@ -545,6 +592,16 @@ class RealBackend:
         d = json.loads(values[0])
         require(d['target']=='nl360-s02-h-hq-120/eth0', 'NETEM_SCOPE_INVALID')
         return d
+
+    def reconciliation_snapshot(self):
+        # Comprobar también temporizadores y servicios de rescate activos, no solo el estado de red.
+        rows = subprocess.run(('/usr/bin/systemctl','list-units','--state=active,activating,deactivating','--type=timer,service','--plain','--no-legend','--no-pager'),
+                              text=True,capture_output=True,timeout=10,check=True).stdout
+        for line in rows.splitlines():
+            fields = line.split()
+            if fields:
+                require(not re.match(r'^(netlab360-s06-hq-|netlab360-s07-(wan-rescue-|ospf-[0-9a-f]{32}|http-rescue-)|nl360-s05-(lacp-s1-rescate-|sdn-port-a-rescate-)|netlab360-s08-rfc-guard-)',fields[0]), 'RECONCILIATION_WATCHDOG_ACTIVE')
+        return self.snapshot('WAN_PRIMARY')
 
     def snapshot(self, action):
         require(action in AVAILABLE, 'EXECUTOR_UNAVAILABLE')
@@ -640,7 +697,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest='op', required=True)
     q = sub.add_parser('prepare'); q.add_argument('action',choices=ACTIONS)
-    for op in ('execute','cancel','status','recover-resource'):
+    for op in ('execute','cancel','status','recover-resource','reconcile-wan'):
         q = sub.add_parser(op); q.add_argument('id')
     args = p.parse_args()
     require(os.geteuid()==0 and Path(__file__).resolve()==INSTALL,'INSTALLED_ROOT_REQUIRED')
@@ -664,7 +721,7 @@ def main():
                 output.write('Confirmación administrativa exacta: '+phrase+'\n')
             with open('/dev/tty','r') as source:
                 return source.readline(256).rstrip('\n')==phrase
-        row = journal.execute(args.id,confirm)
+        row = journal.reconcile_wan(args.id,confirm) if args.op=='reconcile-wan' else journal.execute(args.id,confirm)
     print(json.dumps(row,ensure_ascii=False,indent=2))
 
 
