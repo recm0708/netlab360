@@ -91,7 +91,7 @@ def register_docs(app: FastAPI, directory):
                     tag = "Observabilidad"
                 elif path.startswith("/api/v1/debug/"):
                     tag = "Diagnóstico técnico"
-                elif path in ("/api/v1/diagnostics", "/api/v1/advisory", "/api/v1/rca", "/api/v1/aiops"):
+                elif path in ("/api/v1/diagnostics", "/api/v1/advisory", "/api/v1/rca", "/api/v1/aiops", "/api/v1/rag"):
                     tag = "Diagnóstico y consulta asesora"
                 elif path in ("/api/v1/topology", "/api/v1/sources"):
                     tag = "Infraestructura"

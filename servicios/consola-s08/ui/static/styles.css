@@ -1249,3 +1249,30 @@ button.secondary, .topology-action {
     white-space:normal;
   }
 }
+
+
+/* Presentación documental integrada con los controles comunes. */
+#copilot-form textarea {
+  display:block;
+  box-sizing:border-box;
+  width:100%;
+  margin-top:8px;
+  resize:vertical;
+  font:inherit;
+}
+#copilot-answer {
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+#copilot-answer .copilot-fragment {
+  padding-block:10px;
+  border-bottom:1px solid var(--line);
+}
+#copilot-answer details {
+  margin-top:10px;
+}
+#copilot-answer pre {
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  max-width:100%;
+}

@@ -1,0 +1,58 @@
+# Proveedor documental generativo con identidad propia y transporte Unix protegido.
+[Unit]
+Description=NETLAB360 - Proveedor generativo documental
+Requires=netlab360-s08-rag.socket
+After=netlab360-s08-rag.socket
+
+# Ejecutamos el motor y el proveedor bajo una identidad sin privilegios.
+[Service]
+Type=exec
+User=netlab360-s08-rag
+Group=netlab360-s08-rag
+
+ExecStart=/usr/bin/python3 -I -B /opt/netlab360-s08-rag/repo/scripts/s08/rag_broker.py
+
+Environment=HOME=/var/lib/netlab360-s08-rag
+Environment=OLLAMA_HOST=127.0.0.1:11434
+Environment=OLLAMA_MODELS=/var/lib/netlab360-s08-rag/models
+Environment=OLLAMA_NO_CLOUD=1
+Environment=OLLAMA_NUM_PARALLEL=1
+Environment=OLLAMA_MAX_LOADED_MODELS=1
+Environment=OLLAMA_CONTEXT_LENGTH=2048
+Environment=OLLAMA_KEEP_ALIVE=2m
+Environment=OLLAMA_VULKAN=0
+EnvironmentFile=/etc/netlab360-s08-rag/model.env
+
+StateDirectory=netlab360-s08-rag
+StateDirectoryMode=0700
+UMask=0077
+
+# Aislamos el loopback del motor respecto de la red principal y del laboratorio.
+PrivateNetwork=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+
+# Acotamos CPU y memoria para conservar los servicios de supervisión.
+CPUQuota=300%
+CPUWeight=20
+MemoryHigh=4G
+MemoryMax=5G
+MemorySwapMax=0
+Nice=10
+
+# Detenemos conjuntamente el proveedor y los procesos del motor.
+KillMode=control-group
+TimeoutStopSec=20
+Restart=no

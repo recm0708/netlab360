@@ -1,0 +1,13 @@
+[Unit]
+Description=NETLAB360 - Socket del copiloto documental
+
+[Socket]
+ListenStream=/run/netlab360-s08-rag.sock
+SocketUser=root
+SocketGroup=netlab360-s08-api
+SocketMode=0660
+Backlog=2
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

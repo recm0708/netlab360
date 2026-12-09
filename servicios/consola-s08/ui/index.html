@@ -169,6 +169,28 @@
           <h1 id="module-title"></h1>
           <div id="module-placeholder" class="panel"><h2>Función no disponible</h2><p>La vista de este módulo aún no está habilitada. No se han realizado consultas ni acciones.</p><a href="/home">Volver al inicio</a></div>
         </section>
+        <section id="copilot-view" hidden>
+          <h1>Copiloto RAG</h1>
+          <p class="muted">Consulta documental asistida por inteligencia artificial local. No ejecuta acciones ni determina por sí sola el estado actual de la red.</p>
+          <section class="panel">
+            <h2>Consulta documental</h2>
+            <form id="copilot-form">
+              <label for="copilot-question">Pregunta</label>
+              <textarea id="copilot-question" maxlength="300" rows="3" required placeholder="Escriba una pregunta sobre la infraestructura o su documentación."></textarea>
+              <div class="action-row">
+                <button id="copilot-submit" type="submit" disabled>Consultar</button>
+                <button id="copilot-clear" class="secondary" type="button">Limpiar</button>
+              </div>
+            </form>
+            <p id="copilot-status" class="muted" role="status">Escriba una pregunta para comenzar.</p>
+          </section>
+          <section id="copilot-result" class="panel" hidden>
+            <h2>Respuesta fundamentada</h2>
+            <p id="copilot-time" class="muted"></p>
+            <div id="copilot-answer"></div>
+            <div id="copilot-sources"></div>
+          </section>
+        </section>
         <section id="aiops-view" hidden>
           <h1>Incidentes y AIOps</h1>
           <p id="aiops-notice" class="muted" role="status">Sin consulta autenticada.</p>

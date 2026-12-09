@@ -1,0 +1,27 @@
+# Copiloto documental generativo
+
+Integramos un copiloto documental que combina recuperación léxica y selección generativa de fragmentos verificables. Utilizamos Ollama y Qwen3-4B-Instruct-2507 cuantizado en Q4_K_M mediante procesamiento local en CPU.
+
+## Fundamentación documental
+
+Conservamos un corpus autorizado de once referencias. Contrastamos su contenido y procedencia antes de incorporarlo al proveedor. El índice histórico de recomendaciones permanece independiente.
+
+El modelo selecciona fragmentos pertinentes mediante una respuesta estructurada. Construimos el resultado utilizando únicamente los extractos autorizados. Volvemos a verificar su identidad y contenido antes de presentarlos.
+
+Diferenciamos respuestas fundamentadas, abstenciones, bloqueos y respuestas inválidas. La información documental no demuestra el estado operacional actual ni confirma causas raíz.
+
+## Aislamiento y autorización
+
+Separamos el proveedor generativo mediante un usuario de sistema dedicado, un espacio de red privado y un socket Unix protegido. Limitamos el procesamiento a tres CPU equivalentes, cinco GiB de memoria y una consulta simultánea.
+
+La interfaz exige una sesión válida y verificación de origen y CSRF. Volvemos a comprobar la identidad antes de devolver el resultado. El modelo no dispone de ejecutores, credenciales, permisos de aprobación ni acceso directo a la infraestructura.
+
+## Presentación
+
+Presentamos consultas manuales, fragmentos documentales y referencias. Conservamos el tema seleccionado, los controles comunes y el formato horario de la consola. No almacenamos conversaciones ni ejecutamos consultas generativas periódicas.
+
+## Evaluación y limitaciones
+
+Contrastamos los resultados de la evaluación original y la política reforzada. La modalidad extractiva limita la generación de afirmaciones nuevas, pero no garantiza pertinencia universal. El bloqueo de patrones explícitos no constituye una defensa completa frente a todas las formas de inyección.
+
+La evaluación operacional y la aceptación del proveedor instalado requieren comprobaciones adicionales.
