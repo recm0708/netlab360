@@ -42,7 +42,7 @@ La evaluación operacional y la aceptación del proveedor instalado requieren co
 
 ## Reproducción y comprobaciones operacionales
 
-Conservamos los verificadores reutilizables `scripts/s08/verificar_modelo_rag.py` y `scripts/s08/comparar_systemd_rag.py` derivados de las comprobaciones de instalación. El primero resuelve la etiqueta V2 autorizada dentro de `blobs`, valida el SHA-256 completo y las referencias de ambos manifiestos. El segundo conserva la comparación de configuración y normaliza exclusivamente los campos dinámicos de ejecución observados; contrastamos adicionalmente los archivos fuente de las unidades.
+Conservamos los verificadores reutilizables `scripts/s08/verificar_modelo_rag.py` y `scripts/s08/comparar_systemd_rag.py` derivados de las comprobaciones de instalación. El primero resuelve la etiqueta V2 autorizada dentro de `blobs`, verifica la identidad criptográfica completa del modelo y las referencias de sus descriptores de distribución. El segundo conserva la comparación de configuración y normaliza exclusivamente los campos dinámicos de ejecución observados; contrastamos adicionalmente los archivos fuente de las unidades.
 
 En el árbol privado del proveedor instalamos los marcadores `scripts/__init__.py` y `scripts/s08/__init__.py` con propietario `root:root`, modo 0644, y contenido `"""Marcador de paquete del release operacional NETLAB360."""` seguido de un salto de línea. Conservamos directorios 0755 y verificamos las importaciones aisladas con el usuario del servicio. No copiamos los pesos ni las evidencias al repositorio. El modelo, el motor, el corpus y las unidades permanecen independientes de la consola.
 
