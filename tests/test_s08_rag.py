@@ -82,6 +82,51 @@ class GroundingTests(unittest.TestCase):
         self.assertFalse(reply["generative_model_used"])
 
 
+class AssistantStructureTests(unittest.TestCase):
+
+    def setUp(self):
+        self.html = (ui.UI / "index.html").read_text(encoding="utf-8")
+        self.js = (ui.UI / "static/app.js").read_text(encoding="utf-8")
+        self.css = (ui.UI / "static/styles.css").read_text(encoding="utf-8")
+
+    def test_assistant_composer_and_route(self):
+        self.assertIn('href="/copilot" data-view="copilot"', self.html)
+        self.assertIn('<h1>Asistente inteligente</h1>', self.html)
+        self.assertNotIn('>Copiloto RAG<', self.html)
+        self.assertNotIn('for="copilot-question">Pregunta<', self.html)
+        self.assertIn('maxlength="300"', self.html)
+        self.assertIn('aria-label="Consulta documental"', self.html)
+        self.assertIn('id="copilot-exchange"', self.html)
+        self.assertIn('id="copilot-user-text"', self.html)
+        self.assertIn('id="copilot-result-title"', self.html)
+        self.assertIn('background:transparent', self.css)
+
+    def test_assistant_no_storage_and_request_lock(self):
+        start = self.js.index('  const copilotForm=')
+        end = self.js.index('  const aiopsPage=', start)
+        view = self.js[start:end]
+        for token in ('localStorage', 'sessionStorage', 'innerHTML', 'document.cookie'):
+            self.assertNotIn(token, view)
+        self.assertIn('copilotSubmit.disabled=!allowed||copilotBusy', view)
+        self.assertIn('copilotClear.disabled=!allowed||copilotBusy', view)
+        clear = view.split('function clearCopilot(){', 1)[1].split('function formatCopilotTime', 1)[0]
+        self.assertNotIn('copilotBusy=false', clear)
+        self.assertIn('copilotUserText.textContent=""', clear)
+        self.assertIn('copilotUserText.textContent=question', view)
+        self.assertIn('authRequest("/api/v1/rag"', view)
+        self.assertIn('JSON.stringify({question})', view)
+        self.assertIn('data.network_mutations_authorized!==false', view)
+        self.assertIn('data.approval_granted!==false', view)
+
+    def test_assistant_result_and_date(self):
+        self.assertIn('ABSTAIN:"Consulta sin respuesta"', self.js)
+        self.assertIn('BLOCKED:"Consulta bloqueada"', self.js)
+        self.assertIn('parts.day+"/"+parts.month', self.js)
+        self.assertIn('fragment.line_start===fragment.line_end', self.js)
+        self.assertIn('!event.shiftKey&&!event.isComposing', self.js)
+        self.assertIn('copilotForm.requestSubmit()', self.js)
+
+
 @unittest.skipUnless(ui.AVAILABLE, "Dependencias API requeridas")
 class RagHttpTests(unittest.TestCase):
 

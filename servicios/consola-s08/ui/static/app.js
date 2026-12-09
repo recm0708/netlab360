@@ -727,6 +727,7 @@ function initializeConsole() {
     activityTimer = null;
     lastActivitySent = -Infinity;
     session = null;
+    clearCopilot();
     observationInitialized=false;
     jobsView.reset();
     observationView.clear();
@@ -777,6 +778,7 @@ function initializeConsole() {
     const first = session === null;
     const identityChanged = session !== null && (session.username !== data.username || session.role !== data.role || session.csrf !== data.csrf_token);
     if (identityChanged) {
+      clearCopilot();
       observationInitialized=false;observationView.clear();clearHistory();
       clearDashboard();clearTopology();clearNetwork();resetDebug();
     }
@@ -842,6 +844,7 @@ function initializeConsole() {
     if (!session) return;
     const remaining = Math.ceil(session.expiresAt - serverNow());
     if (remaining <= 0) {
+      clearCopilot();
       observationInitialized=false;
       jobsView.reset();
       observationView.clear();
@@ -1525,6 +1528,12 @@ function initializeConsole() {
   const copilotResult=document.getElementById("copilot-result");
   const copilotAnswer=document.getElementById("copilot-answer");
   const copilotSources=document.getElementById("copilot-sources");
+  const copilotWelcome=document.getElementById("copilot-welcome");
+  const copilotExchange=document.getElementById("copilot-exchange");
+  const copilotUserText=document.getElementById("copilot-user-text");
+  const copilotClear=document.getElementById("copilot-clear");
+  const copilotCount=document.getElementById("copilot-count");
+  const copilotResultTitle=document.getElementById("copilot-result-title");
   let copilotEpoch=0,copilotBusy=false;
 
   function copilotAllowed(){
@@ -1533,20 +1542,36 @@ function initializeConsole() {
   }
 
   function copilotControls(){
-    copilotSubmit.disabled=!copilotAllowed()||
-      copilotBusy||serverNow()>=session.warningAt;
+    const allowed=copilotAllowed()&&serverNow()<session.warningAt;
+    const length=copilotQuestion.value.length;
+    copilotCount.textContent=length+"/300";
+    copilotQuestion.disabled=!allowed||copilotBusy;
+    copilotSubmit.disabled=!allowed||copilotBusy||!copilotQuestion.value.trim()||length>300;
+    copilotClear.disabled=!allowed||copilotBusy;
+    copilotForm.setAttribute("aria-busy",String(copilotBusy));
   }
 
   function clearCopilot(){
+    // Invalidamos la presentación, pero no liberamos una consulta aún activa.
     copilotEpoch++;
-    copilotBusy=false;
     copilotQuestion.value="";
+    copilotUserText.textContent="";
+    copilotWelcome.hidden=false;
+    copilotExchange.hidden=true;
     copilotResult.hidden=true;
     copilotAnswer.replaceChildren();
     copilotSources.replaceChildren();
+    copilotResultTitle.textContent="Respuesta fundamentada";
     document.getElementById("copilot-time").textContent="";
-    copilotStatus.textContent="Escriba una pregunta para comenzar.";
+    copilotStatus.textContent="Escribe una consulta para comenzar.";
     copilotControls();
+  }
+
+  function formatCopilotTime(date){
+    const parts=Object.fromEntries(panamaClock.formatToParts(date)
+      .filter(part=>part.type!=="literal").map(part=>[part.type,part.value]));
+    return parts.day+"/"+parts.month+"/"+parts.year+" · "+
+      parts.hour+":"+parts.minute+":"+parts.second+" "+parts.dayPeriod;
   }
 
   function copilotText(value){
@@ -1614,8 +1639,10 @@ function initializeConsole() {
     const metadata=document.createElement("p");
 
     title.textContent="Referencia documental · "+fragment.source_id;
-    metadata.textContent=fragment.path+
-      " · Líneas "+fragment.line_start+"–"+fragment.line_end;
+    const lineRange=fragment.line_start===fragment.line_end
+      ? "Línea "+fragment.line_start
+      : "Líneas "+fragment.line_start+"–"+fragment.line_end;
+    metadata.textContent=fragment.path+" · "+lineRange;
 
     metadata.className="muted";
     reference.append(title,metadata);
@@ -1633,7 +1660,7 @@ function initializeConsole() {
     };
 
     const reasons={
-      SECRET_OUT_OF_SCOPE:"El copiloto no proporciona credenciales.",
+      SECRET_OUT_OF_SCOPE:"El asistente no proporciona credenciales.",
       LIVE_STATE_OUT_OF_SCOPE:"Consulte la información operacional en las vistas de supervisión.",
       NO_MATCH:"No se encontraron fuentes documentales pertinentes.",
       INSUFFICIENT_EVIDENCE:"Las fuentes recuperadas no permiten fundamentar una respuesta.",
@@ -1647,12 +1674,15 @@ function initializeConsole() {
        !Array.isArray(data.fragments))
       throw new Error("INVALID_COPILOT_RESPONSE");
 
+    const headings={ANSWERED:"Respuesta fundamentada",ABSTAIN:"Consulta sin respuesta",
+      BLOCKED:"Consulta bloqueada",INVALID:"Respuesta no válida"};
+    copilotResultTitle.textContent=headings[data.status];
     copilotStatus.textContent=labels[data.status];
     copilotAnswer.replaceChildren();
     copilotSources.replaceChildren();
 
     document.getElementById("copilot-time").textContent=
-      "Fecha y hora: "+formatPanama(new Date(data.checked_at_utc));
+      "Fecha y hora: "+formatCopilotTime(new Date(data.checked_at_utc));
 
     if(data.status==="ANSWERED"){
 
@@ -1689,7 +1719,13 @@ function initializeConsole() {
     const csrf=session.csrf;
 
     copilotBusy=true;
+    copilotWelcome.hidden=true;
+    copilotExchange.hidden=false;
+    copilotUserText.textContent=question;
+    copilotQuestion.value="";
     copilotResult.hidden=true;
+    copilotAnswer.replaceChildren();
+    copilotSources.replaceChildren();
     copilotStatus.textContent="Consultando fuentes documentales…";
     copilotControls();
 
@@ -1714,7 +1750,8 @@ function initializeConsole() {
       }
 
       if(response.status===429){
-        copilotStatus.textContent="El copiloto está ocupado. Reintente posteriormente.";
+        copilotQuestion.value=question;
+        copilotStatus.textContent="El asistente está ocupado. Reintenta posteriormente.";
         return;
       }
 
@@ -1729,18 +1766,29 @@ function initializeConsole() {
       renderCopilot(data);
 
     }catch{
-      if(epoch===copilotEpoch)
-        copilotStatus.textContent="Consulta no disponible. Reintente posteriormente.";
-    }finally{
-      if(epoch===copilotEpoch){
-        copilotBusy=false;
-        copilotControls();
+      if(epoch===copilotEpoch&&copilotAllowed()){
+        copilotQuestion.value=question;
+        copilotStatus.textContent="Consulta no disponible. Reintenta posteriormente.";
       }
+    }finally{
+      // La solicitud anterior debe finalizar antes de permitir otra.
+      copilotBusy=false;
+      copilotControls();
     }
   });
 
-  document.getElementById("copilot-clear")
-    .addEventListener("click",clearCopilot);
+  copilotQuestion.addEventListener("input",copilotControls);
+  copilotQuestion.addEventListener("keydown",event=>{
+    if(event.key==="Enter"&&!event.shiftKey&&!event.isComposing){
+      event.preventDefault();
+      if(!copilotSubmit.disabled)copilotForm.requestSubmit();
+    }
+  });
+  copilotClear.addEventListener("click",()=>{
+    if(copilotClear.disabled)return;
+    clearCopilot();
+    copilotQuestion.focus();
+  });
 
   window.addEventListener("pagehide",clearCopilot);
 
