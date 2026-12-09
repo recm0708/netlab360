@@ -805,6 +805,7 @@ function initializeConsole() {
     recoveryPanel.hidden = true;
     if (first || identityChanged) {
       restorePresentation();
+      if(location.pathname==="/copilot")void restoreCopilot();
       if (location.pathname !== "/home") void update();
       refreshCurrent("initial").then(() => restoreContentIfUnchanged());
       if (debugAllowed() && new URLSearchParams(location.search).get("tab") === "docs") openSwagger();
@@ -1520,7 +1521,7 @@ function initializeConsole() {
 
   // La evaluación asesora comparte sesión y refresco global.
 
-  // El copiloto se consulta manualmente y no almacena conversaciones.
+  // La continuidad documental reside en memoria temporal del servidor.
   const copilotForm=document.getElementById("copilot-form");
   const copilotQuestion=document.getElementById("copilot-question");
   const copilotSubmit=document.getElementById("copilot-submit");
@@ -1534,6 +1535,7 @@ function initializeConsole() {
   const copilotClear=document.getElementById("copilot-clear");
   const copilotCount=document.getElementById("copilot-count");
   const copilotResultTitle=document.getElementById("copilot-result-title");
+  const copilotContinuityNotice=document.getElementById("copilot-continuity-notice");
   let copilotEpoch=0,copilotBusy=false;
 
   function copilotAllowed(){
@@ -1554,6 +1556,8 @@ function initializeConsole() {
   function clearCopilot(){
     // Invalidamos la presentación, pero no liberamos una consulta aún activa.
     copilotEpoch++;
+    copilotContinuityNotice.textContent="";
+    copilotContinuityNotice.hidden=true;
     copilotQuestion.value="";
     copilotUserText.textContent="";
     copilotWelcome.hidden=false;
@@ -1705,6 +1709,60 @@ function initializeConsole() {
     copilotResult.hidden=false;
   }
 
+  function continuityNotice(message){
+    copilotContinuityNotice.textContent=message;
+    copilotContinuityNotice.hidden=!message;
+  }
+
+  async function restoreCopilot(){
+    if(!copilotAllowed()||copilotBusy)return;
+
+    const epoch=copilotEpoch;
+    const csrf=session.csrf;
+    copilotBusy=true;
+    copilotControls();
+
+    try{
+      const response=await authRequest("/api/v1/rag/last",{
+        method:"POST",
+        headers:{"X-CSRF-Token":csrf}
+      });
+
+      if(epoch!==copilotEpoch||!copilotAllowed()||
+         session.csrf!==csrf)return;
+
+      if(!response.ok)throw new Error("RESTORE_UNAVAILABLE");
+
+      const body=await response.json();
+
+      if(epoch!==copilotEpoch||!copilotAllowed()||
+         session.csrf!==csrf)return;
+
+      const record=body.exchange;
+
+      if(record===null)return;
+
+      if(!record||typeof record.question!=="string"||
+         !record.question.trim()||record.question.length>300||
+         record.result?.status!=="ANSWERED")
+        throw new Error("INVALID_EXCHANGE");
+
+      renderCopilot(record.result);
+      copilotUserText.textContent=record.question;
+      copilotWelcome.hidden=true;
+      copilotExchange.hidden=false;
+
+    }catch{
+      if(epoch===copilotEpoch&&copilotAllowed()){
+        clearCopilot();
+        continuityNotice("No se pudo recuperar la consulta anterior.");
+      }
+    }finally{
+      copilotBusy=false;
+      copilotControls();
+    }
+  }
+
   copilotForm.addEventListener("submit",async event=>{
     event.preventDefault();
 
@@ -1718,6 +1776,7 @@ function initializeConsole() {
     const epoch=++copilotEpoch;
     const csrf=session.csrf;
 
+    continuityNotice("");
     copilotBusy=true;
     copilotWelcome.hidden=true;
     copilotExchange.hidden=false;
@@ -1784,10 +1843,36 @@ function initializeConsole() {
       if(!copilotSubmit.disabled)copilotForm.requestSubmit();
     }
   });
-  copilotClear.addEventListener("click",()=>{
+  copilotClear.addEventListener("click",async()=>{
     if(copilotClear.disabled)return;
-    clearCopilot();
-    copilotQuestion.focus();
+
+    const epoch=copilotEpoch;
+    const csrf=session.csrf;
+
+    copilotBusy=true;
+    copilotControls();
+
+    try{
+      const response=await authRequest("/api/v1/rag/clear",{
+        method:"POST",
+        headers:{"X-CSRF-Token":csrf}
+      });
+
+      if(epoch!==copilotEpoch||!copilotAllowed()||
+         session.csrf!==csrf)return;
+
+      if(!response.ok)throw new Error("CLEAR_UNAVAILABLE");
+
+      clearCopilot();
+
+    }catch{
+      if(epoch===copilotEpoch&&copilotAllowed())
+        continuityNotice("No se pudo limpiar la consulta. Reintente.");
+    }finally{
+      copilotBusy=false;
+      copilotControls();
+      if(copilotAllowed())copilotQuestion.focus();
+    }
   });
 
   window.addEventListener("pagehide",clearCopilot);
@@ -2365,7 +2450,12 @@ function initializeConsole() {
 
   // Comprobar la sesión también al volver desde la caché de navegación.
   window.addEventListener("pageshow", event => {
-    if (event.persisted) recover().then(()=>{if(session&&(observationPage||inferencePage||aiopsPage))void refreshCurrent("initial");});
+    if(event.persisted)recover().then(()=>{
+      if(session&&(observationPage||inferencePage||aiopsPage))
+        void refreshCurrent("initial");
+      if(session&&location.pathname==="/copilot")
+        void restoreCopilot();
+    });
   });
   // Un solo temporizador de adquisición; la caducidad visual continúa sin consultas.
   const refreshControls=document.getElementById("refresh-controls");

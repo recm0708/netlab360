@@ -21,6 +21,8 @@ rag = importlib.import_module(
 SOCKET = "/run/netlab360-s08-rag.sock"
 MAX_BODY = 4096
 MAX_REPLY = 65536
+CONTINUITY_TTL = 300
+CONTINUITY_LIMIT = 32
 
 
 def query_provider(question):
@@ -175,6 +177,53 @@ def register_rag(app: FastAPI, directory):
     gate = asyncio.Lock()
     attempts = deque()
 
+    # Una respuesta documental por sesión, sin persistencia.
+    # Utilizamos el digest de la sesión, nunca su token.
+    exchanges = {}
+
+    def discard(token):
+        key = sessions.digest(token)
+        exchanges.pop(key, None)
+
+    def expire(key, deadline):
+        entry = exchanges.get(key)
+        if entry is not None and entry[0] == deadline:
+            exchanges.pop(key, None)
+
+    def prune():
+        now = time.monotonic()
+        for key, entry in tuple(exchanges.items()):
+            if entry[0] <= now:
+                exchanges.pop(key, None)
+
+    def remember(token, actor, question, result):
+        prune()
+        key = sessions.digest(token)
+        exchanges.pop(key, None)
+
+        while len(exchanges) >= CONTINUITY_LIMIT:
+            exchanges.pop(next(iter(exchanges)))
+
+        deadline = time.monotonic() + CONTINUITY_TTL
+        exchanges[key] = (
+            deadline, dict(actor), question, result
+        )
+
+        asyncio.get_running_loop().call_later(
+            CONTINUITY_TTL, expire, key, deadline
+        )
+
+    # La revocación explícita también elimina la consulta.
+    app.state.rag_discard = discard
+
+    async def require_empty(request):
+        if request.query_params:
+            raise HTTPException(400)
+        async for chunk in request.stream():
+            if chunk:
+                raise HTTPException(400)
+
+
     async def authorize(request):
         token = request.cookies.get(COOKIE)
 
@@ -204,6 +253,46 @@ def register_rag(app: FastAPI, directory):
         return identity
 
     @app.post(
+        "/api/v1/rag/last",
+        summary="Recuperar la última consulta documental temporal",
+    )
+    async def last_exchange(request: Request):
+        actor = await authorize(request)
+        await require_empty(request)
+        if await authorize(request) != actor:
+            raise HTTPException(403)
+
+        prune()
+        key = sessions.digest(request.cookies.get(COOKIE))
+        entry = exchanges.get(key)
+
+        if entry is None or entry[1] != actor:
+            return {"exchange": None}
+
+        return {
+            "exchange": {
+                "question": entry[2],
+                "result": entry[3],
+            }
+        }
+
+    @app.post(
+        "/api/v1/rag/clear",
+        summary="Eliminar la consulta documental temporal",
+    )
+    async def clear_exchange(request: Request):
+        actor = await authorize(request)
+        await require_empty(request)
+        if await authorize(request) != actor:
+            raise HTTPException(403)
+
+        if gate.locked():
+            raise HTTPException(429)
+
+        discard(request.cookies.get(COOKIE))
+        return {"cleared": True}
+
+    @app.post(
         "/api/v1/rag",
         summary="Consultar el copiloto documental",
         responses={
@@ -231,6 +320,8 @@ def register_rag(app: FastAPI, directory):
 
         async with gate:
 
+            discard(request.cookies.get(COOKIE))
+
             try:
                 reply = await run_in_threadpool(
                     query_provider, question
@@ -244,9 +335,19 @@ def register_rag(app: FastAPI, directory):
             if await authorize(request) != actor:
                 raise HTTPException(403)
 
-            return {
+            response = {
                 **result,
                 "checked_at_utc": datetime.now(
                     timezone.utc
                 ).isoformat(),
             }
+
+            if result["status"] == "ANSWERED":
+                remember(
+                    request.cookies.get(COOKIE),
+                    actor,
+                    question,
+                    response,
+                )
+
+            return response
