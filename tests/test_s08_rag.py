@@ -91,7 +91,7 @@ class AssistantStructureTests(unittest.TestCase):
 
     def test_assistant_composer_and_route(self):
         self.assertIn('href="/copilot" data-view="copilot"', self.html)
-        self.assertIn('<h1>Asistente inteligente</h1>', self.html)
+        self.assertIn('<h1>Copilot RAG</h1>', self.html)
         self.assertNotIn('>Copiloto RAG<', self.html)
         self.assertNotIn('for="copilot-question">Pregunta<', self.html)
         self.assertIn('maxlength="300"', self.html)
@@ -100,6 +100,25 @@ class AssistantStructureTests(unittest.TestCase):
         self.assertIn('id="copilot-user-text"', self.html)
         self.assertIn('id="copilot-result-title"', self.html)
         self.assertIn('background:transparent', self.css)
+
+    def test_copilot_refined_presentation(self):
+        self.assertIn('>Copilot RAG</span>', self.html)
+        self.assertIn('<h1>Copilot RAG</h1>', self.html)
+        self.assertNotIn('>Asistente inteligente<', self.html)
+        self.assertEqual(self.html.count('id="copilot-status"'), 1)
+        self.assertLess(
+            self.html.index('id="copilot-user-text"'),
+            self.html.index('id="copilot-status"'),
+        )
+        self.assertLess(
+            self.html.index('id="copilot-status"'),
+            self.html.index('id="copilot-result"'),
+        )
+        self.assertIn('aria-live="polite"', self.html)
+        self.assertIn('copilot-processing', self.css)
+        self.assertIn('prefers-reduced-motion:reduce', self.css)
+        self.assertIn('aria-busy="true"', self.css)
+        self.assertIn('var(--accent)', self.css)
 
     def test_assistant_no_storage_and_request_lock(self):
         start = self.js.index('  const copilotForm=')

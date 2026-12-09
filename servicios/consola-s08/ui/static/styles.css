@@ -1294,3 +1294,85 @@ button.secondary, .topology-action {
   overflow-wrap:anywhere;
   max-width:100%;
 }
+
+
+/* Refinamiento visual de Copilot RAG. */
+
+/* Ajustamos el espacio disponible sin alterar otras vistas. */
+#copilot-view .assistant-workspace {
+  min-height:clamp(320px,60vh,660px);
+  gap:16px;
+}
+
+/* Centramos conjuntamente la bienvenida y el compositor. */
+#copilot-view .assistant-workspace:has(#copilot-welcome:not([hidden])) {
+  justify-content:center;
+  gap:18px;
+}
+
+#copilot-view .assistant-workspace:has(#copilot-welcome:not([hidden])) .assistant-welcome {
+  flex:0;
+  padding:20px 16px 4px;
+}
+
+#copilot-view .assistant-workspace:has(#copilot-welcome:not([hidden])) .assistant-bottom {
+  margin-top:0;
+}
+
+#copilot-view .assistant-exchange {
+  gap:16px;
+}
+
+/* Asociamos visualmente el estado a la consulta enviada. */
+#copilot-view .assistant-status {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  margin:0;
+  min-height:24px;
+}
+
+/* Conservamos el anuncio accesible cuando existe una respuesta. */
+#copilot-exchange:has(#copilot-result:not([hidden])) #copilot-status {
+  position:absolute;
+  width:1px;
+  height:1px;
+  min-height:0;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
+}
+
+/* Indicador de actividad limitado a solicitudes en curso. */
+#copilot-view:has(#copilot-form[aria-busy="true"]) #copilot-status::before {
+  content:"";
+  display:inline-block;
+  width:14px;
+  height:14px;
+  flex:0 0 14px;
+  border:2px solid var(--line);
+  border-top-color:var(--accent);
+  border-radius:50%;
+  animation:copilot-processing .8s linear infinite;
+}
+
+@keyframes copilot-processing {
+  to { transform:rotate(360deg); }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  #copilot-view:has(#copilot-form[aria-busy="true"]) #copilot-status::before {
+    animation:none;
+  }
+}
+
+@media (max-width:700px) {
+  #copilot-view .assistant-workspace {
+    min-height:0;
+    gap:12px;
+  }
+
+  #copilot-view .assistant-workspace:has(#copilot-welcome:not([hidden])) .assistant-welcome {
+    padding:28px 8px 8px;
+  }
+}
