@@ -49,14 +49,14 @@ class AdminTests(unittest.TestCase):
     def prepare(self,action='WAN_PRIMARY'):
         return self.j.prepare(action)['binding']['id']
 
-    def test_two_available(self):
+    def test_six_available(self):
         for action in M.AVAILABLE:
             rid = self.prepare(action)
             self.assertEqual(self.j.execute(rid,lambda p:True)['state'],'VERIFIED')
-        self.assertEqual(self.backend.calls,2)
+        self.assertEqual(self.backend.calls,6)
 
-    def test_four_disabled_and_arbitrary(self):
-        for action in ('OSPF_COST','HTTP_HA','LACP_MEMBER','SDN_PORT','ens33','shell','WAN_PRIMARY;id'):
+    def test_arbitrary_actions_denied(self):
+        for action in ('ens33','shell','WAN_PRIMARY;id','UNKNOWN'):
             with self.assertRaisesRegex(ValueError,'EXECUTOR_UNAVAILABLE'):
                 self.prepare(action)
         self.assertEqual(self.backend.calls,0)
@@ -214,7 +214,7 @@ class RealBackendTests(unittest.TestCase):
 
     def test_unsupported_no_backend(self):
         with self.assertRaisesRegex(ValueError,'EXECUTOR_UNAVAILABLE'):
-            M.RealBackend().cycle('SDN_PORT',{})
+            M.RealBackend().cycle('ens33',{})
 
     def test_legacy_file_hash_mismatch(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -224,3 +224,233 @@ class RealBackendTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,'CONTROLLER_CHANGED'):
                     M.RealBackend().preflight()
             call.assert_not_called()
+
+
+class ResourceGuardTests(unittest.TestCase):
+    """Ensayamos el journal de recuperación con recursos y temporizadores simulados."""
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.guard=M.ResourceGuard(Path(tmp.name))
+        self.identity={'resource':'fixed'}
+        self.up=True
+        self.armed=False
+        self.changes=[]
+        self.action='HTTP_HA'
+        self.patch('trusted',side_effect=lambda p,**kw: p)
+        self.patch('boot_id',return_value='boot-a')
+        self.patch('resource_identity',side_effect=lambda a:(self.identity,self.up))
+        self.patch('observe_resource',side_effect=self.observe)
+        self.patch('wait_observed',side_effect=self.wait)
+        self.patch('set_resource',side_effect=self.change)
+        self.patch('output',side_effect=self.command)
+        self.arm=patch.object(self.guard,'arm',side_effect=self.arm_timer).start()
+        self.addCleanup(patch.stopall)
+        patch.object(self.guard,'active',side_effect=lambda rid:self.armed).start()
+
+    def patch(self,name,**kw):
+        return patch.object(M,name,**kw).start()
+
+    def observe(self,action,up):
+        M.require(self.up is up,'MOCK_STATE_MISMATCH')
+        return self.identity
+
+    def wait(self,action,up,identity):
+        M.require(self.observe(action,up)==identity,'MOCK_IDENTITY_MISMATCH')
+
+    def change(self,action,identity,up):
+        M.require(self.identity==identity,'MOCK_IDENTITY_MISMATCH')
+        M.require(up or self.armed,'MOCK_NOT_ARMED')
+        self.changes.append((action,up))
+        self.up=up
+
+    def arm_timer(self,rid):
+        self.armed=True
+
+    def command(self,*args,**kw):
+        if args[:2]==('/usr/bin/systemctl','stop'):
+            self.armed=False
+        else:
+            raise AssertionError(args)
+        return ''
+
+    def row(self):
+        files=list(self.guard.directory.glob('*.json'))
+        self.assertEqual(len(files),1)
+        return self.guard.read(files[0].stem)
+
+    def test_three_resource_cycles(self):
+        for action in M.RESOURCE_ACTIONS:
+            result=self.guard.cycle(action,self.identity)
+            self.assertTrue(result['restored'])
+            self.assertTrue(self.up)
+            self.assertFalse(self.armed)
+        self.assertEqual(self.changes,[(a,up) for a in M.RESOURCE_ACTIONS for up in (False,True)])
+
+    def test_watchdog_order_and_journal(self):
+        result=self.guard.cycle(self.action,self.identity)
+        row=self.guard.read(result['resource_id'])
+        self.assertEqual([e['state'] for e in row['events']],['PREPARED','ARMED','APPLYING','FAULT_OBSERVED','RESTORING','RESTORED','VERIFIED'])
+
+    def test_arm_failed_no_mutation(self):
+        self.arm.side_effect=ValueError('arm failed')
+        with self.assertRaises(ValueError):
+            self.guard.cycle(self.action,self.identity)
+        self.assertEqual(self.changes,[])
+        self.assertEqual(self.row()['state'],'PREPARED')
+
+    def test_unarmed_no_mutation(self):
+        self.arm.side_effect=lambda rid:None
+        with self.assertRaisesRegex(ValueError,'RESOURCE_WATCHDOG_NOT_READY'):
+            self.guard.cycle(self.action,self.identity)
+        self.assertEqual(self.changes,[])
+
+    def test_observation_failure_restores(self):
+        def wait(action,up,identity):
+            if not up:
+                raise ValueError('no fault observation')
+            self.wait(action,up,identity)
+        M.wait_observed.side_effect=wait
+        with self.assertRaisesRegex(ValueError,'no fault observation'):
+            self.guard.cycle(self.action,self.identity)
+        self.assertTrue(self.up)
+        self.assertTrue(self.armed)
+        self.assertEqual(self.row()['state'],'VERIFIED')
+
+    def test_apply_failure_retains_watchdog(self):
+        M.set_resource.side_effect=ValueError('apply uncertain')
+        with self.assertRaises(ValueError):
+            self.guard.cycle(self.action,self.identity)
+        self.assertTrue(self.armed)
+        self.assertEqual(self.row()['state'],'APPLYING')
+
+    def test_restore_refuses_replaced_identity(self):
+        M.set_resource.side_effect=ValueError('apply uncertain')
+        with self.assertRaises(ValueError):
+            self.guard.cycle(self.action,self.identity)
+        row=self.row()
+        self.identity={'resource':'foreign'}
+        with self.assertRaisesRegex(ValueError,'RESOURCE_IDENTITY_CHANGED'):
+            self.guard.restore(row['binding']['id'])
+        self.assertEqual(self.row()['state'],'REVIEW_REQUIRED')
+        self.assertTrue(self.armed)
+        self.assertEqual(M.set_resource.call_count,1)
+
+    def test_unowned_change_not_restored(self):
+        self.arm.side_effect=ValueError('arm failed')
+        with self.assertRaises(ValueError):
+            self.guard.cycle(self.action,self.identity)
+        row=self.row()
+        self.up=False
+        with self.assertRaisesRegex(ValueError,'UNOWNED_RESOURCE_CHANGE'):
+            self.guard.restore(row['binding']['id'])
+        self.assertEqual(self.changes,[])
+
+    def test_old_boot_never_restored(self):
+        self.arm.side_effect=ValueError('arm failed')
+        with self.assertRaises(ValueError):
+            self.guard.cycle(self.action,self.identity)
+        row=self.row()
+        M.boot_id.return_value='boot-b'
+        with self.assertRaisesRegex(ValueError,'RESOURCE_BOOT_CHANGED'):
+            self.guard.restore(row['binding']['id'])
+        self.assertEqual(self.changes,[])
+
+    def test_verified_history_survives_boot(self):
+        rid=self.guard.cycle(self.action,self.identity)['resource_id']
+        M.boot_id.return_value='boot-b'
+        self.assertEqual(self.guard.read(rid)['state'],'VERIFIED')
+        self.guard.cycle(self.action,self.identity)
+
+    def test_unresolved_blocks_next_cycle(self):
+        self.arm.side_effect=ValueError('arm failed')
+        with self.assertRaises(ValueError):
+            self.guard.cycle(self.action,self.identity)
+        self.arm.side_effect=self.arm_timer
+        with self.assertRaisesRegex(ValueError,'RESOURCE_UNRESOLVED'):
+            self.guard.cycle('SDN_PORT',self.identity)
+        self.assertEqual(self.changes,[])
+
+    def test_guard_refuses_unknown_action(self):
+        with self.assertRaisesRegex(ValueError,'RESOURCE_ACTION_DENIED'):
+            self.guard.cycle('ens33',self.identity)
+        self.assertEqual(self.changes,[])
+
+
+class NewExecutorTests(unittest.TestCase):
+    """El despacho selecciona exclusivamente los adaptadores definidos."""
+    def test_dispatch_ospf(self):
+        with patch.object(M,'ospf_cycle',return_value={'restored':True}) as cycle:
+            self.assertTrue(M.RealBackend().cycle('OSPF_COST',{'resource_identity':{'id':'test'}})['restored'])
+            cycle.assert_called_once_with({'id':'test'})
+
+    def test_dispatch_three_resources(self):
+        for action in M.RESOURCE_ACTIONS:
+            with patch.object(M,'ResourceGuard') as guard:
+                M.RealBackend().cycle(action,{'resource_identity':{'id':'test'}})
+                guard.return_value.cycle.assert_called_once_with(action,{'id':'test'})
+
+    def test_set_resource_checks_identity(self):
+        with patch.object(M,'resource_identity',return_value=({'id':'other'},False)), patch.object(M,'output') as command:
+            with self.assertRaisesRegex(ValueError,'RESOURCE_IDENTITY_CHANGED'):
+                M.set_resource('SDN_PORT',{'id':'original'},True)
+            command.assert_not_called()
+
+    def test_set_resource_exact_commands(self):
+        expected={
+            'HTTP_HA':('/usr/bin/systemctl','stop',M.HTTP_UNIT),
+            'LACP_MEMBER':('/usr/sbin/ip','-n',M.CLIENT_NS,'link','set','dev','s5c1','down'),
+            'SDN_PORT':('/usr/sbin/ip','link','set','dev','sdna0','down'),
+        }
+        for action,args in expected.items():
+            with patch.object(M,'resource_identity',side_effect=[({'id':'fixed'},True),({'id':'fixed'},False)]), patch.object(M,'output') as command:
+                M.set_resource(action,{'id':'fixed'},False)
+                self.assertEqual(command.call_args.args,args)
+
+    def test_ping_partial_is_not_isolation(self):
+        from subprocess import CompletedProcess
+        with patch.object(M,'fixed_run',return_value=CompletedProcess([],1,'2 packets transmitted, 1 received, 50% packet loss','')):
+            with self.assertRaisesRegex(ValueError,'ICMP_COUNT_MISMATCH'):
+                M.ping('nl360-s05-sdn-b','198.18.41.13',False)
+
+
+class OspfCycleTests(unittest.TestCase):
+    """La secuencia OSPF reutiliza el contrato de la transacción histórica."""
+    def setUp(self):
+        from unittest.mock import MagicMock
+        from contextlib import nullcontext
+        self.m=MagicMock()
+        self.pf=MagicMock()
+        self.b=MagicMock()
+        self.trial=self.m.Trial.return_value
+        self.expected={'costs':{'S1/s1b':100}}
+        self.b.snapshot.return_value=self.expected
+        self.pf.exclusive.side_effect=lambda path:nullcontext()
+        self.pf.profile.return_value={'S1':{'s1b':100}}
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.m.STATE=Path(tmp.name)
+        self.m.PREFSTATE=Path(tmp.name)
+        self.m.unit.return_value='netlab360-s07-ospf-test'
+        self.trial.start.return_value={'baseline':self.expected,'status':'DRIFT_VERIFIED'}
+        self.trial.load.return_value={'status':'VERIFIED','final_observation':self.expected,'events':[{'state':'VERIFIED','source':'WATCHDOG'}]}
+        self.b.timer_active.side_effect=[True,False,False]
+
+    def test_verified_watchdog(self):
+        with patch.object(M,'ospf_objects',return_value=(self.m,self.pf,self.b)):
+            self.assertTrue(M.ospf_cycle(self.expected)['restored'])
+        self.trial.request.assert_called_once_with(0,{'S1/s1b':100})
+        self.trial.start.assert_called_once()
+
+    def test_no_mutation_if_snapshot_changes(self):
+        self.b.snapshot.return_value={'changed':True}
+        with patch.object(M,'ospf_objects',return_value=(self.m,self.pf,self.b)):
+            with self.assertRaisesRegex(ValueError,'OSPF_BASELINE_CHANGED'):
+                M.ospf_cycle(self.expected)
+        self.trial.request.assert_not_called()
+
+    def test_reject_unverified_restore_source(self):
+        self.trial.load.return_value={'status':'VERIFIED','final_observation':self.expected,'events':[{'state':'VERIFIED','source':'OTHER'}]}
+        with patch.object(M,'ospf_objects',return_value=(self.m,self.pf,self.b)):
+            with self.assertRaisesRegex(ValueError,'OSPF_RESTORE_UNVERIFIED'):
+                M.ospf_cycle(self.expected)
