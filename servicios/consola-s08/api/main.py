@@ -83,6 +83,8 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
         register_aiops(app, directory)
         from .rag_http import register_rag
         register_rag(app, directory)
+        from .rfc_http import register_rfc
+        register_rfc(app, directory)
         from .debug_http import register_debug
         register_debug(app, directory, acquire, health, capabilities)
         from .history_http import register_history
