@@ -38,7 +38,7 @@ Limitamos la generación general a 384 tokens y 1800 caracteres. Validamos el es
 
 Contrastamos los resultados de la evaluación original y la política reforzada. La modalidad extractiva limita la generación de afirmaciones nuevas, pero no garantiza pertinencia universal. El bloqueo de patrones explícitos no constituye una defensa completa frente a todas las formas de inyección.
 
-La evaluación operacional y la aceptación del proveedor instalado requieren comprobaciones adicionales.
+Evaluamos ambos perfiles autenticados, el historial temporal y las consultas documentales y generales. En la evaluación histórica, el asistente recuperó los intervalos experimentales de inferencia y el retardo aplicado, pero omitió parte de las métricas y limitaciones de detección. Recuperó la conmutación WAN documentada y los costos del inventario candidato, sin atribuirles vigencia actual. Se abstuvo ante una solicitud de estado actual y causa raíz. Estos casos acreditan la fidelidad de los extractos y la separación de autoridad dentro del alcance evaluado, no la completitud universal de las respuestas.
 
 ## Reproducción y comprobaciones operacionales
 
@@ -46,4 +46,6 @@ Conservamos los verificadores reutilizables `scripts/s08/verificar_modelo_rag.py
 
 En el árbol privado del proveedor instalamos los marcadores `scripts/__init__.py` y `scripts/s08/__init__.py` con propietario `root:root`, modo 0644, y contenido `"""Marcador de paquete del release operacional NETLAB360."""` seguido de un salto de línea. Conservamos directorios 0755 y verificamos las importaciones aisladas con el usuario del servicio. No copiamos los pesos ni las evidencias al repositorio. El modelo, el motor, el corpus y las unidades permanecen independientes de la consola.
 
-La reconstrucción completa desde una VM limpia exige todavía un procedimiento de aprovisionamiento parametrizado y su prueba independiente; estos verificadores no sustituyen esa prueba.
+Preparamos el árbol de instalación mediante `scripts/s08/preparar_release_rag.py`, ejecutado sin privilegios y con una revisión Git completa, directorios locales del motor y modelo autorizados y un destino nuevo fuera del repositorio. El procedimiento comprueba el contenido del motor, valida el modelo antes y después de copiarlo, reconstruye el proveedor con sus marcadores de paquete, incorpora las dos unidades y la configuración de identidad del modelo. No descarga artefactos, crea usuarios de sistema, instala archivos en rutas operacionales ni inicia servicios. Conservamos los artefactos fuera del repositorio.
+
+Por ejemplo, ejecutamos `python3 scripts/s08/preparar_release_rag.py --repo RUTA_REPOSITORIO --revision REVISION_COMPLETA --motor RUTA_MOTOR --models RUTA_MODELOS --destino DESTINO_NUEVO`. La prueba del árbol preparado no sustituye el aprovisionamiento integral en una VM limpia. Para la instalación efectiva quedan por comprobar las identidades de servicio, los propietarios y permisos operacionales, la ubicación de los archivos, la activación protegida del socket, la integración de consola y la recuperación de servicios tras el arranque. Mantenemos esas comprobaciones diferenciadas de la reconstrucción sin conexión.
