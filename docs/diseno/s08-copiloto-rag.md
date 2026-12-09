@@ -26,7 +26,7 @@ Incorporamos orientación determinista sobre la identidad, las capacidades y las
 
 Ampliamos la recuperación mediante equivalencias técnicas explícitas, conservando mayor peso para los términos originales de la consulta. Priorizamos fragmentos que contienen los valores concretos solicitados, sin delegar al modelo la autorización de acciones.
 
-La orientación no requiere inferencia generativa. Mantenemos las restricciones de seguridad antes de clasificar las consultas.
+La orientación no requiere inferencia generativa. Mantenemos las restricciones de seguridad antes de clasificar las consultas. Para preguntas directas reconocidas sobre el perfil documental de costos OSPF, la consola selecciona de forma determinista el fragmento autorizado que contiene los costos principal y de respaldo, comprueba su procedencia y lo incorpora al historial con sus referencias. Identificamos que no se utilizó el modelo en este caso. No inferimos valores operacionales vigentes ni aplicamos esta selección a preguntas generales o ambiguas.
 
 ## Conocimiento técnico general
 

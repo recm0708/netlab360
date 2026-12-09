@@ -1385,3 +1385,22 @@ button.secondary, .topology-action {
 #copilot-view .assistant-history-answer .copilot-fragment { padding-block:10px; border-bottom:1px solid var(--line); }
 #copilot-view .assistant-history-answer details { margin-top:10px; }
 #copilot-view .assistant-history-answer pre { white-space:pre-wrap; overflow-wrap:anywhere; max-width:100%; }
+
+
+/* Controles del asistente accesibles al recorrer conversaciones extensas. */
+@media (min-width:701px) and (min-height:600px) {
+  #copilot-view .assistant-heading {
+    position:sticky;
+    top:0;
+    z-index:2;
+    background:var(--bg);
+    padding-block:8px;
+  }
+  #copilot-view .assistant-bottom {
+    position:sticky;
+    bottom:0;
+    z-index:2;
+    background:var(--bg);
+    padding-block:8px;
+  }
+}

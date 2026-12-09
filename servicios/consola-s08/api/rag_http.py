@@ -147,6 +147,26 @@ def validate_reply(question, reply):
     }
 
 
+def documented_ospf_costs(question):
+    """Responder preguntas directas sobre el perfil documental, no estado vivo."""
+    if rag.query_policy(question) is not None or rag.general_question(question) is not None:
+        return None
+    normalized = rag.normalized_question(question)
+    if re.fullmatch(
+        r"(?:cuales son los |cual es el |que )cost(?:os?|es?) ospf(?: de netlab360)?",
+        normalized,
+    ) is None:
+        return None
+    # La evidencia procede exclusivamente del índice de identidad verificada.
+    fragments = rag.prepare_fragments(rag.retrieve("costos OSPF SoT"))
+    selected = [row for row in fragments if row["source_id"] == "COST"
+                and re.search(r"\b\d+ principal,\s*\d+ respaldo\b", row["text"])]
+    if len(selected) != 1:
+        raise ValueError("DOCUMENTED_COST_PROFILE_UNAVAILABLE")
+    value = rag.validate_selection({"selection": [selected[0]["id"]]}, fragments)
+    return {**value, "generative_model_used": False}
+
+
 async def read_question(request):
     if request.query_params:
         raise HTTPException(400)
@@ -360,11 +380,10 @@ def register_rag(app: FastAPI, directory):
             effective = resolve_followup(question, token, actor)
 
             try:
-                reply = await run_in_threadpool(
-                    query_provider, effective
-                )
-
-                result = validate_reply(effective, reply)
+                result = await run_in_threadpool(documented_ospf_costs, effective)
+                if result is None:
+                    reply = await run_in_threadpool(query_provider, effective)
+                    result = validate_reply(effective, reply)
 
             except Exception:
                 raise HTTPException(503) from None
