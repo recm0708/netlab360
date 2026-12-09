@@ -72,7 +72,14 @@ def validate_reply(question, reply):
         if reply["generative_model_used"]:
             raise ValueError("POLICY_BYPASS")
 
+    elif status == "GENERAL":
+        if rag.general_question(question) is None or not reply["generative_model_used"]:
+            raise ValueError("GENERAL_MODE_REQUIRED")
+        expected = rag.general_result(value.get("answer"))
+
     elif status == "ANSWERED":
+        if rag.general_question(question) is not None:
+            raise ValueError("GENERAL_MODE_MISMATCH")
 
         if not reply["generative_model_used"]:
             raise ValueError("GENERATION_REQUIRED")
@@ -91,6 +98,9 @@ def validate_reply(question, reply):
         )
 
     elif status == "ABSTAIN":
+
+        if rag.general_question(question) is not None:
+            raise ValueError("GENERAL_MODE_MISMATCH")
 
         if rag.retrieve(question):
             if not reply["generative_model_used"]:

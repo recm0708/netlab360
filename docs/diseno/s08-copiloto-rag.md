@@ -26,7 +26,13 @@ Incorporamos orientación determinista sobre la identidad, las capacidades y las
 
 Ampliamos la recuperación mediante equivalencias técnicas explícitas, conservando mayor peso para los términos originales de la consulta. Priorizamos fragmentos que contienen los valores concretos solicitados, sin delegar al modelo la autorización de acciones.
 
-La orientación no requiere inferencia generativa. Mantenemos las restricciones de seguridad antes de clasificar las consultas. No habilitamos todavía generación general de texto libre ni acceso a Internet.
+La orientación no requiere inferencia generativa. Mantenemos las restricciones de seguridad antes de clasificar las consultas.
+
+## Conocimiento técnico general
+
+Habilitamos una modalidad explícita mediante el prefijo `Consulta general:`. En esta modalidad utilizamos el conocimiento aprendido por Qwen3 sin enviar el corpus documental, telemetría, herramientas ni credenciales. Conservamos el transporte local, las restricciones de recursos, la política de consultas y la separación de privilegios.
+
+Limitamos la generación general a 384 tokens y 1800 caracteres. Validamos el esquema, los límites y la ausencia de autoridad y referencias documentales; no podemos demostrar automáticamente la exactitud semántica del texto generado. Presentamos una advertencia visible y no reutilizamos estos resultados como evidencia, historial ni contexto conversacional. Las respuestas documentales mantienen el contrato extractivo. No habilitamos Internet ni acciones de red.
 
 ## Evaluación y limitaciones
 

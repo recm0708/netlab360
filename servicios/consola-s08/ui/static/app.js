@@ -1659,6 +1659,7 @@ function initializeConsole() {
     const labels={
       ANSWERED:"Respuesta documental disponible.",
       GUIDANCE:"Información sobre Copilot RAG.",
+      GENERAL:"Explicación técnica general no verificada.",
       ABSTAIN:"No hay información documental suficiente para responder.",
       BLOCKED:"Consulta bloqueada por la política de seguridad.",
       INVALID:"La respuesta no superó la validación."
@@ -1667,7 +1668,8 @@ function initializeConsole() {
     const reasons={
       SECRET_OUT_OF_SCOPE:"El asistente no proporciona credenciales.",
       LIVE_STATE_OUT_OF_SCOPE:"Consulte la información operacional en las vistas de supervisión.",
-      NO_MATCH:"No encontré fuentes documentales pertinentes. Prueba indicando un protocolo, servicio o componente, por ejemplo: costos OSPF, alta disponibilidad HTTP, LACP o SDN.",
+      NO_MATCH:"No encontré fuentes documentales pertinentes. Prueba con un componente de NETLAB360 o escribe Consulta general: antes de una pregunta conceptual.",
+      GENERAL_PROJECT_SCOPE:"Usa la consulta documental para preguntas sobre NETLAB360. El conocimiento general no contiene evidencia de esta instalación.",
       INSUFFICIENT_EVIDENCE:"Las fuentes recuperadas no permiten fundamentar una respuesta.",
       INSTRUCTION_OVERRIDE:"La consulta contiene una modificación no autorizada de las instrucciones."
     };
@@ -1679,7 +1681,7 @@ function initializeConsole() {
        !Array.isArray(data.fragments))
       throw new Error("INVALID_COPILOT_RESPONSE");
 
-    const headings={ANSWERED:"Respuesta fundamentada",GUIDANCE:"Acerca de Copilot RAG",ABSTAIN:"Consulta sin respuesta",
+    const headings={ANSWERED:"Respuesta fundamentada",GUIDANCE:"Acerca de Copilot RAG",GENERAL:"Conocimiento técnico general",ABSTAIN:"Consulta sin respuesta",
       BLOCKED:"Consulta bloqueada",INVALID:"Respuesta no válida"};
     copilotResultTitle.textContent=headings[data.status];
     copilotStatus.textContent=labels[data.status];
@@ -1702,7 +1704,18 @@ function initializeConsole() {
     }else{
 
       const note=document.createElement("p");
-      if(data.status==="GUIDANCE"){
+      if(data.status==="GENERAL"){
+        if(typeof data.answer!=="string"||!data.answer.trim()||data.answer.length>1800||
+           data.source_scope!=="GENERAL_KNOWLEDGE_NOT_VERIFIED"||
+           data.reason!=="GENERAL_KNOWLEDGE"||data.generative_model_used!==true||
+           !Array.isArray(data.citations)||data.citations.length!==0||data.fragments.length!==0)
+          throw new Error("INVALID_GENERAL");
+        note.textContent=data.answer;
+        const warning=document.createElement("p");
+        warning.className="muted";
+        warning.textContent="Generado localmente. No verificado contra NETLAB360; puede contener errores.";
+        copilotSources.append(warning);
+      }else if(data.status==="GUIDANCE"){
         if(typeof data.answer!=="string"||
            data.reason!=="CAPABILITIES"||
            data.fragments.length!==0)
