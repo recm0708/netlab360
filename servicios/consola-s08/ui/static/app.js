@@ -714,6 +714,7 @@ function initializeConsole() {
   function controls() {
     syncRefreshControls();
     jobsView.controls();
+    copilotControls();
     observationView.controls();
     logout.disabled = busy || session === null;
     idleLogout.disabled = busy || session === null;
@@ -726,6 +727,7 @@ function initializeConsole() {
     activityTimer = null;
     lastActivitySent = -Infinity;
     session = null;
+    clearCopilot();
     observationInitialized=false;
     jobsView.reset();
     observationView.clear();
@@ -776,6 +778,7 @@ function initializeConsole() {
     const first = session === null;
     const identityChanged = session !== null && (session.username !== data.username || session.role !== data.role || session.csrf !== data.csrf_token);
     if (identityChanged) {
+      clearCopilot();
       observationInitialized=false;observationView.clear();clearHistory();
       clearDashboard();clearTopology();clearNetwork();resetDebug();
     }
@@ -802,6 +805,7 @@ function initializeConsole() {
     recoveryPanel.hidden = true;
     if (first || identityChanged) {
       restorePresentation();
+      if(location.pathname==="/copilot")void restoreCopilot();
       if (location.pathname !== "/home") void update();
       refreshCurrent("initial").then(() => restoreContentIfUnchanged());
       if (debugAllowed() && new URLSearchParams(location.search).get("tab") === "docs") openSwagger();
@@ -837,9 +841,11 @@ function initializeConsole() {
 
   function tick() {
     syncRefreshControls();
+    copilotControls();
     if (!session) return;
     const remaining = Math.ceil(session.expiresAt - serverNow());
     if (remaining <= 0) {
+      clearCopilot();
       observationInitialized=false;
       jobsView.reset();
       observationView.clear();
@@ -967,9 +973,11 @@ function initializeConsole() {
     const network = ["/wan","/lan","/services","/lacp","/sdn","/intelligence"].includes(location.pathname);
     const jobs = active.dataset.view === "diagnostics";
     document.getElementById("jobs-view").hidden = !jobs;
+    const copilot = active.dataset.view === "copilot";
+    document.getElementById("copilot-view").hidden = !copilot;
     const aiops = active.dataset.view === "incidents";
     document.getElementById("aiops-view").hidden = !aiops;
-    document.getElementById("module-view").hidden = home || debug || history || topology || network || jobs || aiops;
+    document.getElementById("module-view").hidden = home || debug || history || topology || network || jobs || aiops || copilot;
     document.getElementById("network-view").hidden = !network;
     document.getElementById("topology-view").hidden = !topology;
     document.getElementById("history-view").hidden = !history;
@@ -1512,6 +1520,443 @@ function initializeConsole() {
     : {refresh:async()=>{},tick(){},clear(){}};
 
   // La evaluación asesora comparte sesión y refresco global.
+
+  // La continuidad documental reside en memoria temporal del servidor.
+  const copilotForm=document.getElementById("copilot-form");
+  const copilotQuestion=document.getElementById("copilot-question");
+  const copilotSubmit=document.getElementById("copilot-submit");
+  const copilotStatus=document.getElementById("copilot-status");
+  const copilotResult=document.getElementById("copilot-result");
+  const copilotAnswer=document.getElementById("copilot-answer");
+  const copilotSources=document.getElementById("copilot-sources");
+  const copilotWelcome=document.getElementById("copilot-welcome");
+  const copilotExchange=document.getElementById("copilot-exchange");
+  const copilotUserText=document.getElementById("copilot-user-text");
+  const copilotClear=document.getElementById("copilot-clear");
+  const copilotCount=document.getElementById("copilot-count");
+  const copilotResultTitle=document.getElementById("copilot-result-title");
+  const copilotContinuityNotice=document.getElementById("copilot-continuity-notice");
+  const copilotThread=document.getElementById("copilot-thread");
+  let copilotEpoch=0,copilotBusy=false,copilotRetained=false;
+  const copilotHistoryLimit=12;
+  const copilotHistoryStatuses=new Set(["ANSWERED","GENERAL","GUIDANCE"]);
+
+  function copilotAllowed(){
+    return location.pathname==="/copilot" &&
+      session!==null && serverNow()<session.expiresAt;
+  }
+
+  function copilotControls(){
+    const allowed=copilotAllowed()&&serverNow()<session.warningAt;
+    const length=copilotQuestion.value.length;
+    copilotCount.textContent=length+"/300";
+    copilotQuestion.disabled=!allowed||copilotBusy;
+    copilotSubmit.disabled=!allowed||copilotBusy||!copilotQuestion.value.trim()||length>300;
+    copilotClear.disabled=!allowed||copilotBusy;
+    copilotForm.setAttribute("aria-busy",String(copilotBusy));
+  }
+
+  function clearCopilot(){
+    // Invalidamos la presentación, pero no liberamos una consulta aún activa.
+    copilotEpoch++;
+    copilotRetained=false;
+    copilotThread.replaceChildren();
+    copilotThread.hidden=true;
+    copilotContinuityNotice.textContent="";
+    copilotContinuityNotice.hidden=true;
+    copilotQuestion.value="";
+    copilotUserText.textContent="";
+    copilotWelcome.hidden=false;
+    copilotExchange.hidden=true;
+    copilotResult.hidden=true;
+    copilotAnswer.replaceChildren();
+    copilotSources.replaceChildren();
+    copilotResultTitle.textContent="Respuesta fundamentada";
+    document.getElementById("copilot-time").textContent="";
+    copilotStatus.textContent="Escribe una consulta para comenzar.";
+    copilotControls();
+  }
+
+  function formatCopilotTime(date){
+    const parts=Object.fromEntries(panamaClock.formatToParts(date)
+      .filter(part=>part.type!=="literal").map(part=>[part.type,part.value]));
+    return parts.day+"/"+parts.month+"/"+parts.year+" · "+
+      parts.hour+":"+parts.minute+":"+parts.second+" "+parts.dayPeriod;
+  }
+
+  function copilotText(value){
+    return value.replace(/\*\*/g,"").replace(/`/g,"");
+  }
+
+  function renderCopilotFragment(fragment){
+    const wrapper=document.createElement("div");
+    const value=fragment.text;
+    const lines=value.split("\n");
+    wrapper.className="copilot-fragment";
+
+    if(lines.length>=3 && lines[0].startsWith("|") &&
+       /^\|[\s:|-]+\|$/.test(lines[1]) &&
+       lines.every(line=>line.startsWith("|"))){
+
+      const scroll=document.createElement("div");
+      scroll.className="dashboard-table-wrap";
+
+      const table=document.createElement("table");
+      const head=document.createElement("thead");
+      const body=document.createElement("tbody");
+
+      function cells(line){
+        return line.trim().replace(/^\||\|$/g,"")
+          .split("|").map(text=>text.trim());
+      }
+
+      function row(values,heading){
+        const element=document.createElement("tr");
+        for(const value of values){
+          const cell=document.createElement(heading?"th":"td");
+          cell.textContent=copilotText(value);
+          element.append(cell);
+        }
+        return element;
+      }
+
+      const columns=cells(lines[0]);
+      head.append(row(columns,true));
+
+      for(const line of lines.slice(2))
+        body.append(row(cells(line),false));
+
+      table.append(head,body);
+      scroll.append(table);
+      wrapper.append(scroll);
+
+    }else if(value.startsWith("- id:")){
+
+      const pre=document.createElement("pre");
+      pre.textContent=value;
+      wrapper.append(pre);
+
+    }else{
+
+      const paragraph=document.createElement("p");
+      paragraph.textContent=copilotText(value);
+      wrapper.append(paragraph);
+
+    }
+
+    const reference=document.createElement("details");
+    const title=document.createElement("summary");
+    const metadata=document.createElement("p");
+
+    title.textContent="Referencia documental · "+fragment.source_id;
+    const lineRange=fragment.line_start===fragment.line_end
+      ? "Línea "+fragment.line_start
+      : "Líneas "+fragment.line_start+"–"+fragment.line_end;
+    metadata.textContent=fragment.path+" · "+lineRange;
+
+    metadata.className="muted";
+    reference.append(title,metadata);
+    wrapper.append(reference);
+
+    return wrapper;
+  }
+
+  function renderCopilot(data){
+    const labels={
+      ANSWERED:"Respuesta documental disponible.",
+      GUIDANCE:"Información sobre Copilot RAG.",
+      GENERAL:"Explicación técnica general no verificada.",
+      ABSTAIN:"No hay información documental suficiente para responder.",
+      BLOCKED:"Consulta bloqueada por la política de seguridad.",
+      INVALID:"La respuesta no superó la validación."
+    };
+
+    const reasons={
+      SECRET_OUT_OF_SCOPE:"El asistente no proporciona credenciales.",
+      LIVE_STATE_OUT_OF_SCOPE:"Consulte la información operacional en las vistas de supervisión.",
+      NO_MATCH:"No encontré fuentes documentales pertinentes. Prueba con un componente de NETLAB360 o escribe Consulta general: antes de una pregunta conceptual.",
+      GENERAL_PROJECT_SCOPE:"Usa la consulta documental para preguntas sobre NETLAB360. El conocimiento general no contiene evidencia de esta instalación.",
+      INSUFFICIENT_EVIDENCE:"Las fuentes recuperadas no permiten fundamentar una respuesta.",
+      INSTRUCTION_OVERRIDE:"La consulta contiene una modificación no autorizada de las instrucciones."
+    };
+
+    if(!Object.hasOwn(labels,data.status) ||
+       data.network_mutations_authorized!==false ||
+       data.approval_granted!==false ||
+       data.root_cause!==null ||
+       !Array.isArray(data.fragments))
+      throw new Error("INVALID_COPILOT_RESPONSE");
+
+    const headings={ANSWERED:"Respuesta fundamentada",GUIDANCE:"Acerca de Copilot RAG",GENERAL:"Conocimiento técnico general",ABSTAIN:"Consulta sin respuesta",
+      BLOCKED:"Consulta bloqueada",INVALID:"Respuesta no válida"};
+    copilotResultTitle.textContent=headings[data.status];
+    copilotStatus.textContent=labels[data.status];
+    copilotAnswer.replaceChildren();
+    copilotSources.replaceChildren();
+
+    document.getElementById("copilot-time").textContent=
+      "Fecha y hora: "+formatCopilotTime(new Date(data.checked_at_utc));
+
+    if(data.status==="ANSWERED"){
+
+      for(const fragment of data.fragments)
+        copilotAnswer.append(renderCopilotFragment(fragment));
+
+      const note=document.createElement("p");
+      note.className="muted";
+      note.textContent="Información documental; no constituye una medición operacional vigente.";
+      copilotSources.append(note);
+
+    }else{
+
+      const note=document.createElement("p");
+      if(data.status==="GENERAL"){
+        if(typeof data.answer!=="string"||!data.answer.trim()||data.answer.length>1800||
+           data.source_scope!=="GENERAL_KNOWLEDGE_NOT_VERIFIED"||
+           data.reason!=="GENERAL_KNOWLEDGE"||data.generative_model_used!==true||
+           !Array.isArray(data.citations)||data.citations.length!==0||data.fragments.length!==0)
+          throw new Error("INVALID_GENERAL");
+        note.textContent=data.answer;
+        const warning=document.createElement("p");
+        warning.className="muted";
+        warning.textContent="Generado localmente. No verificado contra NETLAB360; puede contener errores.";
+        copilotSources.append(warning);
+      }else if(data.status==="GUIDANCE"){
+        if(typeof data.answer!=="string"||
+           data.reason!=="CAPABILITIES"||
+           data.fragments.length!==0)
+          throw new Error("INVALID_GUIDANCE");
+
+        note.textContent=data.answer;
+      }else{
+        note.textContent=reasons[data.reason]||labels[data.status];
+      }
+      copilotAnswer.append(note);
+
+    }
+
+    copilotResult.hidden=false;
+  }
+
+  function continuityNotice(message){
+    copilotContinuityNotice.textContent=message;
+    copilotContinuityNotice.hidden=!message;
+  }
+
+  function archiveCopilotCurrent(){
+    if(!copilotRetained||copilotResult.hidden)return;
+    const turn=document.createElement("div");
+    turn.className="assistant-history-turn";
+    const question=copilotUserText.parentElement.cloneNode(true);
+    const answer=copilotResult.cloneNode(true);
+    answer.querySelector("#copilot-answer").classList.add("assistant-history-answer");
+    answer.removeAttribute("id");
+    for(const node of [...question.querySelectorAll("[id]"),...answer.querySelectorAll("[id]")])
+      node.removeAttribute("id");
+    turn.append(question,answer);
+    copilotThread.append(turn);
+    while(copilotThread.children.length>=copilotHistoryLimit)
+      copilotThread.firstElementChild.remove();
+    copilotThread.hidden=false;
+    copilotRetained=false;
+  }
+
+  function validCopilotHistory(body){
+    if(!body||!Array.isArray(body.history)||body.history.length>copilotHistoryLimit)
+      throw new Error("INVALID_HISTORY");
+    for(const record of body.history){
+      if(!record||typeof record.question!=="string"||!record.question.trim()||
+         record.question.length>300||!copilotHistoryStatuses.has(record.result?.status))
+        throw new Error("INVALID_EXCHANGE");
+    }
+    return body.history;
+  }
+
+  function renderCopilotHistory(records){
+    copilotThread.replaceChildren();
+    copilotThread.hidden=true;
+    copilotRetained=false;
+    for(let i=0;i<records.length;i++){
+      const record=records[i];
+      renderCopilot(record.result);
+      copilotUserText.textContent=record.question;
+      copilotRetained=true;
+      if(i+1<records.length)archiveCopilotCurrent();
+    }
+    copilotWelcome.hidden=records.length>0;
+    copilotExchange.hidden=records.length===0;
+    copilotResult.hidden=records.length===0;
+  }
+
+  async function readCopilotHistory(csrf,epoch){
+    const response=await authRequest("/api/v1/rag/last",{
+      method:"POST",headers:{"X-CSRF-Token":csrf}
+    });
+    if(epoch!==copilotEpoch||!copilotAllowed()||session.csrf!==csrf)return null;
+    if(!response.ok)throw new Error("RESTORE_UNAVAILABLE");
+    const body=await response.json();
+    if(epoch!==copilotEpoch||!copilotAllowed()||session.csrf!==csrf)return null;
+    return validCopilotHistory(body);
+  }
+
+  async function restoreCopilot(){
+    if(!copilotAllowed()||copilotBusy)return;
+
+    const epoch=copilotEpoch;
+    const csrf=session.csrf;
+    copilotBusy=true;
+    copilotControls();
+
+    try{
+      const records=await readCopilotHistory(csrf,epoch);
+      if(records===null||epoch!==copilotEpoch||!copilotAllowed()||session.csrf!==csrf)return;
+      renderCopilotHistory(records);
+
+    }catch{
+      if(epoch===copilotEpoch&&copilotAllowed()){
+        clearCopilot();
+        continuityNotice("No se pudo recuperar la consulta anterior.");
+      }
+    }finally{
+      copilotBusy=false;
+      copilotControls();
+    }
+  }
+
+  copilotForm.addEventListener("submit",async event=>{
+    event.preventDefault();
+
+    if(!copilotAllowed()||copilotBusy||
+       serverNow()>=session.warningAt)return;
+
+    const question=copilotQuestion.value.trim();
+
+    if(!question||question.length>300)return;
+
+    const epoch=++copilotEpoch;
+    const csrf=session.csrf;
+
+    continuityNotice("");
+    archiveCopilotCurrent();
+    copilotBusy=true;
+    copilotWelcome.hidden=true;
+    copilotExchange.hidden=false;
+    copilotUserText.textContent=question;
+    copilotQuestion.value="";
+    copilotResult.hidden=true;
+    copilotAnswer.replaceChildren();
+    copilotSources.replaceChildren();
+    copilotStatus.textContent="Consultando fuentes documentales…";
+    copilotControls();
+
+    try{
+      const response=await authRequest("/api/v1/rag",{
+        method:"POST",
+        headers:{
+          "Content-Type":"application/json",
+          "X-CSRF-Token":csrf
+        },
+        body:JSON.stringify({question}),
+        signal:AbortSignal.timeout(245000)
+      });
+
+      if(epoch!==copilotEpoch||!copilotAllowed()||
+         session.csrf!==csrf)return;
+
+      if(response.status===401||response.status===403){
+        clearCopilot();
+        void recover();
+        return;
+      }
+
+      if(response.status===409){
+        copilotQuestion.value=question;
+        copilotStatus.textContent="Indica el tema en una nueva pregunta; el contexto anterior no está disponible o es demasiado largo.";
+        return;
+      }
+
+      if(response.status===429){
+        copilotQuestion.value=question;
+        copilotStatus.textContent="El asistente está ocupado. Reintenta posteriormente.";
+        return;
+      }
+
+      if(!response.ok)
+        throw new Error("PROVIDER_UNAVAILABLE");
+
+      const data=await response.json();
+
+      if(epoch!==copilotEpoch||!copilotAllowed()||
+         session.csrf!==csrf)return;
+
+      renderCopilot(data);
+      copilotRetained=copilotHistoryStatuses.has(data.status);
+      if(copilotRetained){
+        try{
+          const records=await readCopilotHistory(csrf,epoch);
+          if(records!==null&&epoch===copilotEpoch&&copilotAllowed()&&session.csrf===csrf)
+            renderCopilotHistory(records);
+        }catch{
+          if(epoch===copilotEpoch&&copilotAllowed()&&session.csrf===csrf)
+            continuityNotice("No se pudo sincronizar el historial temporal.");
+        }
+      }
+      if(epoch===copilotEpoch&&copilotAllowed()&&session.csrf===csrf)
+        copilotForm.scrollIntoView({block:"nearest",behavior:"auto"});
+
+    }catch{
+      if(epoch===copilotEpoch&&copilotAllowed()){
+        copilotQuestion.value=question;
+        copilotStatus.textContent="Consulta no disponible. Reintenta posteriormente.";
+      }
+    }finally{
+      // La solicitud anterior debe finalizar antes de permitir otra.
+      copilotBusy=false;
+      copilotControls();
+    }
+  });
+
+  copilotQuestion.addEventListener("input",copilotControls);
+  copilotQuestion.addEventListener("keydown",event=>{
+    if(event.key==="Enter"&&!event.shiftKey&&!event.isComposing){
+      event.preventDefault();
+      if(!copilotSubmit.disabled)copilotForm.requestSubmit();
+    }
+  });
+  copilotClear.addEventListener("click",async()=>{
+    if(copilotClear.disabled)return;
+
+    const epoch=copilotEpoch;
+    const csrf=session.csrf;
+
+    copilotBusy=true;
+    copilotControls();
+
+    try{
+      const response=await authRequest("/api/v1/rag/clear",{
+        method:"POST",
+        headers:{"X-CSRF-Token":csrf}
+      });
+
+      if(epoch!==copilotEpoch||!copilotAllowed()||
+         session.csrf!==csrf)return;
+
+      if(!response.ok)throw new Error("CLEAR_UNAVAILABLE");
+
+      clearCopilot();
+
+    }catch{
+      if(epoch===copilotEpoch&&copilotAllowed())
+        continuityNotice("No se pudo limpiar la consulta. Reintente.");
+    }finally{
+      copilotBusy=false;
+      copilotControls();
+      if(copilotAllowed())copilotQuestion.focus();
+    }
+  });
+
+  window.addEventListener("pagehide",clearCopilot);
+
   const aiopsPage=location.pathname==="/incidents";
   const aiopsRoot=document.getElementById("aiops-content");
   const aiopsNotice=document.getElementById("aiops-notice");
@@ -1562,6 +2007,7 @@ function initializeConsole() {
   window.addEventListener("pagehide",()=>rcaView.clear());
 
   function clearNetwork(){
+    clearCopilot();
     rcaView.clear();
     aiopsView.clear();
     networkEpoch++;networkBusy=false;networkBatches={};networkSignature="";
@@ -2084,7 +2530,12 @@ function initializeConsole() {
 
   // Comprobar la sesión también al volver desde la caché de navegación.
   window.addEventListener("pageshow", event => {
-    if (event.persisted) recover().then(()=>{if(session&&(observationPage||inferencePage||aiopsPage))void refreshCurrent("initial");});
+    if(event.persisted)recover().then(()=>{
+      if(session&&(observationPage||inferencePage||aiopsPage))
+        void refreshCurrent("initial");
+      if(session&&location.pathname==="/copilot")
+        void restoreCopilot();
+    });
   });
   // Un solo temporizador de adquisición; la caducidad visual continúa sin consultas.
   const refreshControls=document.getElementById("refresh-controls");

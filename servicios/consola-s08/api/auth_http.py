@@ -128,5 +128,11 @@ def register(app: FastAPI, directory) -> None:
                                           request.cookies.get(COOKIE),request.headers.get("x-csrf-token"))
         if not removed:
             raise HTTPException(403)
+        discard = getattr(
+            app.state, "rag_discard", None
+        )
+        if discard is not None:
+            discard(request.cookies.get(COOKIE))
+
         response.delete_cookie(COOKIE,path="/",httponly=True,samesite="strict")
         return LogoutResult()

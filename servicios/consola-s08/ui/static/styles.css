@@ -1249,3 +1249,158 @@ button.secondary, .topology-action {
     white-space:normal;
   }
 }
+
+
+/* Asistente documental: composición adaptable, sin historial persistente. */
+#copilot-view { width:100%; max-width:900px; margin-inline:auto; }
+#copilot-view .assistant-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+#copilot-view .assistant-heading p { margin:4px 0; }
+#copilot-view .assistant-new { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+#copilot-view .assistant-workspace { display:flex; flex-direction:column; gap:20px; min-height:clamp(340px,65vh,740px); }
+#copilot-view .assistant-welcome { flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:24px 16px; }
+#copilot-view .assistant-welcome h2 { font-size:1.6rem; margin:12px 0 0; }
+#copilot-view .assistant-mark { color:var(--accent); }
+#copilot-view .assistant-exchange { flex:1; display:flex; flex-direction:column; gap:22px; min-width:0; padding-block:12px; }
+#copilot-view .assistant-user { align-self:flex-end; max-width:min(85%,640px); background:var(--table-head); border:1px solid var(--line); border-radius:18px 18px 5px 18px; padding:10px 16px; }
+#copilot-view .assistant-user p { margin:0; overflow-wrap:anywhere; white-space:pre-wrap; }
+#copilot-view .assistant-reply { min-width:0; padding:0 4px; }
+#copilot-view .assistant-reply-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 14px; justify-content:space-between; }
+#copilot-view .assistant-reply-head h2, #copilot-view .assistant-reply-head p { margin:0; }
+#copilot-view .assistant-bottom { margin-top:auto; min-width:0; }
+#copilot-view .assistant-status { min-height:1.5em; margin:0 2px 8px; }
+#copilot-form.assistant-composer { border:1px solid var(--control-line); border-radius:20px; padding:12px 14px 10px; background:var(--surface); }
+#copilot-form.assistant-composer:focus-within { border-color:var(--accent); }
+#copilot-form textarea { display:block; width:100%; min-height:64px; max-height:180px; padding:8px 10px; margin:0; font:inherit; line-height:1.5; color:var(--text); background:transparent; border:0; border-radius:8px; resize:vertical; }
+#copilot-form textarea::placeholder { color:var(--muted); opacity:1; }
+#copilot-form textarea:disabled { opacity:1; }
+#copilot-view .assistant-tools { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:5px 2px 0; }
+#copilot-submit { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:36px; border-radius:18px; padding:7px 13px; }
+#copilot-view .assistant-limit { text-align:center; margin:9px 0 0; overflow-wrap:anywhere; }
+#copilot-view .assistant-new:focus-visible, #copilot-submit:focus-visible { outline:2px solid var(--accent) !important; outline-offset:2px !important; }
+@media (max-width:700px) { #copilot-view .assistant-workspace { min-height:0; gap:12px; } #copilot-view .assistant-welcome { padding:36px 8px; } #copilot-view .assistant-user { max-width:95%; } #copilot-form.assistant-composer { padding:8px; } }
+#copilot-answer {
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+#copilot-answer .copilot-fragment {
+  padding-block:10px;
+  border-bottom:1px solid var(--line);
+}
+#copilot-answer details {
+  margin-top:10px;
+}
+#copilot-answer pre {
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  max-width:100%;
+}
+
+
+/* Refinamiento visual de Copilot RAG. */
+
+/* Ajustamos el espacio disponible sin alterar otras vistas. */
+#copilot-view .assistant-workspace {
+  min-height:clamp(320px,60vh,660px);
+  gap:16px;
+}
+
+/* Centramos conjuntamente la bienvenida y el compositor. */
+#copilot-view .assistant-workspace:has(#copilot-welcome:not([hidden])) {
+  justify-content:center;
+  gap:18px;
+}
+
+#copilot-view .assistant-workspace:has(#copilot-welcome:not([hidden])) .assistant-welcome {
+  flex:0;
+  padding:20px 16px 4px;
+}
+
+#copilot-view .assistant-workspace:has(#copilot-welcome:not([hidden])) .assistant-bottom {
+  margin-top:0;
+}
+
+#copilot-view .assistant-exchange {
+  gap:16px;
+}
+
+/* Asociamos visualmente el estado a la consulta enviada. */
+#copilot-view .assistant-status {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  margin:0;
+  min-height:24px;
+}
+
+/* Conservamos el anuncio accesible cuando existe una respuesta. */
+#copilot-exchange:has(#copilot-result:not([hidden])) #copilot-status {
+  position:absolute;
+  width:1px;
+  height:1px;
+  min-height:0;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
+}
+
+/* Indicador de actividad limitado a solicitudes en curso. */
+#copilot-view:has(#copilot-form[aria-busy="true"]) #copilot-status::before {
+  content:"";
+  display:inline-block;
+  width:14px;
+  height:14px;
+  flex:0 0 14px;
+  border:2px solid var(--line);
+  border-top-color:var(--accent);
+  border-radius:50%;
+  animation:copilot-processing .8s linear infinite;
+}
+
+@keyframes copilot-processing {
+  to { transform:rotate(360deg); }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  #copilot-view:has(#copilot-form[aria-busy="true"]) #copilot-status::before {
+    animation:none;
+  }
+}
+
+@media (max-width:700px) {
+  #copilot-view .assistant-workspace {
+    min-height:0;
+    gap:12px;
+  }
+
+  #copilot-view .assistant-workspace:has(#copilot-welcome:not([hidden])) .assistant-welcome {
+    padding:28px 8px 8px;
+  }
+}
+
+
+/* Historial temporal del asistente; no afecta otras vistas. */
+#copilot-view .assistant-thread:not([hidden]) { display:flex; flex-direction:column; gap:24px; min-width:0; }
+#copilot-view .assistant-history-turn { display:flex; flex-direction:column; gap:16px; min-width:0; padding-bottom:18px; border-bottom:1px solid var(--line); }
+#copilot-view .assistant-history-answer { min-width:0; overflow-wrap:anywhere; }
+#copilot-view .assistant-history-answer .copilot-fragment { padding-block:10px; border-bottom:1px solid var(--line); }
+#copilot-view .assistant-history-answer details { margin-top:10px; }
+#copilot-view .assistant-history-answer pre { white-space:pre-wrap; overflow-wrap:anywhere; max-width:100%; }
+
+
+/* Controles del asistente accesibles al recorrer conversaciones extensas. */
+@media (min-width:701px) and (min-height:600px) {
+  #copilot-view .assistant-heading {
+    position:sticky;
+    top:0;
+    z-index:2;
+    background:var(--bg);
+    padding-block:8px;
+  }
+  #copilot-view .assistant-bottom {
+    position:sticky;
+    bottom:0;
+    z-index:2;
+    background:var(--bg);
+    padding-block:8px;
+  }
+}
