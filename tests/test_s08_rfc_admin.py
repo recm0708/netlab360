@@ -454,3 +454,43 @@ class OspfCycleTests(unittest.TestCase):
         with patch.object(M,'ospf_objects',return_value=(self.m,self.pf,self.b)):
             with self.assertRaisesRegex(ValueError,'OSPF_RESTORE_UNVERIFIED'):
                 M.ospf_cycle(self.expected)
+
+
+class SdnNamespaceTests(unittest.TestCase):
+    """Los extremos de cliente se llaman eth0 tras el despliegue SDN."""
+    def test_sdn_identity_uses_final_peer_name(self):
+        answers = {
+            ('get','Bridge','br-s05-sdn','external_ids:netlab360-owner'): 'NETLAB360_S05_SDN_V1',
+            ('list-ports','br-s05-sdn'): 'sdna0\nsdnb0\nsdnc0',
+            ('get','Interface','sdna0','ofport'): '1',
+            ('get','Bridge','br-s05-sdn','controller'): '[12345678-1234-1234-1234-123456789abc]',
+            ('get','Controller','12345678-1234-1234-1234-123456789abc','target'): 'tcp:127.0.0.1:16653',
+            ('get','Bridge','br-s05-sdn','_uuid'): 'bridge-id',
+            ('get','Interface','sdna0','_uuid'): 'interface-id',
+        }
+        host = {'kind':'veth','ifindex':10,'link_index':20}
+        peer = {'kind':'veth','ifindex':20,'link_index':10}
+        with patch.object(M,'ovs',side_effect=lambda *a:answers[a]), \
+             patch.object(M,'output',return_value='a'*64+' NETLAB360_S05_SDN_V1'), \
+             patch.object(M,'link_identity',side_effect=[(host,True),(peer,True)]) as links:
+            identity, up = M.resource_identity('SDN_PORT')
+        self.assertTrue(up)
+        self.assertEqual(identity['peer'],peer)
+        self.assertEqual([c.args for c in links.call_args_list],[(None,'sdna0'),(M.SDN_NS,'eth0')])
+
+    def test_sdn_observation_uses_eth0_in_three_namespaces(self):
+        import json
+        identity = {'controller_uuid':'controller-id'}
+        def addr(*args):
+            ns = args[2]
+            self.assertEqual(args,('/usr/sbin/ip','-n',ns,'-j','-4','addr','show','dev','eth0'))
+            site = ns[-1]
+            return json.dumps([{'addr_info':[{'local':'198.18.41.'+str({'a':11,'b':12,'c':13}[site]),'prefixlen':24}]}])
+        for up in (True,False):
+            with patch.object(M,'resource_identity',return_value=(identity,up)), \
+                 patch.object(M,'ovs',return_value='true'), \
+                 patch.object(M,'link_identity',return_value=({},True)) as links, \
+                 patch.object(M,'output',side_effect=addr), patch.object(M,'ping') as ping:
+                self.assertEqual(M.observe_resource('SDN_PORT',up),identity)
+            self.assertEqual([c.args for c in links.call_args_list],[(f'nl360-s05-sdn-{site}','eth0') for site in 'abc'])
+            self.assertEqual([c.args for c in ping.call_args_list],[(M.SDN_NS,'198.18.41.12',up),('nl360-s05-sdn-b','198.18.41.13',False)])

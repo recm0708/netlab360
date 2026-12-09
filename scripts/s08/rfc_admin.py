@@ -284,7 +284,7 @@ def resource_identity(action):
     control_uuid=control_uuids[0]
     require(ovs('get','Controller',control_uuid,'target').strip(chr(34))=='tcp:127.0.0.1:16653','SDN_CONTROLLER_TARGET')
     host,up=link_identity(None,'sdna0')
-    peer,peer_up=link_identity(SDN_NS,'sdna1')
+    peer,peer_up=link_identity(SDN_NS,'eth0')
     require(host['kind']==peer['kind']=='veth' and host['link_index']==peer['ifindex'] and peer['link_index']==host['ifindex'], 'SDN_PEER_IDENTITY')
     return {'host':host,'peer':peer,'bridge_uuid':ovs('get','Bridge',bridge,'_uuid'),
             'interface_uuid':ovs('get','Interface','sdna0','_uuid'),'controller':controller[0],'controller_uuid':control_uuid},up
@@ -334,7 +334,7 @@ def observe_resource(action, up):
         require(ovs('get','Controller',identity['controller_uuid'],'is_connected')=='true','SDN_CONTROLLER_UNAVAILABLE')
         for site,octet in (('a',11),('b',12),('c',13)):
             ns='nl360-s05-sdn-'+site
-            dev='sdn'+site+'1'
+            dev='eth0'
             require(link_identity(ns,dev)[1],'SDN_CLIENT_ADMIN_DOWN')
             addr=json.loads(output(*ip_prefix(ns),'-j','-4','addr','show','dev',dev))
             require(any(a.get('local')==f'198.18.41.{octet}' and a.get('prefixlen')==24 for row in addr for a in row.get('addr_info',[])),'SDN_CLIENT_ADDRESS')
