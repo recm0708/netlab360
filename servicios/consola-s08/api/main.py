@@ -16,7 +16,7 @@ HOST = "127.0.0.1"
 PORT = 9140
 
 
-def create_app(directory: Path | None = None, *, job_transport=None, job_stream=None, console_port=9140) -> FastAPI:
+def create_app(directory: Path | None = None, *, job_transport=None, job_stream=None, console_port=9140, rfc_transport=None) -> FastAPI:
     """Crear la API de arranque o habilitar identidades sobre una base v2 explícita."""
     if os.geteuid() == 0:
         raise RuntimeError("S08_ROOT_FORBIDDEN")
@@ -25,6 +25,15 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
         raise ValueError("INVALID_CONSOLE_CONFIGURATION")
     if job_transport is not None and directory is None:
         raise ValueError("JOB_STORAGE_REQUIRED")
+
+    # Solo el despliegue dedicado habilita el transporte de propuestas.
+    rfc_flag=os.environ.get("NETLAB360_S08_SUPERVISED_RFC", "0")
+    if rfc_flag not in ("0", "1"):
+        raise ValueError("INVALID_RFC_MODE")
+    if rfc_transport is None and rfc_flag=="1" and console_port==9140 and directory is not None:
+        from .rfc_supervised_client import request as rfc_transport
+    if rfc_transport is not None and directory is None:
+        raise ValueError("RFC_STORAGE_REQUIRED")
 
     app = FastAPI(title="NETLAB360 API", version="0.1.0",
                   docs_url=None, redoc_url=None, openapi_url=None)
@@ -84,7 +93,7 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
         from .rag_http import register_rag
         register_rag(app, directory)
         from .rfc_http import register_rfc
-        register_rfc(app, directory)
+        register_rfc(app, directory, rfc_transport)
         from .debug_http import register_debug
         register_debug(app, directory, acquire, health, capabilities)
         from .history_http import register_history

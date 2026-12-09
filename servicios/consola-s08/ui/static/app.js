@@ -705,6 +705,10 @@ function initializeConsole() {
       if (location.pathname === "/diagnostics") document.getElementById("jobs-notice").textContent = "Ejecución de pruebas no habilitada en esta instancia.";
     }};
 
+  const rfcView = typeof createRfcView === "function"
+    ? createRfcView(() => session ? {...session, active: serverNow() < session.warningAt} : null, authRequest)
+    : {controls(){}, reset(){}, sync(){}};
+
   // Los plazos proceden del servidor. El reloj monotónico evita que un
   // cambio del reloj local prolongue la presentación de una sesión vencida.
   function serverNow() {
@@ -714,6 +718,7 @@ function initializeConsole() {
   function controls() {
     syncRefreshControls();
     jobsView.controls();
+    rfcView.controls();
     copilotControls();
     observationView.controls();
     logout.disabled = busy || session === null;
@@ -727,6 +732,7 @@ function initializeConsole() {
     activityTimer = null;
     lastActivitySent = -Infinity;
     session = null;
+    rfcView.reset();
     clearCopilot();
     observationInitialized=false;
     jobsView.reset();
@@ -778,6 +784,7 @@ function initializeConsole() {
     const first = session === null;
     const identityChanged = session !== null && (session.username !== data.username || session.role !== data.role || session.csrf !== data.csrf_token);
     if (identityChanged) {
+      rfcView.reset();
       clearCopilot();
       observationInitialized=false;observationView.clear();clearHistory();
       clearDashboard();clearTopology();clearNetwork();resetDebug();
@@ -805,6 +812,7 @@ function initializeConsole() {
     recoveryPanel.hidden = true;
     if (first || identityChanged) {
       restorePresentation();
+      if(location.pathname==="/rfcs")void rfcView.sync(true);
       if(location.pathname==="/copilot")void restoreCopilot();
       if (location.pathname !== "/home") void update();
       refreshCurrent("initial").then(() => restoreContentIfUnchanged());
@@ -878,6 +886,7 @@ function initializeConsole() {
     }
     controls();
     void jobsView.sync();
+    void rfcView.sync();
   }
 
   async function renew(confirmed) {
@@ -972,12 +981,14 @@ function initializeConsole() {
     const topology = active.dataset.view === "topology";
     const network = ["/wan","/lan","/services","/lacp","/sdn","/intelligence"].includes(location.pathname);
     const jobs = active.dataset.view === "diagnostics";
+    const rfc = active.dataset.view === "rfcs";
+    document.getElementById("rfc-view").hidden = !rfc;
     document.getElementById("jobs-view").hidden = !jobs;
     const copilot = active.dataset.view === "copilot";
     document.getElementById("copilot-view").hidden = !copilot;
     const aiops = active.dataset.view === "incidents";
     document.getElementById("aiops-view").hidden = !aiops;
-    document.getElementById("module-view").hidden = home || debug || history || topology || network || jobs || aiops || copilot;
+    document.getElementById("module-view").hidden = home || debug || history || topology || network || jobs || aiops || copilot || rfc;
     document.getElementById("network-view").hidden = !network;
     document.getElementById("topology-view").hidden = !topology;
     document.getElementById("history-view").hidden = !history;

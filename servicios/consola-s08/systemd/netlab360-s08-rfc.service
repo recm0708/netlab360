@@ -1,13 +1,13 @@
-# Broker NOOP persistente: no instala ni ejecuta adaptadores de intervención.
+# Broker persistente de propuestas: sin autoridad de intervención.
 [Unit]
-Description=NETLAB360 - Broker RFC supervisado NOOP
+Description=NETLAB360 - Broker de solicitudes supervisadas
 After=local-fs.target
 
 [Service]
 Type=exec
 User=root
 Group=netlab360-s08-api
-ExecStart=/usr/bin/python3 -I -S -B -c 'import sys,runpy;sys.path.insert(0,"/opt/netlab360-s08-rfc");runpy.run_module("api.rfc_noop_service",run_name="__main__")'
+ExecStart=/usr/bin/python3 -I -S -B -c 'import sys,runpy;sys.path.insert(0,"/opt/netlab360-s08-rfc");runpy.run_module("api.rfc_supervised_service",run_name="__main__")'
 RuntimeDirectory=netlab360-s08-rfc
 RuntimeDirectoryMode=0750
 RuntimeDirectoryPreserve=no

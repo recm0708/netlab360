@@ -1,0 +1,91 @@
+/* Solicitudes supervisadas: ninguna llamada del navegador aprueba ni ejecuta una intervención. */
+function createRfcView(identity, request) {
+  const select = document.getElementById("rfc-action");
+  const propose = document.getElementById("rfc-propose");
+  const reload = document.getElementById("rfc-reload");
+  const notice = document.getElementById("rfc-notice");
+  const detail = document.getElementById("rfc-selection");
+  const rows = document.getElementById("rfc-rows");
+  let catalog = [], current = [], busy = false, epoch = 0, enabled = false, pending = null, lastRead = -Infinity;
+  const labels = {PENDING:"Pendiente de autorización", CLAIMED:"Autorización consumida", LINKED:"Vinculada al ejecutor", VERIFIED:"Restauración verificada", CANCELLED:"Cancelada", EXPIRED:"Expirada", FAILED_NO_STIMULUS:"Fallida sin estímulo", FAILED_BASELINE_VERIFIED:"Fallida; línea base verificada", REVIEW_REQUIRED:"Revisión requerida"};
+  const canRead = () => location.pathname === "/rfcs" && identity() !== null;
+  const canWrite = () => canRead() && identity().role === "OPERATOR" && identity().active;
+  function controls() {
+    reload.disabled = busy || !canRead();
+    select.disabled = busy || !canWrite() || !enabled;
+    propose.disabled = busy || !canWrite() || !enabled || !select.value || current.some(r=>r.state === "PENDING");
+    rows.querySelectorAll("button").forEach(b=>b.disabled=busy||!canWrite()||!enabled);
+  }
+  function describe() {
+    const s = catalog.find(r=>r.action===select.value);
+    detail.textContent = s ? `${s.resource} · ${s.stimulus}. Retorno: ${s.restoration}.` : "Seleccione un escenario del catálogo.";
+  }
+  function reset() {
+    epoch++; busy=false; catalog=[]; current=[]; pending=null; enabled=false;lastRead=-Infinity;
+    select.replaceChildren(); rows.replaceChildren(); detail.textContent=""; notice.textContent="Sin solicitudes cargadas."; controls();
+  }
+  function cell(row, value) { const c=document.createElement("td"); c.textContent=value; row.append(c); return c; }
+  function render() {
+    rows.replaceChildren();
+    for (const r of current) {
+      if(!/^[a-f0-9]{32}$/.test(r.id)||! /^[a-f0-9]{64}$/.test(r.digest)||!Object.hasOwn(labels,r.state))continue;
+      const tr=document.createElement("tr");
+      cell(tr,catalog.find(s=>s.action===r.action)?.stimulus||r.action);cell(tr,labels[r.state]);cell(tr,r.state==="PENDING"?`${r.remaining_seconds} s`:"—");
+      const ref=cell(tr,"");const code=document.createElement("code");code.textContent=r.id;ref.append(code);
+      const action=cell(tr,"");
+      if(r.state==="PENDING") {
+        const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent="Cancelar";b.addEventListener("click",()=>void mutate("cancel",{id:r.id}));action.append(b);
+      } else if(r.admin_id) { action.textContent="RFC: "+r.admin_id; }
+      rows.append(tr);
+    }
+    if(!current.length){const tr=document.createElement("tr");const td=cell(tr,"No hay solicitudes de esta sesión.");td.colSpan=5;rows.append(tr);}
+    controls();
+  }
+  async function read() {
+    if(!canRead())return;
+    const owner=identity(), token=epoch;
+    const still=()=>token===epoch && canRead() && identity().csrf===owner.csrf;
+    const res=await request("/api/v1/rfcs/catalog");if(!res.ok)throw Error("CATALOG_UNAVAILABLE");
+    const data=await res.json();if(!still())return;
+    if(!Array.isArray(data.scenarios)||data.network_mutations_authorized!==false)throw Error("CATALOG_INVALID");
+    catalog=data.scenarios; enabled=data.supervised_requests_enabled===true;
+    const prior=select.value;select.replaceChildren();
+    for(const s of catalog){const op=document.createElement("option");op.value=s.action;op.textContent=s.family+" · "+s.stimulus;select.append(op);}
+    if(catalog.some(s=>s.action===prior))select.value=prior;describe();
+    if(owner.role!=="OPERATOR"||!enabled){current=[];render();notice.textContent=owner.role!=="OPERATOR"?"Consulta de catálogo. Se requiere operador para solicitar.":"Solicitudes persistentes no habilitadas en esta instancia.";return;}
+    const rr=await request("/api/v1/rfcs/requests");if(!rr.ok)throw Error("REQUESTS_UNAVAILABLE");
+    const body=await rr.json();if(!still())return;
+    if(body.ok!==true||!Array.isArray(body.requests)||body.network_mutations_authorized!==false)throw Error("REQUESTS_INVALID");
+    current=body.requests; if(pending && current.some(r=>r.id===pending.id))pending=null; render();
+    notice.textContent="La solicitud no ejecuta cambios. La autorización se realiza exclusivamente desde la CLI administrativa.";
+  }
+  async function sync(force=false) {
+    if(!canRead()||busy||(!force&&performance.now()-lastRead<5000))return;lastRead=performance.now();busy=true;controls();const token=epoch;
+    try {await read();}catch{if(token===epoch)notice.textContent="No se pudo consultar el broker. No se ha confirmado ninguna actuación.";}
+    finally{if(token===epoch){busy=false;controls();}}
+  }
+  async function mutate(op, body) {
+    if(!canWrite()||!enabled||busy)return;
+    const owner=identity(),token=epoch;busy=true;controls();
+    try {
+      const url=op==="request"?"/api/v1/rfcs/requests":"/api/v1/rfcs/requests/"+body.id+"/cancel";
+      const res=await request(url,{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":owner.csrf},body:JSON.stringify(op==="request"?body:{})});
+      if(token!==epoch||!canRead()||identity().csrf!==owner.csrf)return;
+      if(!res.ok)throw Error("REQUEST_UNCONFIRMED");
+      const data=await res.json();if(data.ok!==true||data.network_mutations_authorized!==false)throw Error("REQUEST_DENIED");
+      if(op==="request")pending=null;await read();
+    }catch{if(token===epoch)notice.textContent="Resultado de solicitud no confirmado. Actualice el historial antes de volver a solicitar.";}
+    finally{if(token===epoch){busy=false;controls();}}
+  }
+  select.addEventListener("change",()=>{describe();controls();});
+  reload.addEventListener("click",()=>void sync(true));
+  propose.addEventListener("click",()=>{
+    if(!canWrite()||busy||!enabled)return;
+    // Mantener el ID si se perdió la respuesta; un nuevo ID no es un reintento.
+    if(pending && pending.action!==select.value){notice.textContent="Actualice el historial o vuelva a seleccionar la solicitud no confirmada.";return;}
+    if(!pending){const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");pending={id,action:select.value};}
+    void mutate("request",pending);
+  });
+  window.addEventListener("pagehide",reset);
+  return {sync, reset, controls};
+}
