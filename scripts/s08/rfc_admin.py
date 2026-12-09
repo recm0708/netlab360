@@ -181,6 +181,27 @@ class AdminJournal:
             self.event(row, 'FAILED_BASELINE_VERIFIED', 'ADMIN_RECONCILED_WITHOUT_CYCLE_ACCEPTANCE')
             return row
 
+    def reconcile_sdn(self, rid, resource_id, confirm):
+        with self.lock():
+            row=self.load(rid); b=row['binding']
+            require(row['state']=='REVIEW_REQUIRED' and b['action']=='SDN_PORT' and 'outcome' not in row,'RECONCILIATION_DENIED')
+            require(b['boot']==self.boot(),'RECONCILIATION_BOOT_CHANGED')
+            require([e['state'] for e in row['events']]==['PENDING','EXECUTING','REVIEW_REQUIRED'],'RECONCILIATION_HISTORY_DENIED')
+            for path in self.directory.glob('*.json'):
+                if path.stem!=rid:
+                    require(self.load(path.stem)['state'] in TERMINAL,'OTHER_UNRESOLVED_TRANSACTION')
+            evidence=self.backend.sdn_reconciliation_snapshot(row,resource_id)
+            require(evidence['baseline']==b['baseline'],'RECONCILIATION_BASELINE_CHANGED')
+            tick=self.clock()
+            require(confirm('RECONCILIAR '+rid+' '+row['digest']),'RECONCILIATION_DENIED')
+            require(self.backend.sdn_reconciliation_snapshot(row,resource_id)==evidence,'RECONCILIATION_BASELINE_CHANGED')
+            require(b['boot']==self.boot() and tick<=self.clock()<tick+TTL,'RECONCILIATION_EXPIRED')
+            row['reconciliation']={'baseline_verified':True,'cycle_accepted':False,'stimulus_verified':True,
+                'network_mutations_authorized':False,'baseline_digest':digest(b['baseline']),
+                'resource_id':resource_id,'resource_digest':evidence['resource_digest']}
+            self.event(row,'FAILED_BASELINE_VERIFIED','ADMIN_RECONCILED_WITHOUT_CYCLE_ACCEPTANCE')
+            return row
+
     def execute(self, rid, confirm):
         with self.lock():
             row = self.load(rid)
@@ -327,11 +348,31 @@ def http_probe(backend, phase):
 
 
 def ping(ns, ip, allowed):
-    p=fixed_run('/usr/sbin/ip','netns','exec',ns,'/usr/bin/ping','-n','-c','2','-W','1',ip,allowed=(0,1),timeout=6)
-    require(p.returncode==(0 if allowed else 1), 'ICMP_EXPECTATION_MISMATCH')
-    # No confundir un error de ejecución o una respuesta parcial con aislamiento.
-    m=re.search(r'2 packets transmitted, (\d+) received',p.stdout)
-    require(m and int(m[1])==(2 if allowed else 0), 'ICMP_COUNT_MISMATCH')
+    if ns not in ('nl360-s05-sdn-a','nl360-s05-sdn-b','nl360-s05-sdn-c'):
+        p=fixed_run('/usr/sbin/ip','netns','exec',ns,'/usr/bin/ping','-n','-c','2','-W','1',ip,allowed=(0,1),timeout=6)
+        require(p.returncode==(0 if allowed else 1), 'ICMP_EXPECTATION_MISMATCH')
+        m=re.search(r'2 packets transmitted, (\d+) received',p.stdout)
+        require(m and int(m[1])==(2 if allowed else 0), 'ICMP_COUNT_MISMATCH')
+        return
+    # iputils con deadline puede transmitir más de dos paquetes si no recibe respuestas.
+    # Solo repetir lecturas incompletas, jamás aceptar un timeout como aislamiento.
+    for attempt in range(2):
+        try:
+            p=fixed_run('/usr/sbin/ip','netns','exec',ns,'/usr/bin/ping','-n','-c','2','-W','1','-w','5',ip,allowed=(0,1),timeout=15)
+        except subprocess.TimeoutExpired:
+            if attempt: raise
+            continue
+        matches=re.findall(r'^(\d+) packets transmitted, (\d+) received(?:,|$)',p.stdout,re.M)
+        require(len(matches)==1,'ICMP_COUNT_MISMATCH')
+        sent,received=map(int,matches[0])
+        if not allowed:
+            require(received==0,'ICMP_COUNT_MISMATCH')
+            require(p.returncode==1,'ICMP_EXPECTATION_MISMATCH')
+            if 2<=sent<=6: return
+        elif p.returncode==0 and received==2 and 2<=sent<=6:
+            return
+        if attempt: raise ValueError('ICMP_COUNT_MISMATCH')
+    raise ValueError('ICMP_COUNT_MISMATCH')
 
 
 def observe_resource(action, up):
@@ -550,6 +591,17 @@ def failure_detail(exc):
     return {'type':type(exc).__name__, 'reason':value if re.fullmatch(r'[A-Z0-9_:-]{1,100}',value) else 'UNCLASSIFIED_FAILURE'}
 
 
+def validate_sdn_recovery(row,resource,rid):
+    b=row['binding']; rb=resource['binding']; events=resource['events']
+    require(ID.fullmatch(rid) and rb['id']==rid and rb['action']=='SDN_PORT' and b['action']=='SDN_PORT'
+            and rb['identity']==b['baseline']['resource_identity'] and rb['boot']==b['boot'], 'RECONCILIATION_RESOURCE_MISMATCH')
+    require(resource['state']=='VERIFIED' and [e['state'] for e in events]==[
+        'PREPARED','ARMED','APPLYING','FAULT_OBSERVED','RESTORING','RESTORED','VERIFIED'], 'RECONCILIATION_RESOURCE_UNVERIFIED')
+    ticks=[e['tick'] for e in events]
+    require(all(e['boot']==b['boot'] for e in events) and ticks==sorted(set(ticks))
+            and row['events'][1]['tick']<ticks[0]<=ticks[-1]<row['events'][2]['tick'], 'RECONCILIATION_RESOURCE_INTERVAL')
+
+
 class RealBackend:
     """Invocar solo controladores fijos, cotejados y administrados por root."""
     def call(self, name, *args, timeout=60):
@@ -593,7 +645,7 @@ class RealBackend:
         require(d['target']=='nl360-s02-h-hq-120/eth0', 'NETEM_SCOPE_INVALID')
         return d
 
-    def reconciliation_snapshot(self):
+    def require_no_recovery(self):
         # Comprobar también temporizadores y servicios de rescate activos, no solo el estado de red.
         rows = subprocess.run(('/usr/bin/systemctl','list-units','--state=active,activating,deactivating','--type=timer,service','--plain','--no-legend','--no-pager'),
                               text=True,capture_output=True,timeout=10,check=True).stdout
@@ -601,7 +653,25 @@ class RealBackend:
             fields = line.split()
             if fields:
                 require(not re.match(r'^(netlab360-s06-hq-|netlab360-s07-(wan-rescue-|ospf-[0-9a-f]{32}|http-rescue-)|nl360-s05-(lacp-s1-rescate-|sdn-port-a-rescate-)|netlab360-s08-rfc-guard-)',fields[0]), 'RECONCILIATION_WATCHDOG_ACTIVE')
+
+
+    def reconciliation_snapshot(self):
+        self.require_no_recovery()
         return self.snapshot('WAN_PRIMARY')
+
+    def sdn_reconciliation_snapshot(self,row,resource_id):
+        self.require_no_recovery()
+        guard=ResourceGuard()
+        with guard.journal().lock():
+            r=guard.read(resource_id)
+            validate_sdn_recovery(row,r,resource_id)
+            require(not guard.active(resource_id),'RECONCILIATION_WATCHDOG_ACTIVE')
+            r_digest=digest(r)
+        baseline=self.snapshot('SDN_PORT')
+        self.require_no_recovery()
+        with guard.journal().lock():
+            require(digest(guard.read(resource_id))==r_digest and not guard.active(resource_id),'RECONCILIATION_RESOURCE_CHANGED')
+        return {'baseline':baseline,'resource_digest':r_digest}
 
     def snapshot(self, action):
         require(action in AVAILABLE, 'EXECUTOR_UNAVAILABLE')
@@ -707,9 +777,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest='op', required=True)
     q = sub.add_parser('prepare'); q.add_argument('action',choices=ACTIONS)
-    for op in ('execute','cancel','status','recover-resource','reconcile-wan'):
+    for op in ('execute','cancel','status','recover-resource','reconcile-wan','reconcile-sdn'):
         q = sub.add_parser(op); q.add_argument('id')
-        if op in ('execute', 'reconcile-wan'):
+        if op == 'reconcile-sdn':
+            q.add_argument('resource_id')
+        if op in ('execute', 'reconcile-wan','reconcile-sdn'):
             q.add_argument('--digest', help='Autorización CLI explícita de root, vinculada al digest')
     args = p.parse_args()
     require(os.geteuid()==0 and Path(__file__).resolve()==INSTALL,'INSTALLED_ROOT_REQUIRED')
@@ -734,8 +806,11 @@ def main():
             with open('/dev/tty','r') as source:
                 return source.readline(256).rstrip('\n')==phrase
         if args.digest is not None:
-            confirm = bound_confirmation('RECONCILIAR' if args.op=='reconcile-wan' else 'APROBAR', args.id, args.digest)
-        row = journal.reconcile_wan(args.id,confirm) if args.op=='reconcile-wan' else journal.execute(args.id,confirm)
+            confirm = bound_confirmation('RECONCILIAR' if args.op in ('reconcile-wan','reconcile-sdn') else 'APROBAR', args.id, args.digest)
+        if args.op=='reconcile-sdn':
+            row=journal.reconcile_sdn(args.id,args.resource_id,confirm)
+        else:
+            row = journal.reconcile_wan(args.id,confirm) if args.op=='reconcile-wan' else journal.execute(args.id,confirm)
     print(json.dumps(row,ensure_ascii=False,indent=2))
 
 

@@ -622,3 +622,84 @@ class ExplicitRootAuthorizationTests(unittest.TestCase):
         self.assertEqual(result['state'],'FAILED_BASELINE_VERIFIED')
         self.assertFalse(result['reconciliation']['cycle_accepted'])
         self.assertEqual(self.backend.calls,1)
+
+
+class SdnProbeRecoveryTests(unittest.TestCase):
+    def probe(self,rc,summary,allowed):
+        with patch.object(M,'fixed_run',return_value=subprocess.CompletedProcess([],rc,summary,'')) as call:
+            M.ping('nl360-s05-sdn-b','198.18.41.13',allowed)
+            self.assertIn('-w',call.call_args.args)
+            self.assertEqual(call.call_args.kwargs['timeout'],15)
+
+    def test_denied_three_transmitted(self):
+        self.probe(1,'3 packets transmitted, 0 received, +3 errors, 100% packet loss',False)
+
+    def test_allowed_two_replies(self):
+        self.probe(0,'2 packets transmitted, 2 received, 0% packet loss',True)
+
+    def test_partial_not_allowed(self):
+        with self.assertRaisesRegex(ValueError,'ICMP_COUNT_MISMATCH'):
+            self.probe(1,'1 packets transmitted, 1 received, 0% packet loss',True)
+
+    def test_timeout_not_isolation(self):
+        with patch.object(M,'fixed_run',side_effect=subprocess.TimeoutExpired('ping',15)) as call:
+            with self.assertRaises(subprocess.TimeoutExpired):
+                M.ping('nl360-s05-sdn-b','198.18.41.13',False)
+            self.assertEqual(call.call_count,2)
+
+    def test_incomplete_then_valid(self):
+        with patch.object(M,'fixed_run',side_effect=[subprocess.CompletedProcess([],1,'1 packets transmitted, 1 received',''),subprocess.CompletedProcess([],0,'2 packets transmitted, 2 received','')]):
+            M.ping('nl360-s05-sdn-a','198.18.41.12',True)
+
+    def test_denied_positive_never_retried(self):
+        with patch.object(M,'fixed_run',return_value=subprocess.CompletedProcess([],0,'2 packets transmitted, 2 received','')) as call:
+            with self.assertRaisesRegex(ValueError,'ICMP_COUNT_MISMATCH'):
+                M.ping('nl360-s05-sdn-b','198.18.41.13',False)
+            self.assertEqual(call.call_count,1)
+
+    def evidence(self):
+        states=['PREPARED','ARMED','APPLYING','FAULT_OBSERVED','RESTORING','RESTORED','VERIFIED']
+        row={'binding':{'action':'SDN_PORT','boot':'b','baseline':{'resource_identity':'fixed'}},'events':[{'tick':0},{'tick':10},{'tick':30}]}
+        r={'binding':{'id':'a'*32,'action':'SDN_PORT','identity':'fixed','boot':'b'},'state':'VERIFIED',
+           'events':[{'state':state,'boot':'b','tick':11+i} for i,state in enumerate(states)]}
+        return row,r
+
+    def test_matching_resource(self):
+        row,r=self.evidence(); M.validate_sdn_recovery(row,r,'a'*32)
+
+    def test_wrong_resource_identity(self):
+        row,r=self.evidence(); r['binding']['identity']='replaced'
+        with self.assertRaisesRegex(ValueError,'RECONCILIATION_RESOURCE_MISMATCH'): M.validate_sdn_recovery(row,r,'a'*32)
+
+    def test_outside_execution_interval(self):
+        row,r=self.evidence(); row['events'][2]['tick']=12
+        with self.assertRaisesRegex(ValueError,'RECONCILIATION_RESOURCE_INTERVAL'): M.validate_sdn_recovery(row,r,'a'*32)
+
+    def test_missing_fault_observation(self):
+        row,r=self.evidence(); r['events'].pop(3)
+        with self.assertRaisesRegex(ValueError,'RECONCILIATION_RESOURCE_UNVERIFIED'): M.validate_sdn_recovery(row,r,'a'*32)
+
+
+class SdnReconciliationTests(unittest.TestCase):
+    setUp=AdminTests.setUp
+    reopen=AdminTests.reopen
+    prepare=AdminTests.prepare
+    def failed(self):
+        rid=self.prepare('SDN_PORT'); self.backend.error=subprocess.TimeoutExpired('ping',6)
+        with self.assertRaises(subprocess.TimeoutExpired): self.j.execute(rid,lambda _:True)
+        self.backend.sdn_reconciliation_snapshot=lambda row,key:{'baseline':self.backend.snapshot('SDN_PORT'),'resource_digest':'d'}
+        return rid
+
+    def test_sdn_reconciles_without_acceptance(self):
+        rid=self.failed(); before=self.j.load(rid)
+        row=self.j.reconcile_sdn(rid,'a'*32,M.bound_confirmation('RECONCILIAR',rid,before['digest']))
+        self.assertEqual(row['state'],'FAILED_BASELINE_VERIFIED')
+        self.assertEqual(row['events'][:-1],before['events'])
+        self.assertFalse(row['reconciliation']['cycle_accepted']); self.assertTrue(row['reconciliation']['stimulus_verified'])
+        self.assertEqual(self.backend.calls,1)
+        with self.assertRaisesRegex(ValueError,'NOT_PENDING'): self.j.execute(rid,lambda _:True)
+
+    def test_sdn_reconcile_rejects_changed_baseline(self):
+        rid=self.failed(); self.backend.identity='changed'
+        with self.assertRaisesRegex(ValueError,'RECONCILIATION_BASELINE_CHANGED'): self.j.reconcile_sdn(rid,'a'*32,lambda _:True)
+        self.assertEqual(self.j.load(rid)['state'],'REVIEW_REQUIRED')

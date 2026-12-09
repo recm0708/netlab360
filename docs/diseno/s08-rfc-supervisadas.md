@@ -65,3 +65,7 @@ Conservamos los rechazos estructurados de los controladores (operación, código
 ### Autorización CLI explícita de root
 
 Permitimos que root indique explícitamente el digest de la solicitud al ejecutar `execute ID --digest DIGEST` o `reconcile-wan ID --digest DIGEST`, sin transcribir una frase interactiva. Se conserva el modo interactivo para uso manual. El digest vincula la operación al ID; no constituye una credencial ni concede permisos a la API o RAG. La autorización deriva de la invocación administrativa privilegiada, mantiene vigencia, doble observación, identidad, exclusión y consumo único. La reconciliación no acepta el ciclo fallido. El procedimiento de laboratorio puede autorizar sus seis ensayos fijos de forma explícita mediante una sola invocación del operador, sin reintentar una actuación incierta.
+
+### Reconciliación de SDN y sondas acotadas
+
+En SDN aplicamos un plazo ICMP explícito de cinco segundos y un timeout de proceso de quince segundos. Una muestra incompleta puede repetirse una vez; un timeout o respuestas en un destino aislado no se aceptan como aislamiento. La reconciliación `reconcile-sdn ID RESOURCE_ID --digest DIGEST` exige identidad, arranque, secuencia e intervalo del journal del recurso, ausencia de rescates y dos observaciones de línea base. El estado FAILED_BASELINE_VERIFIED conserva el estímulo observado sin acreditar el ciclo administrativo fallido. Solo una nueva RFC fija puede ejecutar un ensayo adicional.
