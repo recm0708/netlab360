@@ -18,7 +18,15 @@ La interfaz exige una sesión válida y verificación de origen y CSRF. Volvemos
 
 ## Presentación
 
-Presentamos consultas manuales, fragmentos documentales y referencias. Conservamos el tema seleccionado, los controles comunes y el formato horario de la consola. No almacenamos conversaciones ni ejecutamos consultas generativas periódicas.
+Presentamos consultas manuales, fragmentos documentales y referencias. Conservamos el tema seleccionado, los controles comunes y el formato horario de la consola. No almacenamos conversaciones de forma persistente ni ejecutamos consultas generativas periódicas. Conservamos únicamente la última respuesta documental válida por sesión en memoria RAM durante un máximo de cinco minutos. Limitamos la retención global a 32 intercambios y eliminamos el resultado temporal al cerrar sesión o seleccionar una nueva consulta.
+
+## Orientación y recuperación
+
+Incorporamos orientación determinista sobre la identidad, las capacidades y las restricciones de Copilot RAG. Diferenciamos esta información de las respuestas fundamentadas y no le atribuimos referencias documentales.
+
+Ampliamos la recuperación mediante equivalencias técnicas explícitas, conservando mayor peso para los términos originales de la consulta. Priorizamos fragmentos que contienen los valores concretos solicitados, sin delegar al modelo la autorización de acciones.
+
+La orientación no requiere inferencia generativa. Mantenemos las restricciones de seguridad antes de clasificar las consultas. No habilitamos todavía generación general de texto libre ni acceso a Internet.
 
 ## Evaluación y limitaciones
 

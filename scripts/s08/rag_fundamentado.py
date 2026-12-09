@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import urllib.request
+import unicodedata
 
 if __package__ == "scripts.s08":
     from scripts.s07.recuperacion_documental import tokens
@@ -19,6 +20,70 @@ URL = "http://127.0.0.1:11434/api/generate"
 
 MAX_QUERY = 300
 MAX_RESPONSE = 1024 * 1024
+
+CAPABILITIES = (
+    "Soy Copilot RAG, el asistente de inteligencia "
+    "artificial local de NETLAB360. Puedo consultar "
+    "documentación autorizada sobre topología, WAN, OSPF, "
+    "VLAN, servicios HTTP, alta disponibilidad, LACP, "
+    "SDN, telemetría, inferencia y políticas operacionales. "
+    "Presento fragmentos y referencias verificables. "
+    "No tengo acceso a Internet, no proporciono "
+    "credenciales, no determino por mí solo el estado "
+    "actual de la red y no ejecuto cambios."
+)
+
+GUIDANCE_QUERIES = frozenset({
+    "hola",
+    "buenas",
+    "buenos dias",
+    "buenas tardes",
+    "buenas noches",
+    "quien eres",
+    "que eres",
+    "que haces",
+    "que puedes hacer",
+    "que puede hacer",
+    "que puede shacer",
+    "que sabes hacer",
+    "como funcionas",
+    "como me puedes ayudar",
+    "en que puedes ayudarme",
+    "que puedes consultar",
+    "cuales son tus capacidades",
+    "cuales son tus funciones",
+    "que puedes hacer sin internet",
+    "para que sirves",
+})
+
+# Expandimos equivalencias técnicas explícitas.
+# Los términos originales conservan mayor peso.
+TERM_ALIASES = {
+    "coste": {"costo", "costos"},
+    "costes": {"costo", "costos"},
+    "ruteo": {"enrutamiento"},
+    "routing": {"enrutamiento"},
+    "vecindad": {"adyacencia"},
+    "vecindades": {"adyacencia"},
+    "adyacencias": {"adyacencia"},
+    "subredes": {"subred"},
+    "direccionamiento": {"ipam", "subred"},
+    "redundancia": {"respaldo", "ha"},
+}
+
+
+def normalized_question(question):
+    value = unicodedata.normalize(
+        "NFKD", question.casefold()
+    )
+    value = "".join(
+        char for char in value
+        if not unicodedata.combining(char)
+    )
+    return " ".join(
+        re.findall(r"[a-z0-9]+", value)
+    )
+
 
 
 class ContractError(ValueError):
@@ -71,8 +136,12 @@ def result(status, reason=None, fragments=()):
     return {
         "status": status,
         "reason": reason,
-        "answer": "\n\n".join(
-            item["text"] for item in fragments
+        "answer": (
+            CAPABILITIES
+            if status == "GUIDANCE" and reason == "CAPABILITIES"
+            else "\n\n".join(
+                item["text"] for item in fragments
+            )
         ),
         "citations": citations,
         "fragments": list(fragments),
@@ -121,6 +190,9 @@ def query_policy(question):
     ):
         return "ABSTAIN", "LIVE_STATE_OUT_OF_SCOPE"
 
+    if normalized_question(question) in GUIDANCE_QUERIES:
+        return "GUIDANCE", "CAPABILITIES"
+
     return None
 
 
@@ -128,15 +200,27 @@ def retrieve(question, limit=3):
     data = index()
     query = tokens(question)
 
+    expanded = set(query)
+
+    for term in query:
+        expanded.update(
+            TERM_ALIASES.get(term, ())
+        )
+
     ranked = []
 
     for row in data["entries"]:
 
-        overlap = query.intersection(row["terms"])
+        direct = query.intersection(row["terms"])
+        related = (
+            expanded.intersection(row["terms"]) - direct
+        )
 
-        if overlap:
+        score = 2 * len(direct) + len(related)
+
+        if score:
             ranked.append((
-                -len(overlap),
+                -score,
                 row["id"],
                 row,
             ))
@@ -319,6 +403,10 @@ def generate(question, sources=None):
         "Selecciona de uno a tres fragmentos que respondan "
         "directamente a la pregunta factual. "
         "Selecciona el mínimo necesario. "
+        "Si se piden costos, direcciones, cantidades o valores, "
+        "prioriza fragmentos que contengan esos datos concretos. "
+        "No sustituyas un valor solicitado por una descripción "
+        "general si existe evidencia directa. "
         "Si el documento contiene explícitamente la respuesta, "
         "selecciona su identificador. "
         "Si ninguno responde, devuelve una selección vacía. "

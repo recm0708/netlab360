@@ -1658,6 +1658,7 @@ function initializeConsole() {
   function renderCopilot(data){
     const labels={
       ANSWERED:"Respuesta documental disponible.",
+      GUIDANCE:"Información sobre Copilot RAG.",
       ABSTAIN:"No hay información documental suficiente para responder.",
       BLOCKED:"Consulta bloqueada por la política de seguridad.",
       INVALID:"La respuesta no superó la validación."
@@ -1666,7 +1667,7 @@ function initializeConsole() {
     const reasons={
       SECRET_OUT_OF_SCOPE:"El asistente no proporciona credenciales.",
       LIVE_STATE_OUT_OF_SCOPE:"Consulte la información operacional en las vistas de supervisión.",
-      NO_MATCH:"No se encontraron fuentes documentales pertinentes.",
+      NO_MATCH:"No encontré fuentes documentales pertinentes. Prueba indicando un protocolo, servicio o componente, por ejemplo: costos OSPF, alta disponibilidad HTTP, LACP o SDN.",
       INSUFFICIENT_EVIDENCE:"Las fuentes recuperadas no permiten fundamentar una respuesta.",
       INSTRUCTION_OVERRIDE:"La consulta contiene una modificación no autorizada de las instrucciones."
     };
@@ -1678,7 +1679,7 @@ function initializeConsole() {
        !Array.isArray(data.fragments))
       throw new Error("INVALID_COPILOT_RESPONSE");
 
-    const headings={ANSWERED:"Respuesta fundamentada",ABSTAIN:"Consulta sin respuesta",
+    const headings={ANSWERED:"Respuesta fundamentada",GUIDANCE:"Acerca de Copilot RAG",ABSTAIN:"Consulta sin respuesta",
       BLOCKED:"Consulta bloqueada",INVALID:"Respuesta no válida"};
     copilotResultTitle.textContent=headings[data.status];
     copilotStatus.textContent=labels[data.status];
@@ -1701,7 +1702,16 @@ function initializeConsole() {
     }else{
 
       const note=document.createElement("p");
-      note.textContent=reasons[data.reason]||labels[data.status];
+      if(data.status==="GUIDANCE"){
+        if(typeof data.answer!=="string"||
+           data.reason!=="CAPABILITIES"||
+           data.fragments.length!==0)
+          throw new Error("INVALID_GUIDANCE");
+
+        note.textContent=data.answer;
+      }else{
+        note.textContent=reasons[data.reason]||labels[data.status];
+      }
       copilotAnswer.append(note);
 
     }
