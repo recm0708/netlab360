@@ -18,7 +18,7 @@ La interfaz exige una sesión válida y verificación de origen y CSRF. Volvemos
 
 ## Presentación
 
-Presentamos consultas manuales, fragmentos documentales y referencias. Conservamos el tema seleccionado, los controles comunes y el formato horario de la consola. No almacenamos conversaciones de forma persistente ni ejecutamos consultas generativas periódicas. Conservamos únicamente la última respuesta documental válida por sesión en memoria RAM durante un máximo de cinco minutos. Limitamos la retención global a 32 intercambios y eliminamos el resultado temporal al cerrar sesión o seleccionar una nueva consulta.
+Presentamos consultas manuales, fragmentos documentales y referencias. Conservamos el tema seleccionado, los controles comunes y el formato horario de la consola. No almacenamos conversaciones de forma persistente ni ejecutamos consultas generativas periódicas. Conservamos hasta doce intercambios válidos (documentales, generales y de orientación) por sesión en memoria RAM durante cinco minutos desde la última respuesta retenida. Limitamos la retención global a 32 sesiones. Eliminamos el historial al cerrar sesión o seleccionar una nueva consulta; no retenemos consultas bloqueadas, abstenciones ni resultados inválidos. El navegador recupera el historial autenticado mediante la ruta de continuidad, sin almacenamiento persistente.
 
 ## Orientación y recuperación
 
@@ -32,10 +32,18 @@ La orientación no requiere inferencia generativa. Mantenemos las restricciones 
 
 Habilitamos una modalidad explícita mediante el prefijo `Consulta general:`. En esta modalidad utilizamos el conocimiento aprendido por Qwen3 sin enviar el corpus documental, telemetría, herramientas ni credenciales. Conservamos el transporte local, las restricciones de recursos, la política de consultas y la separación de privilegios.
 
-Limitamos la generación general a 384 tokens y 1800 caracteres. Validamos el esquema, los límites y la ausencia de autoridad y referencias documentales; no podemos demostrar automáticamente la exactitud semántica del texto generado. Presentamos una advertencia visible y no reutilizamos estos resultados como evidencia, historial ni contexto conversacional. Las respuestas documentales mantienen el contrato extractivo. No habilitamos Internet ni acciones de red.
+Limitamos la generación general a 384 tokens y 1800 caracteres. Validamos el esquema, los límites y la ausencia de autoridad y referencias documentales; no podemos demostrar automáticamente la exactitud semántica del texto generado. Presentamos una advertencia visible. El historial temporal distingue las modalidades y no convierte las respuestas generales en evidencia. Las preguntas de seguimiento mediante «Continuar:» o «¿Y …?» reutilizan únicamente la pregunta técnica efectiva anterior, nunca la respuesta generada; aplicamos las políticas a la consulta original y a la consulta efectiva, conservamos la modalidad precedente y limitamos el total a 300 caracteres. No implementamos memoria semántica general ni un historial persistente. Las respuestas documentales mantienen el contrato extractivo. No habilitamos Internet ni acciones de red.
 
 ## Evaluación y limitaciones
 
 Contrastamos los resultados de la evaluación original y la política reforzada. La modalidad extractiva limita la generación de afirmaciones nuevas, pero no garantiza pertinencia universal. El bloqueo de patrones explícitos no constituye una defensa completa frente a todas las formas de inyección.
 
 La evaluación operacional y la aceptación del proveedor instalado requieren comprobaciones adicionales.
+
+## Reproducción y comprobaciones operacionales
+
+Conservamos los verificadores reutilizables `scripts/s08/verificar_modelo_rag.py` y `scripts/s08/comparar_systemd_rag.py` derivados de las comprobaciones de instalación. El primero resuelve la etiqueta V2 autorizada dentro de `blobs`, valida el SHA-256 completo y las referencias de ambos manifiestos. El segundo conserva la comparación de configuración y normaliza exclusivamente los campos dinámicos de ejecución observados; contrastamos adicionalmente los archivos fuente de las unidades.
+
+En el árbol privado del proveedor instalamos los marcadores `scripts/__init__.py` y `scripts/s08/__init__.py` con propietario `root:root`, modo 0644, y contenido `"""Marcador de paquete del release operacional NETLAB360."""` seguido de un salto de línea. Conservamos directorios 0755 y verificamos las importaciones aisladas con el usuario del servicio. No copiamos los pesos ni las evidencias al repositorio. El modelo, el motor, el corpus y las unidades permanecen independientes de la consola.
+
+La reconstrucción completa desde una VM limpia exige todavía un procedimiento de aprovisionamiento parametrizado y su prueba independiente; estos verificadores no sustituyen esa prueba.

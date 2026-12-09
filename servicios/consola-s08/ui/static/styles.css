@@ -1376,3 +1376,12 @@ button.secondary, .topology-action {
     padding:28px 8px 8px;
   }
 }
+
+
+/* Historial temporal del asistente; no afecta otras vistas. */
+#copilot-view .assistant-thread:not([hidden]) { display:flex; flex-direction:column; gap:24px; min-width:0; }
+#copilot-view .assistant-history-turn { display:flex; flex-direction:column; gap:16px; min-width:0; padding-bottom:18px; border-bottom:1px solid var(--line); }
+#copilot-view .assistant-history-answer { min-width:0; overflow-wrap:anywhere; }
+#copilot-view .assistant-history-answer .copilot-fragment { padding-block:10px; border-bottom:1px solid var(--line); }
+#copilot-view .assistant-history-answer details { margin-top:10px; }
+#copilot-view .assistant-history-answer pre { white-space:pre-wrap; overflow-wrap:anywhere; max-width:100%; }

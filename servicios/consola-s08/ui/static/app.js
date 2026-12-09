@@ -1536,7 +1536,10 @@ function initializeConsole() {
   const copilotCount=document.getElementById("copilot-count");
   const copilotResultTitle=document.getElementById("copilot-result-title");
   const copilotContinuityNotice=document.getElementById("copilot-continuity-notice");
-  let copilotEpoch=0,copilotBusy=false;
+  const copilotThread=document.getElementById("copilot-thread");
+  let copilotEpoch=0,copilotBusy=false,copilotRetained=false;
+  const copilotHistoryLimit=12;
+  const copilotHistoryStatuses=new Set(["ANSWERED","GENERAL","GUIDANCE"]);
 
   function copilotAllowed(){
     return location.pathname==="/copilot" &&
@@ -1556,6 +1559,9 @@ function initializeConsole() {
   function clearCopilot(){
     // Invalidamos la presentación, pero no liberamos una consulta aún activa.
     copilotEpoch++;
+    copilotRetained=false;
+    copilotThread.replaceChildren();
+    copilotThread.hidden=true;
     copilotContinuityNotice.textContent="";
     copilotContinuityNotice.hidden=true;
     copilotQuestion.value="";
@@ -1737,6 +1743,62 @@ function initializeConsole() {
     copilotContinuityNotice.hidden=!message;
   }
 
+  function archiveCopilotCurrent(){
+    if(!copilotRetained||copilotResult.hidden)return;
+    const turn=document.createElement("div");
+    turn.className="assistant-history-turn";
+    const question=copilotUserText.parentElement.cloneNode(true);
+    const answer=copilotResult.cloneNode(true);
+    answer.querySelector("#copilot-answer").classList.add("assistant-history-answer");
+    answer.removeAttribute("id");
+    for(const node of [...question.querySelectorAll("[id]"),...answer.querySelectorAll("[id]")])
+      node.removeAttribute("id");
+    turn.append(question,answer);
+    copilotThread.append(turn);
+    while(copilotThread.children.length>=copilotHistoryLimit)
+      copilotThread.firstElementChild.remove();
+    copilotThread.hidden=false;
+    copilotRetained=false;
+  }
+
+  function validCopilotHistory(body){
+    if(!body||!Array.isArray(body.history)||body.history.length>copilotHistoryLimit)
+      throw new Error("INVALID_HISTORY");
+    for(const record of body.history){
+      if(!record||typeof record.question!=="string"||!record.question.trim()||
+         record.question.length>300||!copilotHistoryStatuses.has(record.result?.status))
+        throw new Error("INVALID_EXCHANGE");
+    }
+    return body.history;
+  }
+
+  function renderCopilotHistory(records){
+    copilotThread.replaceChildren();
+    copilotThread.hidden=true;
+    copilotRetained=false;
+    for(let i=0;i<records.length;i++){
+      const record=records[i];
+      renderCopilot(record.result);
+      copilotUserText.textContent=record.question;
+      copilotRetained=true;
+      if(i+1<records.length)archiveCopilotCurrent();
+    }
+    copilotWelcome.hidden=records.length>0;
+    copilotExchange.hidden=records.length===0;
+    copilotResult.hidden=records.length===0;
+  }
+
+  async function readCopilotHistory(csrf,epoch){
+    const response=await authRequest("/api/v1/rag/last",{
+      method:"POST",headers:{"X-CSRF-Token":csrf}
+    });
+    if(epoch!==copilotEpoch||!copilotAllowed()||session.csrf!==csrf)return null;
+    if(!response.ok)throw new Error("RESTORE_UNAVAILABLE");
+    const body=await response.json();
+    if(epoch!==copilotEpoch||!copilotAllowed()||session.csrf!==csrf)return null;
+    return validCopilotHistory(body);
+  }
+
   async function restoreCopilot(){
     if(!copilotAllowed()||copilotBusy)return;
 
@@ -1746,34 +1808,9 @@ function initializeConsole() {
     copilotControls();
 
     try{
-      const response=await authRequest("/api/v1/rag/last",{
-        method:"POST",
-        headers:{"X-CSRF-Token":csrf}
-      });
-
-      if(epoch!==copilotEpoch||!copilotAllowed()||
-         session.csrf!==csrf)return;
-
-      if(!response.ok)throw new Error("RESTORE_UNAVAILABLE");
-
-      const body=await response.json();
-
-      if(epoch!==copilotEpoch||!copilotAllowed()||
-         session.csrf!==csrf)return;
-
-      const record=body.exchange;
-
-      if(record===null)return;
-
-      if(!record||typeof record.question!=="string"||
-         !record.question.trim()||record.question.length>300||
-         record.result?.status!=="ANSWERED")
-        throw new Error("INVALID_EXCHANGE");
-
-      renderCopilot(record.result);
-      copilotUserText.textContent=record.question;
-      copilotWelcome.hidden=true;
-      copilotExchange.hidden=false;
+      const records=await readCopilotHistory(csrf,epoch);
+      if(records===null||epoch!==copilotEpoch||!copilotAllowed()||session.csrf!==csrf)return;
+      renderCopilotHistory(records);
 
     }catch{
       if(epoch===copilotEpoch&&copilotAllowed()){
@@ -1800,6 +1837,7 @@ function initializeConsole() {
     const csrf=session.csrf;
 
     continuityNotice("");
+    archiveCopilotCurrent();
     copilotBusy=true;
     copilotWelcome.hidden=true;
     copilotExchange.hidden=false;
@@ -1831,6 +1869,12 @@ function initializeConsole() {
         return;
       }
 
+      if(response.status===409){
+        copilotQuestion.value=question;
+        copilotStatus.textContent="Indica el tema en una nueva pregunta; el contexto anterior no está disponible o es demasiado largo.";
+        return;
+      }
+
       if(response.status===429){
         copilotQuestion.value=question;
         copilotStatus.textContent="El asistente está ocupado. Reintenta posteriormente.";
@@ -1846,6 +1890,19 @@ function initializeConsole() {
          session.csrf!==csrf)return;
 
       renderCopilot(data);
+      copilotRetained=copilotHistoryStatuses.has(data.status);
+      if(copilotRetained){
+        try{
+          const records=await readCopilotHistory(csrf,epoch);
+          if(records!==null&&epoch===copilotEpoch&&copilotAllowed()&&session.csrf===csrf)
+            renderCopilotHistory(records);
+        }catch{
+          if(epoch===copilotEpoch&&copilotAllowed()&&session.csrf===csrf)
+            continuityNotice("No se pudo sincronizar el historial temporal.");
+        }
+      }
+      if(epoch===copilotEpoch&&copilotAllowed()&&session.csrf===csrf)
+        copilotForm.scrollIntoView({block:"nearest",behavior:"auto"});
 
     }catch{
       if(epoch===copilotEpoch&&copilotAllowed()){

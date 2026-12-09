@@ -5,6 +5,7 @@ from collections import deque
 from datetime import datetime, timezone
 import importlib
 import json
+import re
 import socket
 import time
 
@@ -23,6 +24,8 @@ MAX_BODY = 4096
 MAX_REPLY = 65536
 CONTINUITY_TTL = 300
 CONTINUITY_LIMIT = 32
+HISTORY_LIMIT = 12
+HISTORY_STATUSES = frozenset({"ANSWERED", "GENERAL", "GUIDANCE"})
 
 
 def query_provider(question):
@@ -187,7 +190,7 @@ def register_rag(app: FastAPI, directory):
     gate = asyncio.Lock()
     attempts = deque()
 
-    # Una respuesta documental por sesión, sin persistencia.
+    # Historial acotado por sesión, exclusivamente en memoria RAM.
     # Utilizamos el digest de la sesión, nunca su token.
     exchanges = {}
 
@@ -206,22 +209,54 @@ def register_rag(app: FastAPI, directory):
             if entry[0] <= now:
                 exchanges.pop(key, None)
 
-    def remember(token, actor, question, result):
+    def history(token, actor):
         prune()
+        entry = exchanges.get(sessions.digest(token))
+        if entry is None or entry[1] != actor:
+            return []
+        return entry[2]
+
+    def remember(token, actor, question, effective, result):
+        records = history(token, actor)[-max(0, HISTORY_LIMIT - 1):] if HISTORY_LIMIT > 1 else []
+        records = [*records, {
+            "question": question, "effective": effective, "result": result,
+        }]
         key = sessions.digest(token)
         exchanges.pop(key, None)
-
         while len(exchanges) >= CONTINUITY_LIMIT:
             exchanges.pop(next(iter(exchanges)))
-
         deadline = time.monotonic() + CONTINUITY_TTL
-        exchanges[key] = (
-            deadline, dict(actor), question, result
-        )
-
+        exchanges[key] = (deadline, dict(actor), records)
         asyncio.get_running_loop().call_later(
             CONTINUITY_TTL, expire, key, deadline
         )
+
+    def resolve_followup(question, token, actor):
+        # La consulta original conserva prioridad de seguridad.
+        if rag.query_policy(question) is not None:
+            return question
+        match = re.fullmatch(
+            r"\s*(?:continuar\s*:\s*|¿?\s*y\s+)(.+)",
+            question, re.I | re.S,
+        )
+        if match is None:
+            return question
+        records = history(token, actor)
+        if not records or records[-1]["result"]["status"] not in ("ANSWERED", "GENERAL"):
+            raise HTTPException(409, "FOLLOWUP_REQUIRES_TOPIC")
+        previous = records[-1]["effective"]
+        general = rag.general_question(previous)
+        current = match.group(1).strip()
+        if not current or rag.general_question(current) is not None:
+            raise HTTPException(409, "FOLLOWUP_REQUIRES_TOPIC")
+        prefix = "Consulta general: " if general is not None else ""
+        topic = general if general is not None else previous
+        effective = prefix + "Tema anterior: " + topic + "\nPregunta de seguimiento: " + current
+        if len(effective) > 300:
+            raise HTTPException(409, "FOLLOWUP_REQUIRES_TOPIC")
+        # El proveedor y el validador comprueban la pregunta efectiva completa.
+        rag.query_policy(effective)
+        return effective
 
     # La revocación explícita también elimina la consulta.
     app.state.rag_discard = discard
@@ -264,7 +299,7 @@ def register_rag(app: FastAPI, directory):
 
     @app.post(
         "/api/v1/rag/last",
-        summary="Recuperar la última consulta documental temporal",
+        summary="Recuperar el historial temporal de consultas autorizadas",
     )
     async def last_exchange(request: Request):
         actor = await authorize(request)
@@ -272,23 +307,15 @@ def register_rag(app: FastAPI, directory):
         if await authorize(request) != actor:
             raise HTTPException(403)
 
-        prune()
-        key = sessions.digest(request.cookies.get(COOKIE))
-        entry = exchanges.get(key)
-
-        if entry is None or entry[1] != actor:
-            return {"exchange": None}
-
-        return {
-            "exchange": {
-                "question": entry[2],
-                "result": entry[3],
-            }
-        }
+        records = [
+            {"question": item["question"], "result": item["result"]}
+            for item in history(request.cookies.get(COOKIE), actor)
+        ]
+        return {"exchange": records[-1] if records else None, "history": records}
 
     @app.post(
         "/api/v1/rag/clear",
-        summary="Eliminar la consulta documental temporal",
+        summary="Eliminar el historial temporal de consultas",
     )
     async def clear_exchange(request: Request):
         actor = await authorize(request)
@@ -329,15 +356,15 @@ def register_rag(app: FastAPI, directory):
         attempts.append(now)
 
         async with gate:
-
-            discard(request.cookies.get(COOKIE))
+            token = request.cookies.get(COOKIE)
+            effective = resolve_followup(question, token, actor)
 
             try:
                 reply = await run_in_threadpool(
-                    query_provider, question
+                    query_provider, effective
                 )
 
-                result = validate_reply(question, reply)
+                result = validate_reply(effective, reply)
 
             except Exception:
                 raise HTTPException(503) from None
@@ -352,12 +379,7 @@ def register_rag(app: FastAPI, directory):
                 ).isoformat(),
             }
 
-            if result["status"] == "ANSWERED":
-                remember(
-                    request.cookies.get(COOKIE),
-                    actor,
-                    question,
-                    response,
-                )
+            if result["status"] in HISTORY_STATUSES:
+                remember(token, actor, question, effective, response)
 
             return response
