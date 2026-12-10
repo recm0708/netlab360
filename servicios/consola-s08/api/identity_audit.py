@@ -12,7 +12,7 @@ ACCOUNT_CREATED_MANUAL ACCOUNT_CREATED_MANUAL_TEMPORARY ACCOUNT_ENABLED ACCOUNT_
 PASSWORD_RESET PASSWORD_RESET_RANDOM PASSWORD_RESET_EXCEPTION PASSWORD_INITIAL_EXCEPTION
 PASSWORD_EXCEPTION_CONFIRMATION_REQUIRED MFA_ENROLL_FAILED MFA_ENROLL_PENDING MFA_CONFIRMED
 SESSIONS_REVOKED LOGIN_FAILED LOGIN_ACCEPTED LOGIN_RECOVERY_RESTRICTED SESSION_LOGOUT
-MFA_ROTATION_STARTED MFA_ROTATION_EXPIRED MFA_ROTATION_FAILED MFA_ROTATION_CONFIRMED MFA_ROTATION_CANCELLED'''.split())
+MFA_ROTATION_STARTED MFA_ROTATION_EXPIRED MFA_ROTATION_FAILED MFA_ROTATION_CONFIRMED MFA_ROTATION_CANCELLED MFA_SUPERVISED_STARTED MFA_SUPERVISED_FAILED MFA_SUPERVISED_CONFIRMED MFA_SUPERVISED_CANCELLED'''.split())
 
 
 def _identifier(value):
@@ -50,11 +50,13 @@ def read(directory, token, *, global_view=False, before=None, limit=50):
                 continue
             source = _identifier(data.get('actor', data.get('username')))
             target = _identifier(data.get('target', data.get('username')))
-            if not source or not target or (not global_view and username not in (source, target)):
+            # La supervisión local no representa una cuenta de aplicación; solo el titular puede verla en su historial.
+            local = kind.startswith('MFA_SUPERVISED_') and source == 'local-supervisor'
+            if not source or not target or (not global_view and (username != target if local else username not in (source, target))):
                 continue
             # Ocultamos la identidad de terceros en la vista personal; la global requiere autorización.
             rows.append({'id': eid, 'event': kind, 'observed_at_utc': stamp,
-                         'actor': source if global_view or source == username else 'administracion',
+                         'actor': ('supervision-local' if global_view else 'administracion') if local else (source if global_view or source == username else 'administracion'),
                          'target': target if global_view or target == username else 'tercero'})
             if len(rows) == limit:
                 break

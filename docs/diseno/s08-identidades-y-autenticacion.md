@@ -97,3 +97,11 @@ Presentamos el inventario paginado de cuentas y las acciones delegadas exclusiva
 ## Navegación operacional por identidad efectiva
 
 Integramos las vistas originales con el alcance completo de la sesión v4 y un catálogo explícito de permisos por página. Redirigimos las sesiones temporales o de recuperación al flujo de identidad y las cuentas administrativas sin lectura operacional a su sección de seguridad. El servidor enumera las rutas permitidas; el cliente conserva los roles efectivos y adapta únicamente los contratos de sesión. Mantenemos los controles independientes de cada endpoint, las restricciones de trabajos y las RFC supervisadas. Reutilizamos los recursos locales y las políticas CSP delimitadas por vista. Las pruebas ASGI no sustituyen la aceptación en navegador de los seis perfiles. La consulta transversal de trazabilidad RFC y la recuperación supervisada de MFA permanecen pendientes.
+
+## Custodia, recuperación local y ensayo de restauración
+
+Custodiamos la clave AES de 32 bytes en un archivo exclusivo de la identidad Unix del servicio, con permisos 0600. Impedimos sustituir una clave existente o generar otra si ya existen factores cifrados. La copia externa de la clave se conserva separada de SQLite y nunca se publica.
+
+Recuperamos MFA bajo supervisión local explícita, con contraseña vigente y confirmación del nuevo TOTP. La preparación reside en memoria y no cambia el factor anterior. Al confirmar, revocamos sesiones y sustituimos códigos de recuperación; conservamos la política de contraseña y el rol. No reactivamos cuentas deshabilitadas, salvo el alta privilegiada expresamente pendiente. La CLI exige identidad Unix dedicada y terminal interactiva; no acepta secretos como argumentos.
+
+Ensayamos el respaldo mediante SQLite Backup API en un directorio nuevo y privado, verificamos el esquema y los factores cifrados, y restauramos exclusivamente sobre otra copia. Invalidamos sesiones y códigos de recuperación de la copia restaurada. No realizamos una restauración operacional automática: antes de cualquier restauración real conciliamos cambios de contraseñas, factores, habilitaciones, contadores y autorizaciones posteriores al respaldo, además de la custodia externa de la clave.
