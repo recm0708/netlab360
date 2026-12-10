@@ -19,6 +19,7 @@ from test_s07_correlacion_evidencias import replace
 from adquisicion_integrada import evaluate_window
 
 
+# Construimos una ventana reproducible sustituyendo los eventos de inferencia según el caso.
 def fixture(payload=None, transport="OK"):
     batch = baseline()
 
@@ -111,6 +112,7 @@ class RcaContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             m.build(a)
 
+    # Un desacuerdo entre métodos debe conservar el estado desconocido.
     def test_disagreement_abstains(self):
         p = ia()
         p["source"] = m.INFERENCE_SOURCE
@@ -130,6 +132,7 @@ class RcaContractTests(unittest.TestCase):
         self.assertEqual(s["diagnosis"]["hypotheses"], [])
         self.assertTrue(s["diagnosis"]["coverage_gaps"])
 
+    # El consenso de degradación exploratoria no basta para confirmar un fallo.
     def test_degradation_remains_unconfirmed(self):
         p = ia()
         p["source"] = m.INFERENCE_SOURCE
@@ -169,6 +172,7 @@ class RcaContractTests(unittest.TestCase):
         self.assertEqual(s["candidate_incidents"], [])
         self.assertEqual(len(s["excluded_candidate_ids"]), 1)
 
+    # Una ventana fuera del contrato temporal impide utilizar el diagnóstico como observación vigente.
     def test_failed_temporal_window(self):
         a = fixture()
 

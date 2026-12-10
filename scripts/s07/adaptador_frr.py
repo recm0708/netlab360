@@ -120,6 +120,7 @@ def parse_neighbors(site, raw):
     return result if header else None
 
 
+# Contrastamos una ruta FIB con el catálogo de interfaces y el siguiente salto previsto.
 def parse_route(site, peer, raw):
     try:
         rows = json.loads(raw)
@@ -142,6 +143,7 @@ def parse_route(site, peer, raw):
         return None
 
 
+# Convertimos vecinos y rutas observados en eventos; conservamos la ausencia de una fuente.
 def project_site(site, record):
     events = []
     received = record["received_at_utc"]
@@ -177,6 +179,7 @@ def capture(*argv):
     return {"observed_at_utc":now(),"raw":raw}
 
 
+# Comprobamos gestión e identidad de los routers antes de consultar FRR y las rutas de cada sede.
 def collect():
     management()
     ids=ownership()

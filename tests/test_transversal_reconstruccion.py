@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "operacion"))
 import reconstruir as module
 
 
+# Comprobamos el plan de reconstrucción con dobles de prueba sin desplegar la infraestructura.
 class ReconstructionTests(unittest.TestCase):
 
     def test_plan_does_not_execute(self):
@@ -72,6 +73,7 @@ class ReconstructionTests(unittest.TestCase):
             ):
                 module.check_empty_resources()
 
+    # Verificamos el orden de dependencias entre redes, servicios y observabilidad.
     def test_service_dependencies(self):
         rows = module.steps()
 
@@ -122,6 +124,7 @@ class ReconstructionTests(unittest.TestCase):
         self.assertEqual(executor.call_count, 1)
         waiter.assert_not_called()
 
+    # Contrastamos cada comando del plan con un ejecutor simulado y una espera controlada.
     def test_simulated_complete_sequence(self):
         executor = Mock()
         waiter = Mock()
@@ -141,6 +144,7 @@ class ReconstructionTests(unittest.TestCase):
             [("baseline",), ("ha",)],
         )
 
+    # La disponibilidad exige fuentes válidas y rutas esperadas, no solo un servicio activo.
     def test_readiness_requires_valid_sources(self):
         graph = {
             "telemetry": {"available": True},
@@ -175,6 +179,7 @@ class ReconstructionTests(unittest.TestCase):
 
                 run.assert_not_called()
 
+    # Comprobamos que reconstruir el laboratorio no autorice automáticamente actuaciones RFC.
     def test_no_automatic_rfc_actions(self):
         commands = [
             " ".join(argv)

@@ -22,6 +22,7 @@ def assess_joint(stage,a,r,rec,after=None):
         if not ok: return False,domain+":"+reason
     return True,"MATCH"
 
+# Verificamos la condición del escenario alrededor de la adquisición y guardamos cada intento compartido.
 def capture(directory,stage,after=None,timeout=35,verify=None):
     end=time.monotonic()+timeout
     attempt=0
@@ -69,6 +70,7 @@ def historical(directory,services,network):
          "new_stimuli":0,"statistical_generalization":False})
     print("HISTORICAL_WINDOWS_REPRODUCED=12/12",flush=True)
 
+# Correlacionamos las observaciones HTTP y WAN con la identidad inicial de los routers.
 def experiment(directory):
     base=preflight()
     ha=load_s05("s05_ha_http_failover.py")
@@ -140,6 +142,7 @@ def experiment(directory):
     save(directory,"compound-summary",result)
     print("COMPOUND_REAL=VERIFIED | SHARED_WINDOWS=3/3 | RESTORATION=2/2",flush=True)
 
+# Comprobamos host, repositorio limpio y evidencias históricas antes de iniciar un ensayo compuesto.
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("directory",type=Path)

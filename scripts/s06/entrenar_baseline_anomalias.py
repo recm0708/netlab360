@@ -28,6 +28,7 @@ FEATURES = ("rtt_avg_ms", "rtt_p95_ms", "rtt_mdev_ms", "loss_pct")
 PROBES = ("HQ_A_S1", "HQ_A_S2")
 
 
+# Validamos el identificador y los archivos regulares de cada sesión antes de leer sus ventanas.
 def read_session(session: str) -> dict[str, list[tuple[float, ...]]]:
     if not SESSION_RE.fullmatch(session):
         raise ValueError("Identificador de sesion no autorizado")
@@ -166,6 +167,7 @@ def analyze(train_a: str, train_b: str, test_id: str) -> tuple[dict, dict]:
     }, models
 
 
+# Persistimos los modelos por ruta en un directorio nuevo con permisos privados.
 def save(report: dict, models: dict) -> Path:
     import joblib
     folder = MODELS / ("S06_IFOREST_NORMAL_" +
@@ -187,6 +189,7 @@ def save(report: dict, models: dict) -> Path:
     return folder
 
 
+# Identificamos las sesiones de entrenamiento y evaluación; guardar el resultado es una opción explícita.
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--train-a", required=True)

@@ -130,6 +130,7 @@ class InferenceTests(unittest.TestCase):
                 file.symlink_to(target)
                 self.assertEqual(m.fetch_snapshot()[2],"INVALID")
 
+    # Construimos observaciones sintéticas por ruta para comprobar el contrato del productor.
     def test_internal_producer_contract(self):
         spec = importlib.util.spec_from_file_location(
             "s08_preparar_inferencia", ROOT / "scripts/s08/preparar_inferencia.py")
@@ -173,6 +174,7 @@ class InferenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             producer.build_snapshot(raw,STAMP,now=datetime.fromisoformat(NOW))
 
+    # Comprobamos la publicación válida y rechazamos estados, métricas y fechas inconsistentes.
     def test_publisher_contract(self):
         spec = importlib.util.spec_from_file_location(
             "s08_publicar_inferencia", ROOT / "scripts/s08/publicar_inferencia.py")
@@ -193,6 +195,7 @@ class InferenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             publisher.validate(b" "*32769,now=datetime.fromisoformat(NOW))
 
+    # Contrastamos permisos acotados y unidades de inferencia, sin permitir cambios de qdisc.
     def test_periodic_service_policy(self):
         directory = ROOT / "servicios/consola-s08/systemd"
         policy = (directory / "inference.sudoers").read_text()
@@ -223,6 +226,7 @@ if AVAILABLE:
     from netlab360_s08_inference.main import create_app
 
 
+# Probamos autorización HTTP con datos inyectados y almacenamiento temporal.
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0,"API S08 con dependencias y sin root")
 # Verificamos el acceso protegido a las proyecciones de diagnóstico inteligente.
 class InferenceHttpTests(unittest.TestCase):

@@ -74,6 +74,7 @@ def normalize(payload):
     return records
 
 
+# Creamos el historial SQLite con restricciones de ámbito, estado e identidad para evitar duplicados.
 def initialize(path):
     if path.is_symlink() or not path.parent.is_dir() or path.parent.is_symlink():
         raise ValueError("INVALID_HISTORY_PATH")
@@ -144,6 +145,7 @@ class Receiver(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b"OK\n")
 
+    # Autenticamos el receptor y validamos tamaño y formato antes de registrar una notificación.
     def do_POST(self):
         if self.path != "/receive":
             self.send_error(404)
@@ -170,6 +172,7 @@ class Receiver(BaseHTTPRequestHandler):
         self.end_headers()
 
 
+# Separamos la consulta del histórico del receptor local; la credencial solo se lee al servir.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("serve", "operational", "validation"))

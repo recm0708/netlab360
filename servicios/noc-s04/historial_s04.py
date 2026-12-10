@@ -16,6 +16,7 @@ DEFAULT_DB = Path.home() / "netlab360-bootstrap/s04/historial/incidentes.sqlite3
 SITES = ("HQ", "S1", "S2")
 
 
+# Preparamos la base persistente sin aceptar rutas simbólicas ni destinos de otro tipo.
 def initialize(path: Path = DEFAULT_DB) -> None:
     if path.parent.is_symlink() or path.is_symlink():
         raise RuntimeError("Ruta simbolica de historial prohibida")
@@ -120,6 +121,7 @@ def record(overview: dict, path: Path = DEFAULT_DB) -> int:
     return changes
 
 
+# Filtramos por sede con parámetros SQL y limitamos el número de eventos devueltos.
 def events(site: str = "ALL", limit: int = 100, path: Path = DEFAULT_DB) -> list[dict]:
     if site not in ("ALL", *SITES):
         raise ValueError("Sede desconocida")
@@ -197,6 +199,7 @@ def parse_verified_g3(data: bytes) -> list[dict]:
     ]
 
 
+# Importamos el registro original verificado sin duplicar eventos ya registrados.
 def import_g3(path: Path = G3_LOG, db_path: Path = DEFAULT_DB) -> int:
     if path.is_symlink() or not path.is_file():
         raise ValueError("Log G3 original no disponible")

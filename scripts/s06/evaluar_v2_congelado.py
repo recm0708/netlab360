@@ -128,6 +128,7 @@ def parse_manifest(stage: str, frozen: dict) -> tuple[dict, dict]:
     return normalized, batch
 
 
+# Validamos las sesiones de la etapa, sus ventanas y el muestreo homogéneo antes de puntuar.
 def read_stage(stage: str, frozen: dict) -> tuple[dict, dict]:
     manifest, batch = parse_manifest(stage, frozen)
     ids = {"NORMAL": [manifest["normal_session"]],
@@ -209,6 +210,7 @@ def route_metrics(route: str, vectors: dict, frozen: dict, models: dict) -> dict
     }
 
 
+# Verificamos el entrenamiento congelado y evaluamos por ruta sin ajustar de nuevo los modelos.
 def evaluate(stage: str) -> dict:
     if stage not in SCHEMA_STAGE:
         raise ValueError("stage_not_allowed")
@@ -256,6 +258,7 @@ def evaluate(stage: str) -> dict:
     return result
 
 
+# Exigimos una etapa explícita y evitamos sobrescribir sus resultados de evaluación.
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--stage", choices=tuple(SCHEMA_STAGE), required=True)

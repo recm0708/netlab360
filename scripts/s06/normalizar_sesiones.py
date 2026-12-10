@@ -193,6 +193,7 @@ def transform_baseline(session: str, records: list[dict]) -> tuple[list[dict], d
     }
 
 
+# Normalizamos únicamente sondas ICMP y HTTP válidas, conservando contexto y valores ausentes.
 def transform_perf(session: str, records: list[dict]) -> tuple[list[dict], dict]:
     output = []
     probes = Counter()
@@ -257,6 +258,7 @@ def transform_perf(session: str, records: list[dict]) -> tuple[list[dict], dict]
     }
 
 
+# Comprobamos la relación entre sesiones y sus recuentos antes de ordenar las señales normalizadas.
 def analyze(base_id: str, perf_id: str) -> tuple[list[dict], dict]:
     base_meta, base_samples = load_session(
         base_id, BASE_ID, "NETLAB360_S06_OBSERVATIONAL_V1",
@@ -310,6 +312,7 @@ def analyze(base_id: str, perf_id: str) -> tuple[list[dict], dict]:
     return rows, report
 
 
+# Presentamos el control de calidad y solo persistimos un nuevo conjunto fuera del modo de comprobación.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", required=True)

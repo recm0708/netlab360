@@ -18,6 +18,7 @@ PHASES = [
 ]
 
 
+# Exigimos ambos archivos de línea base, con tamaño acotado y esquema reconocible.
 def load_files(directory):
     summary_file = directory / "b3-resumen-convergencia.json"
     metrics_file = directory / "b3-metricas-retrospectivas.prom"
@@ -56,6 +57,7 @@ def load_files(directory):
     return raw, metrics
 
 
+# Representamos las muestras retrospectivas por fase y escapamos el texto de procedencia.
 def render_dashboard(data):
     total = int(data["muestras_totales"])
     ok = int(data["exitosas"])
@@ -195,6 +197,7 @@ class Handler(BaseHTTPRequestHandler):
               + " NOC " + (fmt % args), flush=True)
 
 
+# Seleccionamos comprobación o presentación local del conjunto histórico sin adquirir nuevas mediciones.
 def main():
     parser = argparse.ArgumentParser(description="NETLAB360 B3 dashboard historico, loopback")
     mode = parser.add_mutually_exclusive_group(required=True)

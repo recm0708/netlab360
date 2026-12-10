@@ -93,6 +93,7 @@ def plan() -> None:
     print("S05_HA_PLAN_HOST=NO_RUTAS_NI_ENS33")
 
 
+# Evitamos recrear un escenario existente y detectamos colisiones de namespaces y puertos.
 def precheck() -> None:
     check_identity()
     if STATE.exists() or STATE.is_symlink():
@@ -166,6 +167,7 @@ def attach(row: dict) -> None:
           f"SW={sw} VLAN={vid}", flush=True)
 
 
+# Contrastamos interfaces, direcciones y rutas de los extremos del servicio con el inventario.
 def network_status(validate_ping: bool) -> None:
     known = ns_list()
     for row in ROWS:
@@ -227,6 +229,7 @@ def cleanup(verified: dict) -> None:
     print("S05_HA_GESTION_INTACTA=SI")
 
 
+# Registramos la identidad y línea base antes de crear los recursos aislados del escenario.
 def up() -> None:
     precheck()
     before = mgmt()
@@ -262,6 +265,7 @@ def up() -> None:
         raise
 
 
+# Exigimos confirmación delimitada solo para crear o retirar los recursos del servicio.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["plan", "precheck", "up", "status", "down"])

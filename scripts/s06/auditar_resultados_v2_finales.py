@@ -48,6 +48,7 @@ def feat(table, route, k):
     return [float(x[k]) for sample in table.values() for x in sample[route]]
 
 
+# Contrastamos las distribuciones de características normales entre TRAIN, VALIDATION y TEST.
 def drift(a, b, c, route):
     result = {}
     for i, name in enumerate(FEATURES):
@@ -125,6 +126,7 @@ def event_opportunities(stage, route, models, cutoff, rows, scored):
     return result
 
 
+# Conciliamos las evaluaciones guardadas con las fuentes verificadas y el entrenamiento congelado.
 def audit():
     source, train = verified_training()
     frozen = json.loads(read_regular(REPORT, 200000))
@@ -182,6 +184,7 @@ def audit():
     }
 
 
+# Mostramos la auditoría final y solo permitimos guardar un informe nuevo.
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--save", action="store_true")

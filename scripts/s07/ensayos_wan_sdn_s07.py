@@ -15,6 +15,7 @@ from catalogo_runbooks import validate_action
 GUARD="/usr/local/libexec/netlab360/s07-wan-trial.py"
 BACKUP={"FIB-HQ-S1","FIB-S1-HQ","FIB-S1-S2"}
 
+# Exigimos una ventana temporal válida y comprobamos que el diagnóstico no conceda autoridad operacional.
 def assess(case,stage,a,r,rec,after=None):
     if not a["window"]["temporal_gate"] or not r["temporal_gate"]:
         return False,"WINDOW_NOT_USABLE"
@@ -69,6 +70,7 @@ def assess(case,stage,a,r,rec,after=None):
     else: raise ValueError("CASE_DENIED")
     return True,"MATCH"
 
+# Conservamos cada adquisición, diagnóstico y evidencia directa hasta confirmar la etapa o agotar el plazo.
 def capture(directory,case,stage,after=None,timeout=45,extra=None):
     end=time.monotonic()+timeout
     attempt=0
@@ -89,6 +91,7 @@ def capture(directory,case,stage,after=None,timeout=45,extra=None):
         if time.monotonic()>=end: raise RuntimeError(case+"_"+stage+"_NOT_VERIFIED")
         time.sleep(1)
 
+# Invocamos el controlador protegido mediante un contrato JSON y conservamos los rechazos.
 def guard(op,rid=None,*,directory=None):
     args=["sudo","-n","/usr/bin/python3","-I",GUARD,op]
     if rid: args.append(rid)
@@ -145,6 +148,7 @@ def wan_case(directory):
     save(directory,"wan-summary",results)
     return results
 
+# Verificamos primero las políticas ICMP y exigimos un watchdog activo antes del estímulo aislado.
 def sdn_case(directory):
     fault=load_s05("s05_sdn_falla_retorno_puerto_a.py")
     fault.precheck()
@@ -182,6 +186,7 @@ def sdn_case(directory):
     save(directory,"sdn-summary",results)
     return results
 
+# Limitamos el ensayo al laboratorio, un repositorio limpio y autorización interactiva explícita.
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("directory",type=Path)

@@ -121,6 +121,7 @@ def unique_object(pairs):
     return result
 
 
+# Validamos identidad y esquema del índice antes de usar sus once fuentes documentales.
 def index():
     raw = INDEX.read_bytes()
 
@@ -140,6 +141,7 @@ def index():
     return data
 
 
+# Construimos una respuesta con fragmentos y citas únicas; no la presentamos como estado de la red.
 def result(status, reason=None, fragments=()):
     citations = list(dict.fromkeys(
         item["source_id"] for item in fragments
@@ -215,6 +217,7 @@ def query_policy(question):
     return None
 
 
+# Ampliamos los términos con alias y priorizamos coincidencias directas al recuperar documentos.
 def retrieve(question, limit=3):
     data = index()
     query = tokens(question)
@@ -339,6 +342,7 @@ def prepare_fragments(sources):
     return fragments
 
 
+# Aceptamos únicamente identificadores de los fragmentos autorizados, sin duplicados y dentro del límite.
 def validate_selection(selection, fragments):
     if (
         type(selection) is not dict
