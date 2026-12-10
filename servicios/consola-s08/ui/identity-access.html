@@ -57,7 +57,7 @@
         </div>
         <!-- El comprobante preliminar reside en una cookie HttpOnly, nunca en el formulario. -->
         <form id="verify-login" method="post">
-          <label id="verify-code-label">Código de autenticación<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+          <label id="verify-code-label"><span class="nl-field-title"><span id="verify-code-caption">Código de autenticación</span></span><input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
           <label class="identity-check"><input name="recovery" type="checkbox"> Utilizar un código de recuperación</label>
           <div class="identity-actions identity-verify-actions"><button id="cancel-verify" type="button" class="identity-secondary">Cancelar</button><button type="submit">Verificar código</button></div>
         </form>
@@ -136,14 +136,14 @@
       <section id="history-panel" class="panel" hidden>
         <h2>Actividad de seguridad</h2>
         <button id="refresh-audit" type="button">Actualizar historial personal</button>
-        <div class="identity-table"><table><thead><tr><th>Fecha y hora</th><th>Evento</th><th>Actor</th><th>Cuenta</th></tr></thead><tbody id="audit-rows"></tbody></table></div>
+        <div class="identity-table identity-table-scroll" role="region" aria-label="Historial personal de seguridad" tabindex="0"><table><thead><tr><th>Fecha y hora</th><th>Evento</th><th>Actor</th><th>Cuenta</th></tr></thead><tbody id="audit-rows"></tbody></table></div>
         <h2>Sesión actual</h2><p id="session-detail" class="muted"></p>
       </section>
       <!-- El inventario limita las acciones al alcance delegado por el servidor. -->
       <section id="accounts-panel" class="panel" hidden>
         <h2>Administración de cuentas</h2>
         <div class="identity-actions"><button id="account-new" type="button">Crear cuenta</button><button id="account-refresh" type="button" class="identity-secondary">Actualizar</button><button id="account-next" type="button" hidden>Siguiente página</button></div>
-        <div class="identity-table"><table><thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th>MFA</th><th>Contraseña</th><th>Acción</th></tr></thead><tbody id="account-rows"></tbody></table></div>
+        <div class="identity-table identity-table-scroll" role="region" aria-label="Inventario de cuentas" tabindex="0"><table><thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th>MFA</th><th>Contraseña</th><th>Acción</th></tr></thead><tbody id="account-rows"></tbody></table></div>
         <!-- La edición se restringe a una cuenta seleccionada; nunca se solicita su contraseña actual. -->
         <form id="account-form" method="post" hidden>
           <h3 id="account-title">Crear cuenta</h3>
@@ -173,7 +173,7 @@
         <h2>Auditoría general de seguridad</h2>
         <div class="identity-actions"><button id="global-refresh" type="button">Actualizar</button><button id="global-next" type="button" hidden>Eventos anteriores</button></div>
         <label>Filtrar esta página<input id="global-filter" type="search" maxlength="100" placeholder="Usuario o evento"></label>
-        <div class="identity-table"><table><thead><tr><th>Fecha y hora</th><th>Evento</th><th>Actor</th><th>Cuenta</th></tr></thead><tbody id="global-rows"></tbody></table></div>
+        <div class="identity-table identity-table-scroll" role="region" aria-label="Auditoría general de seguridad" tabindex="0"><table><thead><tr><th>Fecha y hora</th><th>Evento</th><th>Actor</th><th>Cuenta</th></tr></thead><tbody id="global-rows"></tbody></table></div>
       </section>
       <!-- La entrega de códigos es efímera; el usuario controla su resguardo. -->
       <section id="codes-panel" class="panel" hidden>

@@ -196,3 +196,14 @@ class IdentityUiTests(unittest.TestCase):
             self.assertIn('"'+path+'"',js)
         self.assertIn('grant.mfa_required === false',js)
         self.assertNotIn('localStorage',js)
+        # Las tres tablas conservan sus filas y ofrecen desplazamiento por teclado.
+        for label in ('Historial personal de seguridad', 'Inventario de cuentas', 'Auditoría general de seguridad'):
+            self.assertIn('class="identity-table identity-table-scroll" role="region" aria-label="'+label+'" tabindex="0"',html)
+        self.assertEqual(html.count('class="identity-table identity-table-scroll"'),3)
+        css=(UI/'static/identity-access.css').read_text()
+        self.assertIn('max-height:clamp(12rem,40vh,22rem); overflow:auto',css)
+        self.assertIn('.identity-table-scroll thead th',css)
+        self.assertIn('position:sticky; top:0',css)
+        self.assertIn('id="verify-code-caption"',html)
+        self.assertIn('byId("verify-code-caption").textContent',js)
+        self.assertNotIn('label.firstChild.nodeValue',js)

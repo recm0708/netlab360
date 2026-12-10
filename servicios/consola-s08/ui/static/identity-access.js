@@ -276,8 +276,8 @@ byId("verify-login").elements.recovery.addEventListener("change", event => {
   input.value = ""; input.maxLength = event.target.checked ? 32 : 6;
   input.pattern = event.target.checked ? "[0-9a-f]{32}" : "[0-9]{6}";
   input.inputMode = event.target.checked ? "text" : "numeric"; input.required = true;
-  const label = byId("verify-code-label");
-  label.firstChild.nodeValue = event.target.checked ? "Código de recuperación" : "Código de autenticación";
+  // Actualizamos el texto interno sin retirar el asterisco de obligatoriedad compartido.
+  byId("verify-code-caption").textContent = event.target.checked ? "Código de recuperación" : "Código de autenticación";
   byId("verify-totp-clock").hidden = event.target.checked;
 });
 // El servidor consume el desafío una sola vez, incluso si el código es incorrecto.

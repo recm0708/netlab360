@@ -200,3 +200,17 @@
 .identity-verify-actions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); gap:.7rem; }
 .identity-verify-actions button { min-height:42px; }
 @media(max-width:430px) { .identity-verify-actions { grid-template-columns:1fr; } }
+
+/* Acotamos las tablas largas; mantenemos todas las filas y sus controles dentro de la región desplazable. */
+.identity-page[data-access-layout="full"] .identity-table-scroll {
+  max-height:clamp(12rem,40vh,22rem); overflow:auto; scrollbar-gutter:stable;
+  border:1px solid var(--line); border-radius:6px;
+}
+.identity-page[data-access-layout="full"] .identity-table-scroll table {
+  border-collapse:separate; border-spacing:0;
+}
+/* Conservamos el encabezado visible al recorrer el historial y el inventario. */
+.identity-page[data-access-layout="full"] .identity-table-scroll thead th {
+  position:sticky; top:0; z-index:1; background:var(--table-head);
+}
+.identity-table-scroll:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
