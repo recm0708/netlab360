@@ -214,3 +214,11 @@
   position:sticky; top:0; z-index:1; background:var(--table-head);
 }
 .identity-table-scroll:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+/* Distinguimos la verificación con un escudo local y la paleta de ambos temas. */
+.identity-verify-info .identity-verify-symbol {
+  display:grid; place-items:center; width:3.25rem; height:3.25rem;
+  margin:0 auto .75rem; border:1px solid var(--accent); border-radius:50%;
+  color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,var(--bg));
+}
+.identity-verify-symbol svg { width:1.75rem; height:1.75rem; }

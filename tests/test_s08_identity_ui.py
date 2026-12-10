@@ -207,3 +207,9 @@ class IdentityUiTests(unittest.TestCase):
         self.assertIn('id="verify-code-caption"',html)
         self.assertIn('byId("verify-code-caption").textContent',js)
         self.assertNotIn('label.firstChild.nodeValue',js)
+        # El escudo es decorativo, local y precede la instrucción del autenticador.
+        second=html.split('id="verify-panel"',1)[1].split('</section>',1)[0]
+        self.assertEqual(second.count('class="identity-verify-symbol"'),1)
+        self.assertIn('class="identity-verify-symbol" aria-hidden="true"',second)
+        self.assertLess(second.index('class="identity-verify-symbol"'),second.index('Abra su aplicación autenticadora'))
+        self.assertIn('.identity-verify-info .identity-verify-symbol',css)
