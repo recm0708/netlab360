@@ -1420,3 +1420,14 @@ button.secondary, .topology-action {
     padding-block:8px;
   }
 }
+
+/* Señalamos los campos realmente obligatorios sin alterar las reglas HTML o del servidor. */
+.nl-required { color:var(--fault); font-weight:750; margin-inline-start:.3em; }
+.nl-field-title { display:inline; }
+.nl-required-label { display:block; font-size:.85rem; margin-block:0 .25rem; }
+/* Mantenemos el control de visibilidad dentro del campo, separado del envío del formulario. */
+.nl-password-wrap { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.4rem; align-items:center; min-width:0; }
+.nl-password-wrap input { min-width:0; width:100%; }
+.nl-password-wrap button.nl-password-toggle { width:auto; min-width:4.6rem; padding:.45rem .65rem; color:var(--text); background:var(--surface); border:1px solid var(--control-line); border-radius:6px; font-size:.82rem; white-space:nowrap; }
+.nl-password-wrap button.nl-password-toggle:focus-visible { outline:2px solid var(--accent) !important; outline-offset:2px !important; }
+.nl-copyright { display:block; color:var(--muted); font-size:.78rem; }

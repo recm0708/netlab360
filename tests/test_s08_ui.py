@@ -42,7 +42,8 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(set(parser.resources), {"/ui/static/styles.css", "/ui/static/app.js",
                                                  "/ui/static/history.js", "/ui/static/topology.js",
                                                  "/ui/static/jobs.js", "/ui/static/observation.js",
-                                                  "/ui/static/rca.js", "/ui/static/aiops.js", "/ui/static/rfcs.js"})
+                                                  "/ui/static/rca.js", "/ui/static/aiops.js", "/ui/static/rfcs.js",
+                                                  "/ui/static/ui-polish.js"})
         self.assertEqual(len(parser.ids), len(set(parser.ids)))
         self.assertTrue({"main", "refresh", "notice", "api-state", "capabilities", "observed"} <= set(parser.ids))
         self.assertFalse(parser.inline)
@@ -67,7 +68,7 @@ class StructureTests(unittest.TestCase):
         parser = PageParser()
         html = (UI / "login.html").read_text(encoding="utf-8")
         parser.feed(html)
-        self.assertEqual(set(parser.resources),{"/ui/static/styles.css","/ui/static/app.js","/ui/static/login.js"})
+        self.assertEqual(set(parser.resources),{"/ui/static/styles.css","/ui/static/app.js","/ui/static/login.js","/ui/static/ui-polish.js"})
         self.assertEqual(len(parser.ids),len(set(parser.ids)))
         self.assertFalse(parser.inline)
         self.assertNotIn("data-view=",html)
@@ -341,10 +342,12 @@ class UIHttpTests(unittest.TestCase):
         self.assertNotIn("unsafe-inline", csp)
         self.assertEqual(r.headers["cache-control"], "no-store")
 
+    # Verificamos los recursos locales explícitos, su MIME, nosniff y el rechazo de POST.
     def test_assets(self):
         for path, mime in (("/ui/static/styles.css", "text/css"),
                            ("/ui/static/app.js", "text/javascript"),
                            ("/ui/static/login.js", "text/javascript"),
+                           ("/ui/static/ui-polish.js", "text/javascript"),
                            ("/ui/static/history.js", "text/javascript"),
                            ("/ui/static/topology.js", "text/javascript"),
                            ("/ui/static/jobs.js", "text/javascript"),

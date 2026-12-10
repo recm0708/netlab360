@@ -44,7 +44,7 @@ class IdentityUiTests(unittest.TestCase):
         self.assertIn("form-action 'none'", response.headers['content-security-policy'])
         self.assertEqual(response.headers['cache-control'], 'no-store')
         self.assertEqual(self.client.get('/identity-access', follow_redirects=False).headers['location'], '/login')
-        for path in ('styles.css', 'identity-access.css', 'identity-access.js'):
+        for path in ('styles.css', 'identity-access.css', 'identity-access.js', 'ui-polish.js'):
             self.assertEqual(self.client.get('/ui/static/'+path).status_code, 200)
         self.assertEqual(self.client.get('/ui/static/login.js').status_code, 404)
         # La navegación v4 integrada conserva el rechazo anónimo mediante redirección.
@@ -105,3 +105,36 @@ class IdentityUiTests(unittest.TestCase):
             self.assertNotIn(forbidden,js)
         self.assertIn('data:image/png;base64,',js)
         self.assertIn('X-CSRF-Token',js)
+
+    def test_presentation_navigation_and_restricted_scope(self):
+        """Comprobar la proyección autorizada sin convertir el menú en autorización."""
+        self.assertIn('data-allowed-pages=""',self.client.get('/login').text)
+        grant=self.grant(force=True)
+        self.assertIn('data-allowed-pages=""',self.client.get('/identity-access').text)
+        response=self.client.post(API+'/password',headers=self.headers(grant),json={'password':self.P,'new_password':self.Q})
+        self.assertEqual(response.status_code,200)
+        complete=sessions.login(self.directory,grant['username'],self.Q,None,self.key)
+        self.assertIsNotNone(complete)
+        self.client.cookies.set(http.COOKIE,complete['token'])
+        page=self.client.get('/identity-access').text
+        paths=re.search(r'data-allowed-pages="([^"]*)"',page)[1].split()
+        self.assertIn('/home',paths)
+        self.assertIn('/topology',paths)
+        self.assertNotIn('/debug',paths)
+        self.assertNotIn('/diagnostics',paths)
+        self.assertIn('id="identity-nav"',page)
+
+    def test_password_presentation_and_resources(self):
+        """Mantener la limpieza de contraseñas y el recurso local sin ampliar CSP."""
+        js=(UI/'static/ui-polish.js').read_text()
+        identity=(UI/'static/identity-access.js').read_text()
+        for marker in ('field.required','field.labels','aria-pressed','concealPasswords'):
+            self.assertIn(marker,js)
+        for forbidden in ('localStorage','sessionStorage','document.cookie','innerHTML','fetch('):
+            self.assertNotIn(forbidden,js)
+        self.assertIn('window.NETLAB360Forms.concealPasswords();',identity)
+        self.assertGreaterEqual(identity.count('window.NETLAB360Forms.concealPasswords();'),3)
+        html=self.client.get('/login').text
+        self.assertLess(html.index('/ui/static/ui-polish.js'),html.index('/ui/static/identity-access.js'))
+        self.assertIn('Licencia MIT',html)
+        self.assertIn('prefers-reduced-motion:reduce',(UI/'static/identity-access.css').read_text())

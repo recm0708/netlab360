@@ -17,9 +17,36 @@ const notice = (message, error = false) => {
 };
 
 // Seleccionamos exclusivamente paneles del alcance vigente.
+// Presentamos solo las secciones del estado vigente y las rutas entregadas por el servidor.
+function identityNavigation(names) {
+  const full = names.includes("profile");
+  document.body.dataset.accessLayout = full ? "full" : "restricted";
+  const nav = byId("identity-nav"); nav.hidden = !full;
+  const local = byId("identity-section-links"), consoleLinks = byId("identity-console-links");
+  local.replaceChildren(); consoleLinks.replaceChildren();
+  if (!full) return;
+  // Los enlaces internos se corresponden con paneles que la autorización ya hizo visibles.
+  const sections = {profile:"Mi perfil",password:"Contraseña",mfa:"Autenticación multifactor",history:"Actividad y sesión",accounts:"Administración de cuentas","global-audit":"Auditoría general"};
+  for (const [name,label] of Object.entries(sections)) {
+    if (!names.includes(name)) continue;
+    const link = document.createElement("a"); link.href = "#"+name+"-panel"; link.textContent = label; local.append(link);
+  }
+  // El catálogo fijo evita que una ruta no autorizada o externa aparezca en el menú.
+  const routes = {"/home":"Inicio","/topology":"Topología","/wan":"WAN / OSPF","/lan":"LAN / VLAN","/services":"Servicios HTTP / HA","/lacp":"Agregación LACP","/sdn":"SDN / OVS / Faucet","/diagnostics":"Pruebas de red","/rfcs":"Intervenciones supervisadas","/observability":"Históricos","/intelligence":"Diagnóstico inteligente","/incidents":"Alertas e incidentes","/copilot":"Copilot RAG (IA)","/system":"Sistema","/debug":"Diagnóstico técnico"};
+  const allowed = new Set((document.documentElement.dataset.allowedPages || "").split(" "));
+  for (const [path,label] of Object.entries(routes)) {
+    if (!allowed.has(path)) continue;
+    const link = document.createElement("a"); link.href = path; link.textContent = label; consoleLinks.append(link);
+  }
+  byId("identity-console-heading").hidden = !consoleLinks.children.length;
+}
+
+// Sincronizamos la navegación con los paneles autorizados.
 function show(...names) {
   // Los estados restringidos nunca muestran las funciones de perfil completo.
+  window.NETLAB360Forms.concealPasswords();
   for (const name of panels) byId(name + "-panel").hidden = !names.includes(name);
+  identityNavigation(names);
 }
 // Aplicamos únicamente las tres preferencias admitidas.
 function theme(value) {
@@ -30,6 +57,7 @@ function theme(value) {
 }
 // Eliminamos los valores sensibles al abandonar el documento.
 function clearSecrets() {
+  window.NETLAB360Forms.concealPasswords();
   // No conservamos contraseñas, TOTP ni códigos de recuperación al abandonar la vista.
   document.querySelectorAll('input[type="password"],input[autocomplete="one-time-code"]').forEach(input => { input.value = ""; });
   for (const id of ["enroll-qr", "rotate-qr"]) { byId(id).removeAttribute("src"); byId(id).hidden = true; }
@@ -70,6 +98,7 @@ async function perform(operation) {
   try { await operation(); }
   catch (error) { if (error.status === 401 && session) loginAgain("La sesión ha vencido."); else errorMessage(error); }
   finally {
+    window.NETLAB360Forms.concealPasswords();
     controls.forEach(button => { button.disabled = false; });
     document.querySelectorAll('input[type="password"],input[autocomplete="one-time-code"]').forEach(input => { input.value = ""; });
     busy = false;

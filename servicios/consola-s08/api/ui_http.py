@@ -73,6 +73,12 @@ def register_ui(app: FastAPI, directory) -> None:
         return Response((UI / "static/app.js").read_text(encoding="utf-8"),
                         media_type="text/javascript")
 
+    @app.get("/ui/static/ui-polish.js", include_in_schema=False)
+    def polish_script():
+        """Publicar únicamente el recurso común de presentación de formularios."""
+        return Response((UI / "static/ui-polish.js").read_text(encoding="utf-8"),
+                        media_type="text/javascript")
+
     @app.get("/ui/static/jobs.js", include_in_schema=False)
     def jobs_script():
         return Response((UI / "static/jobs.js").read_text(encoding="utf-8"),

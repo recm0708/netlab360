@@ -8,7 +8,9 @@
   <link rel="stylesheet" href="/ui/static/styles.css">
   <link rel="stylesheet" href="/ui/static/identity-access.css">
   <!-- El script local no contiene credenciales ni realiza solicitudes a terceros. -->
+  <script src="/ui/static/ui-polish.js" defer></script>
   <script src="/ui/static/identity-access.js" defer></script>
+  <!-- Mejoramos la presentación de los campos mediante un recurso local. -->
 </head>
 <body class="identity-page">
   <!-- Separamos el acceso y el perfil propio; no incrustamos secretos ni datos de sesión en HTML. -->
@@ -25,6 +27,11 @@
       <p class="muted">Identidad local, protección multifactor y preferencias personales.</p>
       <p class="login-scope">Acceso autorizado · Conexión local</p>
       <div id="session-summary" hidden><p><a id="return-console" href="/home" hidden>Volver a la consola</a></p><p id="session-user"></p><p id="session-scope" class="muted"></p><p id="session-expiry" class="muted"></p><button id="continue-session" type="button" hidden>Continuar sesión</button><button id="logout" type="button">Cerrar sesión</button></div>
+      <!-- Conservamos acceso a las secciones visibles y a las páginas autorizadas por rol. -->
+      <nav id="identity-nav" aria-label="Navegación de acceso y seguridad" hidden>
+        <h2>Acceso y seguridad</h2><div id="identity-section-links"></div>
+        <h2 id="identity-console-heading">Consola de operaciones</h2><div id="identity-console-links"></div>
+      </nav>
     </section>
     <div class="identity-content">
       <p id="notice" role="status" aria-live="polite">Verificando sesión…</p>
@@ -165,6 +172,6 @@
       </section>
     </div>
   </main>
-  <footer>NETLAB360 · Centro de operaciones de red</footer>
+  <footer>NETLAB360 · Centro de operaciones de red<span class="nl-copyright">© 2026 Rubén Enrique Cañizares Miranda · NETLAB360 · Licencia MIT</span></footer>
 </body>
 </html>

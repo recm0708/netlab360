@@ -31,3 +31,45 @@
 .identity-content #account-password-fields { display:grid; gap:.7rem; }
 .identity-secret { border:1px solid var(--control-line); border-radius:6px; padding:.8rem; background:var(--warn-bg); color:var(--warn); }
 #account-secret-value { white-space:pre-wrap; overflow-wrap:anywhere; user-select:all; color:var(--text); }
+
+/* Unificamos el acceso, el cambio obligatorio y el enrolamiento en una superficie centrada. */
+.identity-page { min-height:100dvh; display:flex; flex-direction:column; background:radial-gradient(ellipse at 50% 10%, color-mix(in srgb,var(--accent) 9%,var(--bg)),var(--bg) 65%); }
+.identity-page .identity-header { padding:.9rem clamp(1rem,3vw,2.5rem); background:var(--surface); }
+.identity-page .identity-layout { flex:1; width:100%; max-width:1320px; padding:clamp(1rem,3vw,2.5rem); gap:1.5rem; }
+.identity-page:not([data-access-layout="full"]) .identity-layout { grid-template-columns:minmax(0,470px); justify-content:center; align-content:center; gap:.8rem; }
+.identity-page:not([data-access-layout="full"]) .identity-intro { padding:0; text-align:center; }
+.identity-page:not([data-access-layout="full"]) .identity-intro h1 { font-size:clamp(1.6rem,3vw,2rem); margin:.45rem 0; }
+.identity-page:not([data-access-layout="full"]) .identity-intro .login-scope { margin:.55rem 0; }
+.identity-page:not([data-access-layout="full"]) .identity-content .panel { padding:1.4rem; border-radius:15px; box-shadow:0 14px 42px #0002; }
+.identity-page:not([data-access-layout="full"]) #signin button[type="submit"], .identity-page:not([data-access-layout="full"]) #change-password button[type="submit"] { width:100%; }
+.identity-page:not([data-access-layout="full"]) #open-enroll { width:100%; }
+.identity-page .identity-content h2 { font-size:1.15rem; margin-block:0 .65rem; }
+.identity-page .identity-content #notice { margin:0 0 .65rem; padding:.65rem .8rem; border:1px solid var(--line); border-radius:8px; background:var(--surface); }
+.identity-page .identity-content .panel { border-radius:12px; padding:1.1rem 1.35rem; margin-bottom:1rem; }
+.identity-page .identity-content form { gap:.8rem; }
+/* La navegación lateral utiliza las rutas autorizadas por el servidor y se conserva a la vista. */
+.identity-page[data-access-layout="full"] .identity-layout { grid-template-columns:minmax(215px,255px) minmax(0,1fr); align-items:start; }
+.identity-page[data-access-layout="full"] .identity-intro { position:sticky; top:1rem; align-self:start; max-height:calc(100dvh - 2rem); overflow-y:auto; padding:1rem; background:var(--surface); border:1px solid var(--line); border-radius:12px; }
+.identity-page[data-access-layout="full"] .identity-intro h1 { font-size:1.35rem; }
+.identity-page #identity-nav { display:grid; gap:.8rem; margin-top:1rem; }
+.identity-page #identity-nav h2 { margin:.3rem 0; font-size:.85rem; color:var(--muted); }
+.identity-page #identity-nav a { display:block; padding:.45rem .6rem; color:var(--text); text-decoration:none; border-radius:6px; border:1px solid transparent; }
+.identity-page #identity-nav a:hover, .identity-page #identity-nav a:focus-visible { background:var(--table-head); border-color:var(--control-line); }
+.identity-page .identity-content section { scroll-margin-top:1rem; }
+.identity-page .identity-table th { background:var(--table-head); font-weight:700; }
+.identity-page .identity-table tr:hover td { background:var(--table-head); }
+.identity-page .identity-table td,.identity-page .identity-table th { padding:.65rem .7rem; }
+.identity-page footer { text-align:center; padding:.85rem 1rem; }
+/* Animamos únicamente la entrada de la vista y respetamos la preferencia de movimiento reducido. */
+@keyframes identity-enter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+.identity-page .identity-layout { animation:identity-enter .3s ease-out; }
+/* Adaptamos la navegación y las tablas sin ocultar opciones autorizadas en pantallas pequeñas. */
+@media(max-width:800px) {
+ .identity-page[data-access-layout="full"] .identity-layout { grid-template-columns:minmax(0,1fr); }
+ .identity-page[data-access-layout="full"] .identity-intro { position:static; max-height:none; }
+ .identity-page #identity-nav > div { display:flex; flex-wrap:wrap; gap:.3rem; }
+ .identity-page #identity-nav h2 { width:100%; }
+ .identity-page .identity-content .panel { padding:.9rem; }
+}
+/* Desactivamos la animación si el sistema solicita menos movimiento. */
+@media(prefers-reduced-motion:reduce) { .identity-page .identity-layout { animation:none; } }

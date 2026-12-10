@@ -9,6 +9,8 @@
   <!-- Cargamos los recursos locales de acceso; la autenticación se valida en el servidor. -->
   <script src="/ui/static/app.js"></script>
   <script src="/ui/static/login.js" defer></script>
+  <!-- Mejoramos la presentación de los campos mediante un recurso local. -->
+  <script src="/ui/static/ui-polish.js" defer></script>
 </head>
 <body class="login-page">
   <div class="login-appearance"><label class="theme-control"><span>Apariencia</span><select id="theme-select" aria-label="Apariencia"><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label></div>
@@ -43,6 +45,6 @@
       <noscript>El acceso requiere JavaScript local.</noscript>
     </section>
   </main>
-  <footer>NETLAB360 · Centro de operaciones de red</footer>
+  <footer>NETLAB360 · Centro de operaciones de red<span class="nl-copyright">© 2026 Rubén Enrique Cañizares Miranda · NETLAB360 · Licencia MIT</span></footer>
 </body>
 </html>
