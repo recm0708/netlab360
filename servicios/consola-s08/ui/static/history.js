@@ -26,10 +26,12 @@
     return value+" · "+labels[scope][value];
   }
 
+  // Limitamos la selección a los grupos e intervalos definidos en el contrato histórico.
   function allowed(group,span) {
     return Object.hasOwn(catalog,group)&&Object.hasOwn(windows,span);
   }
 
+  // Comprobamos el grupo, el intervalo y las muestras antes de graficar la respuesta.
   function validate(data,group,span) {
     if(!allowed(group,span)||data?.project!=="NETLAB360"||data.schema_version!==1||
       data.source!=="PROMETHEUS_S04"||data.group!==group||data.window!==span||
@@ -57,6 +59,7 @@
     return data;
   }
 
+  // Calculamos los recuentos de la serie sin transformar datos ausentes en mediciones válidas.
   function counts(data) {
     let valid=0,missing=0,series=0;
     for(const row of data.series) {
@@ -66,6 +69,7 @@
     return {valid,missing,series};
   }
 
+  // Asociamos cada grupo a su descripción funcional para interpretar la gráfica.
   function description(group) {
     return {collection:"Disponibilidad de adquisición de métricas y lectura del colector.",
       routers:"Existencia de contenedores; no acredita adyacencias OSPF.",
@@ -73,6 +77,7 @@
       vlan:"Estado administrativo de subinterfaces; no acredita ACL ni conectividad."}[group];
   }
 
+  // Construimos las trazas y el diseño gráfico usando los datos y la paleta recibidos.
   function figure(data,format,colors) {
     const traces=[];
     const entries=catalog[data.group];

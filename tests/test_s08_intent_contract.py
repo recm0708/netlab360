@@ -43,8 +43,10 @@ def observations(drift=False):
     return snapshot, costs
 
 
+# Contrastamos la evaluación de intención con el estado deseado, la calidad y los límites de autoridad.
 class IntentContractTests(unittest.TestCase):
 
+    # Comprobamos el contrato y su serialización, con costos deseados satisfechos y sin aprobación operacional.
     def test_baseline_and_roundtrip(self):
         snapshot, costs = observations()
 
@@ -91,6 +93,7 @@ class IntentContractTests(unittest.TestCase):
 
         self.assertIsNone(value["root_cause"])
 
+    # Una lectura incompleta no debe convertirse en una coincidencia de costo deseado.
     def test_unknown_cost(self):
         snapshot, costs = observations()
 
@@ -172,6 +175,7 @@ class IntentContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ALIGNED"):
             intent.build(snapshot, costs)
 
+    # Verificamos la vigencia de la evaluación sin alterar el registro original.
     def test_freshness(self):
         value = intent.build(*observations())
         original = deepcopy(value)
@@ -206,8 +210,10 @@ class IntentContractTests(unittest.TestCase):
             intent.build(snapshot, costs)
 
 
+# Comprobamos el acceso al SoT protegido y la lista cerrada de consultas al entorno.
 class ProtectedIntentTests(unittest.TestCase):
 
+    # Verificamos que el lector utiliza la ubicación protegida prevista.
     def test_protected_sot_location(self):
         wanted = {
             site: {
@@ -253,6 +259,7 @@ class ProtectedIntentTests(unittest.TestCase):
             0o600
         )
 
+    # Exigimos el comando de consulta fijo y su tiempo de espera acotado.
     def test_fixed_config_query(self):
         command = (
             "sudo", "-n", "docker", "exec",
@@ -274,6 +281,7 @@ class ProtectedIntentTests(unittest.TestCase):
         self.assertEqual(run.call_args.args[0], command[2:])
         self.assertEqual(run.call_args.kwargs["timeout"], 5)
 
+    # Contrastamos las consultas delimitadas de identidad y gestión.
     def test_management_and_identity_queries(self):
         commands = (
             ("ip", "-4", "route", "show", "default"),
@@ -297,6 +305,7 @@ class ProtectedIntentTests(unittest.TestCase):
 
         self.assertEqual(run.call_count, 2)
 
+    # Rechazamos comandos fuera del catálogo antes de invocar el ejecutor.
     def test_disallowed_commands_not_executed(self):
         commands = (
             (

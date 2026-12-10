@@ -139,6 +139,7 @@ nav a { color: var(--muted); display: flex; align-items: center; gap: 10px; }
 nav a:hover { color: var(--accent); background: var(--surface); }
 .nav-symbol { width: 21px; text-align: center; flex: 0 0 21px; font-weight: 700; }
 .recovery-panel { max-width: 520px; margin: 10vh auto; }
+/* Ajustamos la rejilla de escritorio cuando el menú se contrae. */
 @media (min-width: 701px) {
   .shell.menu-collapsed { grid-template-columns: 76px minmax(0, 1fr); }
   .menu-collapsed .sidebar { padding: 20px 10px; }
@@ -147,6 +148,7 @@ nav a:hover { color: var(--accent); background: var(--surface); }
   .menu-collapsed .nav-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .menu-collapsed nav a { justify-content: center; padding: 10px 4px; }
 }
+/* Adaptamos la pantalla de acceso y la consola a dispositivos estrechos. */
 @media (max-width: 700px) {
   .login-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 24px 18px; }
   .login-intro .brand { padding-bottom: 18px; }
@@ -194,6 +196,7 @@ nav a { min-height: 42px; gap: 11px; border: 0; }
   .menu-collapsed nav a { width: 42px; height: 42px; min-height: 42px; margin: 3px auto; padding: 8px 2px; }
   .menu-collapsed .nav-symbol { width: 22px; height: 22px; flex-basis: 22px; }
 }
+/* Limitamos la altura del menú móvil para conservar espacio de lectura. */
 @media (max-width: 700px) {
   #navigation { max-height: 38dvh; }
 }
@@ -212,10 +215,12 @@ nav a { min-height: 42px; gap: 11px; border: 0; }
 #navigation a:active .nav-symbol { transform: scale(.93); }
 @keyframes selected-icon { from { transform: scale(.9); } to { transform: scale(1); } }
 #navigation a.current .nav-symbol { animation: selected-icon 180ms ease-out; }
+/* Aplicamos una transición breve al mostrar etiquetas del menú expandido. */
 @media (min-width: 701px) {
   @keyframes reveal-label { from { opacity: .85; } to { opacity: 1; } }
   .shell:not(.menu-collapsed) .nav-text { animation: reveal-label 180ms ease-out; }
 }
+/* Eliminamos transiciones cuando el sistema solicita movimiento reducido. */
 @media (prefers-reduced-motion: reduce) {
   #navigation a, #navigation .nav-symbol, #menu-toggle .menu-line,
   .shell .nav-text { transition: none !important; animation: none !important; transform: none !important; }
@@ -289,6 +294,7 @@ details.summary > summary { cursor: pointer; font-weight: 600; }
 .topology-inspector dl { display:block; overflow-wrap:anywhere; }
 .topology-inspector dt { margin-top:10px; color:var(--muted); font-size:.85rem; }
 .topology-inspector dd { margin:2px 0 0; text-align:left; }
+/* Apilamos el mapa y el inspector en pantallas de menor ancho. */
 @media(max-width:1100px){.topology-layout{grid-template-columns:minmax(0,1fr);}}
 
 /* Controles de las dos vistas y modo de presentación nativo. */
@@ -357,6 +363,7 @@ footer { padding:8px 20px; }
 .site-card p { font-size:var(--size-secondary); margin:5px 0; }
 .filter-row { margin:8px 0; }
 .filter-row select,#dashboard-site { background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:6px; }
+/* Conservamos la alineación del menú contraído y su barra de desplazamiento. */
 @media(min-width:701px){
   .menu-collapsed .sidebar { padding-inline:0; }
   .menu-collapsed #navigation { scrollbar-gutter:stable both-edges; padding-inline:0; }
@@ -465,6 +472,7 @@ button.secondary, .topology-action {
 #obs-panel select,#obs-scope { font:inherit; background:var(--surface); color:var(--text); border:1px solid var(--control-line); border-radius:6px; padding:6px 9px; }
 #obs-panel .modebar-btn path { fill:var(--muted); }
 #obs-panel .modebar-btn:hover path { fill:var(--text); }
+/* Distribuimos las gráficas en una rejilla amplia para aprovechar el espacio de escritorio. */
 @media (min-width:1400px) {
   .obs-chart-grid { grid-template-columns:repeat(20,minmax(0,1fr)); }
   .obs-chart-grid > :nth-child(-n+2) { grid-column:span 10; }
@@ -472,6 +480,7 @@ button.secondary, .topology-action {
   .obs-chart-grid > :nth-child(4) { grid-column:span 6; }
   .obs-window-grid { grid-template-columns:repeat(5,minmax(0,1fr)); }
 }
+/* Reducimos las columnas de observabilidad cuando disminuye el ancho útil. */
 @media (max-width:1000px) {
   .obs-chart-grid { grid-template-columns:1fr; }
   .obs-summary-grid,.obs-window-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -549,6 +558,7 @@ button.secondary, .topology-action {
 .inference-method .inference-pill { justify-self:end; text-align:center; }
 .inference-consensus { display:flex; justify-content:space-between; align-items:center; gap:10px; font-weight:700; margin-top:auto; }
 .inference-footer { border-top:1px solid var(--line); padding-top:10px; font-variant-numeric:tabular-nums; }
+/* Adaptamos las tarjetas de inferencia a una sola columna y compactamos sus métricas en móvil. */
 @media(max-width:1100px){ .inference-routes { grid-template-columns:1fr; } }
 @media(max-width:480px){ .inference-route.panel { padding:12px; } .inference-method { grid-template-columns:1fr; gap:5px; min-height:0; } .inference-method .inference-pill { justify-self:start; } .inference-metric strong { font-size:1.2rem; } }
 /* Inicio: columnas estables sin cortar palabras ni ocultar observaciones. */
@@ -664,6 +674,7 @@ button.secondary, .topology-action {
   margin-block:8px;
 }
 
+/* Reducimos la rejilla de métricas RCA de forma gradual según el ancho disponible. */
 @media(max-width:900px) {
   .rca-metrics {
     grid-template-columns:repeat(2,minmax(0,1fr));
@@ -989,6 +1000,7 @@ button.secondary, .topology-action {
   background:transparent;
 }
 
+/* Apilamos los indicadores AIOps en pantallas estrechas. */
 @media(max-width:700px) {
   .aiops-metrics {
     grid-template-columns:1fr;
@@ -1229,6 +1241,7 @@ button.secondary, .topology-action {
   }
 }
 
+/* Compactamos la barra operacional compartida en dispositivos móviles. */
 @media(max-width:700px) {
   #main > .content-tools:has(#refresh-slot:not([hidden]) > #refresh-controls) {
     padding:8px;
@@ -1277,6 +1290,7 @@ button.secondary, .topology-action {
 #copilot-submit { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:36px; border-radius:18px; padding:7px 13px; }
 #copilot-view .assistant-limit { text-align:center; margin:9px 0 0; overflow-wrap:anywhere; }
 #copilot-view .assistant-new:focus-visible, #copilot-submit:focus-visible { outline:2px solid var(--accent) !important; outline-offset:2px !important; }
+/* Adaptamos la bienvenida y el compositor del copiloto al ancho móvil. */
 @media (max-width:700px) { #copilot-view .assistant-workspace { min-height:0; gap:12px; } #copilot-view .assistant-welcome { padding:36px 8px; } #copilot-view .assistant-user { max-width:95%; } #copilot-form.assistant-composer { padding:8px; } }
 #copilot-answer {
   min-width:0;
@@ -1360,12 +1374,14 @@ button.secondary, .topology-action {
   to { transform:rotate(360deg); }
 }
 
+/* Respetamos el movimiento reducido en el indicador de consulta en curso. */
 @media (prefers-reduced-motion:reduce) {
   #copilot-view:has(#copilot-form[aria-busy="true"]) #copilot-status::before {
     animation:none;
   }
 }
 
+/* Ajustamos el espacio de conversación y escritura en la vista móvil. */
 @media (max-width:700px) {
   #copilot-view .assistant-workspace {
     min-height:0;

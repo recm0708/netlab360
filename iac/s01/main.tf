@@ -15,6 +15,7 @@ locals {
   active_links  = { for l in local.sot.wan_links : l.id => l if l.status == "proposed" }
 }
 
+# Protegemos el alcance administrativo mediante las precondiciones del modelo declarativo.
 resource "terraform_data" "management_guard" {
   input = local.sot.management_host
   lifecycle {
@@ -40,12 +41,14 @@ resource "terraform_data" "management_guard" {
   }
 }
 
+# Representamos las sedes como recursos declarativos locales, sin crear infraestructura externa.
 resource "terraform_data" "site" {
   for_each   = local.active_sites
   input      = merge(each.value, { site_id = each.key })
   depends_on = [terraform_data.management_guard]
 }
 
+# Representamos los enlaces WAN del inventario como metadatos locales del modelo.
 resource "terraform_data" "wan" {
   for_each   = local.active_links
   input      = each.value

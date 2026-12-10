@@ -12,14 +12,18 @@ trim_trailing_whitespace = true
 [*.md]
 trim_trailing_whitespace = false
 
+# Convención de sangría para archivos YAML.
 [*.{yml,yaml}]
 indent_size = 2
 
+# Convención de sangría del modelo declarativo HCL.
 [*.tf]
 indent_size = 2
 
+# Convención de sangría de documentos HTML.
 [*.html]
 indent_size = 2
 
+# Conservamos tabuladores para las recetas de Make.
 [Makefile]
 indent_style = tab

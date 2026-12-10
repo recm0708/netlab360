@@ -40,11 +40,13 @@ function createJobsView(context, request, formatDate, preserve = operation => op
   const number = NetlabNumbers.format;
   const permitted = () => location.pathname === "/diagnostics" && context()?.role === "OPERATOR" && context()?.active;
   const selection = () => choices.find(row => fields.every((field,i) => field.value === row[["action","route","profile"][i]]));
+  // Construimos las opciones de un selector a partir del catálogo y sus etiquetas.
   function options(field, values, labels = {}) {
     const previous = field.value;
     field.replaceChildren(...values.map(value => new Option(labels[value] || value,value)));
     if (values.includes(previous)) field.value = previous;
   }
+  // Restringimos las opciones a combinaciones admitidas por el catálogo de pruebas.
   function filters() {
     options(fields[0], [...new Set(choices.map(x=>x.action))], actions);
     options(fields[1], [...new Set(choices.filter(x=>x.action===fields[0].value).map(x=>x.route))], routes);
@@ -57,6 +59,7 @@ function createJobsView(context, request, formatDate, preserve = operation => op
       "Seguimiento del estado; métricas de la prueba al finalizar. Cancelación solo en cola.") + " Plazo máximo: " + number(row.deadline_s,"count") + " s." : "");
     controls();
   }
+  // Sincronizamos el estado de los controles con la sesión y los trabajos activos.
   function controls() {
     const enabled = permitted() && configured && !pending;
     fields.forEach(field=>{field.disabled=!enabled || occupied;});
@@ -66,6 +69,7 @@ function createJobsView(context, request, formatDate, preserve = operation => op
       (selected.status !== "QUEUED" && selected?.data?.stream_enabled !== true);
     byId("json").disabled = byId("csv").disabled = !enabled || !selected || active(selected);
   }
+  // Retiramos los valores de un resultado antes de representar otra prueba.
   function clearResult() {
     selected = null;
     text("title","Resultado de la prueba");
@@ -77,18 +81,21 @@ function createJobsView(context, request, formatDate, preserve = operation => op
     byId("events").replaceChildren(); byId("progress").hidden=true; byId("progress").value=0;
     text("progress-note","Sin medición.");
   }
+  // Invalidamos el estado de la vista y limpiamos los trabajos asociados a la sesión.
   function reset() {
     generation++; configured=false; pending=false; loaded=false; occupied=false; choices=[]; owner=null; requestedId=null;
     historical=null;historyFingerprint=null;historicalOpen=false;lastPoll=0;
     fields.forEach(field=>field.replaceChildren()); history.replaceChildren(); clearResult();
     text("profile-note",""); notice.textContent="Sin catálogo autenticado."; controls();
   }
+  // Extraemos las muestras de progreso del trabajo para su representación.
   function samples(job) {
     const progress = job.data?.progress || [], m = job.data?.result?.measurement || {};
     if (progress.length) return progress.map(x=>({role:x.role,time:x.elapsed_s,bytes:x.bytes,rate:x.mbps,kind:Number.isFinite(x.interval_bytes)?"IPERF_ACUMULADO":"CONTENIDO_ACUMULADO",intervalBytes:x.interval_bytes,start:x.start_s}));
     return ["sender","receiver"].flatMap(role=>(m[role+"_intervals"] || []).map(x=>(
       {role,time:x.end_s,bytes:x.bytes,rate:x.mbps,kind:"IPERF_INTERVALO_FINAL"})));
   }
+  // Proyectamos el resumen de medición sin confundir muestras parciales con el resultado final.
   function measurementSummary(job){
     const data=job.data,m=data.result?.measurement;
     const metrics=m?[["Estado de medición",m.status],["Paquetes enviados",m.sent,"count"],["Paquetes recibidos",m.received,"count"],
@@ -103,10 +110,12 @@ function createJobsView(context, request, formatDate, preserve = operation => op
     if(job.status==="CANCELLED")metrics.push(["Limpieza",data.cleanup_verified===true?"Verificada":"Sin confirmar"]);
     return metrics.filter(x=>x[1]!==null&&x[1]!==undefined).map(x=>x[0]+": "+(x[2]?number(x[1],x[2]):x[1])).join(" · ");
   }
+  // Actualizamos la presentación del trabajo preservando el desplazamiento de la consola.
   function render(job) {
     return preserve(()=>renderContent(job));
   }
 
+  // Representamos los resultados según el tipo de prueba y el estado del trabajo.
   function renderContent(job) {
     if (!uuid(job?.job_id) || job?.actor_id!==owner || !job.data?.selection) throw new Error("INVALID_JOB");
     selected=job;
@@ -161,11 +170,13 @@ function createJobsView(context, request, formatDate, preserve = operation => op
       "Resultado no confirmado; la reserva permanece activa.":"Sin resultado final.");
     controls();
   }
+  // Centralizamos las solicitudes al API de trabajos y la interpretación de sus respuestas.
   async function call(path, options={}) {
     const response=await request(path, options);
     if (!response.ok) throw new Error("HTTP "+response.status);
     return response.json();
   }
+  // Recuperamos el historial y conservamos una selección válida cuando se actualiza.
   async function loadHistory(epoch, preferred=null) {
     const body=await call("/api/v1/jobs");
     if(epoch!==generation || !permitted()) return;
@@ -213,10 +224,12 @@ function createJobsView(context, request, formatDate, preserve = operation => op
       }
     }
   }
+  // Reconciliamos el detalle histórico sin desplazar innecesariamente al operador.
   function mountHistorical(){
     return preserve(()=>mountHistoricalContent());
   }
 
+  // Construimos el detalle de la prueba histórica seleccionada.
   function mountHistoricalContent(){
     const previous=history.querySelector(".jobs-history-detail");
     previous?.remove();
@@ -250,6 +263,7 @@ function createJobsView(context, request, formatDate, preserve = operation => op
     for(const format of ["json","csv"]){const button=document.createElement("button");button.type="button";button.textContent="Exportar "+format.toUpperCase();button.disabled=active(job);button.addEventListener("click",()=>download(format,job));actions.append(button);}
     panel.append(actions);td.append(panel);detail.append(td);row.after(detail);
   }
+  // Asociamos la selección a un trabajo registrado en el historial.
   function openResult(id) {
     if(!permitted()||!configured||!uuid(id))return;
     if(pending){requestedId=id;return;}
@@ -262,6 +276,7 @@ function createJobsView(context, request, formatDate, preserve = operation => op
       }
     });
   }
+  // Coordinamos una operación de la vista evitando solapamientos y limpiando su estado al finalizar.
   async function perform(work) {
     if(pending||!permitted())return;
     const epoch=generation;pending=true;controls();
@@ -278,6 +293,7 @@ function createJobsView(context, request, formatDate, preserve = operation => op
       if(id&&configured)openResult(id);
     }}
   }
+  // Consultamos el estado de los trabajos sin iniciar pruebas adicionales.
   async function sync() {
     if(location.pathname!=="/diagnostics")return;
     if(!permitted()){
@@ -311,6 +327,7 @@ function createJobsView(context, request, formatDate, preserve = operation => op
     const job=await call("/api/v1/jobs/"+selected.job_id+"/cancel",{method:"POST",headers:{"X-CSRF-Token":context().csrf}});
     if(epoch===generation&&permitted()){render(job);await loadHistory(epoch,job.job_id);}
   }));
+  // Exportamos el resultado seleccionado en el formato disponible.
   function download(format,job=selected){
     if(!permitted()||!configured||!job||job.actor_id!==owner||active(job))return;
     const quote=value=>{

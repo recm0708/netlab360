@@ -49,11 +49,13 @@
     return {...data,nodes:data.nodes.map(safe),links:data.links.map(safe)};
   }
 
+  // Proyectamos el grafo según el modo de presentación seleccionado.
   function view(data,mode="detailed"){
     if(mode!=="detailed")throw Error("TOPOLOGY_MODE");
     return {nodes:data.nodes,links:data.links};
   }
 
+  // Comprobamos la estructura del grafo antes de representar nodos y enlaces.
   function valid(data){
     if(data?.project!=="NETLAB360"||data.schema_version!==1||data.source!=="NOC"||
       data.network_mutations_authorized!==false||data.traffic_measured!==false||
@@ -108,11 +110,13 @@
     "controller-connected":"Controlador conectado","controller-disconnected":"Controlador desconectado","flows-observed":"Flujos observados",running:"En ejecución",offline:"Fuera de línea observado","namespace-present":"Namespace presente",
     "admin-up":"Administrativamente habilitada","admin-down":"Administrativamente deshabilitada",unknown:"Sin verificar"};
   const choices={selected:"Seleccionada",standby:"En espera",unavailable:"No disponible",unknown:"Sin verificar"};
+  // Resolvemos el nombre visible del elemento conservando su identidad.
   function name(item){
     if(item.label) return item.type==="host"?"VLAN "+item.vlan:item.label;
     if(item.type==="wan") return (item.role==="primary"?"WAN principal":"WAN respaldo")+" · "+item.from+" ↔ "+item.to;
     return item.role+" · "+item.from+" ↔ "+item.to;
   }
+  // Construimos los detalles del elemento seleccionado a partir de su información disponible.
   function details(item,format){
     const scopes={CONTAINER_ONLY:"Existencia del contenedor",NAMESPACE_ONLY:"Existencia del namespace",
       HTTP_FROM_S2:"HTTP observado desde S2",ADMIN_STATE_ONLY:"Estado administrativo",INVENTORY_ONLY:"Inventario",
@@ -140,12 +144,14 @@
     return rows.filter(row=>typeof row[1]==="string");
   }
 
+  // Creamos elementos SVG con atributos y texto definidos por el renderizador.
   function element(tag,attrs={},label){
     const e=document.createElementNS(ns,tag);
     for(const [k,v] of Object.entries(attrs)) e.setAttribute(k,String(v));
     if(label!==undefined)e.textContent=label;
     return e;
   }
+  // Calculamos el trazado visual del enlace según el modo de presentación.
   function edgePath(l,mode){
     const {layout,config}=geometry(mode);
     const [ax,ay]=layout[l.from],[bx,by]=layout[l.to];
@@ -184,6 +190,7 @@
     if(item.type==="wan"||item.type==="redundancy")return item.application_selection==="selected"?"ok":"unknown";
     return ["running","namespace-present"].includes(item.status)?"ok":"unknown";
   }
+  // Asociamos la selección y la interacción accesible al elemento del grafo.
   function activate(g,item,selected,onSelect){
     g.setAttribute("role","button");g.setAttribute("tabindex","0");
     g.setAttribute("data-resource",item.id);g.prepend(element("title",{},name(item)));
@@ -194,6 +201,7 @@
     });
   }
 
+  // Dibujamos los nodos, enlaces y selección del grafo sin modificar la red observada.
   function render(svg,data,selected,onSelect,mode="detailed"){
     const {config,layout,groups}=geometry(mode),display=view(data,mode);
     const items=[...display.links,...display.nodes];
@@ -263,6 +271,7 @@
     const ny=Math.min(maxH-nh,Math.max(0,y+(h-nh)/2+dy*h));
     return [nx,ny,nw,nh];
   }
+  // Eliminamos el grafo montado y su referencia de presentación.
   function reset(svg){mounted.delete(svg);svg.replaceChildren();}
   root.NetlabTopology=Object.freeze({valid,augment,name,details,render,reset,view,aged,isFresh:fresh,edgePath,geometry,viewport,moveViewport});
 })(typeof window==="undefined"?globalThis:window);

@@ -23,6 +23,7 @@ import publicar_rca as supervisor
 from test_s08_intent_contract import observations, STAMP
 
 
+# Verificamos publicación atómica, vigencia y separación entre resultados RCA e intención.
 class IntentPublicationTests(unittest.TestCase):
 
     def setUp(self):
@@ -32,6 +33,7 @@ class IntentPublicationTests(unittest.TestCase):
         )
         self.raw = rca.canonical(self.value)
 
+    # Comprobamos que la publicación conserva los datos esperados y no deja residuos temporales.
     def test_atomic_publication(self):
 
         with TemporaryDirectory() as directory:
@@ -70,6 +72,7 @@ class IntentPublicationTests(unittest.TestCase):
                 list(path.glob(".intent-*"))
             )
 
+    # Simulamos un fallo de sustitución y exigimos conservar el resultado previo.
     def test_failed_replacement_preserves_previous(self):
 
         with TemporaryDirectory() as directory:
@@ -133,6 +136,7 @@ class IntentPublicationTests(unittest.TestCase):
 
         check.assert_not_called()
 
+    # Vinculamos la adquisición y publicación de intención al mismo corte observado.
     def test_publish_for_same_cut(self):
 
         deadline = time.monotonic() + 30
@@ -161,6 +165,7 @@ class IntentPublicationTests(unittest.TestCase):
             self.raw, 123
         )
 
+    # Una observación RCA vencida impide iniciar la auditoría de intención.
     def test_stale_rca_does_not_start_audit(self):
 
         with (
@@ -196,6 +201,7 @@ class IntentPublicationTests(unittest.TestCase):
 
         ownership.assert_not_called()
 
+    # Comprobamos que el fallo de intención se registra sin propagarlo al resultado RCA.
     def test_intent_failure_does_not_propagate(self):
 
         with (
@@ -220,6 +226,7 @@ class IntentPublicationTests(unittest.TestCase):
             flush=True
         )
 
+    # Verificamos el orden de publicación para preservar la disponibilidad del resultado RCA.
     def test_rca_publication_priority(self):
 
         source = (

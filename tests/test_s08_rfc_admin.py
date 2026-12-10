@@ -33,6 +33,7 @@ class Fake:
         return self.result
 
 
+# Contrastamos preparación, consumo único, vigencia y retorno del ejecutor con un backend de prueba.
 class AdminTests(unittest.TestCase):
     def setUp(self):
         t = tempfile.TemporaryDirectory()
@@ -478,6 +479,7 @@ class SdnNamespaceTests(unittest.TestCase):
         self.assertEqual(identity['peer'],peer)
         self.assertEqual([c.args for c in links.call_args_list],[(None,'sdna0'),(M.SDN_NS,'eth0')])
 
+    # Verificamos identidad de interfaces y el contraste ICMP permitido y aislado del dominio SDN.
     def test_sdn_observation_uses_eth0_in_three_namespaces(self):
         import json
         identity = {'controller_uuid':'controller-id'}
@@ -624,6 +626,7 @@ class ExplicitRootAuthorizationTests(unittest.TestCase):
         self.assertEqual(self.backend.calls,1)
 
 
+# Comprobamos plazos, reintentos acotados y rechazo de resultados ICMP inconsistentes.
 class SdnProbeRecoveryTests(unittest.TestCase):
     def probe(self,rc,summary,allowed):
         with patch.object(M,'fixed_run',return_value=subprocess.CompletedProcess([],rc,summary,'')) as call:
@@ -680,6 +683,7 @@ class SdnProbeRecoveryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'RECONCILIATION_RESOURCE_UNVERIFIED'): M.validate_sdn_recovery(row,r,'a'*32)
 
 
+# Verificamos la reconciliación de un resultado incierto sin repetir una actuación ni borrar sus eventos originales.
 class SdnReconciliationTests(unittest.TestCase):
     setUp=AdminTests.setUp
     reopen=AdminTests.reopen

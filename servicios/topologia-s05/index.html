@@ -212,11 +212,13 @@ body.presentation .ha-overview{margin:6px 0;padding:8px 14px}
 body.presentation .ai-panel{display:none}
 </style></head>
 <body>
+<!-- Cabecera de la vista independiente de supervisión multisede. -->
 <header>
 <div><h1>NETLAB360 <span style="color:#79d2ea">/ Topología en vivo</span></h1>
 <div class="sub">Centro de operaciones de red · Infraestructura multisede · Supervisión operativa</div></div>
 <div class="status" id="status">Sin observaciones disponibles</div>
 </header>
+<!-- Área de presentación con resumen de dominios, grafo e inspector. -->
 <main class="shell">
 <div class="summary" aria-label="Resumen de inventario">
 <div class="stat"><span>Sedes registradas</span><b id="c-sites">—</b><span>HQ · S1 · S2</span></div>
@@ -236,12 +238,14 @@ body.presentation .ai-panel{display:none}
 <div class="clockchip" id="updated" title="Hora proveniente del reloj del sistema de la VM, zona America/Panama">Consultando reloj de la VM…</div>
 </div>
 <div class="warn" id="warnings">Supervisión de infraestructura · Estado operativo sujeto a fuentes verificables</div>
+<!-- Estado de alta disponibilidad HTTP y backend seleccionado. -->
 <section class="ha-overview" aria-label="Alta disponibilidad HTTP multisede">
 <strong>Aplicación HTTP · HQ / S1</strong>
 <span id="ha-active" class="ha-unknown" aria-live="polite">Estado del frontal: SIN DATOS</span>
 <span id="ha-backends" class="ha-source">Servicios verificados desde S2: sin muestra</span>
 <span id="ha-source" class="ha-source">Healthcheck HTTP de aplicación, independiente de la FIB</span>
 </section>
+<!-- Observaciones de miembros LACP y conexión OpenFlow. -->
 <section class="ob-panel" aria-label="Estado LACP y OpenFlow observado">
 <h2>Agregación de enlaces y controlador SDN</h2>
 <div class="ob-grid">
@@ -252,6 +256,7 @@ body.presentation .ai-panel{display:none}
 </div>
 <div id="obs-sources" class="ob-sources">Muestras verificadas y caducidad pendiente</div>
 </section>
+<!-- Inferencia exploratoria separada del estado observado del grafo. -->
 <section class="ai-panel" aria-label="Diagnóstico IA exploratorio de egreso HQ">
 <h2>Diagnóstico IA · Egreso HQ (solo lectura)</h2>
 <p class="ai-note">Se muestran mediciones reales recientes de HQ→S1/S2, no el estado de toda la WAN. Si no hay datos frescos o la API IA está detenida, se muestra SIN DATOS. Ninguna predicción autoriza cambios.</p>
@@ -262,10 +267,12 @@ body.presentation .ai-panel{display:none}
 <p id="ai-footnote" class="ai-note">Modo exploratorio. Ground truth de las muestras nuevas: UNKNOWN. Sin confianza calibrada ni remediación automática.</p>
 </section>
 <div class="layout">
+<!-- Representación SVG de la topología; los controles solo modifican la presentación. -->
 <section class="canvas" aria-label="Diagrama de red multisede">
 <div class="canvas-head"><strong>Mapa corporativo · Sede central y sucursales</strong><span>Infraestructura multisede · Estado observado de equipos y enlaces</span></div>
 <svg id="network" viewBox="0 0 1440 930" role="img" aria-label="Topología de NETLAB360: sede HQ a la izquierda, sucursales S1 y S2 a la derecha, cuatro conexiones WAN y redes VLAN locales. Selecciona dispositivos o enlaces."></svg>
 </section>
+<!-- Inspector y detalles del recurso seleccionado. -->
 <aside class="aside">
 <div class="panel">
 <div class="kicker">Inspector</div><strong class="key" id="info-title">Selecciona un equipo</strong>
@@ -301,6 +308,7 @@ body.presentation .ai-panel{display:none}
 </div>
 <footer>NETLAB360 · Centro de operaciones de red · Vista lógica de tres sedes. Las condiciones operativas se presentan según fuentes verificables; el inventario no sustituye la telemetría. Acceso de supervisión sin cambios de configuración.</footer>
 </main>
+<!-- La lógica local adquiere observaciones y actualiza la presentación sin administrar la red. -->
 <script>
 // Observación del NOC: consultas a la API y actualización de la interfaz.
 // Las acciones del visor no reconfiguran interfaces ni servicios.
@@ -324,10 +332,12 @@ const topologyLabels={
  "partial":"PARCIAL",
  "unknown":"SIN DATOS"
 };
+// Traducimos los estados de topología y aplicaciones para su presentación.
 function topologyText(value){return topologyLabels[value]||"SIN DATOS";}
 function typeText(value){
  return ({wan:"Enlace WAN",router:"Enrutador",switch:"Conmutador",host:"Equipo final",server:"Servidor HTTP",redundancy:"Ruta de aplicación",access:"Acceso VLAN"})[value]||String(value||"No especificado");
 }
+// Convertimos el instante recibido a una fecha legible en Panamá.
 function formatPanamaStamp(value){
  // Hora de la VM y monitor S2 comparten fecha/hora es-PA, zona Panamá.
  // La marca UTC llega de Ubuntu, no del reloj local del navegador.
@@ -346,6 +356,7 @@ function formatVMClock(data){
  const formatted=formatPanamaStamp(value);
  return formatted?"Hora de la VM · "+formatted:"Reloj de la VM: muestra inválida";
 }
+// Identificamos el estado de la ruta observada sin equipararlo a tráfico medido.
 function routeText(value){
  return ({
   selected:"Ruta FIB elegida en R-HQ (sin tráfico acreditado)",
@@ -387,6 +398,7 @@ function el(tag,attrs={},parent=svg){
 function txt(str,x,y,cls,parent=svg){
  const t=el("text",{x,y,class:cls},parent);t.textContent=str;return t;
 }
+// Asociamos la interacción del elemento SVG con el recurso seleccionado.
 function attach(group,item){
  group.setAttribute("tabindex","0");
  group.setAttribute("role","button");
@@ -436,6 +448,7 @@ function renderSelection(){
   dt.textContent=key;dd.textContent=String(value);dl.append(dt,dd);
  }
 }
+// Actualizamos la selección y su inspector sin intervenir la infraestructura.
 function pick(id){
  // Pulsar el mismo equipo dos veces cancela la selección.
  selectedId=selectedId===id?null:id;
@@ -465,6 +478,7 @@ function drawDevice(item,x,y,parent=svg){
  }
  attach(g,item);return g;
 }
+// Dibujamos la agrupación de dispositivos dentro de cada sede.
 function drawSiteBox(site,nodes,parent){
  const b=siteGeometry[site],g=el("g",{
    class:"site-background",opacity:selected!=="ALL"&&selected!==site?".4":"1"
@@ -483,6 +497,7 @@ function drawSiteBox(site,nodes,parent){
    state==="offline"?"INACTIVO":"SIN DATOS";
  txt(label,badgeX+47,badgeY+20,"site-state-text",g);
 }
+// Representamos los enlaces WAN como conjuntos de conexiones independientes.
 function drawWanBundles(parent){
  for(const e of [{site:"S1",y:155},{site:"S2",y:510}]){
   const g=el("g",{class:"wan-bundle"},parent);
@@ -492,6 +507,7 @@ function drawWanBundles(parent){
   el("path",{d:"M 625 "+(e.y+44)+" H 930",class:"wan-bundle-rule"},g);
  }
 }
+// Calculamos la geometría del enlace WAN dentro del mapa.
 function wanPath(w){
  const g=wanGeometry[w.id];
  if(!g)return "";
@@ -499,6 +515,7 @@ function wanPath(w){
         " H "+g.kneeX+" V "+g.laneY+
         " H "+g.entryX+" V "+g.tailY+" H "+g.dx;
 }
+// Mostramos el indicador del enlace y su estado observado.
 function wanBadge(w,parent){
  const g=wanGeometry[w.id];
  if(!g)return;
@@ -523,6 +540,7 @@ function drawWan(w,parent){
  attach(layer,w);
  wanBadge(w,parent);
 }
+// Distribuimos los elementos internos de una sede en el diagrama.
 function drawInSite(site,nodes,parent){
  const b=siteGeometry[site],g=el("g",{
    opacity:selected!=="ALL"&&selected!==site?".35":"1"
@@ -547,6 +565,7 @@ function drawInSite(site,nodes,parent){
  drawDevice(sw,b.cx,b.sy,g);
  hosts.forEach((host,i)=>drawDevice(host,xs[i],b.hy,g));
 }
+// Representamos las extensiones HA, LACP y SDN con sus datos disponibles.
 function drawExtensions(data){
  const basic=new Set(["R-HQ","SW-HQ","R-S1","SW-S1","R-S2","SW-S2",
    "H-HQ-110","H-HQ-120","H-HQ-130","H-S1-210","H-S1-220",
@@ -718,6 +737,7 @@ function aiRenderRoute(route, data){
   meta.textContent+=" · Clasificación no confirmada como estado global";
  }
 }
+// Actualizamos la inferencia mediante su circuito independiente de consulta.
 async function updateAI(){
  try{
   const response=await fetch("/api/v1/s06/diagnostics",{cache:"no-store"});
@@ -731,6 +751,7 @@ async function updateAI(){
   aiRenderRoute("HQ_A_S2",null);
  }
 }
+// Recuperamos el corte topológico y actualizamos la vista de supervisión.
 async function update(){
  try{
   const response=await fetch("/api/v1/graph",{cache:"no-store"});

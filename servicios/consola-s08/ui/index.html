@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="dark light">
   <title>NETLAB360 | Consola de operaciones</title>
   <link rel="stylesheet" href="/ui/static/styles.css">
+  <!-- Cargamos los módulos locales de la consola; las operaciones autorizadas se verifican en el servidor. -->
   <script src="/ui/static/jobs.js"></script>
   <script src="/ui/static/rfcs.js"></script>
   <script src="/ui/static/app.js"></script>
@@ -44,6 +45,7 @@
 
     </aside>
     <div class="workspace">
+      <!-- Cabecera común: navegación, identidad y controles de acceso. -->
       <header class="topbar">
         <div class="header-brand"><button id="menu-toggle" class="secondary" type="button" aria-controls="navigation" aria-expanded="true" aria-label="Contraer menú"><svg class="menu-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="menu-line" d="M4 6h16"/><path class="menu-line middle" d="M4 12h16"/><path class="menu-line" d="M4 18h16"/></svg></button><strong class="header-title">CENTRO DE OPERACIONES DE RED</strong></div>
         <div class="header-account">
@@ -59,6 +61,7 @@
           <button id="logout" class="secondary" type="button" disabled>Cerrar sesión</button>
         </div>
       </header>
+      <!-- Contenedor principal con vistas independientes según la ruta activa. -->
       <main id="main">
         <div class="content-tools"><p id="auth-notice" role="status" aria-live="polite" class="muted"></p>
         <div id="refresh-slot" class="refresh-slot"><div id="refresh-controls" class="refresh-controls">
@@ -80,6 +83,7 @@
         <div class="status-grid" aria-label="Disponibilidad y acceso">
           <section class="panel"><h2>Proceso FastAPI</h2><p id="api-state" class="metric" data-state="unknown">Sin consultar</p><p class="muted">Disponibilidad del proceso, no de toda la red.</p></section>
           <section class="panel"><h2>Infraestructura</h2><p class="metric" data-state="unknown">Desconocido</p><p class="muted">No inferimos salud global a partir de observaciones parciales.</p></section>
+          <!-- El panel de acceso representa el estado de sesión, no el estado de la red. -->
           <section class="panel"><h2>Acceso</h2><p id="access-state" class="metric" data-state="unknown">Sin sesión</p><p class="muted">Identidad HTTP; no concede privilegios de red.</p></section>
         </div>
         <div class="dashboard-toolbar">
@@ -88,6 +92,7 @@
 
         </div>
         <div class="dashboard-grid" aria-label="Indicadores operacionales">
+          <!-- Resumen operacional: separamos cobertura, routers, enlaces, servicios e inferencia. -->
           <section class="panel"><h2>Telemetría vigente</h2><p id="dash-coverage" class="metric" data-state="unknown">Sin datos</p><p id="dash-coverage-detail" class="muted">Observaciones operacionales vigentes.</p></section>
           <section class="panel"><h2>Routers detectados</h2><p id="dash-routers" class="metric" data-state="unknown">Sin datos</p><p id="dash-routers-detail" class="muted">Existencia de contenedores; no acredita OSPF.</p></section>
           <section class="panel"><h2>Interfaces WAN</h2><p id="dash-wan" class="metric" data-state="unknown">Sin datos</p><p id="dash-wan-detail" class="muted">Estado administrativo de los ocho extremos.</p></section>
@@ -98,11 +103,13 @@
           <section class="panel"><h2>Diagnóstico inteligente</h2><p id="dash-inference" class="metric" data-state="unknown">Sin datos</p><p id="dash-inference-detail" class="muted">Inferencias exploratorias; no son incidentes confirmados.</p></section>
           <section class="panel"><h2>Consulta asesora</h2><p id="dash-advisory" class="metric" data-state="unknown">Sin datos</p><p id="dash-advisory-detail" class="muted">Resúmenes históricos; no acreditan salud actual.</p></section>
         </div>
+        <!-- Inventario administrativo por sede: existencia del router e interfaces, sin inferir conectividad. -->
         <section class="panel">
           <h2>Inventario por sede</h2>
           <p class="muted">Existencia del router y estado administrativo de interfaces; no demuestra conectividad.</p>
           <div id="site-overview" class="site-grid"></div>
         </section>
+        <!-- Tabla de procedencia, vigencia, estado y fecha de las observaciones. -->
         <section class="panel">
           <h2>Procedencia y vigencia de las observaciones</h2>
           <p class="muted">Las muestras ausentes, vencidas o inválidas no se presentan como estados normales. Las fechas corresponden a la observación de cada fuente.</p>
@@ -138,12 +145,14 @@
               <button id="jobs-cancel" type="button" class="secondary" disabled>Cancelar trabajo</button>
             </div>
           </section>
+          <!-- Resultados de prueba: distinguimos diagnóstico, transferencia y progreso. -->
           <section class="panel" id="jobs-result-panel">
             <h2 id="jobs-title" tabindex="-1">Resultado de la prueba</h2>
             <p id="jobs-state" class="metric" data-state="unknown">Sin trabajo</p>
             <p id="jobs-detail" class="muted"></p>
             <div id="jobs-transfer-panel" hidden>
             <div class="dashboard-grid jobs-endpoints">
+              <!-- Mediciones del emisor y receptor; cada extremo conserva sus valores. -->
               <section class="panel"><h2>Emisor</h2><p id="jobs-tx" class="metric">—</p><p id="jobs-tx-rate" class="muted">— Mbit/s</p></section>
               <section class="panel"><h2>Receptor</h2><p id="jobs-rx" class="metric">—</p><p id="jobs-rx-rate" class="muted">— Mbit/s</p></section>
             </div>
@@ -162,6 +171,7 @@
               <button type="button" id="jobs-csv" disabled>Exportar CSV</button>
             </div>
           </section>
+          <!-- Historial de trabajos y selección del resultado registrado. -->
           <section class="panel">
             <h2>Historial propio</h2>
             <p class="muted">Últimas 50 pruebas propias, activas primero. Consulte resultados anteriores sin desplazamiento automático.</p>
@@ -207,6 +217,7 @@
             <div id="copilot-exchange" class="assistant-exchange" hidden>
               <div class="assistant-user"><p id="copilot-user-text"></p></div>
               <p id="copilot-status" class="muted assistant-status" role="status" aria-live="polite">Escribe una consulta para comenzar.</p>
+              <!-- Respuesta del copiloto con presentación de contenido y referencias. -->
               <section id="copilot-result" class="assistant-reply" hidden>
                 <div class="assistant-reply-head"><h2 id="copilot-result-title">Respuesta fundamentada</h2><p id="copilot-time" class="muted"></p></div>
                 <div id="copilot-answer"></div>
@@ -214,6 +225,7 @@
               </section>
             </div>
             <div class="assistant-bottom">
+              <!-- Compositor de consulta: el envío se limita a una petición de la sesión. -->
               <form id="copilot-form" class="assistant-composer" aria-busy="false">
                 <textarea id="copilot-question" maxlength="300" rows="2" required aria-label="Consulta documental" placeholder="Escribe tu consulta sobre NETLAB360…"></textarea>
                 <div class="assistant-tools">
@@ -259,9 +271,11 @@
               <button type="button" class="secondary" id="topology-reset">Restablecer vista</button>
             </div>
             <div class="topology-layout">
+              <!-- Lienzo topológico e inspector; la selección no equivale a modificar un recurso. -->
               <section class="panel topology-map"><svg id="topology-map" viewBox="0 0 1440 1250" aria-label="Diagrama interactivo multisede"></svg></section>
               <section class="panel topology-inspector"><h2>Inspector</h2><p id="topology-selection" class="muted">Seleccione un equipo o enlace.</p><dl id="topology-details"></dl></section>
             </div>
+            <!-- Convenciones de estados y conexiones empleadas en el diagrama. -->
             <section class="panel topology-legend" aria-label="Convenciones del diagrama">
               <h2>Código de colores y convenciones</h2>
               <div class="topology-legend-grid">
@@ -308,6 +322,7 @@
             <label for="obs-span">Intervalo de gráficos <select id="obs-span"><option value="5">5 minutos</option><option value="15">15 minutos</option><option value="60" selected>1 hora</option></select></label>
             <p class="muted">● Adquisición correcta / éxito · × Error / fallo medido · hueco: sin evidencia. Cada marcador corresponde a una muestra real.</p>
             <div class="obs-chart-grid">
+              <!-- Series temporales de observabilidad; cada gráfica conserva su magnitud. -->
               <section class="obs-chart"><h3>Estado de adquisición de métricas</h3><div id="obs-scrape_up" hidden aria-label="Histórico de adquisición"></div></section>
               <section class="obs-chart"><h3>Estado de las sondas</h3><div id="obs-probe_success" hidden aria-label="Histórico de éxito de sondas"></div></section>
               <section class="obs-chart obs-duration"><h3>Duración de las sondas</h3><div id="obs-duration_seconds" hidden aria-label="Duración total observada"></div></section>
@@ -324,17 +339,20 @@
             <div id="obs-cards" class="obs-window-grid"></div>
             <details class="obs-disclosure"><summary>Detalle de cobertura, presupuesto de error y burn rate</summary><div class="dashboard-table-wrap"><table class="dashboard-table obs-detail"><thead><tr><th>Ventana</th><th>Sonda</th><th>SLI</th><th>Adquiridas / nominal</th><th>Adq. correctas</th><th>Medidas</th><th>Éxitos</th><th>Presupuesto restante</th><th>Burn rate</th><th>Calidad / evaluación</th></tr></thead><tbody id="obs-windows"></tbody></table></div></details>
           </section>
+          <!-- Notificaciones recibidas de Alertmanager, independientes de los indicadores de sondas. -->
           <section class="panel" aria-label="Notificaciones de Alertmanager">
             <h2>Notificaciones de Alertmanager</h2><p class="muted">Historial de eventos recibidos; las activaciones anteriores no implican alertas vigentes. El ámbito determina la consulta.</p>
             <div class="action-row"><label for="obs-scope">Ámbito <select id="obs-scope"><option value="operational">Operacional</option><option value="validation" hidden disabled>Validación sintética (operador)</option></select></label></div>
             <p id="obs-notify-status" role="status" aria-live="polite">Sin consulta de notificaciones.</p>
             <div class="dashboard-table-wrap"><table class="dashboard-table"><thead><tr><th>Alerta</th><th>Sonda</th><th>Evento notificado</th><th>Inicio</th><th>Resolución</th><th>Recepción</th></tr></thead><tbody id="obs-notifications"></tbody></table></div>
           </section>
+          <!-- Acceso opcional a Grafana mediante túnel local y autenticación independiente. -->
           <section class="panel">
             <h2>Herramientas especializadas</h2>
             <p><a href="http://127.0.0.1:3000/d/netlab360-s08-observacion" target="_blank" rel="noopener noreferrer">Abrir Grafana · Observabilidad de sondas</a></p>
             <p class="muted">Requiere túnel SSH local y autenticación independiente de Grafana. Prometheus y Alertmanager se consultan mediante los lectores autorizados de NETLAB360, sin exponer interfaces ni credenciales adicionales.</p>
           </section>
+          <!-- Detalle de la observación histórica según el intervalo seleccionado. -->
           <section class="panel">
             <h2>Históricos de supervisión</h2>
             <div class="history-controls">
@@ -375,6 +393,7 @@
             <div class="debug-actions"><select id="debug-select" disabled></select><span id="debug-refresh-slot"></span></div>
             <p id="debug-notice" role="status" aria-live="polite">Esperando catálogo.</p>
           </section>
+          <!-- Resultado de consulta técnica y opciones de exportación. -->
           <section class="panel">
             <h2>Resultado de la consulta</h2>
             <p id="debug-meta" class="muted">Sin consulta.</p>
@@ -387,6 +406,7 @@
       <footer>NETLAB360 · Consola de operaciones · Mutaciones de red deshabilitadas</footer>
     </div>
   </div>
+  <!-- Vista temporal de recuperación de sesión antes de mostrar la consola. -->
   <section id="session-recovery" class="panel recovery-panel" role="status"><h1>Comprobando acceso</h1><p id="recovery-notice">Verificando la sesión.</p><a href="/">Reintentar acceso</a></section>
   <dialog id="idle-dialog" aria-labelledby="idle-title" aria-describedby="idle-description">
     <h2 id="idle-title">¿Desea mantener su sesión?</h2>
