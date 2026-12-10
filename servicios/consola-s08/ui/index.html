@@ -15,6 +15,8 @@
   <script src="/ui/static/topology.js"></script>
   <script src="/ui/static/rca.js"></script>
   <script src="/ui/static/aiops.js"></script>
+  <!-- Mejoramos la presentación de los campos mediante un recurso local. -->
+  <script src="/ui/static/ui-polish.js" defer></script>
 </head>
 <body>
   <!-- Estructura inicial sin datos privados ni acciones operacionales. -->
@@ -411,7 +413,7 @@
           </div>
         </section>
       </main>
-      <footer>NETLAB360 · Consola de operaciones · Mutaciones de red deshabilitadas</footer>
+      <footer class="nl-copyright">© 2026 Rubén Enrique Cañizares Miranda · NETLAB360</footer>
     </div>
   </div>
   <!-- Vista temporal de recuperación de sesión antes de mostrar la consola. -->
@@ -425,6 +427,16 @@
     <div class="dialog-actions">
       <button id="idle-logout" type="button" class="secondary">Cerrar sesión</button>
       <button id="idle-continue" type="button" autofocus>Mantener sesión</button>
+    </div>
+  </dialog>
+  <!-- Confirmamos exclusivamente el cierre voluntario; el servidor conserva la autoridad de sesión. -->
+  <dialog id="logout-confirm-dialog" class="nl-logout-dialog" aria-labelledby="logout-confirm-title" aria-describedby="logout-confirm-description">
+    <div class="nl-dialog-heading"><h2 id="logout-confirm-title">Cerrar sesión</h2><button type="button" id="logout-confirm-close" class="nl-dialog-close" aria-label="Cerrar diálogo">×</button></div>
+    <div class="nl-dialog-content">
+      <span class="nl-logout-symbol" aria-hidden="true"><svg class="logout-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg></span>
+      <p class="nl-dialog-question">¿Desea cerrar la sesión?</p>
+      <p id="logout-confirm-description">Deberá iniciar sesión nuevamente para acceder a NETLAB360.</p>
+      <div class="dialog-actions"><button type="button" id="logout-confirm-cancel" class="secondary" autofocus>Cancelar</button><button type="button" id="logout-confirm-accept" class="nl-danger-button">Cerrar sesión</button></div>
     </div>
   </dialog>
 </body>

@@ -16,10 +16,54 @@ const notice = (message, error = false) => {
   byId("notice").dataset.error = String(error);
 };
 
-// Seleccionamos exclusivamente paneles del alcance vigente.
+// Presentamos solamente las secciones de seguridad autorizadas y el retorno permitido.
+function identityNavigation(names) {
+  const full = names.includes("profile");
+  document.body.dataset.accessLayout = full ? "full" : "restricted";
+  const nav = byId("identity-nav"), toggle = byId("identity-menu-toggle");
+  const local = byId("identity-section-links");
+  const summary = byId("session-summary"), intro = document.querySelector(".identity-intro");
+  nav.hidden = !full; toggle.hidden = !full;
+  local.replaceChildren(); byId("return-console").hidden = !full || !allowedConsoleReturn();
+  if (!full) { intro.insertBefore(summary,nav); return; }
+  document.querySelector(".identity-content").prepend(summary);
+  // Cada enlace corresponde a un panel autorizado; el menú no altera los permisos del servidor.
+  for (const item of byId("identity-sections-template").content.children) {
+    if (!names.includes(item.dataset.panel)) continue;
+    const link=item.cloneNode(true);
+    link.addEventListener("click",()=>{
+      local.querySelectorAll("a").forEach(a=>{a.classList.remove("current");a.removeAttribute("aria-current");});
+      link.classList.add("current"); link.setAttribute("aria-current","location");
+    });
+    local.append(link);
+  }
+  updateIdentityMenu();
+}
+// El retorno no se ofrece a ADMIN ni a sesiones restringidas; la ruta se comprueba nuevamente en el servidor.
+function allowedConsoleReturn() {
+  const allowed = new Set((document.documentElement.dataset.allowedPages || "").split(" "));
+  return session?.scope === "FULL" && session.role !== "ADMIN" && allowed.has("/home");
+}
+byId("return-console").addEventListener("click",()=>{
+  if (allowedConsoleReturn()) location.assign("/home");
+});
+// Conservamos el estado visual durante la página; ningún dato de identidad se guarda en el navegador.
+let identityCollapsed = matchMedia("(max-width: 800px)").matches;
+function updateIdentityMenu() {
+  document.body.classList.toggle("identity-menu-collapsed",identityCollapsed);
+  const toggle=byId("identity-menu-toggle");
+  toggle.setAttribute("aria-expanded",String(!identityCollapsed));
+  toggle.setAttribute("aria-label",identityCollapsed ? "Expandir menú" : "Contraer menú");
+  toggle.title=identityCollapsed ? "Expandir menú" : "Contraer menú";
+}
+byId("identity-menu-toggle").addEventListener("click",()=>{identityCollapsed=!identityCollapsed;updateIdentityMenu();});
+
+// Sincronizamos la navegación con los paneles autorizados.
 function show(...names) {
   // Los estados restringidos nunca muestran las funciones de perfil completo.
+  window.NETLAB360Forms.concealPasswords();
   for (const name of panels) byId(name + "-panel").hidden = !names.includes(name);
+  identityNavigation(names);
 }
 // Aplicamos únicamente las tres preferencias admitidas.
 function theme(value) {
@@ -30,6 +74,7 @@ function theme(value) {
 }
 // Eliminamos los valores sensibles al abandonar el documento.
 function clearSecrets() {
+  window.NETLAB360Forms.concealPasswords();
   // No conservamos contraseñas, TOTP ni códigos de recuperación al abandonar la vista.
   document.querySelectorAll('input[type="password"],input[autocomplete="one-time-code"]').forEach(input => { input.value = ""; });
   for (const id of ["enroll-qr", "rotate-qr"]) { byId(id).removeAttribute("src"); byId(id).hidden = true; }
@@ -70,6 +115,7 @@ async function perform(operation) {
   try { await operation(); }
   catch (error) { if (error.status === 401 && session) loginAgain("La sesión ha vencido."); else errorMessage(error); }
   finally {
+    window.NETLAB360Forms.concealPasswords();
     controls.forEach(button => { button.disabled = false; });
     document.querySelectorAll('input[type="password"],input[autocomplete="one-time-code"]').forEach(input => { input.value = ""; });
     busy = false;
@@ -89,6 +135,7 @@ function submit(id, handler) {
 function action(id, handler) { byId(id).addEventListener("click", () => void perform(handler)); }
 // Destruimos el contexto cliente antes de volver a solicitar credenciales.
 function loginAgain(message) {
+  window.NETLAB360Forms.cancelLogout();
   clearSecrets(); session = null;
   if (expiryTimer !== null) clearInterval(expiryTimer);
   if (location.pathname !== "/login") { location.replace("/login"); return; }
@@ -161,7 +208,6 @@ async function render(grant) {
   // El alcance se determina en el servidor; una sesión temporal no lee perfil ni auditoría.
   session = grant; setClock(grant); lastActivity = performance.now();
   byId("session-summary").hidden = false;
-  byId("return-console").hidden = grant.scope !== "FULL" || grant.role === "ADMIN";
   byId("session-user").textContent = grant.username + " · " + grant.role;
   byId("session-scope").textContent = grant.scope === "FULL" ? "Sesión completa" : "Sesión restringida";
   if (expiryTimer !== null) clearInterval(expiryTimer);
@@ -228,7 +274,14 @@ submit("rotate-confirm", async data => { deliverCodes(await request("/mfa/rotati
 action("cancel-rotation", async () => { await request("/mfa/rotation/cancel","POST"); byId("rotate-qr").removeAttribute("src"); byId("rotate-qr").hidden = true; byId("rotate-confirm").hidden = true; notice("Renovación cancelada."); });
 action("refresh-audit", async () => { await audit(); notice("Historial actualizado."); });
 action("continue-session", async () => { session = await request("/continue","POST"); setClock(session); timing(); notice("Sesión renovada."); });
-action("logout", async () => { await request("/logout","POST"); loginAgain("Sesión cerrada."); });
+// Confirmamos el cierre voluntario antes de entrar en la operación autenticada.
+byId("logout").addEventListener("click", () => {
+  if (!session || busy) return;
+  window.NETLAB360Forms.confirmLogout(() => void perform(async () => {
+    if (!session) return;
+    await request("/logout","POST"); loginAgain("Sesión cerrada.");
+  }));
+});
 action("copy-codes", async () => { if (!recoveryCodes.length || !navigator.clipboard) { notice("Seleccione y copie los códigos manualmente."); return; } await navigator.clipboard.writeText(recoveryCodes.join("\n")); notice("Códigos copiados. Guárdelos de forma privada."); });
 action("finish-codes", async () => loginAgain("Ingrese sus credenciales con el autenticador confirmado."));
 byId("appearance").addEventListener("change", event => theme(event.target.value));

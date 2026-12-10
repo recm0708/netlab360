@@ -31,3 +31,161 @@
 .identity-content #account-password-fields { display:grid; gap:.7rem; }
 .identity-secret { border:1px solid var(--control-line); border-radius:6px; padding:.8rem; background:var(--warn-bg); color:var(--warn); }
 #account-secret-value { white-space:pre-wrap; overflow-wrap:anywhere; user-select:all; color:var(--text); }
+
+/* Unificamos el acceso, el cambio obligatorio y el enrolamiento en una superficie centrada. */
+.identity-page { min-height:100dvh; display:flex; flex-direction:column; background:radial-gradient(ellipse at 50% 10%, color-mix(in srgb,var(--accent) 9%,var(--bg)),var(--bg) 65%); }
+.identity-page .identity-header { padding:.9rem clamp(1rem,3vw,2.5rem); background:var(--surface); }
+.identity-page .identity-layout { flex:1; width:100%; max-width:1320px; padding:clamp(1rem,3vw,2.5rem); gap:1.5rem; }
+.identity-page:not([data-access-layout="full"]) .identity-layout { grid-template-columns:minmax(0,470px); justify-content:center; align-content:center; gap:.8rem; }
+.identity-page:not([data-access-layout="full"]) .identity-intro { padding:0; text-align:center; }
+.identity-page:not([data-access-layout="full"]) .identity-intro h1 { font-size:clamp(1.6rem,3vw,2rem); margin:.45rem 0; }
+.identity-page:not([data-access-layout="full"]) .identity-intro .login-scope { margin:.55rem 0; }
+.identity-page:not([data-access-layout="full"]) .identity-content .panel { padding:1.4rem; border-radius:15px; box-shadow:0 14px 42px #0002; }
+.identity-page:not([data-access-layout="full"]) #signin button[type="submit"], .identity-page:not([data-access-layout="full"]) #change-password button[type="submit"] { width:100%; }
+.identity-page:not([data-access-layout="full"]) #open-enroll { width:100%; }
+.identity-page .identity-content h2 { font-size:1.15rem; margin-block:0 .65rem; }
+.identity-page .identity-content #notice { margin:0 0 .65rem; padding:.65rem .8rem; border:1px solid var(--line); border-radius:8px; background:var(--surface); }
+.identity-page .identity-content .panel { border-radius:12px; padding:1.1rem 1.35rem; margin-bottom:1rem; }
+.identity-page .identity-content form { gap:.8rem; }
+/* La navegación lateral utiliza las rutas autorizadas por el servidor y se conserva a la vista. */
+.identity-page[data-access-layout="full"] .identity-layout { grid-template-columns:minmax(215px,255px) minmax(0,1fr); align-items:start; }
+.identity-page[data-access-layout="full"] .identity-intro { position:sticky; top:1rem; align-self:start; max-height:calc(100dvh - 2rem); overflow-y:auto; padding:1rem; background:var(--surface); border:1px solid var(--line); border-radius:12px; }
+.identity-page[data-access-layout="full"] .identity-intro h1 { font-size:1.35rem; }
+.identity-page #identity-nav { display:grid; gap:.8rem; margin-top:1rem; }
+.identity-page #identity-nav h2 { margin:.3rem 0; font-size:.85rem; color:var(--muted); }
+.identity-page #identity-nav a { display:block; padding:.45rem .6rem; color:var(--text); text-decoration:none; border-radius:6px; border:1px solid transparent; }
+.identity-page #identity-nav a:hover, .identity-page #identity-nav a:focus-visible { background:var(--table-head); border-color:var(--control-line); }
+.identity-page .identity-content section { scroll-margin-top:1rem; }
+.identity-page .identity-table th { background:var(--table-head); font-weight:700; }
+.identity-page .identity-table tr:hover td { background:var(--table-head); }
+.identity-page .identity-table td,.identity-page .identity-table th { padding:.65rem .7rem; }
+.identity-page footer { text-align:center; padding:.85rem 1rem; }
+/* Animamos únicamente la entrada de la vista y respetamos la preferencia de movimiento reducido. */
+@keyframes identity-enter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+.identity-page .identity-layout { animation:identity-enter .3s ease-out; }
+/* Adaptamos la navegación y las tablas sin ocultar opciones autorizadas en pantallas pequeñas. */
+@media(max-width:800px) {
+ .identity-page[data-access-layout="full"] .identity-layout { grid-template-columns:minmax(0,1fr); }
+ .identity-page[data-access-layout="full"] .identity-intro { position:static; max-height:none; }
+ .identity-page #identity-nav > div { display:flex; flex-wrap:wrap; gap:.3rem; }
+ .identity-page #identity-nav h2 { width:100%; }
+ .identity-page .identity-content .panel { padding:.9rem; }
+}
+/* Desactivamos la animación si el sistema solicita menos movimiento. */
+@media(prefers-reduced-motion:reduce) { .identity-page .identity-layout { animation:none; } }
+
+/* Componemos el acceso con una superficie tipográfica y una columna de formulario sin fotografías. */
+.identity-page:not([data-access-layout="full"]) .identity-layout {
+  max-width:1440px; grid-template-columns:minmax(0,1.04fr) minmax(0,1fr);
+  align-items:stretch; align-content:stretch; gap:0; padding:clamp(.8rem,2vw,2rem);
+}
+.identity-page:not([data-access-layout="full"]) .identity-intro {
+  display:flex; flex-direction:column; justify-content:center; position:relative;
+  min-height:clamp(420px,65vh,740px); padding:clamp(1.8rem,4vw,4rem); text-align:start;
+  border-radius:18px 0 0 18px; color:#f2f8ff;
+  background-color:#0c2e49;
+  background-image:linear-gradient(135deg,#0b2134e8,#104967ba), repeating-linear-gradient(0deg,transparent 0 31px,#a6d9ff25 31px 32px), repeating-linear-gradient(90deg,transparent 0 31px,#a6d9ff25 31px 32px);
+}
+.identity-page:not([data-access-layout="full"]) .identity-intro h1 { font-size:clamp(2rem,4vw,3.8rem); letter-spacing:-.035em; line-height:1.1; margin:.6rem 0 1rem; }
+.identity-page:not([data-access-layout="full"]) .identity-intro :is(.eyebrow,.muted,.login-scope) { color:#c7e2f5; }
+.identity-page:not([data-access-layout="full"]) .identity-intro .login-scope { margin-top:1.4rem; padding-top:1rem; border-top:1px solid #79b4d96b; }
+.identity-page:not([data-access-layout="full"]) .identity-intro #session-summary { margin-top:1rem; padding:1rem; border:1px solid #79b4d96b; border-radius:10px; background:#0a2439; }
+.identity-page:not([data-access-layout="full"]) .identity-content { display:flex; flex-direction:column; justify-content:center; padding:clamp(1.2rem,4vw,3.2rem); background:var(--surface); border:1px solid var(--line); border-radius:0 18px 18px 0; }
+.identity-page:not([data-access-layout="full"]) .identity-content > * { width:100%; max-width:480px; margin-inline:auto; }
+.identity-page:not([data-access-layout="full"]) .identity-content .panel { border:0; box-shadow:none; padding:.5rem 0; background:transparent; margin-bottom:0; }
+.identity-page:not([data-access-layout="full"]) .identity-content h2 { font-size:clamp(1.5rem,2.3vw,2rem); }
+.identity-page:not([data-access-layout="full"]) #notice { border:0; background:transparent; padding:.2rem 0; font-size:.9rem; color:var(--muted); }
+.identity-page:not([data-access-layout="full"]) #notice[data-error="true"] { color:var(--fault); padding:.65rem .8rem; border:1px solid var(--fault); border-radius:8px; background:var(--fault-bg); }
+.identity-page:not([data-access-layout="full"]) :is(input:not([type=checkbox]),select) { min-height:42px; }
+.identity-page:not([data-access-layout="full"]) #signin input[name="code"] { text-align:center; letter-spacing:.15em; }
+.identity-page:not([data-access-layout="full"]) #signin button[type="submit"], .identity-page:not([data-access-layout="full"]) #change-password button[type="submit"] { min-height:42px; }
+.identity-page .identity-header .brand strong { font-size:1.1rem; letter-spacing:.035em; }
+.identity-page[data-access-layout="full"] .identity-intro .identity-brand-name { font-size:1.35rem; }
+/* El formulario sigue legible en móviles, sin una columna institucional que desplace los controles. */
+@media(max-width:800px) {
+  .identity-page:not([data-access-layout="full"]) .identity-layout { grid-template-columns:minmax(0,1fr); padding:.8rem; }
+  .identity-page:not([data-access-layout="full"]) .identity-intro { min-height:0; border-radius:14px 14px 0 0; padding:1.25rem; }
+  .identity-page:not([data-access-layout="full"]) .identity-intro h1 { font-size:2rem; }
+  .identity-page:not([data-access-layout="full"]) .identity-content { border-radius:0 0 14px 14px; padding:1.2rem; }
+}
+/* Conservamos el acceso visible con zoom elevado y reducimos el movimiento a petición del sistema. */
+@media(prefers-reduced-motion:reduce) { .identity-page .identity-layout { animation:none; } }
+
+/* Ocupamos todo el ancho y alto disponibles: el acceso no es una tarjeta flotante. */
+.identity-page { background:var(--bg); }
+.identity-page .identity-layout { width:100%; max-width:none; margin:0; padding:0; gap:0; }
+.identity-page:not([data-access-layout="full"]) .identity-layout { max-width:none; padding:0; grid-template-columns:minmax(0,1.04fr) minmax(0,1fr); }
+.identity-page:not([data-access-layout="full"]) .identity-intro { min-height:0; border-radius:0; padding:clamp(2rem,5vw,6rem); }
+.identity-page:not([data-access-layout="full"]) .identity-content { border:0; border-radius:0; padding:clamp(1.5rem,5vw,5rem); }
+.identity-page:not([data-access-layout="full"]) .identity-content > * { max-width:480px; margin-inline:auto; }
+.identity-page:not([data-access-layout="full"]) .identity-content #notice { width:100%; margin-inline:auto; }
+.identity-page:not([data-access-layout="full"]) .identity-content .panel { width:100%; margin-inline:auto; }
+.identity-page:not([data-access-layout="full"]) .identity-layout { animation:identity-enter .25s ease-out; }
+/* Integramos el área de usuarios en un shell de ancho completo con menú y contenido independientes. */
+.identity-page[data-access-layout="full"] { height:100dvh; min-height:0; overflow:hidden; }
+.identity-page[data-access-layout="full"] .identity-header { flex:0 0 auto; padding:.65rem 1.25rem; }
+.identity-header .identity-header-brand { display:flex; align-items:center; gap:.8rem; }
+.identity-header #identity-menu-toggle { padding:.55rem; color:var(--text); border:1px solid var(--line); background:transparent; }
+.identity-page[data-access-layout="full"] .identity-layout { flex:1 1 auto; min-height:0; max-width:none; margin:0; padding:0; gap:0; grid-template-columns:270px minmax(0,1fr); align-items:stretch; animation:none; }
+.identity-page[data-access-layout="full"] .identity-intro { position:static; max-height:none; min-height:0; align-self:stretch; padding:12px 8px; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; background:var(--sidebar); border:0; border-right:1px solid var(--line); border-radius:0; }
+.identity-page[data-access-layout="full"] .identity-intro > :is(.eyebrow,.identity-brand-name,.muted,.login-scope) { display:none; }
+.identity-page[data-access-layout="full"] .identity-content { min-height:0; overflow:auto; overscroll-behavior:contain; padding:18px 20px; scrollbar-gutter:stable; }
+.identity-page[data-access-layout="full"] #session-summary { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem .9rem; margin-bottom:1rem; padding:.65rem .9rem; background:var(--surface); border:1px solid var(--line); border-radius:8px; }
+.identity-page[data-access-layout="full"] #session-summary p { margin:0; }
+.identity-page[data-access-layout="full"] #session-summary #logout { margin-left:auto; }
+.identity-page[data-access-layout="full"] #identity-nav { display:block; margin:0; }
+.identity-page[data-access-layout="full"] #identity-nav > div { display:block; }
+.identity-page #identity-nav :is(h2,.nav-label) { margin:1rem .6rem .35rem; font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+.identity-page #identity-nav a { display:flex; align-items:center; gap:11px; min-height:42px; padding:8px 10px; margin:2px 0; color:var(--muted); border:0; border-radius:8px; position:relative; }
+.identity-page #identity-nav a.current { background:var(--accent); color:var(--button-text); }
+.identity-page #identity-nav a:hover:not(.current) { background:var(--surface); color:var(--accent); }
+.identity-page[data-access-layout="full"].identity-menu-collapsed .identity-layout { grid-template-columns:88px minmax(0,1fr); }
+.identity-page.identity-menu-collapsed #identity-nav :is(h2,.nav-label) { display:none; }
+.identity-page.identity-menu-collapsed #identity-nav .nav-text { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.identity-page.identity-menu-collapsed #identity-nav a { width:42px; height:42px; min-height:42px; justify-content:center; padding:8px 2px; margin:3px auto; }
+.identity-page[data-access-layout="full"] footer { flex:0 0 auto; padding:.55rem 1rem; }
+/* En pantallas pequeñas el menú expandido dispone de una región propia y el contraído mantiene los iconos. */
+@media(max-width:800px) {
+  .identity-page:not([data-access-layout="full"]) .identity-layout { grid-template-columns:minmax(0,1fr); }
+  .identity-page:not([data-access-layout="full"]) .identity-intro { padding:1.4rem; border-radius:0; }
+  .identity-page:not([data-access-layout="full"]) .identity-content { padding:1.4rem; border-radius:0; }
+  .identity-page[data-access-layout="full"] .identity-layout { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,32dvh) minmax(0,1fr); }
+  .identity-page[data-access-layout="full"].identity-menu-collapsed .identity-layout { grid-template-columns:64px minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+  .identity-page[data-access-layout="full"] .identity-content { padding:12px; }
+  .identity-page[data-access-layout="full"] #session-summary #logout { margin-left:0; }
+}
+/* Respetamos la preferencia del sistema también en la composición de ancho completo. */
+@media(prefers-reduced-motion:reduce) { .identity-page .identity-layout { animation:none !important; } }
+
+/* Agrupamos los controles autenticados sin alterar el acceso ni los estados restringidos. */
+.identity-page[data-access-layout="full"] .identity-content {
+  display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:max-content;
+  align-content:start; align-items:start; gap:14px; padding:18px 20px;
+}
+.identity-page[data-access-layout="full"] .identity-content > * { grid-column:1/-1; min-width:0; margin-bottom:0; }
+.identity-page[data-access-layout="full"] .identity-content > .panel { padding:1.15rem 1.3rem; }
+.identity-page[data-access-layout="full"] .identity-content #notice { margin:0; }
+.identity-page[data-access-layout="full"] #session-summary { margin:0; }
+/* En escritorios amplios, el perfil y las credenciales ocupan tarjetas contiguas. */
+@media(min-width:1350px) {
+  .identity-page[data-access-layout="full"] .identity-content { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .identity-page[data-access-layout="full"] .identity-content > :is(#password-panel,#profile-panel) { grid-column:auto; align-self:stretch; }
+}
+/* Los formularios se ajustan al contenido y no se extienden como las tablas de auditoría. */
+.identity-page[data-access-layout="full"] .identity-content :is(#change-password,#profile,#rotate-start,#rotate-confirm,#account-form,#account-password-fields) {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap:.75rem 1rem; max-width:55rem;
+}
+.identity-page[data-access-layout="full"] .identity-content :is(#change-password,#profile,#rotate-start,#rotate-confirm,#account-form) > :is(button[type="submit"],.identity-actions,h3,p,.identity-check,#account-password-fields,img) { grid-column:1/-1; justify-self:start; }
+.identity-page[data-access-layout="full"] #account-password-fields { width:100%; }
+.identity-page[data-access-layout="full"] #account-password-fields > .identity-check { grid-column:1/-1; }
+.identity-page[data-access-layout="full"] #upload-photo { border-top:1px solid var(--line); padding-top:.9rem; max-width:36rem; }
+.identity-page[data-access-layout="full"] #global-audit-panel > label { max-width:28rem; margin-top:.7rem; }
+.identity-page[data-access-layout="full"] .identity-table { width:100%; }
+/* Conservamos solamente las secciones de seguridad; el botón de retorno sigue el tema y el colapso. */
+.identity-page #identity-nav #return-console { display:flex; align-items:center; justify-content:center; gap:10px; width:calc(100% - 12px); min-height:42px; margin:1.3rem 6px .5rem; padding:8px 10px; border:1px solid var(--control-line); color:var(--text); background:var(--surface); }
+.identity-page #identity-nav #return-console:hover { background:var(--table-head); color:var(--accent); }
+.identity-page.identity-menu-collapsed #identity-nav #return-console { width:42px; margin:1rem auto .5rem; padding:8px 2px; }
+@media(max-width:800px) {
+  .identity-page[data-access-layout="full"] .identity-content { padding:12px; }
+  .identity-page[data-access-layout="full"] .identity-content > .panel { padding:.9rem; }
+}

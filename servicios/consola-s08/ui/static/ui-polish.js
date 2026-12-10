@@ -1,0 +1,177 @@
+/* Mejoras compartidas de formularios: no solicitan datos ni conservan credenciales. */
+(() => {
+  "use strict";
+  const fields = "input,select,textarea";
+  const passwordFields = new Map();
+  let queued = false;
+  // Dibujamos ambos estados con SVG local; el botón no conserva el secreto.
+  function eyeIcon(button, reveal) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns,"svg");
+    for (const [k,v] of Object.entries({viewBox:"0 0 24 24",width:"20",height:"20",fill:"none",stroke:"currentColor","stroke-width":"1.8","stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true",focusable:"false"})) svg.setAttribute(k,v);
+    const path = document.createElementNS(ns,"path");
+    path.setAttribute("d",reveal ? "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" : "M3 3l18 18M10.6 5.1A11 11 0 0 1 12 5c6.4 0 10 7 10 7a15 15 0 0 1-3 3.7M6.2 6.2C3.5 8.4 2 12 2 12s3.6 7 10 7a10 10 0 0 0 5.1-1.4");
+    svg.append(path);
+    if (reveal) {
+      const pupil = document.createElementNS(ns,"circle");
+      pupil.setAttribute("cx","12"); pupil.setAttribute("cy","12"); pupil.setAttribute("r","3"); svg.append(pupil);
+    }
+    button.replaceChildren(svg);
+  }
+  // El estado visible es transitorio; no hacemos toggle persistente al hacer clic.
+  function setPasswordVisible(input, button, reveal) {
+    const visible = Boolean(reveal && !input.matches(":disabled") && !button.disabled && !document.hidden);
+    input.type = visible ? "text" : "password";
+    button.setAttribute("aria-pressed",String(visible));
+    eyeIcon(button,visible);
+  }
+  // Restauramos el tipo antes de que los manejadores originales limpien los secretos.
+  const passwordHides = new WeakMap();
+  function concealPasswords() {
+    for (const [input,button] of passwordFields) {
+      const hide = passwordHides.get(input);
+      if (hide) hide();
+      else if (input.type !== "password") setPasswordVisible(input,button,false);
+    }
+  }
+  // Asociamos la marca a la etiqueta real del campo, no a un contenedor vecino.
+  function labelFor(field) {
+    let label = field.labels?.[0];
+    if (!label && field.required && field.id && field.hasAttribute("aria-label")) {
+      label = document.createElement("label");
+      label.htmlFor = field.id;
+      label.className = "nl-required-label";
+      label.textContent = field.getAttribute("aria-label");
+      field.before(label);
+    }
+    return label;
+  }
+  // Colocamos el asterisco junto al texto y lo sincronizamos con required y disabled.
+  function mark(field) {
+    const label = labelFor(field);
+    if (!label) return;
+    let marker = label.querySelector(".nl-required");
+    const required = field.required && !field.matches(":disabled");
+    if (!marker && required) {
+      marker = document.createElement("span");
+      marker.className = "nl-required";
+      marker.setAttribute("aria-hidden","true");
+      marker.textContent = "*";
+      const text = [...label.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+      if (text) {
+        const title = document.createElement("span"); title.className = "nl-field-title";
+        text.before(title); title.append(text,marker);
+      } else {
+        const title = label.querySelector(":scope > span:not(.nl-password-wrap)");
+        if (title) title.append(marker); else label.prepend(marker);
+      }
+    }
+    if (marker && marker.hidden === required) marker.hidden = !required;
+  }
+  // El control no tiene nombre de formulario ni permite dejar visible el secreto al soltar.
+  function passwordToggle(input) {
+    if (passwordFields.has(input) || input.type !== "password") return;
+    const wrap = document.createElement("span"); wrap.className = "nl-password-wrap";
+    const button = document.createElement("button"); button.type = "button";
+    button.className = "nl-password-toggle";
+    button.setAttribute("aria-label","Mantener presionado para mostrar contraseña");
+    button.title = "Mantener presionado para mostrar contraseña";
+    input.before(wrap); wrap.append(input,button); passwordFields.set(input,button);
+    setPasswordVisible(input,button,false);
+    let pointer = null, key = null;
+    const hide = () => {
+      pointer = null; key = null;
+      if (input.type !== "password" || button.getAttribute("aria-pressed") !== "false") setPasswordVisible(input,button,false);
+    };
+    passwordHides.set(input,hide);
+    // Capturamos el puntero y ocultamos también al salir físicamente de los límites del icono.
+    button.addEventListener("pointerdown",event=>{
+      if (event.button !== 0 || !event.isPrimary || pointer !== null || key !== null || input.matches(":disabled")) return;
+      concealPasswords(); pointer=event.pointerId; event.preventDefault();
+      try { button.setPointerCapture(pointer); } catch { hide(); return; }
+      setPasswordVisible(input,button,true);
+    });
+    button.addEventListener("pointermove",event=>{
+      if (pointer !== event.pointerId) return;
+      const rect=button.getBoundingClientRect();
+      if (event.clientX<rect.left || event.clientX>rect.right || event.clientY<rect.top || event.clientY>rect.bottom) hide();
+    });
+    for (const event of ["pointerup","pointercancel","lostpointercapture","pointerleave","blur"]) button.addEventListener(event,hide);
+    // Espacio y Enter mantienen la misma semántica para acceso por teclado.
+    button.addEventListener("keydown",event=>{
+      if (event.key !== " " && event.key !== "Enter") return;
+      event.preventDefault();
+      if (event.repeat || pointer !== null || key !== null) return;
+      concealPasswords(); key=event.key; setPasswordVisible(input,button,true);
+    });
+    button.addEventListener("keyup",event=>{
+      if (event.key !== " " && event.key !== "Enter") return;
+      event.preventDefault(); hide();
+    });
+    button.addEventListener("click",event=>{ event.preventDefault(); hide(); });
+    button.addEventListener("contextmenu",event=>{ event.preventDefault(); hide(); });
+  }
+  // Actualizamos también los campos creados dinámicamente y los requisitos condicionales.
+  function sync() {
+    queued = false;
+    for (const [input] of passwordFields) if (!input.isConnected) passwordFields.delete(input);
+    document.querySelectorAll(fields).forEach(field => {
+      mark(field); if (field.type === "password") passwordToggle(field);
+      const button=passwordFields.get(field);
+      if (button && field.matches(":disabled")) passwordHides.get(field)?.();
+    });
+  }
+  // Las mutaciones propias de las marcas no disparan un bucle de reconstrucción.
+  function schedule() {
+    if (!queued) { queued = true; requestAnimationFrame(sync); }
+  }
+  // Aislamos la confirmación de cierre: cancelar nunca ejecuta el callback de sesión.
+  let pendingLogout = null;
+  function cancelLogout() {
+    pendingLogout = null;
+    const dialog = document.getElementById("logout-confirm-dialog");
+    if (dialog?.open) dialog.close();
+  }
+  // Abrimos solo si no existe otra operación modal, y dejamos el foco inicial en Cancelar.
+  function confirmLogout(callback) {
+    const dialog = document.getElementById("logout-confirm-dialog");
+    if (!dialog || dialog.open || document.querySelector("dialog[open]")) return;
+    if (typeof callback !== "function") return;
+    pendingLogout = callback;
+    concealPasswords();
+    dialog.showModal();
+    document.getElementById("logout-confirm-cancel").focus();
+  }
+  // Los controles del diálogo no tienen acceso a credenciales ni realizan solicitudes HTTP.
+  function bindLogout() {
+    const dialog = document.getElementById("logout-confirm-dialog");
+    if (!dialog) return;
+    for (const id of ["logout-confirm-cancel","logout-confirm-close"]) {
+      document.getElementById(id).addEventListener("click",cancelLogout);
+    }
+    dialog.addEventListener("cancel",event=>{ event.preventDefault(); cancelLogout(); });
+    document.getElementById("logout-confirm-accept").addEventListener("click",()=>{
+      const callback = pendingLogout;
+      cancelLogout();
+      if (callback) callback();
+    });
+    window.addEventListener("pagehide",cancelLogout);
+  }
+  window.NETLAB360Forms = Object.freeze({concealPasswords,confirmLogout,cancelLogout});
+  document.addEventListener("submit",concealPasswords,true);
+  document.addEventListener("reset",concealPasswords,true);
+  window.addEventListener("pagehide",concealPasswords);
+  window.addEventListener("blur",concealPasswords);
+  document.addEventListener("pointerup",concealPasswords,true);
+  document.addEventListener("pointercancel",concealPasswords,true);
+  document.addEventListener("visibilitychange",()=>{ if(document.hidden) concealPasswords(); });
+  // Observamos solo cambios relevantes para controles y obligatoriedad, sin consultar valores.
+  function initialize() {
+    sync();
+    bindLogout();
+    new MutationObserver(records => {
+      if (records.some(record => record.type === "attributes" || [...record.addedNodes,...record.removedNodes].some(node => node instanceof Element && (node.matches(fields) || node.querySelector(fields))))) schedule();
+    }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["required","disabled"]});
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded",initialize,{once:true}); else initialize();
+})();

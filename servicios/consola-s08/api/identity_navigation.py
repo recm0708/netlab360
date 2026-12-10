@@ -19,7 +19,7 @@ PAGE_PERMISSIONS = {
     '/debug': ('debug:read',), '/administration': ('profile:read:self',),
 }
 ASSETS = ('app.js', 'jobs.js', 'rfcs.js', 'history.js', 'topology.js',
-          'observation.js', 'rca.js', 'aiops.js')
+          'observation.js', 'rca.js', 'aiops.js', 'ui-polish.js')
 
 
 def allowed_pages(grant):

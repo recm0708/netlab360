@@ -19,9 +19,15 @@ def register_identity_ui(app, directory):
     async def active(request):
         return await run_in_threadpool(sessions.resume, directory, request.cookies.get(COOKIE))
 
-    def page():
+    def page(grant=None):
         # Las imágenes QR se reciben por JSON y se muestran como PNG local; no hay scripts en línea.
-        return Response((UI / 'identity-access.html').read_text(encoding='utf-8'),
+        from .identity_navigation import allowed_pages
+        source = (UI / 'identity-access.html').read_text(encoding='utf-8')
+        anchor = '<html lang="es">'
+        if source.count(anchor) != 1:
+            raise ValueError('IDENTITY_HTML_CONTRACT')
+        marker = '<html lang="es" data-allowed-pages="' + ' '.join(allowed_pages(grant)) + '">'
+        return Response(source.replace(anchor, marker, 1),
                         media_type='text/html', headers={'Content-Security-Policy': CSP,
                                                         'Cache-Control': 'no-store'})
 
@@ -41,9 +47,10 @@ def register_identity_ui(app, directory):
     @app.get('/identity-access', include_in_schema=False)
     async def access(request: Request):
         # Todos los alcances pueden cerrar sesión; el backend decide qué operaciones admite cada uno.
-        if not await active(request):
+        grant = await active(request)
+        if not grant:
             return RedirectResponse('/login', status_code=303)
-        return page()
+        return page(grant)
 
     @app.get('/administration', include_in_schema=False)
     async def administration(request: Request):
@@ -53,7 +60,7 @@ def register_identity_ui(app, directory):
             return RedirectResponse('/login', status_code=303)
         if grant['scope'] != 'FULL':
             return RedirectResponse('/identity-access', status_code=303)
-        return page()
+        return page(grant)
 
     @app.get('/ui/static/styles.css', include_in_schema=False)
     def base_styles():
