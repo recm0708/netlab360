@@ -179,8 +179,12 @@ class LoginChallenges:
             pending = self._pending.pop(digest(token), None)
             if pending is None:
                 return None
-            username, fingerprint, _, _, _ = pending
+            username, fingerprint, issued_at, expires_at, monotonic_deadline = pending
             with mfa.transaction(directory) as db:
+                # Volvemos a validar el plazo después de adquirir la escritura SQLite.
+                now = mfa._now()
+                if now < issued_at or now >= expires_at or time.monotonic() >= monotonic_deadline:
+                    return None
                 row = accounts._account(db, username)
                 if row is None or not row[2] or not row[5] or row[3] not in policy.ROLES:
                     return None

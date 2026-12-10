@@ -242,3 +242,104 @@ class IdentityHttpTests(unittest.TestCase):
         self.assertTrue(accounts.change_password(self.directory,self.M,self.P,self.fresh(),self.key,self.Q))
         self.assertEqual(self.post('/login/verify',{'code':self.fresh()}).status_code,401)
         self.assertEqual(self.rows('SELECT count(*) FROM sessions'),[(0,)])
+
+
+    def test_two_step_concurrent_consumption(self):
+        """Dos verificaciones simultáneas del mismo desafío emiten como máximo una sesión."""
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        challenge = sessions.LoginChallenges()
+        grant = challenge.begin(self.directory,self.M,self.P)
+        token = grant['challenge_token']
+        code = self.fresh()
+        barrier = Barrier(2)
+        def verify():
+            # Sincronizamos el inicio de los dos consumidores sin modificar el reloj.
+            barrier.wait(timeout=10)
+            return challenge.finish(self.directory,token,code,self.key)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            tasks = [pool.submit(verify) for _ in range(2)]
+            results = [task.result(timeout=30) for task in tasks]
+        self.assertEqual(sum(result is not None for result in results),1)
+        self.assertEqual(self.rows('SELECT count(*) FROM sessions'),[(1,)])
+        self.assertIsNone(challenge.finish(self.directory,token,code,self.key))
+
+    def test_two_step_attempt_budget(self):
+        """Ambas etapas consumen el presupuesto persistente; no lo reinicia otro desafío."""
+        challenge = sessions.LoginChallenges()
+        for _ in range(2):
+            token = challenge.begin(self.directory,self.M,self.P)['challenge_token']
+            self.assertIsNone(challenge.finish(self.directory,token,'invalid',self.key))
+        token = challenge.begin(self.directory,self.M,self.P)['challenge_token']
+        self.assertIsNone(challenge.finish(self.directory,token,self.fresh(),self.key))
+        self.assertIsNone(challenge.begin(self.directory,self.M,self.P))
+        self.assertEqual(self.rows('SELECT attempts FROM identity_attempts'),[(mfa.MAX_ATTEMPTS,)])
+        self.assertEqual(self.rows('SELECT count(*) FROM sessions'),[(0,)])
+        self.clock.return_value += mfa.WINDOW
+        token = challenge.begin(self.directory,self.M,self.P)['challenge_token']
+        self.assertIsNotNone(challenge.finish(self.directory,token,self.fresh(),self.key))
+
+    def _two_step_admin_fixture(self):
+        """Preparamos un ADMIN confirmado con contraseña definitiva, solo en el fixture."""
+        self.create('test-admin','ADMIN')
+        seed = fixture.SessionProfileTests.enroll(self,'test-admin')
+        self.assertTrue(accounts.change_password(self.directory,'test-admin',self.P,self.fresh(seed),self.key,self.Q))
+        return seed
+
+    def test_two_step_disabled_then_enabled(self):
+        """Deshabilitar y rehabilitar no revive un primer factor emitido anteriormente."""
+        seed = self._two_step_admin_fixture()
+        challenge = sessions.LoginChallenges()
+        token = challenge.begin(self.directory,'test-admin',self.Q)['challenge_token']
+        self.assertTrue(self.admin_call(accounts.set_account_enabled,'test-admin',False))
+        self.assertTrue(self.admin_call(accounts.set_account_enabled,'test-admin',True))
+        self.assertIsNone(challenge.finish(self.directory,token,self.fresh(seed),self.key))
+        self.assertEqual(self.rows('SELECT count(*) FROM sessions'),[(0,)])
+
+    def test_two_step_role_restored(self):
+        """La auditoría invalida el desafío incluso cuando se restaura el rol inicial."""
+        seed = self._two_step_admin_fixture()
+        challenge = sessions.LoginChallenges()
+        token = challenge.begin(self.directory,'test-admin',self.Q)['challenge_token']
+        self.assertTrue(self.admin_call(accounts.assign_role,'test-admin','VIEWER'))
+        self.assertTrue(self.admin_call(accounts.assign_role,'test-admin','ADMIN'))
+        self.assertIsNone(challenge.finish(self.directory,token,self.fresh(seed),self.key))
+        self.assertEqual(self.rows('SELECT count(*) FROM sessions'),[(0,)])
+
+    def test_two_step_factor_replaced(self):
+        """Simulamos el estado confirmado de una sustitución del factor en SQLite temporal."""
+        challenge = sessions.LoginChallenges()
+        token = challenge.begin(self.directory,self.M,self.P)['challenge_token']
+        seed = mfa.identity_totp.new_seed()
+        with mfa.transaction(self.directory) as db:
+            db.execute('UPDATE identity_mfa SET encrypted_seed=? WHERE username=?',
+                       (mfa.seal(self.key,self.M,seed),self.M))
+            mfa.event(db,'MFA_VERIFIED',self.M)
+        self.assertIsNone(challenge.finish(self.directory,token,self.fresh(seed),self.key))
+        self.assertEqual(self.rows('SELECT count(*) FROM sessions'),[(0,)])
+
+    def test_two_step_expiry_during_transaction(self):
+        """El desafío vence también cuando la adquisición de la escritura cruza el plazo."""
+        from contextlib import contextmanager
+        from unittest.mock import patch
+        challenge = sessions.LoginChallenges()
+        token = challenge.begin(self.directory,self.M,self.P)['challenge_token']
+        code = self.fresh()
+        original = mfa.transaction
+        @contextmanager
+        def delayed(directory):
+            # Avanzamos el reloj tras adquirir la transacción, sin esperas reales.
+            with original(directory) as db:
+                self.clock.return_value += challenge.TTL
+                yield db
+        with patch.object(mfa,'transaction',delayed):
+            self.assertIsNone(challenge.finish(self.directory,token,code,self.key))
+        self.assertEqual(self.rows('SELECT count(*) FROM sessions'),[(0,)])
+
+    def test_two_step_combined_login_invalidates(self):
+        """La autenticación compatible con ambos factores invalida otro desafío anterior."""
+        challenge = sessions.LoginChallenges()
+        token = challenge.begin(self.directory,self.M,self.P)['challenge_token']
+        self.assertIsNotNone(sessions.login(self.directory,self.M,self.P,self.fresh(),self.key))
+        self.assertIsNone(challenge.finish(self.directory,token,self.fresh(),self.key))
+        self.assertEqual(self.rows('SELECT count(*) FROM sessions'),[(1,)])
