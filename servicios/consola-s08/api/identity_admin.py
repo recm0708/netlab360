@@ -4,10 +4,16 @@ from contextlib import closing
 from . import identity_policy as policy, identity_sessions as sessions
 
 
-def list_accounts(directory, token, *, after='', limit=50):
+def list_accounts(directory, token, *, after='', limit=50, state='all'):
     """Proyectar únicamente datos de seguridad necesarios, con paginación y alcance por rol."""
     if type(limit) is not int or not 1 <= limit <= 100 or not isinstance(after, str) or len(after) > 32:
         raise ValueError('INVALID_PAGE')
+    if state not in ('all', 'active', 'disabled'):
+        raise ValueError('INVALID_PAGE')
+    # Separamos cuentas activas y altas pendientes de las identidades históricas deshabilitadas.
+    pending_sql = 'EXISTS(SELECT 1 FROM identity_admin_enrollment e WHERE e.username=u.username)'
+    state_sql = {'all': '', 'active': ' AND (u.enabled=1 OR '+pending_sql+')',
+                 'disabled': ' AND u.enabled=0 AND NOT '+pending_sql}[state]
     with closing(sessions._read(directory)) as db:
         db.execute('BEGIN')
         actor = sessions.authorized(db, token, 'accounts:read')
@@ -20,7 +26,7 @@ def list_accounts(directory, token, *, after='', limit=50):
                           'EXISTS(SELECT 1 FROM identity_password_changes p WHERE p.username=u.username),'
                           'EXISTS(SELECT 1 FROM identity_admin_enrollment e WHERE e.username=u.username) '
                           'FROM users u JOIN identity_roles r USING(username) LEFT JOIN identity_mfa m USING(username) '
-                          'WHERE u.username>?'+restriction+' ORDER BY u.username LIMIT ?', args).fetchall()
+                          'WHERE u.username>?'+restriction+state_sql+' ORDER BY u.username LIMIT ?', args).fetchall()
         items = []
         for username, role, enabled, confirmed, temporary, pending in rows[:limit]:
             items.append({'username': username, 'role': role, 'enabled': bool(enabled),

@@ -392,9 +392,9 @@ def register_identity(app, directory, key):
         return actor, data
 
     @app.get('/api/v1/identity/accounts')
-    async def account_list(request: Request, after: str = '', limit: int = 50):
+    async def account_list(request: Request, after: str = '', limit: int = 50, state: str = 'all'):
         await authorize(request, 'accounts:read')
-        return result_or_deny(await invoke(admin.list_accounts, directory, cookie(request), after=after, limit=limit))
+        return result_or_deny(await invoke(admin.list_accounts, directory, cookie(request), after=after, limit=limit, state=state))
 
     @app.post('/api/v1/identity/accounts', status_code=201)
     async def account_create(request: Request):

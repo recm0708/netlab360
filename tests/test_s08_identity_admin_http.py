@@ -66,6 +66,12 @@ class AdminHttpTests(unittest.TestCase):
         self.assertEqual(self.action(grant,'/test-view/role',role='SUPPORT').status_code,200)
         self.assertEqual(self.action(grant,'/test-view/sessions/revoke').status_code,200)
         self.assertEqual(self.action(grant,'/test-view/enabled',enabled=False).status_code,200)
+        # El retiro no borra la identidad y el filtro se aplica antes de paginar.
+        active=self.client.get(fixture.PREFIX+'/accounts?state=active').json()['accounts']
+        disabled=self.client.get(fixture.PREFIX+'/accounts?state=disabled').json()['accounts']
+        self.assertNotIn('test-view',{x['username'] for x in active})
+        self.assertIn('test-view',{x['username'] for x in disabled})
+        self.assertTrue(all(not x['enabled'] and not x['enrollment_pending'] for x in disabled))
         self.assertEqual(self.post('/login',{'username':'test-view','password':self.P}).status_code,401)
         self.assertEqual(self.action(grant,'/'+self.M+'/enabled',enabled=False).status_code,403)
 

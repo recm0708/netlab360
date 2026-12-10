@@ -59,3 +59,17 @@ class AdminUiTests(unittest.TestCase):
             self.assertIn(name,js)
         for value in ('localStorage','sessionStorage','document.cookie','innerHTML'):
             self.assertNotIn(value,js)
+        # Las credenciales del actor solo aparecen en el segundo formulario.
+        editor=html.split('id="account-form"',1)[1].split('</form>',1)[0]
+        confirm=html.split('id="account-confirm-form"',1)[1].split('</form>',1)[0]
+        self.assertNotIn('name="password"',editor)
+        self.assertNotIn('name="code"',editor)
+        self.assertIn('name="password"',confirm)
+        self.assertIn('name="code"',confirm)
+        self.assertIn('id="account-confirm-dialog"',html)
+        self.assertIn('id="account-state-filter"',html)
+        self.assertIn('accountDialog.showModal()',js)
+        self.assertIn('clearAccountConfirmation()',js)
+        self.assertIn('submit("account-confirm-form"',js)
+        self.assertIn('retire.textContent = "Retirar"',js)
+        self.assertIn('item.enabled && item.mfa_confirmed ? "Activado" : "Deshabilitado"',js)

@@ -222,3 +222,14 @@
   color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,var(--bg));
 }
 .identity-verify-symbol svg { width:1.75rem; height:1.75rem; }
+
+/* Separamos selección administrativa y reautenticación en un diálogo temático. */
+.identity-account-confirm .nl-dialog-content { text-align:left; }
+.identity-account-confirm .identity-verify-symbol { display:grid; place-items:center; width:3rem; height:3rem; border:1px solid var(--accent); border-radius:50%; color:var(--accent); margin:0 auto .75rem; }
+.identity-account-confirm .nl-dialog-question { text-align:center; overflow-wrap:anywhere; }
+.identity-account-confirm form { display:grid; gap:.75rem; }
+.identity-account-confirm .dialog-actions { margin-top:.4rem; }
+.identity-account-filter { display:flex; align-items:center; gap:.5rem; margin-left:auto; }
+.identity-table td[data-mfa-state="Activado"] { font-weight:600; }
+.identity-table td[data-mfa-state="Deshabilitado"] { color:var(--muted); }
+.identity-table .identity-retire { margin-left:.35rem; color:var(--fault); background:transparent; border:1px solid var(--fault); }
