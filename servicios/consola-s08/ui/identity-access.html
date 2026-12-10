@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>NETLAB360 | Acceso y seguridad</title>
+  <link rel="stylesheet" href="/ui/static/styles.css">
+  <link rel="stylesheet" href="/ui/static/identity-access.css">
+  <!-- El script local no contiene credenciales ni realiza solicitudes a terceros. -->
+  <script src="/ui/static/identity-access.js" defer></script>
+</head>
+<body class="identity-page">
+  <!-- Separamos el acceso y el perfil propio; no incrustamos secretos ni datos de sesión en HTML. -->
+  <header class="identity-header">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">N</span><span><strong>NETLAB360</strong><small>Consola de operaciones</small></span></a>
+    <label>Apariencia <select id="appearance"><option value="system">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
+  </header>
+  <!-- Disponemos el acceso en dos columnas adaptables y ocultamos los estados hasta verificar la sesión. -->
+  <main class="identity-layout">
+    <!-- Presentamos únicamente metadatos de sesión y el cierre voluntario. -->
+    <section class="identity-intro">
+      <p class="eyebrow">CENTRO DE OPERACIONES DE RED</p>
+      <h1>Acceso y seguridad</h1>
+      <p class="muted">Identidad local, protección multifactor y preferencias personales.</p>
+      <p class="login-scope">Acceso autorizado · Conexión local</p>
+      <div id="session-summary" hidden><p id="session-user"></p><p id="session-scope" class="muted"></p><p id="session-expiry" class="muted"></p><button id="continue-session" type="button" hidden>Continuar sesión</button><button id="logout" type="button">Cerrar sesión</button></div>
+    </section>
+    <div class="identity-content">
+      <p id="notice" role="status" aria-live="polite">Verificando sesión…</p>
+      <noscript>El acceso requiere JavaScript local.</noscript>
+      <!-- El acceso admite TOTP opcional y recuperación sin revelar el estado de una cuenta desconocida. -->
+      <section id="login-panel" class="panel" hidden>
+        <h2>Iniciar sesión</h2>
+        <!-- El backend verifica todas las credenciales antes de emitir una cookie de sesión. -->
+        <form id="signin" method="post">
+          <label>Usuario<input name="username" autocomplete="username" required maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}"></label>
+          <label>Contraseña<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+          <label>Código de autenticación <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label>
+          <p class="muted">Deje el código vacío si su cuenta no tiene MFA configurado.</p>
+          <label class="identity-check"><input name="recovery" type="checkbox"> Utilizar un código de recuperación</label>
+          <button type="submit">Iniciar sesión</button>
+        </form>
+        <button id="open-enroll" type="button" class="identity-secondary">Configurar autenticador por primera vez</button>
+      </section>
+      <!-- El enrolamiento utiliza el PNG recibido del servidor y pide confirmación del código nuevo. -->
+      <section id="enroll-panel" class="panel" hidden>
+        <h2>Configurar autenticador</h2>
+        <p class="muted">Escanee el QR con su aplicación autenticadora. Para el alta inicial de MASTER, utilice el QR entregado durante el bootstrap local y confirme directamente.</p>
+        <!-- Los campos de credenciales se vacían después de cada solicitud. -->
+        <form id="enroll" method="post">
+          <label>Usuario<input name="username" autocomplete="username" required maxlength="32"></label>
+          <label>Contraseña<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+          <button id="request-qr" type="button">Generar QR de enrolamiento</button>
+          <img id="enroll-qr" alt="Código QR para configurar el autenticador" class="identity-qr" hidden>
+          <label>Código de seis dígitos<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+          <button type="submit">Confirmar autenticador</button>
+          <button id="back-login" type="button" class="identity-secondary">Volver al acceso</button>
+        </form>
+      </section>
+      <!-- La sesión temporal solo admite el cambio de contraseña y el cierre. -->
+      <section id="password-panel" class="panel" hidden>
+        <h2 id="password-heading">Cambiar contraseña</h2>
+        <p class="muted">De 15 a 128 caracteres, máximo 256 bytes UTF-8. No utilice su identificador como contraseña. Si tiene MFA, espere un código nuevo.</p>
+        <!-- Comprobamos coincidencia en el navegador y dejamos la política completa al servidor. -->
+        <form id="change-password" method="post">
+          <label>Contraseña actual<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+          <label id="password-code-label">Código de autenticación<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"></label>
+          <label>Nueva contraseña<input name="new_password" type="password" autocomplete="new-password" required minlength="15" maxlength="128"></label>
+          <label>Confirmar nueva contraseña<input name="confirmation" type="password" autocomplete="new-password" required minlength="15" maxlength="128"></label>
+          <button type="submit">Cambiar contraseña</button>
+        </form>
+      </section>
+      <!-- Un código de recuperación no concede una sesión completa. -->
+      <section id="recovery-panel" class="panel" hidden>
+        <h2>Recuperación supervisada</h2>
+        <p>El código de recuperación se ha consumido. Esta sesión no permite utilizar la consola ni cambiar el autenticador sin completar el procedimiento supervisado.</p>
+        <p class="muted">Contacte al responsable de seguridad. Puede cerrar esta sesión.</p>
+      </section>
+      <!-- El perfil se obtiene exclusivamente de la identidad vigente. -->
+      <section id="profile-panel" class="panel" hidden>
+        <h2>Mi perfil</h2>
+        <div class="identity-photo-row"><img id="photo" alt="Fotografía de perfil" class="identity-photo" hidden><span id="no-photo" class="identity-avatar" aria-hidden="true">N</span><div><strong id="profile-user"></strong><p id="profile-role" class="muted"></p></div></div>
+        <!-- Los campos editables no incluyen usuario ni rol. -->
+        <form id="profile" method="post">
+          <label>Nombre visible<input name="display_name" maxlength="100" autocomplete="name"></label>
+          <label>Correo electrónico (opcional)<input name="email" maxlength="254" type="email" autocomplete="email"></label>
+          <label>Tema preferido<select name="theme"><option value="system">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
+          <button type="submit">Guardar perfil</button>
+        </form>
+        <!-- La API recibe y normaliza el archivo; no conservamos el original en el cliente. -->
+        <form id="upload-photo" method="post" enctype="multipart/form-data">
+          <label>Fotografía (JPEG o PNG, máximo 2 MiB)<input name="photo" type="file" accept="image/jpeg,image/png" required></label>
+          <div class="identity-actions"><button type="submit">Actualizar fotografía</button><button id="remove-photo" type="button" class="identity-secondary">Eliminar fotografía</button></div>
+        </form>
+      </section>
+      <!-- Conservamos el factor anterior hasta que el usuario confirme el candidato. -->
+      <section id="mfa-panel" class="panel" hidden>
+        <h2>Autenticación multifactor</h2>
+        <p id="mfa-state" class="muted"></p>
+        <p class="muted">El autenticador anterior continúa activo hasta confirmar el nuevo.</p>
+        <!-- La preparación requiere reautenticación y un TOTP fresco cuando ya existe un factor. -->
+        <form id="rotate-start" method="post">
+          <label>Contraseña actual<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+          <label id="rotate-code-label">Código del autenticador actual<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label>
+          <button type="submit">Preparar autenticador</button>
+        </form>
+        <!-- La sustitución confirmada invalida las sesiones y los códigos anteriores. -->
+        <form id="rotate-confirm" method="post" hidden>
+          <img id="rotate-qr" alt="QR del nuevo autenticador" class="identity-qr" hidden>
+          <label>Contraseña actual<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+          <label>Código del nuevo autenticador<input name="new_code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+          <div class="identity-actions"><button type="submit">Confirmar sustitución</button><button id="cancel-rotation" type="button" class="identity-secondary">Cancelar</button></div>
+        </form>
+      </section>
+      <!-- Mostramos la proyección sanitizada de la auditoría y de la sesión propia. -->
+      <section id="history-panel" class="panel" hidden>
+        <h2>Actividad de seguridad</h2>
+        <button id="refresh-audit" type="button">Actualizar historial personal</button>
+        <div class="identity-table"><table><thead><tr><th>Fecha y hora</th><th>Evento</th><th>Actor</th><th>Cuenta</th></tr></thead><tbody id="audit-rows"></tbody></table></div>
+        <h2>Sesión actual</h2><p id="session-detail" class="muted"></p>
+      </section>
+      <!-- La entrega de códigos es efímera; el usuario controla su resguardo. -->
+      <section id="codes-panel" class="panel" hidden>
+        <h2>Códigos de recuperación</h2>
+        <p>Guárdelos en un lugar privado. Solo se muestran ahora; cada código se puede utilizar una vez.</p>
+        <pre id="recovery-codes" tabindex="0"></pre>
+        <div class="identity-actions"><button id="copy-codes" type="button" class="identity-secondary">Copiar códigos</button><button id="finish-codes" type="button">Ya los guardé · Iniciar sesión</button></div>
+      </section>
+    </div>
+  </main>
+  <footer>NETLAB360 · Centro de operaciones de red</footer>
+</body>
+</html>

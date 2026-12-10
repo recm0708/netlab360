@@ -119,10 +119,13 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
         register_topology(app, directory)
         from .alerts_http import register_alerts
         register_alerts(app, directory)
-        # El frontend legado no entiende sesiones restringidas; v4 se habilita visualmente en otra integración.
+        # Separamos el acceso v4 y el perfil propio de la navegación operacional aún no adaptada.
         if identity_key is None:
             from .ui_http import register_ui
             register_ui(app, directory)
+        else:
+            from .identity_ui import register_identity_ui
+            register_identity_ui(app, directory)
         from .docs_http import register_docs
         register_docs(app, directory)
         if job_transport is not None:
