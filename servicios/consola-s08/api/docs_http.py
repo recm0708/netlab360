@@ -8,6 +8,7 @@ from pathlib import Path
 from .history_reader import GROUPS, WINDOWS
 from .debug_http import CATALOG
 from . import sessions, swagger_assets
+from . import identity_access
 from .auth_http import COOKIE
 
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
@@ -64,28 +65,33 @@ SwaggerUIBundle({
 def register_docs(app: FastAPI, directory):
     """Mantenemos la documentación deshabilitada en modo de arranque."""
     def authorize(request):
-        actor = sessions.resolve(directory, request.cookies.get(COOKIE))
-        if actor is None:
-            raise HTTPException(401)
-        if actor["role"] != "OPERATOR":
-            raise HTTPException(403)
+        # El esquema solo describe operaciones; no concede permisos sobre sus recursos.
+        return identity_access.authorize(request, directory, 'debug:read',
+                                         legacy_roles=('OPERATOR',))
 
     @app.get("/openapi.json", include_in_schema=False)
     def schema(request: Request):
         authorize(request)
         # El esquema describe las rutas registradas, no concede permisos.
+        identity_cookie = COOKIE
+        if identity_access.v4_enabled(request):
+            from .identity_http import COOKIE as identity_cookie
         data = deepcopy(app.openapi())
         data["servers"] = [{"url": "/"}]
         data.setdefault("components", {}).setdefault("securitySchemes", {})["SessionCookie"] = {
-            "type": "apiKey", "in": "cookie", "name": COOKIE,
+            "type": "apiKey", "in": "cookie", "name": (identity_cookie if identity_access.v4_enabled(request) else COOKIE),
             "description": "Sesión iniciada en NETLAB360; el navegador envía su cookie."
         }
         public = {"/healthz", "/api/v1/capabilities", "/api/v1/auth/login"}
+        if identity_access.v4_enabled(request):
+            public.discard('/api/v1/auth/login')
+            public.update(('/api/v1/identity/login', '/api/v1/identity/mfa/enrollment/start',
+                           '/api/v1/identity/mfa/enrollment/confirm'))
         for path, operations in data["paths"].items():
             for method, operation in operations.items():
                 if method not in ("get", "post", "put", "patch", "delete", "head", "options"):
                     continue
-                if path.startswith("/api/v1/auth/"):
+                if path.startswith(("/api/v1/auth/", "/api/v1/identity/")):
                     tag = "Identidad y sesión"
                 elif path.startswith("/api/v1/history/") or path in ("/api/v1/metrics", "/api/v1/alerts"):
                     tag = "Observabilidad"

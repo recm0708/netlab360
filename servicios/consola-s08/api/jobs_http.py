@@ -6,7 +6,7 @@ import uuid
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
-from . import jobs, sessions
+from . import jobs, sessions, identity_access
 from .auth_http import COOKIE, MAX_BODY, require_origin
 from .job_contract import catalog, select
 from .probe_broker import unique_object
@@ -15,10 +15,13 @@ from .stream_protocol import STREAM_ACTIONS
 LOG = logging.getLogger(__name__)
 
 
-def dispatch(directory, job_id, transport, stream_transport=None):
+def dispatch(directory, job_id, transport, stream_transport=None, *, auth=None):
     """Ejecutar una sola vez; conservar la reserva si no hay confirmación de limpieza."""
     try:
-        job = jobs.claim(directory, job_id)
+        job = (jobs.claim(directory, job_id, auth=auth) if auth is not None
+               else jobs.claim(directory, job_id))
+        if job is None:
+            return
     except (ValueError, OSError):
         LOG.warning("No se pudo reclamar el trabajo %s", job_id)
         return
@@ -89,54 +92,61 @@ async def payload(request):
 
 def register_jobs(app: FastAPI, directory, transport, stream_transport=None):
     """Registrar exclusivamente con transporte explícito; no hay activación implícita."""
+    def credentials(request):
+        """Pasar el comprobante v4 solo en memoria al consumidor transaccional."""
+        if not identity_access.v4_enabled(request):
+            return {}
+        return {'auth': (identity_access.session_cookie(request), request.headers.get('x-csrf-token'))}
+
     async def operator(request, *, write=False):
-        token = request.cookies.get(COOKIE)
-        user = await run_in_threadpool(sessions.resolve, directory, token)
-        if user is None:
-            raise HTTPException(401)
-        if user["role"] != "OPERATOR":
-            raise HTTPException(403)
-        if write:
-            require_origin(request)
-            verified = await run_in_threadpool(
-                sessions.resolve, directory, token, csrf=request.headers.get("x-csrf-token"),
-                require_csrf=True)
-            if verified is None or verified != user:
-                raise HTTPException(403)
-        return user["username"]
+        # El segundo permiso solo se admite en v4; no proyectamos SUPPORT a OPERATOR.
+        try:
+            return await run_in_threadpool(identity_access.authorize, request, directory,
+                                           'probes:execute', legacy_roles=('OPERATOR',), write=write)
+        except HTTPException as exc:
+            if exc.status_code != 403 or not identity_access.v4_enabled(request):
+                raise
+            return await run_in_threadpool(identity_access.authorize, request, directory,
+                                           'probes:limited', write=write)
 
     @app.get("/api/v1/jobs/catalog")
     async def job_catalog(request: Request):
-        await operator(request)
+        actor = await operator(request)
         rows = [dict(row, execution_enabled=True,
                      live_progress=stream_transport is not None and row["action"] in STREAM_ACTIONS,
                      active_cancel=stream_transport is not None and row["action"] in STREAM_ACTIONS)
-                for row in catalog()]
+                for row in catalog() if actor["role"] != "SUPPORT" or jobs.limited_selection(row)]
         return {"selections": rows, "transport_configured": True,
                 "network_mutations_authorized": False}
 
     @app.get("/api/v1/jobs")
     async def job_history(request: Request):
         actor = await operator(request)
-        return {"jobs": await run_in_threadpool(jobs.history, directory, actor), "limit": 50}
+        try:
+            rows = await run_in_threadpool(jobs.history, directory, actor["username"], **credentials(request))
+        except ValueError as exc:
+            raise translate(exc) from None
+        return {"jobs": rows, "limit": 50}
 
     @app.post("/api/v1/jobs", status_code=202)
     async def submit(request: Request, background: BackgroundTasks):
         actor = await operator(request, write=True)
         selection = await payload(request)
+        if actor["role"] == "SUPPORT" and not jobs.limited_selection(selection):
+            raise HTTPException(403)
         try:
-            job = await run_in_threadpool(jobs.enqueue, directory, actor, selection,
-                                          stream_enabled=stream_transport is not None)
+            job = await run_in_threadpool(jobs.enqueue, directory, actor["username"], selection,
+                                          stream_enabled=stream_transport is not None, **credentials(request))
         except ValueError as exc:
             raise translate(exc) from None
-        background.add_task(dispatch, directory, job["job_id"], transport, stream_transport)
+        background.add_task(dispatch, directory, job["job_id"], transport, stream_transport, **credentials(request))
         return job
 
     @app.get("/api/v1/jobs/{job_id}")
     async def read_job(job_id: str, request: Request):
         actor = await operator(request)
         try:
-            return await run_in_threadpool(jobs.get, directory, actor, identifier(job_id))
+            return await run_in_threadpool(jobs.get, directory, actor["username"], identifier(job_id), **credentials(request))
         except ValueError as exc:
             raise translate(exc) from None
 
@@ -144,6 +154,6 @@ def register_jobs(app: FastAPI, directory, transport, stream_transport=None):
     async def cancel(job_id: str, request: Request):
         actor = await operator(request, write=True)
         try:
-            return await run_in_threadpool(jobs.request_cancel, directory, actor, identifier(job_id))
+            return await run_in_threadpool(jobs.request_cancel, directory, actor["username"], identifier(job_id), **credentials(request))
         except ValueError as exc:
             raise translate(exc) from None

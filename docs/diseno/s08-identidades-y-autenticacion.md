@@ -75,3 +75,7 @@ Incorporamos un inventario paginado de cuentas con proyección mínima de datos 
 ## Integración de lectores operacionales
 
 Separamos la autorización granular de los contratos legados mediante una selección explícita de la aplicación. Validamos el alcance de sesión antes de consultar topología, fuentes, históricos, sondas, alertas, RCA, AIOps y Copilot RAG. Conservamos los catálogos y los límites de los lectores; la consulta documental exige origen y CSRF y utiliza la cookie de su generación. No habilitamos todavía la selección v4 en el ensamblador oficial. Los trabajos, RFC, diagnóstico técnico y la navegación requieren conciliación adicional con los consumidores protegidos.
+
+## Trabajos y diagnóstico técnico
+
+Integramos el diagnóstico técnico y Swagger mediante el permiso de lectura correspondiente, sin convertir los roles nuevos en operadores legados. Para los trabajos limitamos SUPPORT a ping corto y HTTP con perfil predeterminado y rutas del catálogo. MASTER y OPERATOR conservan el catálogo completo. Revalidamos sesión, permiso y selección dentro de las transacciones de reserva, lectura, cancelación y reclamación; si la sesión se revoca antes de reclamar una reserva, cancelamos únicamente el trabajo en cola sin iniciar tráfico. No alteramos la ejecución protegida ni la conservación de reservas de resultado incierto. La autorización de solicitudes RFC y el ensamblador v4 se integran después de conciliar los consumidores protegidos.
