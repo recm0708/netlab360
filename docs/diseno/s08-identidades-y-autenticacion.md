@@ -41,9 +41,15 @@ Distinguimos el alta aleatoria de la manual. Generamos 24 caracteres con un gene
 
 El consumidor HTTP deberá impedir el acceso operacional de sesiones con cambio pendiente, entregar la contraseña generada exclusivamente en la respuesta protegida y sin caché, y no registrarla en consola, telemetría ni evidencias. Los modos de alta son contratos candidatos, no funcionalidades desplegadas.
 
+## Sesiones candidatas y perfil personal
+
+Emitimos sesiones v4 después de verificar la contraseña y, cuando corresponda, consumir TOTP o un código de recuperación dentro de la misma transacción. Conservamos una sesión por cuenta y el contexto de factor vinculado al digest mediante clave foránea. Las sesiones heredadas sin contexto v4 no acreditan autenticación. Resolvemos el rol efectivo, el estado de cuenta y el factor en cada acceso. Una contraseña pendiente restringe la sesión al cambio propio; la recuperación concede exclusivamente un contexto restringido, sin permisos ordinarios ni administrativos, hasta completar el procedimiento supervisado pendiente. Revocamos la sesión al sustituir la contraseña. Las sesiones restringidas vencen a los diez minutos y no se renuevan; las completas mantienen ocho horas como límite absoluto, cinco minutos de actividad y un minuto de aviso. No ampliamos vigencia por lectura ni aceptamos escrituras sin comprobante CSRF en los consumidores que lo requieren.
+
+Gestionamos el perfil propio a partir del token de sesión, sin aceptar un identificador de tercero. Conservamos nombre, correo opcional y preferencia de tema (sistema, claro u oscuro). Aceptamos fotografías JPEG/PNG estáticas de hasta 2 MiB y cuatro millones de píxeles, que reconstruimos como PNG RGB de hasta 256 píxeles por lado, sin metadatos y con límite de almacenamiento. No servimos el archivo original ni registramos datos personales en los eventos de cambio. Las rutas HTTP deberán limitar sus cuerpos, proteger el origen, servir las fotografías con un tipo fijo y aplicar una política de caché privada.
+
 ## Validación y limitaciones
 
-El módulo candidato no está registrado en FastAPI ni modifica el almacenamiento operacional. Las pruebas sintéticas cubren el catálogo, la delegación, la migración, la reversión y los vectores públicos TOTP. Quedan pendientes el CLI local supervisado, la custodia y restauración de la clave, la recuperación de un bootstrap vencido, la recuperación supervisada de factores perdidos y de altas ADMIN canceladas, la emisión y gestión de sesiones con MFA, los perfiles y preferencias, la integración HTTP y la aceptación visual. No habilitamos roles adicionales ni creamos cuentas reales hasta completar dichos controles.
+El módulo candidato no está registrado en FastAPI ni modifica el almacenamiento operacional. Las pruebas sintéticas cubren el catálogo, la delegación, la migración, la reversión y los vectores públicos TOTP. Quedan pendientes el CLI local supervisado, la custodia y restauración de la clave, la recuperación de un bootstrap vencido, la recuperación supervisada de factores perdidos y de altas ADMIN canceladas, la integración de sesiones, perfiles y preferencias con HTTP y la aceptación visual. No habilitamos roles adicionales ni creamos cuentas reales hasta completar dichos controles.
 
 ## Documentación relacionada
 
