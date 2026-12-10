@@ -41,7 +41,7 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(set(parser.resources), {"/ui/static/styles.css", "/ui/static/app.js",
                                                  "/ui/static/history.js", "/ui/static/topology.js",
                                                  "/ui/static/jobs.js", "/ui/static/observation.js",
-                                                  "/ui/static/rca.js", "/ui/static/aiops.js"})
+                                                  "/ui/static/rca.js", "/ui/static/aiops.js", "/ui/static/rfcs.js"})
         self.assertEqual(len(parser.ids), len(set(parser.ids)))
         self.assertTrue({"main", "refresh", "notice", "api-state", "capabilities", "observed"} <= set(parser.ids))
         self.assertFalse(parser.inline)
@@ -138,8 +138,8 @@ class StructureTests(unittest.TestCase):
 
     def test_vector_icons_and_scroll_layout(self):
         html = (UI / "index.html").read_text(encoding="utf-8")
-        self.assertEqual(html.count('<svg class="nav-symbol"'), 15)
-        self.assertEqual(html.count('class="nav-text"'), 15)
+        self.assertEqual(html.count('<svg class="nav-symbol"'), 16)
+        self.assertEqual(html.count('class="nav-text"'), 16)
         self.assertIn('title="Diagnóstico técnico"', html)
         self.assertNotIn('<span class="nav-symbol"', html)
         css = (UI / "static/styles.css").read_text(encoding="utf-8")
@@ -263,7 +263,7 @@ class StructureTests(unittest.TestCase):
         self.assertIn("<dt>Fecha y hora</dt>", html)
         self.assertIn("Vencimiento de la sesión por inactividad o límite máximo.", html)
         self.assertNotIn("Expiración (Panamá)", html)
-        self.assertEqual(html.count("data-view="), 15)
+        self.assertEqual(html.count("data-view="), 16)
         js = (UI / "static/app.js").read_text(encoding="utf-8")
         self.assertIn('timeZone: "America/Panama"', js)
         self.assertIn('hourCycle: "h12"', js)
@@ -408,7 +408,7 @@ class UIHttpTests(unittest.TestCase):
 
     def test_navigation_guards_and_logout(self):
         from netlab360_s08_ui.ui_http import PAGES
-        self.assertEqual(len(PAGES), 15)
+        self.assertEqual(len(PAGES), 16)
         for path in ("/", *PAGES):
             r = self.client.get(path, follow_redirects=False)
             self.assertEqual((r.status_code,r.headers["location"]),(303,"/login"))

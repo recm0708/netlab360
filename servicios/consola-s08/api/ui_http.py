@@ -10,7 +10,7 @@ from . import sessions
 from .auth_http import COOKIE
 
 UI = Path(__file__).resolve().parents[1] / "ui"
-PAGES = ("/home", "/topology", "/wan", "/lan", "/services", "/lacp", "/sdn", "/diagnostics", "/observability", "/intelligence", "/incidents", "/copilot", "/system", "/administration", "/debug")
+PAGES = ("/home", "/topology", "/wan", "/lan", "/services", "/lacp", "/sdn", "/diagnostics", "/rfcs", "/observability", "/intelligence", "/incidents", "/copilot", "/system", "/administration", "/debug")
 HTML_CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; "
             "connect-src 'self'; base-uri 'none'; form-action 'none'; "
             "frame-ancestors 'none'; object-src 'none'")
@@ -77,6 +77,10 @@ def register_ui(app: FastAPI, directory) -> None:
     def jobs_script():
         return Response((UI / "static/jobs.js").read_text(encoding="utf-8"),
                         media_type="text/javascript")
+
+    @app.get("/ui/static/rfcs.js", include_in_schema=False)
+    def rfcs_script():
+        return Response((UI / "static/rfcs.js").read_text(encoding="utf-8"), media_type="text/javascript")
 
     @app.get("/ui/static/login.js", include_in_schema=False)
     def login_script():
