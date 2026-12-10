@@ -16,7 +16,7 @@ HOST = "127.0.0.1"
 PORT = 9140
 
 
-def create_app(directory: Path | None = None, *, job_transport=None, job_stream=None, console_port=9140, rfc_transport=None) -> FastAPI:
+def create_app(directory: Path | None = None, *, job_transport=None, job_stream=None, console_port=9140, rfc_transport=None, identity_key=None) -> FastAPI:
     """Crear la API de arranque o habilitar identidades sobre una base v2 explícita."""
     if os.geteuid() == 0:
         raise RuntimeError("S08_ROOT_FORBIDDEN")
@@ -26,11 +26,14 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
     if job_transport is not None and directory is None:
         raise ValueError("JOB_STORAGE_REQUIRED")
 
+    # La clave explícita selecciona v4: nunca activar autenticación nueva por detección implícita.
+    if identity_key is not None and directory is None:
+        raise ValueError("IDENTITY_STORAGE_REQUIRED")
     # Solo el despliegue dedicado habilita el transporte de propuestas.
     rfc_flag=os.environ.get("NETLAB360_S08_SUPERVISED_RFC", "0")
     if rfc_flag not in ("0", "1"):
         raise ValueError("INVALID_RFC_MODE")
-    if rfc_transport is None and rfc_flag=="1" and console_port==9140 and directory is not None:
+    if identity_key is None and rfc_transport is None and rfc_flag=="1" and console_port==9140 and directory is not None:
         from .rfc_supervised_client import request as rfc_transport
     if rfc_transport is not None and directory is None:
         raise ValueError("RFC_STORAGE_REQUIRED")
@@ -82,8 +85,20 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
                             frontend_enabled=directory is not None)
 
     if directory is not None:
-        from .auth_http import register
-        register(app, directory)
+        if identity_key is None:
+            from .auth_http import register
+            register(app, directory)
+        else:
+            # V4 usa exclusivamente sus rutas, cookies y alcance; nunca se registra el login legado.
+            from fastapi.exceptions import RequestValidationError
+            from .identity_http import register_identity
+            app.state.identity_v4_enabled = True
+            register_identity(app, directory, identity_key)
+
+            @app.exception_handler(RequestValidationError)
+            async def invalid_identity_request(request, exc):
+                # No reflejar valores de entrada ni mensajes que puedan incluir secretos.
+                return JSONResponse(ApiError(error="BAD_REQUEST").model_dump(mode="json"),status_code=400)
         from .source_http import register_sources
         acquire = register_sources(app, directory)
         from .rca_http import register_rca
@@ -104,8 +119,10 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
         register_topology(app, directory)
         from .alerts_http import register_alerts
         register_alerts(app, directory)
-        from .ui_http import register_ui
-        register_ui(app, directory)
+        # El frontend legado no entiende sesiones restringidas; v4 se habilita visualmente en otra integración.
+        if identity_key is None:
+            from .ui_http import register_ui
+            register_ui(app, directory)
         from .docs_http import register_docs
         register_docs(app, directory)
         if job_transport is not None:

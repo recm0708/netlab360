@@ -3,7 +3,7 @@ import json
 import re
 from fastapi import FastAPI, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
-from . import sessions
+from . import sessions, identity_access
 from .auth_http import COOKIE, MAX_BODY, require_origin
 from .rfc_contract import catalog, preview
 
@@ -21,27 +21,19 @@ def unique_object(pairs):
 def register_rfc(app: FastAPI, directory, transport=None):
     """Registrar solicitudes solo con transporte explícito; nunca ejecutar por HTTP."""
     async def identity(request, *, operator=False, csrf=False):
-        token = request.cookies.get(COOKIE)
-        actor = await run_in_threadpool(sessions.resolve, directory, token)
-        if actor is None:
-            raise HTTPException(401)
-        if actor["role"] not in ("VIEWER", "OPERATOR") or (operator and actor["role"] != "OPERATOR"):
-            raise HTTPException(403)
-        if csrf:
-            require_origin(request)
-            verified = await run_in_threadpool(sessions.resolve, directory, token,
-                csrf=request.headers.get("x-csrf-token"), require_csrf=True)
-            if verified != actor:
-                raise HTTPException(403)
-        return actor
+        # Conservamos catálogo de lectura y solicitudes propias, sin proyectar roles efectivos.
+        permission = "rfcs:create" if operator else "network:read"
+        legacy = ("OPERATOR",) if operator else ("VIEWER", "OPERATOR")
+        return await run_in_threadpool(identity_access.authorize, request, directory, permission,
+                                       legacy_roles=legacy, write=csrf)
 
     @app.get("/api/v1/rfcs/catalog", summary="Consultar catálogo de intervenciones supervisadas")
     async def read_catalog(request: Request):
-        await identity(request)
+        actor = await identity(request)
         if request.query_params:
             raise HTTPException(400)
         return {"schema": "NETLAB360_S08_RFC_CATALOG_V1", "mode": "PREVIEW_ONLY",
-                "scenarios": catalog(), "supervised_requests_enabled": transport is not None, "approval_granted": False,
+                "scenarios": catalog(), "supervised_requests_enabled": transport is not None and (not identity_access.v4_enabled(request) or actor["role"] in ("OPERATOR", "MASTER")), "approval_granted": False,
                 "network_mutations_authorized": False}
 
     # Exigimos operador, CSRF y una solicitud JSON válida para la vista previa sin ejecución.
@@ -72,7 +64,7 @@ def register_rfc(app: FastAPI, directory, transport=None):
         actor=await identity(request,operator=True,csrf=write)
         if request.query_params:
             raise HTTPException(400)
-        key=sessions.digest(request.cookies.get(COOKIE))
+        key=sessions.digest(identity_access.session_cookie(request))
         if key is None:
             raise HTTPException(401)
         return {'actor':actor['username'],'session':key.hex()}

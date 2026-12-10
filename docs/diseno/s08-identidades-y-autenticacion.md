@@ -79,3 +79,9 @@ Separamos la autorización granular de los contratos legados mediante una selecc
 ## Trabajos y diagnóstico técnico
 
 Integramos el diagnóstico técnico y Swagger mediante el permiso de lectura correspondiente, sin convertir los roles nuevos en operadores legados. Para los trabajos limitamos SUPPORT a ping corto y HTTP con perfil predeterminado y rutas del catálogo. MASTER y OPERATOR conservan el catálogo completo. Revalidamos sesión, permiso y selección dentro de las transacciones de reserva, lectura, cancelación y reclamación; si la sesión se revoca antes de reclamar una reserva, cancelamos únicamente el trabajo en cola sin iniciar tráfico. No alteramos la ejecución protegida ni la conservación de reservas de resultado incierto. La autorización de solicitudes RFC y el ensamblador v4 se integran después de conciliar los consumidores protegidos.
+
+## Intervenciones supervisadas y ensamblado HTTP
+
+Integramos las solicitudes RFC con el rol efectivo y una sesión completa. El verificador protegido comprueba la vinculación por digest, el estado habilitado, el plazo, el contexto MFA y la ausencia de una contraseña pendiente de cambio. Conservamos la aprobación externa y la ejecución privilegiada independiente. El catálogo puede consultarse con permiso de lectura operacional; las solicitudes siguen limitadas al titular autorizado. La consulta transversal de trazabilidad para auditoría permanece pendiente.
+
+El ensamblador admite una clave explícita para el modo v4; no registra rutas de autenticación legadas ni activa el transporte RFC por variable de entorno en ese modo. No publica todavía el frontend legado sobre v4. Validamos estos contratos con bases temporales y un transporte inerte; la conciliación de las copias instaladas y el despliegue protegido son comprobaciones independientes.
