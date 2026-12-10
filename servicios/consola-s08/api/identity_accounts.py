@@ -1,9 +1,10 @@
 """Operaciones candidatas de cuentas con reautenticación dentro de la transacción."""
 import json
 import secrets
+from dataclasses import dataclass, field
 
 from . import identity_mfa as mfa, identity_policy as policy, identity_storage as persistence
-from . import identity_totp as totp, security
+from . import identity_totp as totp, identity_passwords as passwords, security
 
 
 def _account(db, username):
@@ -48,10 +49,13 @@ def _reauth(db, actor, password, code, key, permission):
     return row[3]
 
 
-def _verifier(password):
-    """Aplicar la política scrypt original sin introducir secretos en la auditoría."""
+def _verifier(password, username, *, temporary=False):
+    """Permitir una excepción inicial acotada; scrypt conserva sus parámetros."""
+    passwords.validate_input(password)
+    if not temporary:
+        passwords.require_permanent(username, password)
     salt = secrets.token_bytes(16)
-    return salt, security.derive(password, salt, enrollment=True)
+    return salt, security.derive(password, salt, enrollment=not temporary)
 
 
 def _legacy(role):
@@ -69,25 +73,64 @@ def _allowed_target(actor_role, target_role):
     return policy.may_manage(actor_role, target_role, mfa_verified=True, reauthenticated=True)
 
 
-def create_account(directory, actor, password, code, key, username, role, temporary_password):
-    """Crear una cuenta delegable; ADMIN espera enrolamiento y todas requieren cambio inicial."""
+@dataclass(frozen=True)
+class ProvisionResult:
+    """El secreto generado se entrega una vez; repr no lo incluye."""
+    username: str
+    role: str
+    must_change: bool
+    generated_password: str | None = field(default=None, repr=False)
+
+
+def provision_account(directory, actor, password, code, key, username, role, *,
+                      mode, initial_password=None, force_change=False):
+    """Alta delegada: aleatoria temporal o manual; los privilegios exigen MFA."""
     security.validate_username(username)
     if type(role) is not str or role not in policy.ROLES or role == 'MASTER':
         raise ValueError('INVALID_ROLE')
+    if type(force_change) is not bool or mode not in ('random', 'manual'):
+        raise ValueError('INVALID_PASSWORD_MODE')
+    if mode == 'random':
+        if initial_password is not None:
+            raise ValueError('INVALID_PASSWORD_MODE')
+    else:
+        passwords.validate_input(initial_password)
+        if role in policy.PRIVILEGED:
+            passwords.require_permanent(username, initial_password)
     with mfa.transaction(directory) as db:
         actor_role = _reauth(db, actor, password, code, key, 'accounts:create')
         if not _allowed_target(actor_role, role) or _account(db, username) is not None:
-            return False
-        salt, digest = _verifier(temporary_password)
+            return None
+        # Generamos solo tras autorizar. Una excepción manual débil siempre caduca al primer acceso.
+        generated = passwords.generate() if mode == 'random' else None
+        chosen = generated if generated is not None else initial_password
+        compliant = passwords.meets_policy(username, chosen)
+        must_change = mode == 'random' or force_change or not compliant
+        salt, digest = _verifier(chosen, username, temporary=must_change and role in policy.ORDINARY)
         stamp = persistence._stamp()
         db.execute('INSERT INTO users VALUES (?,?,?,?,?,?)',
                    (username, _legacy(role), salt, digest, int(role not in policy.PRIVILEGED), stamp))
         db.execute('INSERT INTO identity_roles VALUES (?,?,?)', (username, role, stamp))
-        _require_change(db, username)
+        if must_change:
+            _require_change(db, username)
         if role == 'ADMIN':
             db.execute('INSERT INTO identity_admin_enrollment VALUES (?)', (username,))
-        _audit(db, 'ACCOUNT_CREATED', actor, username)
-        return True
+        # El tipo de alta y la obligación son auditables sin registrar el secreto elegido.
+        kind = ('ACCOUNT_CREATED_RANDOM' if mode == 'random' else
+                'ACCOUNT_CREATED_MANUAL_TEMPORARY' if must_change else 'ACCOUNT_CREATED_MANUAL')
+        _audit(db, kind, actor, username)
+        if not compliant:
+            _audit(db, 'PASSWORD_INITIAL_EXCEPTION', actor, username)
+        result = ProvisionResult(username, role, must_change, generated)
+    return result
+
+
+def create_account(directory, actor, password, code, key, username, role, temporary_password):
+    """Conservar el contrato previo de alta manual temporal para sus consumidores."""
+    passwords.require_permanent(username, temporary_password)
+    return provision_account(directory, actor, password, code, key, username, role,
+                             mode='manual', initial_password=temporary_password,
+                             force_change=True) is not None
 
 
 def set_account_enabled(directory, actor, password, code, key, target, enabled):
@@ -132,7 +175,8 @@ def assign_role(directory, actor, password, code, key, target, new_role):
             return False
         if row[3] in policy.PRIVILEGED and new_role not in policy.PRIVILEGED and not _another_admin(db, target):
             return False
-        if new_role in policy.PRIVILEGED and not row[5]:
+        if new_role in policy.PRIVILEGED and (not row[5] or db.execute(
+                'SELECT 1 FROM identity_password_changes WHERE username=?', (target,)).fetchone()):
             return False
         enabled = row[2]
         db.execute('DELETE FROM identity_admin_enrollment WHERE username=?', (target,))
@@ -152,7 +196,7 @@ def change_password(directory, actor, password, code, key, new_password):
             return False
         if password == new_password:
             return False
-        salt, digest = _verifier(new_password)
+        salt, digest = _verifier(new_password, actor)
         db.execute('UPDATE users SET password_salt=?,password_digest=? WHERE username=?', (salt, digest, actor))
         db.execute('DELETE FROM identity_password_changes WHERE username=?', (actor,))
         mfa.revoke(db, actor)
@@ -167,7 +211,7 @@ def reset_password(directory, actor, password, code, key, target, temporary_pass
         row = _account(db, target)
         if row is None or actor == target or not _allowed_target(role, row[3]):
             return False
-        salt, digest = _verifier(temporary_password)
+        salt, digest = _verifier(temporary_password, target)
         db.execute('UPDATE users SET password_salt=?,password_digest=? WHERE username=?', (salt, digest, target))
         _require_change(db, target)
         mfa.revoke(db, target)

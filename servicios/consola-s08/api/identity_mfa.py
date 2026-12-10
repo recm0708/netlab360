@@ -9,7 +9,7 @@ import time
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from . import identity_storage, identity_totp, security, storage
+from . import identity_storage, identity_totp, identity_passwords as passwords, security, storage
 
 MAX_ATTEMPTS = 5
 WINDOW = 300
@@ -87,6 +87,7 @@ def bootstrap_master(directory, username, password, key):
     CLI debe verificar la identidad Unix y entregar la semilla sin registros.
     """
     security.validate_username(username)
+    passwords.require_permanent(username, password)
     salt = secrets.token_bytes(16)
     verifier = security.derive(password, salt, enrollment=True)
     seed = identity_totp.new_seed()
