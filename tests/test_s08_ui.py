@@ -299,6 +299,7 @@ class StructureTests(unittest.TestCase):
         self.assertIn('© 2026 Rubén Enrique Cañizares Miranda · NETLAB360',html)
         self.assertNotIn('Licencia MIT',html)
         self.assertIn('class="logout-icon"',html)
+        self.assertIn('Deberá iniciar sesión nuevamente para acceder a NETLAB360.',html)
         self.assertIn('NETLAB360Forms.confirmLogout(closeSession)',js)
         self.assertIn('idleLogout.addEventListener("click", closeSession)',js)
         self.assertIn('NETLAB360Forms.cancelLogout()',js)

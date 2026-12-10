@@ -162,7 +162,9 @@ class IdentityUiTests(unittest.TestCase):
         """Verificamos el contrato estático; el navegador acreditará la interacción real."""
         html=self.client.get('/login').text
         self.assertIn('id="identity-menu-toggle"',html)
-        self.assertIn('id="identity-console-template"',html)
+        self.assertNotIn('id="identity-console-template"',html)
+        self.assertIn('<button id="return-console"',html)
+        self.assertNotIn('id="identity-console-links"',html)
         self.assertIn('id="identity-sections-template"',html)
         css=(UI/'static/identity-access.css').read_text()
         self.assertIn('max-width:none; padding:0',css)
@@ -173,6 +175,10 @@ class IdentityUiTests(unittest.TestCase):
         self.assertIn('createElementNS',js)
         self.assertNotIn('button.textContent = "Ver"',js)
         nav=(UI/'static/identity-access.js').read_text()
-        self.assertIn('allowed.has(item.getAttribute("href"))',nav)
+        self.assertIn('allowed.has("/home")',nav)
+        self.assertIn('session.role !== "ADMIN"',nav)
+        self.assertIn('location.assign("/home")',nav)
+        self.assertIn('grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))',css)
+        self.assertIn('Deberá iniciar sesión nuevamente para acceder a NETLAB360.',html)
         self.assertIn('names.includes(item.dataset.panel)',nav)
         self.assertNotIn('sessionStorage',nav)

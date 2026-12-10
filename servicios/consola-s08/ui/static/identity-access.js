@@ -16,29 +16,18 @@ const notice = (message, error = false) => {
   byId("notice").dataset.error = String(error);
 };
 
-// Presentamos únicamente las secciones y rutas autorizadas por el servidor.
+// Presentamos solamente las secciones de seguridad autorizadas y el retorno permitido.
 function identityNavigation(names) {
   const full = names.includes("profile");
   document.body.dataset.accessLayout = full ? "full" : "restricted";
   const nav = byId("identity-nav"), toggle = byId("identity-menu-toggle");
-  const local = byId("identity-section-links"), consoleLinks = byId("identity-console-links");
+  const local = byId("identity-section-links");
   const summary = byId("session-summary"), intro = document.querySelector(".identity-intro");
   nav.hidden = !full; toggle.hidden = !full;
-  local.replaceChildren(); consoleLinks.replaceChildren();
+  local.replaceChildren(); byId("return-console").hidden = !full || !allowedConsoleReturn();
   if (!full) { intro.insertBefore(summary,nav); return; }
   document.querySelector(".identity-content").prepend(summary);
-  // Reutilizamos el catálogo vectorial original sin conceder permisos desde el cliente.
-  const allowed = new Set((document.documentElement.dataset.allowedPages || "").split(" "));
-  let group = null;
-  for (const item of byId("identity-console-template").content.children) {
-    if (item.classList.contains("nav-label")) { group=item; continue; }
-    if (!allowed.has(item.getAttribute("href"))) continue;
-    if (group) { const heading=group.cloneNode(true); heading.hidden=false; consoleLinks.append(heading); group=null; }
-    const link=item.cloneNode(true); link.hidden=false;
-    if (link.getAttribute("href")==="/administration") { link.classList.add("current"); link.setAttribute("aria-current","page"); }
-    consoleLinks.append(link);
-  }
-  // Las secciones propias usan los mismos iconos y solo se ofrecen cuando su panel está autorizado.
+  // Cada enlace corresponde a un panel autorizado; el menú no altera los permisos del servidor.
   for (const item of byId("identity-sections-template").content.children) {
     if (!names.includes(item.dataset.panel)) continue;
     const link=item.cloneNode(true);
@@ -48,9 +37,16 @@ function identityNavigation(names) {
     });
     local.append(link);
   }
-  byId("identity-console-heading").hidden = !consoleLinks.children.length;
   updateIdentityMenu();
 }
+// El retorno no se ofrece a ADMIN ni a sesiones restringidas; la ruta se comprueba nuevamente en el servidor.
+function allowedConsoleReturn() {
+  const allowed = new Set((document.documentElement.dataset.allowedPages || "").split(" "));
+  return session?.scope === "FULL" && session.role !== "ADMIN" && allowed.has("/home");
+}
+byId("return-console").addEventListener("click",()=>{
+  if (allowedConsoleReturn()) location.assign("/home");
+});
 // Conservamos el estado visual durante la página; ningún dato de identidad se guarda en el navegador.
 let identityCollapsed = matchMedia("(max-width: 800px)").matches;
 function updateIdentityMenu() {
@@ -212,7 +208,6 @@ async function render(grant) {
   // El alcance se determina en el servidor; una sesión temporal no lee perfil ni auditoría.
   session = grant; setClock(grant); lastActivity = performance.now();
   byId("session-summary").hidden = false;
-  byId("return-console").hidden = grant.scope !== "FULL" || grant.role === "ADMIN";
   byId("session-user").textContent = grant.username + " · " + grant.role;
   byId("session-scope").textContent = grant.scope === "FULL" ? "Sesión completa" : "Sesión restringida";
   if (expiryTimer !== null) clearInterval(expiryTimer);
