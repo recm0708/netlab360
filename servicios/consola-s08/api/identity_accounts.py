@@ -204,21 +204,60 @@ def change_password(directory, actor, password, code, key, new_password):
         return True
 
 
-def reset_password(directory, actor, password, code, key, target, temporary_password):
-    """Recuperar una cuenta delegable sin revelar ni eliminar su MFA confirmado."""
+def reset_with_mode(directory, actor, password, code, key, target, *, mode,
+                    initial_password=None, acknowledge_exception=False, force_change=True):
+    """Restablecer credenciales delegables con advertencia explícita y entrega única.
+
+    La excepción de MASTER sobre ADMIN no cambia su factor confirmado. Las
+    cuentas ordinarias con contraseña débil conservan el cambio obligatorio.
+    """
+    if (mode not in ('manual', 'random') or type(force_change) is not bool or
+            type(acknowledge_exception) is not bool):
+        raise ValueError('INVALID_PASSWORD_MODE')
+    if mode == 'random':
+        if initial_password is not None:
+            raise ValueError('INVALID_PASSWORD_MODE')
+    else:
+        passwords.validate_input(initial_password)
     with mfa.transaction(directory) as db:
         role = _reauth(db, actor, password, code, key, 'accounts:recover')
         row = _account(db, target)
         if row is None or actor == target or not _allowed_target(role, row[3]):
-            return False
-        salt, digest = _verifier(temporary_password, target)
+            return None
+        # Solo se genera el secreto después de verificar el actor y el destino.
+        generated = passwords.generate() if mode == 'random' else None
+        chosen = generated if generated is not None else initial_password
+        compliant = passwords.meets_policy(target, chosen)
+        if not compliant and not acknowledge_exception:
+            _audit(db, 'PASSWORD_EXCEPTION_CONFIRMATION_REQUIRED', actor, target)
+            return None
+        privileged_exception = role == 'MASTER' and row[3] == 'ADMIN'
+        if not compliant and row[3] in policy.PRIVILEGED and not privileged_exception:
+            return None
+        # Una contraseña aleatoria nunca concede una sesión de uso normal.
+        # Las excepciones débiles se mantienen temporales incluso para ADMIN.
+        must_change = mode == 'random' or force_change or not compliant
+        salt, digest = _verifier(chosen, target, temporary=not compliant)
         db.execute('UPDATE users SET password_salt=?,password_digest=? WHERE username=?', (salt, digest, target))
-        _require_change(db, target)
+        if must_change:
+            _require_change(db, target)
+        else:
+            db.execute('DELETE FROM identity_password_changes WHERE username=?', (target,))
         mfa.revoke(db, target)
-        # Los enrolamientos incompletos no sobreviven a un cambio de credenciales.
+        # Los enrolamientos incompletos no sobreviven al cambio de credenciales.
         db.execute('DELETE FROM identity_mfa WHERE username=? AND confirmed=0', (target,))
-        _audit(db, 'PASSWORD_RESET', actor, target)
-        return True
+        _audit(db, 'PASSWORD_RESET_RANDOM' if mode == 'random' else 'PASSWORD_RESET', actor, target)
+        if not compliant:
+            _audit(db, 'PASSWORD_RESET_EXCEPTION', actor, target)
+        result = ProvisionResult(target, row[3], must_change, generated)
+    return result
+
+
+def reset_password(directory, actor, password, code, key, target, temporary_password):
+    """Conservar el contrato de recuperación anterior: contraseña conforme y temporal."""
+    passwords.require_permanent(target, temporary_password)
+    return reset_with_mode(directory, actor, password, code, key, target,
+                           mode='manual', initial_password=temporary_password) is not None
 
 
 def _can_enroll(db, username, row):

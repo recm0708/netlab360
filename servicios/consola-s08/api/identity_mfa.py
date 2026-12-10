@@ -80,13 +80,15 @@ def revoke(db, username):
     db.execute('DELETE FROM sessions WHERE username=?', (username,))
 
 
-def bootstrap_master(directory, username, password, key):
+def bootstrap_master(directory, username, password, key, *, must_change=False):
     """Alta inicial exclusivamente local; devolver semilla al consumidor interactivo una vez.
 
     No es una ruta HTTP. Una cuenta pendiente permanece deshabilitada. El futuro
     CLI debe verificar la identidad Unix y entregar la semilla sin registros.
     """
     security.validate_username(username)
+    if type(must_change) is not bool:
+        raise ValueError('INVALID_PASSWORD_MODE')
     passwords.require_permanent(username, password)
     salt = secrets.token_bytes(16)
     verifier = security.derive(password, salt, enrollment=True)
@@ -102,8 +104,22 @@ def bootstrap_master(directory, username, password, key):
         db.execute('INSERT INTO users VALUES (?,?,?,?,?,?)', (username, 'VIEWER', salt, verifier, 0, stamp))
         db.execute('INSERT INTO identity_roles VALUES (?,?,?)', (username, 'MASTER', stamp))
         db.execute('INSERT INTO identity_mfa VALUES (?,?,?,?,?)', (username, encrypted, 0, -1, _now()+ENROLL_TTL))
+        # El bootstrap aleatorio deja el cambio obligatorio en la misma transacción.
+        if must_change:
+            db.execute('INSERT INTO identity_password_changes VALUES (?)', (username,))
         event(db, 'MASTER_BOOTSTRAP_PENDING', username)
     return seed
+
+
+def bootstrap_generated_master(directory, username, key):
+    """Preparar el alta local con contraseña aleatoria temporal y semilla única.
+
+    El consumidor interactivo debe mostrar los secretos sin tee, historial ni
+    evidencias. Esta función no emite una sesión ni habilita al titular.
+    """
+    password = passwords.generate()
+    seed = bootstrap_master(directory, username, password, key, must_change=True)
+    return password, seed
 
 
 def _attempt(db, username, now):
