@@ -290,6 +290,17 @@ class StructureTests(unittest.TestCase):
         self.assertNotIn("console.log", js)
         self.assertNotIn("/api/v1/actions", js)
 
+    def test_voluntary_logout_confirmation(self):
+        """Conservar la confirmación explícita y el cierre independiente por inactividad."""
+        html=(UI/'index.html').read_text(encoding='utf-8')
+        js=(UI/'static/app.js').read_text(encoding='utf-8')
+        self.assertEqual(html.count('id="logout-confirm-dialog"'),1)
+        self.assertIn('id="logout-confirm-close"',html)
+        self.assertIn('NETLAB360Forms.confirmLogout(closeSession)',js)
+        self.assertIn('idleLogout.addEventListener("click", closeSession)',js)
+        self.assertIn('NETLAB360Forms.cancelLogout()',js)
+        self.assertIn('prefers-reduced-motion:reduce',(UI/'static/styles.css').read_text())
+
     def test_idle_dialog_and_resume(self):
         html = (UI / "index.html").read_text(encoding="utf-8")
         self.assertIn('<dialog id="idle-dialog"', html)

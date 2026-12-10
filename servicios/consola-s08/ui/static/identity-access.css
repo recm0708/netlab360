@@ -73,3 +73,40 @@
 }
 /* Desactivamos la animación si el sistema solicita menos movimiento. */
 @media(prefers-reduced-motion:reduce) { .identity-page .identity-layout { animation:none; } }
+
+/* Componemos el acceso con una superficie tipográfica y una columna de formulario sin fotografías. */
+.identity-page:not([data-access-layout="full"]) .identity-layout {
+  max-width:1440px; grid-template-columns:minmax(0,1.04fr) minmax(0,1fr);
+  align-items:stretch; align-content:stretch; gap:0; padding:clamp(.8rem,2vw,2rem);
+}
+.identity-page:not([data-access-layout="full"]) .identity-intro {
+  display:flex; flex-direction:column; justify-content:center; position:relative;
+  min-height:clamp(420px,65vh,740px); padding:clamp(1.8rem,4vw,4rem); text-align:start;
+  border-radius:18px 0 0 18px; color:#f2f8ff;
+  background-color:#0c2e49;
+  background-image:linear-gradient(135deg,#0b2134e8,#104967ba), repeating-linear-gradient(0deg,transparent 0 31px,#a6d9ff25 31px 32px), repeating-linear-gradient(90deg,transparent 0 31px,#a6d9ff25 31px 32px);
+}
+.identity-page:not([data-access-layout="full"]) .identity-intro h1 { font-size:clamp(2rem,4vw,3.8rem); letter-spacing:-.035em; line-height:1.1; margin:.6rem 0 1rem; }
+.identity-page:not([data-access-layout="full"]) .identity-intro :is(.eyebrow,.muted,.login-scope) { color:#c7e2f5; }
+.identity-page:not([data-access-layout="full"]) .identity-intro .login-scope { margin-top:1.4rem; padding-top:1rem; border-top:1px solid #79b4d96b; }
+.identity-page:not([data-access-layout="full"]) .identity-intro #session-summary { margin-top:1rem; padding:1rem; border:1px solid #79b4d96b; border-radius:10px; background:#0a2439; }
+.identity-page:not([data-access-layout="full"]) .identity-content { display:flex; flex-direction:column; justify-content:center; padding:clamp(1.2rem,4vw,3.2rem); background:var(--surface); border:1px solid var(--line); border-radius:0 18px 18px 0; }
+.identity-page:not([data-access-layout="full"]) .identity-content > * { width:100%; max-width:480px; margin-inline:auto; }
+.identity-page:not([data-access-layout="full"]) .identity-content .panel { border:0; box-shadow:none; padding:.5rem 0; background:transparent; margin-bottom:0; }
+.identity-page:not([data-access-layout="full"]) .identity-content h2 { font-size:clamp(1.5rem,2.3vw,2rem); }
+.identity-page:not([data-access-layout="full"]) #notice { border:0; background:transparent; padding:.2rem 0; font-size:.9rem; color:var(--muted); }
+.identity-page:not([data-access-layout="full"]) #notice[data-error="true"] { color:var(--fault); padding:.65rem .8rem; border:1px solid var(--fault); border-radius:8px; background:var(--fault-bg); }
+.identity-page:not([data-access-layout="full"]) :is(input:not([type=checkbox]),select) { min-height:42px; }
+.identity-page:not([data-access-layout="full"]) #signin input[name="code"] { text-align:center; letter-spacing:.15em; }
+.identity-page:not([data-access-layout="full"]) #signin button[type="submit"], .identity-page:not([data-access-layout="full"]) #change-password button[type="submit"] { min-height:42px; }
+.identity-page .identity-header .brand strong { font-size:1.1rem; letter-spacing:.035em; }
+.identity-page[data-access-layout="full"] .identity-intro .identity-brand-name { font-size:1.35rem; }
+/* El formulario sigue legible en móviles, sin una columna institucional que desplace los controles. */
+@media(max-width:800px) {
+  .identity-page:not([data-access-layout="full"]) .identity-layout { grid-template-columns:minmax(0,1fr); padding:.8rem; }
+  .identity-page:not([data-access-layout="full"]) .identity-intro { min-height:0; border-radius:14px 14px 0 0; padding:1.25rem; }
+  .identity-page:not([data-access-layout="full"]) .identity-intro h1 { font-size:2rem; }
+  .identity-page:not([data-access-layout="full"]) .identity-content { border-radius:0 0 14px 14px; padding:1.2rem; }
+}
+/* Conservamos el acceso visible con zoom elevado y reducimos el movimiento a petición del sistema. */
+@media(prefers-reduced-motion:reduce) { .identity-page .identity-layout { animation:none; } }

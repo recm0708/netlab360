@@ -75,7 +75,39 @@
   function schedule() {
     if (!queued) { queued = true; requestAnimationFrame(sync); }
   }
-  window.NETLAB360Forms = Object.freeze({concealPasswords});
+  // Aislamos la confirmación de cierre: cancelar nunca ejecuta el callback de sesión.
+  let pendingLogout = null;
+  function cancelLogout() {
+    pendingLogout = null;
+    const dialog = document.getElementById("logout-confirm-dialog");
+    if (dialog?.open) dialog.close();
+  }
+  // Abrimos solo si no existe otra operación modal, y dejamos el foco inicial en Cancelar.
+  function confirmLogout(callback) {
+    const dialog = document.getElementById("logout-confirm-dialog");
+    if (!dialog || dialog.open || document.querySelector("dialog[open]")) return;
+    if (typeof callback !== "function") return;
+    pendingLogout = callback;
+    concealPasswords();
+    dialog.showModal();
+    document.getElementById("logout-confirm-cancel").focus();
+  }
+  // Los controles del diálogo no tienen acceso a credenciales ni realizan solicitudes HTTP.
+  function bindLogout() {
+    const dialog = document.getElementById("logout-confirm-dialog");
+    if (!dialog) return;
+    for (const id of ["logout-confirm-cancel","logout-confirm-close"]) {
+      document.getElementById(id).addEventListener("click",cancelLogout);
+    }
+    dialog.addEventListener("cancel",event=>{ event.preventDefault(); cancelLogout(); });
+    document.getElementById("logout-confirm-accept").addEventListener("click",()=>{
+      const callback = pendingLogout;
+      cancelLogout();
+      if (callback) callback();
+    });
+    window.addEventListener("pagehide",cancelLogout);
+  }
+  window.NETLAB360Forms = Object.freeze({concealPasswords,confirmLogout,cancelLogout});
   document.addEventListener("submit",concealPasswords,true);
   document.addEventListener("reset",concealPasswords,true);
   window.addEventListener("pagehide",concealPasswords);
@@ -83,6 +115,7 @@
   // Observamos solo cambios relevantes para controles y obligatoriedad, sin consultar valores.
   function initialize() {
     sync();
+    bindLogout();
     new MutationObserver(records => {
       if (records.some(record => record.type === "attributes" || [...record.addedNodes,...record.removedNodes].some(node => node instanceof Element && (node.matches(fields) || node.querySelector(fields))))) schedule();
     }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["required","disabled"]});

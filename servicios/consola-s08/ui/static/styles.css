@@ -1431,3 +1431,23 @@ button.secondary, .topology-action {
 .nl-password-wrap button.nl-password-toggle { width:auto; min-width:4.6rem; padding:.45rem .65rem; color:var(--text); background:var(--surface); border:1px solid var(--control-line); border-radius:6px; font-size:.82rem; white-space:nowrap; }
 .nl-password-wrap button.nl-password-toggle:focus-visible { outline:2px solid var(--accent) !important; outline-offset:2px !important; }
 .nl-copyright { display:block; color:var(--muted); font-size:.78rem; }
+
+/* El diálogo nativo conserva foco modal, contraste semántico y acciones inequívocas. */
+.nl-logout-dialog { width:min(440px,calc(100% - 28px)); padding:0; color:var(--text); background:var(--surface); border:1px solid var(--control-line); border-radius:14px; box-shadow:0 24px 80px #0005; }
+.nl-logout-dialog::backdrop { background:#08121ab0; backdrop-filter:blur(3px); }
+.nl-logout-dialog[open] { animation:nl-dialog-enter .18s ease-out; }
+.nl-dialog-heading { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:1rem 1.2rem; background:var(--table-head); border-bottom:1px solid var(--line); }
+.nl-dialog-heading h2 { margin:0; font-size:1.15rem; }
+.nl-dialog-heading .nl-dialog-close { min-width:34px; padding:.25rem; color:var(--text); background:transparent; border:1px solid transparent; font-size:1.4rem; }
+.nl-dialog-content { padding:1.35rem; text-align:center; }
+.nl-logout-symbol { display:grid; place-items:center; width:52px; height:52px; margin:0 auto 1rem; border-radius:50%; color:var(--fault); background:var(--fault-bg); font-size:1.8rem; }
+.nl-dialog-question { font-size:1rem; font-weight:700; margin:.7rem 0; }
+#logout-confirm-description { color:var(--muted); margin:.5rem 0; }
+.nl-logout-dialog .dialog-actions { justify-content:center; margin-top:1.3rem; }
+.nl-logout-dialog .dialog-actions button { flex:1; width:auto; min-height:40px; }
+.nl-logout-dialog #logout-confirm-cancel { color:var(--text); background:var(--surface); border:1px solid var(--control-line); }
+.nl-logout-dialog .nl-danger-button { background:var(--fault); color:var(--bg); border:1px solid var(--fault); font-weight:700; }
+.nl-logout-dialog :is(button):focus-visible { outline:2px solid var(--accent) !important; outline-offset:2px !important; }
+@keyframes nl-dialog-enter { from { opacity:0; transform:translateY(5px) scale(.98); } to { opacity:1; transform:none; } }
+/* El usuario puede desactivar las transiciones mediante su preferencia del sistema. */
+@media(prefers-reduced-motion:reduce) { .nl-logout-dialog[open] { animation:none; } }

@@ -138,3 +138,21 @@ class IdentityUiTests(unittest.TestCase):
         self.assertLess(html.index('/ui/static/ui-polish.js'),html.index('/ui/static/identity-access.js'))
         self.assertIn('Licencia MIT',html)
         self.assertIn('prefers-reduced-motion:reduce',(UI/'static/identity-access.css').read_text())
+
+    def test_split_layout_and_logout_confirmation(self):
+        """Verificar recursos y confirmación voluntaria sin acreditar aún un navegador real."""
+        html=self.client.get('/login').text
+        self.assertIn('id="logout-confirm-dialog"',html)
+        self.assertIn('id="logout-confirm-cancel"',html)
+        self.assertIn('id="logout-confirm-accept"',html)
+        self.assertNotIn('class="brand-mark"',html)
+        css=(UI/'static/identity-access.css').read_text()
+        self.assertIn('grid-template-columns:minmax(0,1.04fr) minmax(0,1fr)',css)
+        self.assertIn('repeating-linear-gradient',css)
+        js=(UI/'static/identity-access.js').read_text()
+        self.assertIn('NETLAB360Forms.confirmLogout',js)
+        self.assertIn('NETLAB360Forms.cancelLogout',js)
+        shared=(UI/'static/ui-polish.js').read_text()
+        self.assertIn('pendingLogout = null',shared)
+        self.assertIn('if (callback) callback()',shared)
+        self.assertNotIn('fetch(',shared)

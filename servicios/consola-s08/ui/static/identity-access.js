@@ -118,6 +118,7 @@ function submit(id, handler) {
 function action(id, handler) { byId(id).addEventListener("click", () => void perform(handler)); }
 // Destruimos el contexto cliente antes de volver a solicitar credenciales.
 function loginAgain(message) {
+  window.NETLAB360Forms.cancelLogout();
   clearSecrets(); session = null;
   if (expiryTimer !== null) clearInterval(expiryTimer);
   if (location.pathname !== "/login") { location.replace("/login"); return; }
@@ -257,7 +258,14 @@ submit("rotate-confirm", async data => { deliverCodes(await request("/mfa/rotati
 action("cancel-rotation", async () => { await request("/mfa/rotation/cancel","POST"); byId("rotate-qr").removeAttribute("src"); byId("rotate-qr").hidden = true; byId("rotate-confirm").hidden = true; notice("Renovación cancelada."); });
 action("refresh-audit", async () => { await audit(); notice("Historial actualizado."); });
 action("continue-session", async () => { session = await request("/continue","POST"); setClock(session); timing(); notice("Sesión renovada."); });
-action("logout", async () => { await request("/logout","POST"); loginAgain("Sesión cerrada."); });
+// Confirmamos el cierre voluntario antes de entrar en la operación autenticada.
+byId("logout").addEventListener("click", () => {
+  if (!session || busy) return;
+  window.NETLAB360Forms.confirmLogout(() => void perform(async () => {
+    if (!session) return;
+    await request("/logout","POST"); loginAgain("Sesión cerrada.");
+  }));
+});
 action("copy-codes", async () => { if (!recoveryCodes.length || !navigator.clipboard) { notice("Seleccione y copie los códigos manualmente."); return; } await navigator.clipboard.writeText(recoveryCodes.join("\n")); notice("Códigos copiados. Guárdelos de forma privada."); });
 action("finish-codes", async () => loginAgain("Ingrese sus credenciales con el autenticador confirmado."));
 byId("appearance").addEventListener("change", event => theme(event.target.value));

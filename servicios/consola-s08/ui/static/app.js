@@ -754,6 +754,7 @@ function initializeConsole() {
 
   // Invalidamos el estado local y limpiamos las vistas asociadas a la sesión antes de redirigir.
   function clearIdentity(message, redirect = true) {
+    window.NETLAB360Forms.cancelLogout();
     clearTimeout(activityTimer);
     activityTimer = null;
     lastActivitySent = -Infinity;
@@ -932,6 +933,7 @@ function initializeConsole() {
         : "Detectamos inactividad. Confirme que desea continuar antes de que venza la sesión.";
       if (!idleDialog.open) {
         idleNotice.textContent = "";
+        window.NETLAB360Forms.cancelLogout();
         idleDialog.showModal();
       }
     } else if (idleDialog.open) {
@@ -1015,7 +1017,11 @@ function initializeConsole() {
     }
   }
 
-  logout.addEventListener("click", closeSession);
+  // El cierre voluntario requiere confirmación; la alerta de inactividad ya ofrece una elección explícita.
+  logout.addEventListener("click", () => {
+    if (busy || !session) return;
+    window.NETLAB360Forms.confirmLogout(closeSession);
+  });
   idleLogout.addEventListener("click", closeSession);
   idleContinue.addEventListener("click", () => renew(true));
   idleDialog.addEventListener("cancel", event => event.preventDefault());

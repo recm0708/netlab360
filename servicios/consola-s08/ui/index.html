@@ -429,5 +429,15 @@
       <button id="idle-continue" type="button" autofocus>Mantener sesión</button>
     </div>
   </dialog>
+  <!-- Confirmamos exclusivamente el cierre voluntario; el servidor conserva la autoridad de sesión. -->
+  <dialog id="logout-confirm-dialog" class="nl-logout-dialog" aria-labelledby="logout-confirm-title" aria-describedby="logout-confirm-description">
+    <div class="nl-dialog-heading"><h2 id="logout-confirm-title">Cerrar sesión</h2><button type="button" id="logout-confirm-close" class="nl-dialog-close" aria-label="Cerrar diálogo">×</button></div>
+    <div class="nl-dialog-content">
+      <span class="nl-logout-symbol" aria-hidden="true">↪</span>
+      <p class="nl-dialog-question">¿Desea cerrar la sesión?</p>
+      <p id="logout-confirm-description">Deberá iniciar sesión nuevamente para acceder a NETLAB360.</p>
+      <div class="dialog-actions"><button type="button" id="logout-confirm-cancel" class="secondary" autofocus>Cancelar</button><button type="button" id="logout-confirm-accept" class="nl-danger-button">Cerrar sesión</button></div>
+    </div>
+  </dialog>
 </body>
 </html>
