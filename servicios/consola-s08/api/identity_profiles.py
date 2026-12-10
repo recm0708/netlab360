@@ -87,6 +87,12 @@ def update_self(directory, token, csrf, *, display_name, email, theme):
             username = actor['username']
             db.execute('UPDATE profiles SET display_name=?,email=?,updated_at_utc=? WHERE username=?', (name,address,persistence._stamp(),username))
             db.execute('INSERT INTO identity_profile_options(username,theme) VALUES (?,?) ON CONFLICT(username) DO UPDATE SET theme=excluded.theme', (username,theme))
+            # Identificamos cada campo cambiado sin copiar sus valores a la auditoría.
+            for field, value, event in (('display_name', name, 'PROFILE_NAME_UPDATED'),
+                                        ('email', address, 'PROFILE_EMAIL_UPDATED'),
+                                        ('theme', theme, 'PROFILE_THEME_UPDATED')):
+                if current[field] != value:
+                    mfa.event(db, event, username)
             mfa.event(db, 'PROFILE_UPDATED', username)
         return _read(db, actor)
 

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from . import storage
 
 VERSION = 4
-SECURITY_TABLES = ("identity_session_context", "identity_profile_options", "identity_password_changes", "identity_admin_enrollment", "identity_recovery", "identity_attempts", "identity_mfa")
+SECURITY_TABLES = ("identity_mfa_rotation", "identity_session_context", "identity_profile_options", "identity_password_changes", "identity_admin_enrollment", "identity_recovery", "identity_attempts", "identity_mfa")
 TABLES = storage.TABLES_V3 | {"identity_roles", *SECURITY_TABLES}
 # No alteramos las restricciones del rol legado ni sus consumidores protegidos.
 # La tabla nueva no es una fuente de autorización hasta integrar la autenticación v4.
@@ -42,6 +42,12 @@ DDL = (
     """CREATE TABLE identity_session_context (
         token_digest BLOB PRIMARY KEY NOT NULL REFERENCES sessions(token_digest) ON DELETE CASCADE,
         factor TEXT NOT NULL CHECK(factor IN ('password','totp','recovery')))""",
+    # El candidato de renovación queda ligado a la sesión iniciadora; revocarla cancela el alta.
+    """CREATE TABLE identity_mfa_rotation (
+        username TEXT PRIMARY KEY NOT NULL REFERENCES users(username) ON DELETE CASCADE,
+        token_digest BLOB NOT NULL REFERENCES sessions(token_digest) ON DELETE CASCADE,
+        encrypted_seed BLOB NOT NULL CHECK(length(encrypted_seed)=48),
+        expires_at INTEGER NOT NULL CHECK(expires_at>0))""",
     # La foto se reconstruye como PNG acotado y permanece fuera del repositorio.
     """CREATE TABLE identity_profile_options (
         username TEXT PRIMARY KEY NOT NULL REFERENCES users(username) ON DELETE CASCADE,
