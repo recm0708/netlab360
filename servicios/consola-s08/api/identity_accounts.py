@@ -1,0 +1,240 @@
+"""Operaciones candidatas de cuentas con reautenticación dentro de la transacción."""
+import json
+import secrets
+
+from . import identity_mfa as mfa, identity_policy as policy, identity_storage as persistence
+from . import identity_totp as totp, security
+
+
+def _account(db, username):
+    """Leer el rol efectivo y el estado MFA; el rol legado nunca autoriza esta capa."""
+    security.validate_username(username)
+    return db.execute('SELECT u.password_salt,u.password_digest,u.enabled,r.application_role,'
+                      'm.encrypted_seed,m.confirmed,m.last_counter,m.pending_until '
+                      'FROM users u JOIN identity_roles r USING(username) '
+                      'LEFT JOIN identity_mfa m USING(username) WHERE u.username=?', (username,)).fetchone()
+
+
+def _audit(db, kind, actor, target):
+    """Registrar identificadores y resultado, sin datos personales ni factores."""
+    db.execute('INSERT INTO audit_events(event_type,observed_at_utc,details_json) VALUES (?,?,?)',
+               (kind, persistence._stamp(), json.dumps({'actor': actor, 'target': target})))
+
+
+def _reauth(db, actor, password, code, key, permission):
+    """Comprobar credenciales actuales y consumir TOTP dentro de la misma escritura."""
+    row = _account(db, actor)
+    now = mfa._now()
+    if row is None or not row[2] or not mfa._attempt(db, actor, now):
+        return None
+    verified = mfa._verified_password(row, password)
+    # Una cuenta con MFA confirmado no puede sustituir el TOTP por recuperación en cambios sensibles.
+    factor = False
+    if verified and row[5]:
+        counter = totp.matching_counter(mfa.unseal(key, actor, row[4]), code, now=now, last_counter=row[6])
+        if counter is not None:
+            db.execute('UPDATE identity_mfa SET last_counter=? WHERE username=?', (counter, actor))
+            factor = True
+    if (not verified or (row[5] and not factor) or
+            not policy.allows(row[3], permission, mfa_verified=factor)):
+        _audit(db, 'REAUTH_FAILED', actor, actor)
+        return None
+    # Una contraseña temporal solo permite sustituir la propia contraseña.
+    if permission != 'password:change:self' and db.execute(
+            'SELECT 1 FROM identity_password_changes WHERE username=?', (actor,)).fetchone():
+        _audit(db, 'REAUTH_CHANGE_REQUIRED', actor, actor)
+        return None
+    db.execute('DELETE FROM identity_attempts WHERE username=?', (actor,))
+    return row[3]
+
+
+def _verifier(password):
+    """Aplicar la política scrypt original sin introducir secretos en la auditoría."""
+    salt = secrets.token_bytes(16)
+    return salt, security.derive(password, salt, enrollment=True)
+
+
+def _legacy(role):
+    """Conservar compatibilidad estructural sin convertir ADMIN o MASTER en OPERATOR."""
+    return 'OPERATOR' if role == 'OPERATOR' else 'VIEWER'
+
+
+def _require_change(db, username):
+    """Persistir la obligación de cambiar una contraseña entregada administrativamente."""
+    db.execute('INSERT OR IGNORE INTO identity_password_changes VALUES (?)', (username,))
+
+
+def _allowed_target(actor_role, target_role):
+    """La delegación se evalúa solo después de reautenticar al actor."""
+    return policy.may_manage(actor_role, target_role, mfa_verified=True, reauthenticated=True)
+
+
+def create_account(directory, actor, password, code, key, username, role, temporary_password):
+    """Crear una cuenta delegable; ADMIN espera enrolamiento y todas requieren cambio inicial."""
+    security.validate_username(username)
+    if type(role) is not str or role not in policy.ROLES or role == 'MASTER':
+        raise ValueError('INVALID_ROLE')
+    with mfa.transaction(directory) as db:
+        actor_role = _reauth(db, actor, password, code, key, 'accounts:create')
+        if not _allowed_target(actor_role, role) or _account(db, username) is not None:
+            return False
+        salt, digest = _verifier(temporary_password)
+        stamp = persistence._stamp()
+        db.execute('INSERT INTO users VALUES (?,?,?,?,?,?)',
+                   (username, _legacy(role), salt, digest, int(role not in policy.PRIVILEGED), stamp))
+        db.execute('INSERT INTO identity_roles VALUES (?,?,?)', (username, role, stamp))
+        _require_change(db, username)
+        if role == 'ADMIN':
+            db.execute('INSERT INTO identity_admin_enrollment VALUES (?)', (username,))
+        _audit(db, 'ACCOUNT_CREATED', actor, username)
+        return True
+
+
+def set_account_enabled(directory, actor, password, code, key, target, enabled):
+    """No eliminar identidades ni bloquear MASTER; exigir MFA confirmado al habilitar ADMIN."""
+    if type(enabled) is not bool:
+        raise ValueError('INVALID_ENABLED')
+    with mfa.transaction(directory) as db:
+        role = _reauth(db, actor, password, code, key, 'accounts:enable')
+        row = _account(db, target)
+        if row is None or actor == target or not _allowed_target(role, row[3]):
+            return False
+        if enabled and row[3] in policy.PRIVILEGED and not row[5]:
+            return False
+        if not enabled and row[3] in policy.PRIVILEGED and not _another_admin(db, target):
+            return False
+        db.execute('UPDATE users SET enabled=? WHERE username=?', (int(enabled), target))
+        if not enabled:
+            db.execute('DELETE FROM identity_admin_enrollment WHERE username=?', (target,))
+            db.execute('DELETE FROM identity_mfa WHERE username=? AND confirmed=0', (target,))
+        mfa.revoke(db, target)
+        _audit(db, 'ACCOUNT_ENABLED' if enabled else 'ACCOUNT_DISABLED', actor, target)
+        return True
+
+
+def _another_admin(db, target):
+    """Contar administradores efectivos, no cuentas pendientes o sin MFA."""
+    return db.execute('SELECT 1 FROM users u JOIN identity_roles r USING(username) '
+                      'JOIN identity_mfa m USING(username) WHERE u.username<>? AND u.enabled=1 '
+                      "AND r.application_role IN ('MASTER','ADMIN') AND m.confirmed=1 "
+                      "AND NOT EXISTS (SELECT 1 FROM identity_password_changes p WHERE p.username=u.username) LIMIT 1", (target,)).fetchone() is not None
+
+
+def assign_role(directory, actor, password, code, key, target, new_role):
+    """Revisar origen y destino; rechazar promoción a ADMIN sin MFA confirmado."""
+    if type(new_role) is not str or new_role not in policy.ROLES:
+        raise ValueError('INVALID_ROLE')
+    with mfa.transaction(directory) as db:
+        role = _reauth(db, actor, password, code, key, 'accounts:assign')
+        row = _account(db, target)
+        if row is None or actor == target or not policy.may_transition(
+                role, row[3], new_role, mfa_verified=True, reauthenticated=True):
+            return False
+        if row[3] in policy.PRIVILEGED and new_role not in policy.PRIVILEGED and not _another_admin(db, target):
+            return False
+        if new_role in policy.PRIVILEGED and not row[5]:
+            return False
+        enabled = row[2]
+        db.execute('DELETE FROM identity_admin_enrollment WHERE username=?', (target,))
+        db.execute('DELETE FROM identity_mfa WHERE username=? AND confirmed=0', (target,))
+        db.execute('UPDATE users SET role=?,enabled=? WHERE username=?', (_legacy(new_role), enabled, target))
+        db.execute('UPDATE identity_roles SET application_role=?,assigned_at_utc=? WHERE username=?',
+                   (new_role, persistence._stamp(), target))
+        mfa.revoke(db, target)
+        _audit(db, 'ACCOUNT_ROLE_CHANGED', actor, target)
+        return True
+
+
+def change_password(directory, actor, password, code, key, new_password):
+    """Cambiar la contraseña propia, eliminar la obligación temporal y revocar sesiones."""
+    with mfa.transaction(directory) as db:
+        if _reauth(db, actor, password, code, key, 'password:change:self') is None:
+            return False
+        if password == new_password:
+            return False
+        salt, digest = _verifier(new_password)
+        db.execute('UPDATE users SET password_salt=?,password_digest=? WHERE username=?', (salt, digest, actor))
+        db.execute('DELETE FROM identity_password_changes WHERE username=?', (actor,))
+        mfa.revoke(db, actor)
+        _audit(db, 'PASSWORD_CHANGED', actor, actor)
+        return True
+
+
+def reset_password(directory, actor, password, code, key, target, temporary_password):
+    """Recuperar una cuenta delegable sin revelar ni eliminar su MFA confirmado."""
+    with mfa.transaction(directory) as db:
+        role = _reauth(db, actor, password, code, key, 'accounts:recover')
+        row = _account(db, target)
+        if row is None or actor == target or not _allowed_target(role, row[3]):
+            return False
+        salt, digest = _verifier(temporary_password)
+        db.execute('UPDATE users SET password_salt=?,password_digest=? WHERE username=?', (salt, digest, target))
+        _require_change(db, target)
+        mfa.revoke(db, target)
+        # Los enrolamientos incompletos no sobreviven a un cambio de credenciales.
+        db.execute('DELETE FROM identity_mfa WHERE username=? AND confirmed=0', (target,))
+        _audit(db, 'PASSWORD_RESET', actor, target)
+        return True
+
+
+def _can_enroll(db, username, row):
+    """Una cuenta deshabilitada solo puede enrolarse por alta ADMIN explícita pendiente."""
+    return bool(row[2] or (row[3] == 'ADMIN' and db.execute(
+        'SELECT 1 FROM identity_admin_enrollment WHERE username=?', (username,)).fetchone()))
+
+
+def start_enrollment(directory, username, password, key):
+    """Entregar una semilla al titular; no reemplazar MFA confirmado ni reabrir MASTER por esta vía."""
+    with mfa.transaction(directory) as db:
+        row = _account(db, username)
+        now = mfa._now()
+        if (row is None or row[3] == 'MASTER' or row[5] or
+                not _can_enroll(db, username, row) or
+                (row[7] is not None and now < row[7]) or not mfa._attempt(db, username, now)):
+            return None
+        if not mfa._verified_password(row, password):
+            _audit(db, 'MFA_ENROLL_FAILED', username, username)
+            return None
+        seed = totp.new_seed()
+        db.execute('DELETE FROM identity_mfa WHERE username=?', (username,))
+        db.execute('INSERT INTO identity_mfa VALUES (?,?,?,?,?)',
+                   (username, mfa.seal(key, username, seed), 0, -1, now+mfa.ENROLL_TTL))
+        _audit(db, 'MFA_ENROLL_PENDING', username, username)
+        return seed
+
+
+def confirm_enrollment(directory, username, password, code, key):
+    """Confirmar un enrolamiento no maestro con TOTP y entregar recuperación una vez."""
+    with mfa.transaction(directory) as db:
+        row = _account(db, username)
+        now = mfa._now()
+        if (row is None or row[3] == 'MASTER' or row[4] is None or row[5] or
+                not _can_enroll(db, username, row) or now >= row[7] or not mfa._attempt(db, username, now)):
+            return None
+        counter = None
+        if mfa._verified_password(row, password):
+            counter = totp.matching_counter(mfa.unseal(key, username, row[4]), code, now=now, last_counter=row[6])
+        if counter is None:
+            _audit(db, 'MFA_CONFIRM_FAILED', username, username)
+            return None
+        db.execute('UPDATE identity_mfa SET confirmed=1,last_counter=?,pending_until=0 WHERE username=?', (counter, username))
+        db.execute('UPDATE users SET enabled=1 WHERE username=?', (username,))
+        db.execute('DELETE FROM identity_admin_enrollment WHERE username=?', (username,))
+        codes = mfa._recovery_codes(db, username)
+        db.execute('DELETE FROM identity_attempts WHERE username=?', (username,))
+        mfa.revoke(db, username)
+        _audit(db, 'MFA_CONFIRMED', username, username)
+        return codes
+
+
+def revoke_sessions(directory, actor, password, code, key, target):
+    """Revocar todas las sesiones propias o de una cuenta expresamente delegable."""
+    with mfa.transaction(directory) as db:
+        own = actor == target
+        role = _reauth(db, actor, password, code, key, 'sessions:manage:self' if own else 'sessions:revoke:others')
+        row = _account(db, target)
+        if role is None or row is None or (not own and not _allowed_target(role, row[3])):
+            return False
+        mfa.revoke(db, target)
+        _audit(db, 'SESSIONS_REVOKED', actor, target)
+        return True

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from . import storage
 
 VERSION = 4
-SECURITY_TABLES = ("identity_recovery", "identity_attempts", "identity_mfa")
+SECURITY_TABLES = ("identity_password_changes", "identity_admin_enrollment", "identity_recovery", "identity_attempts", "identity_mfa")
 TABLES = storage.TABLES_V3 | {"identity_roles", *SECURITY_TABLES}
 # No alteramos las restricciones del rol legado ni sus consumidores protegidos.
 # La tabla nueva no es una fuente de autorización hasta integrar la autenticación v4.
@@ -38,6 +38,11 @@ DDL = (
         username TEXT NOT NULL REFERENCES identity_mfa(username) ON DELETE CASCADE,
         digest BLOB NOT NULL CHECK(length(digest)=32),
         PRIMARY KEY(username,digest))""",
+    # Las restricciones de acceso temporal se conservan fuera de los verificadores.
+    """CREATE TABLE identity_password_changes (
+        username TEXT PRIMARY KEY NOT NULL REFERENCES users(username) ON DELETE CASCADE)""",
+    """CREATE TABLE identity_admin_enrollment (
+        username TEXT PRIMARY KEY NOT NULL REFERENCES users(username) ON DELETE CASCADE)""",
 )
 
 
