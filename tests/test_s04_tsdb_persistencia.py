@@ -10,6 +10,7 @@ mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
 
+# Comprobamos conservación de series tras reinicio sin deducir fallos de series insuficientes.
 class PersistenceTests(unittest.TestCase):
     def make_data(self):
         wan = [[100.0, 1.0], [102.0, 0.0], [104.0, 0.0], [106.0, 1.0]]

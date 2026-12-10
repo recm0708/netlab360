@@ -42,6 +42,7 @@ def ensure_network_namespace() -> None:
         raise RuntimeError("Monitor no está dentro del namespace de S2")
 
 
+# Consultamos los destinos fijos y validamos la identidad de la respuesta antes de atribuir disponibilidad.
 def probe(identity: str) -> dict:
     cfg = TARGETS[identity]
     url = f"http://{cfg['ip']}:{cfg['port']}/api/v1/service"
@@ -98,6 +99,7 @@ def observe() -> dict:
     }
 
 
+# Publicamos una observación mediante sustitución de archivo, rechazando destinos no regulares.
 def save(data: dict) -> None:
     if OUTPUT.exists() and (OUTPUT.is_symlink() or not OUTPUT.is_file()):
         raise RuntimeError("Archivo de monitor no es regular")
@@ -116,6 +118,7 @@ def save(data: dict) -> None:
             tmp.unlink()
 
 
+# Verificamos el namespace del monitor y adquirimos muestras periódicas del servicio HA.
 def run(interval: float, once: bool) -> None:
     ensure_network_namespace()
     previous = None
@@ -134,6 +137,7 @@ def run(interval: float, once: bool) -> None:
         time.sleep(interval)
 
 
+# Separamos verificación del entorno, medición puntual y observación periódica.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)

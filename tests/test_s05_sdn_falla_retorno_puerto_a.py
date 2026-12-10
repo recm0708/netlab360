@@ -18,6 +18,7 @@ mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
 
+# Comprobamos el alcance exclusivo de sdna0 y la conservación del retorno protegido ante fallos.
 class TestS05SDNLinkFault(unittest.TestCase):
     def test_only_sdna0_is_target(self):
         self.assertEqual(mod.PORT, "sdna0")

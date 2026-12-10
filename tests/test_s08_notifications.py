@@ -39,6 +39,7 @@ def frame(scope="operational"):
                        "records": [row]}}
 
 
+# Contrastamos alcance, identidad del socket y coherencia de eventos de notificación.
 class ReaderTests(unittest.TestCase):
     def test_scope_and_fingerprint(self):
         for scope in N.SCOPES:
@@ -96,6 +97,7 @@ class ReaderTests(unittest.TestCase):
 
 
 @unittest.skipUnless(AVAILABLE and os.geteuid() != 0, "API con dependencias y usuario sin root")
+# Verificamos permisos de lectura de las notificaciones por rol.
 class HttpTests(unittest.TestCase):
     def test_roles(self):
         from fastapi.testclient import TestClient

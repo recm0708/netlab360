@@ -85,6 +85,7 @@ def percentile(values: list[float], pct: float = 95) -> float | None:
     return round(data[lo] + (data[hi] - data[lo]) * (idx - lo), 3)
 
 
+# Validamos coherencia de paquetes, pérdida y RTT; cuando no hay respuestas, el RTT permanece ausente.
 def parse_ping(raw: str, expected_packets: int, returncode: int) -> dict:
     if returncode not in (0, 1):
         raise ValueError("ping no pudo completar la medicion")
@@ -143,6 +144,7 @@ def check_management() -> None:
         raise RuntimeError("Red administrativa fuera de estado esperado")
 
 
+# Contrastamos gestión, inventario de namespaces y fuentes NOC/exporter con la referencia del laboratorio.
 def preflight(*, verify_repo: bool = True) -> None:
     if os.geteuid() == 0:
         raise RuntimeError("No ejecutar como root, usar sudo -v antes")
@@ -170,6 +172,7 @@ def preflight(*, verify_repo: bool = True) -> None:
         raise RuntimeError("Fuentes NOC/S04 no estan en estado de referencia")
 
 
+# Aceptamos únicamente sesiones observacionales completas, sin atribuirles etiquetas verificadas.
 def validate_reference(session: str) -> dict:
     if not PARENT_RE.fullmatch(session):
         raise ValueError("Identificador de baseline invalido")
@@ -188,6 +191,7 @@ def validate_reference(session: str) -> dict:
     return data
 
 
+# Ejecutamos la sonda desde su namespace y distinguimos pérdida medida de un fallo de adquisición.
 def measure_ping(probe: tuple[str, str, str], packets: int) -> dict:
     ident, origin, target = probe
     began = utc()
@@ -214,6 +218,7 @@ def measure_ping(probe: tuple[str, str, str], packets: int) -> dict:
     }
 
 
+# Validamos el tiempo y la identidad del frontal HA; un JSON cualquiera no acredita disponibilidad.
 def parse_http(raw: str) -> dict:
     result = json.loads(raw)
     if not isinstance(result, dict):
@@ -237,6 +242,7 @@ def parse_http(raw: str) -> dict:
     }
 
 
+# Registramos la medición HTTP del extremo definido por separado de las sondas ICMP.
 def measure_http() -> dict:
     began = utc()
     try:
@@ -269,6 +275,7 @@ def store(path: Path, data: dict) -> None:
     os.replace(tmp, path)
 
 
+# Validamos los parámetros del muestreo y conservamos los resultados observacionales separados del etiquetado.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check-only", action="store_true")

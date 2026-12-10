@@ -96,6 +96,7 @@ def read_selected_route(pid):
     return m.group(1) if m else "none"
 
 
+# Construimos una observación actual con valores desconocidos por defecto y consultamos las fuentes del laboratorio.
 def collect():
     sample = {
         "observed_at": now(),
@@ -148,6 +149,7 @@ def store_event(kind, severity, snap):
           flush=True)
 
 
+# Comparamos la muestra anterior con la actual bajo bloqueo para registrar transiciones observables.
 def record(snapshot):
     with LOCK:
         prev = DATA["snapshot"]
@@ -194,6 +196,7 @@ def get_state():
     return snap, events, counters
 
 
+# Publicamos métricas Prometheus distinguiendo disponibilidad de la fuente y estado de los routers.
 def metrics(snap, events, counters):
     lines = [
         "# HELP netlab360_live_source_up 1 when fresh source query succeeds",
@@ -230,6 +233,7 @@ def metrics(snap, events, counters):
     return "\n".join(lines) + "\n"
 
 
+# Representamos el estado y los eventos recientes indicando explícitamente la falta de frescura.
 def dashboard(snap, events):
     state = snap.get("topology", "unknown")
     primary = snap.get("wan_primary_admin_up", -1)
@@ -280,6 +284,7 @@ intervalos y perdida entre sondeos no medidos. Archivo JSONL fuera del repositor
 </main></body></html>""").encode("utf-8")
 
 
+# Centralizamos las respuestas HTTP de observación y las cabeceras de protección.
 class Handler(BaseHTTPRequestHandler):
     def answer(self, code, body, ctype):
         self.send_response(code)
@@ -292,6 +297,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    # Seleccionamos las proyecciones registradas a partir de una instantánea de estado, sin efectuar intervenciones.
     def do_GET(self):
         target = urlsplit(self.path).path
         snap, events, counters = get_state()

@@ -30,6 +30,7 @@ def load(site):
     return module
 
 
+# Contrastamos aislamiento de sedes, propiedad de recursos, confirmaciones y validaciones de estado LACP.
 class TestS05SucursalesLACP(unittest.TestCase):
     def test_identidad_de_sede_y_no_colision_con_hq(self):
         for site, (sw, client, ip, gw, vlan, protected) in SITES.items():

@@ -48,6 +48,7 @@ def fixture():
                 ha_service=dict(available=True, observed_at_utc=NOW))
 
 
+# Contrastamos inventario, frescura y coherencia de rutas y enlaces.
 class TopologyTests(unittest.TestCase):
     def test_inventory_and_scope(self):
         result = reader.project(fixture(), NOW, "OK")
@@ -111,6 +112,7 @@ AVAILABLE = all(importlib.util.find_spec(name) is not None
 
 
 @unittest.skipUnless(AVAILABLE and os.geteuid() != 0, "API sin root")
+# Comprobamos autenticación y consulta de una fuente fija para la topología.
 class TopologyHttpTests(unittest.TestCase):
     def test_auth_and_fixed_read(self):
         from fastapi.testclient import TestClient

@@ -59,6 +59,7 @@ def update_window(a, end=END, elapsed=2):
     return a
 
 
+# Comprobamos procedencia, vigencia, abstención y rechazo de diagnósticos o autorizaciones alterados.
 class RcaContractTests(unittest.TestCase):
 
     def test_baseline(self):

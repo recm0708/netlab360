@@ -17,6 +17,7 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
+# Contrastamos inventario, enlaces, FIB y extensiones sin atribuir estados activos a datos ausentes.
 class TopologyGraphTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -53,6 +53,7 @@ def management_guard(runner=run, hostname=None) -> None:
         raise ObserveError("red administrativa fuera de la linea base: detener observacion")
 
 
+# Validamos el inventario candidato y su cardinalidad; la configuración deseada no acredita estado operativo.
 def load_sot(path: Path = SOT_PATH) -> dict:
     if path.is_symlink() or not path.is_file():
         raise ObserveError("SoT JSON no disponible como archivo regular")
@@ -99,6 +100,7 @@ def trusted_snapshot(runner=run) -> dict | None:
         raise ObserveError("Snapshot privilegiado malformado") from exc
     return data
 
+# Distinguimos contenedor ausente, fallo de consulta y proceso en ejecución al interpretar Docker.
 def inspect_router(container: str, runner=run) -> dict:
     command = ["sudo", "-n", "docker", "inspect", container]
     try:
@@ -198,6 +200,7 @@ def collect(sot: dict, runner=run, hostname=None) -> dict:
     return state
 
 
+# Exponemos la calidad de adquisición por separado del modo observado de la topología.
 def prometheus_metrics(state: dict) -> str:
     ok = int(state["source_ok"])
     out = ["# HELP netlab360_s04_source_up Collector read succeeded (not topology availability)",
@@ -222,6 +225,7 @@ def prometheus_metrics(state: dict) -> str:
     return "\n".join(out) + "\n"
 
 
+# Actualizamos una instantánea compartida con bloqueo y un intervalo de adquisición acotado.
 def serve(sot: dict, port: int, interval: float, runner=run) -> None:
     store = {"state": collect(sot, runner)}
     lock = threading.RLock()
@@ -233,7 +237,9 @@ def serve(sot: dict, port: int, interval: float, runner=run) -> None:
             with lock:
                 store["state"] = latest
 
+    # Ofrecemos únicamente los recursos HTTP de consulta del exporter.
     class Handler(BaseHTTPRequestHandler):
+        # Tomamos una instantánea coherente antes de generar la respuesta de estado o métricas.
         def do_GET(self):
             with lock:
                 current = store["state"]
@@ -278,6 +284,7 @@ def serve(sot: dict, port: int, interval: float, runner=run) -> None:
         print("S04_EXPORTER_DETENIDO=SI", flush=True)
 
 
+# Diferenciamos validación declarativa, consulta puntual y servicio periódico sin desplegar la red.
 def main() -> None:
     parser = argparse.ArgumentParser(description="NETLAB360 S04 observador de 3 sedes (solo lectura)")
     actions = parser.add_mutually_exclusive_group(required=True)

@@ -15,6 +15,7 @@ mod = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(mod)
 
 
+# Comprobamos los cuatro enlaces, prefijos y nombres únicos sin incluir la interfaz administrativa.
 class TestWanS02Plan(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

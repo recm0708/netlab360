@@ -16,6 +16,7 @@ m = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(m)
 
 
+# Verificamos recursos veth aislados, bloqueo de concurrencia y retorno independiente sin tocar la gestión.
 class VethIsolatedTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

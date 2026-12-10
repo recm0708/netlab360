@@ -22,6 +22,7 @@ monitor = load(ROOT / "servicios/ha-s05/monitor_http_s2.py", "ha_s05_monitor")
 noc = load(ROOT / "servicios/topologia-s05/app.py", "ha_s05_noc")
 
 
+# Verificamos los tres destinos, las identidades y los metadatos del monitor HA.
 class HAMonitorTests(unittest.TestCase):
     def test_only_three_fixed_endpoints_without_proxy(self):
         self.assertEqual(set(monitor.TARGETS), {"BACKEND_HQ", "BACKEND_S1", "FRONTAL_HQ"})
@@ -73,6 +74,7 @@ class HAMonitorTests(unittest.TestCase):
         self.assertTrue(result["observed_at_utc"].endswith("+00:00"))
 
 
+# Contrastamos la vigencia y procedencia de observaciones para no mostrar servicios desconocidos como activos.
 class NOCServiceObservationTests(unittest.TestCase):
     def sample(self, seconds_ago=0):
         return {

@@ -27,6 +27,7 @@ def alarm(mode):
                        "interface": "s1p", "severity": "warning"}}
 
 
+# Verificamos transiciones, deduplicación, persistencia y abstención cuando Prometheus no responde.
 class JournalTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

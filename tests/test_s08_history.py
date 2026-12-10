@@ -33,6 +33,7 @@ def row(payload, key):
     return next(r for r in payload["data"]["result"] if r["metric"]==dict(key))
 
 
+# Contrastamos tiempos reales, alcance fijo, huecos de series y distinción entre cero y ausencia.
 class HistoryTests(unittest.TestCase):
     def test_catalog_and_fixed_query(self):
         for group, size in (("collection",2),("routers",3),("wan",8),("vlan",9)):
@@ -117,6 +118,7 @@ if AVAILABLE:
 
 
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0,"API S08 sin root")
+# Comprobamos autorización, límites de consulta y ausencia de mutaciones en los históricos.
 class HistoryHttpTests(unittest.TestCase):
     def test_auth_selection_rate_and_read_only(self):
         with tempfile.TemporaryDirectory() as temp:

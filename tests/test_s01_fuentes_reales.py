@@ -12,6 +12,7 @@ mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
 
+# Validamos las fuentes CSV y JSONL sin aceptar eventos desconocidos ni inventar disponibilidad de datos.
 class B4SourcesTests(unittest.TestCase):
     def test_csv_rows(self):
         with tempfile.TemporaryDirectory(prefix="nl360-b4-test-") as d:

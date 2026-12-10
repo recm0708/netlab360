@@ -11,6 +11,7 @@ from ensayos_wan_sdn_s07 import assess,BACKUP
 import wan_trial_guard as guard
 import ensayos_wan_sdn_s07 as supervisor
 
+# Contrastamos atribución de fallas, evidencia temporal y ausencia de autorización implícita.
 class ScopeTests(unittest.TestCase):
     def fixture(self):
         a={"window":{"temporal_gate":True,"rows":[{"event_id":"E","eligibility":"ELIGIBLE"}]},
@@ -41,6 +42,7 @@ class ScopeTests(unittest.TestCase):
     def test_wan_expected_first_hops(self):
         self.assertEqual(BACKUP,{"FIB-HQ-S1","FIB-S1-HQ","FIB-S1-S2"})
 
+# Comprobamos el ciclo WAN completo y rechazamos rutas o recomendaciones ajenas al caso.
 class WanTests(unittest.TestCase):
     def fixture(self,fault):
         rows=[]; events=[]
@@ -82,6 +84,7 @@ class WanTests(unittest.TestCase):
         rec["recommendations"]=[]
         self.assertEqual(assess("WAN","FAULT",a,r,rec)[1],"TARGET_RUNBOOK_MISSING")
 
+# Validamos identidad del recurso y que el retorno se limite a la interfaz prevista.
 class GuardTests(unittest.TestCase):
     def test_bad_id(self):
         with self.assertRaisesRegex(ValueError,"BAD_ID"): guard.unit("../host")
@@ -106,6 +109,7 @@ class GuardTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"LINK_POSTCONDITION_FAILED"):
                 guard.set_link(None,{},expected,True)
 
+# Contrastamos nombre, índice, MAC e IPv4 antes de aceptar la identidad de una interfaz.
 class InterfaceIdentityTests(unittest.TestCase):
     def fixture(self,up=True):
         flags=["BROADCAST","MULTICAST"]+(["UP","LOWER_UP"] if up else [])
@@ -133,6 +137,7 @@ class InterfaceIdentityTests(unittest.TestCase):
         a,l=self.fixture(); l[0]["flags"].remove("UP")
         with self.assertRaisesRegex(ValueError,"WAN_ADMIN_STATE_CHANGED"): guard.parse_interface(a,l)
 
+# Distinguimos respuestas JSON válidas, denegaciones y fallos de transporte del guardia.
 class GuardResponseTests(unittest.TestCase):
     def test_denial_preserves_json(self):
         with tempfile.TemporaryDirectory() as td:

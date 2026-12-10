@@ -43,6 +43,7 @@ def read(*args):
     ).strip()
 
 
+# Relacionamos cada unidad declarada con su origen versionado y su destino de instalación.
 def source_pairs(root=ROOT):
     rows = []
 
@@ -118,6 +119,7 @@ def validate_observer_rule(text):
     )
 
 
+# Validamos la estructura y las directivas de la unidad antes de permitir su instalación.
 def validate_unit(source):
     data = source.read_text(encoding="utf-8")
 
@@ -147,6 +149,7 @@ def validate_unit(source):
     return data
 
 
+# Restringimos la instalación al laboratorio autorizado y a la identidad administrativa.
 def check_host():
     require(os.geteuid() == 0, "ROOT_REQUIRED")
 
@@ -196,6 +199,7 @@ def check_host():
         )
 
 
+# Comprobamos la seguridad de los orígenes y la ausencia de destinos antes de publicar archivos.
 def verify_sources(rows):
     units = []
 
@@ -294,6 +298,7 @@ def apply():
     print("SERVICIOS_INICIADOS=NO")
 
 
+# Separamos la planificación de la instalación efectiva mediante opciones excluyentes.
 def arguments(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
 

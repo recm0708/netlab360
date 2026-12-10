@@ -310,6 +310,7 @@ if AVAILABLE:
 
 
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0, "API S08 con dependencias y sin root")
+# Comprobamos sesiones, CSP, recursos locales y protección de rutas de la consola.
 class UIHttpTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -459,6 +460,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
+# Contrastamos las vistas por dominio y sus controles de foco.
 class NetworkViewStructureTests(unittest.TestCase):
     def test_domain_views_and_focus(self):
         html = (UI / "index.html").read_text(encoding="utf-8")
@@ -499,6 +501,7 @@ class GlobalRefreshTests(unittest.TestCase):
         self.assertIn('topologyWorkspace.prepend(refreshControls)', js)
 
 
+# Verificamos la presentación compacta y la disponibilidad de controles según la vista.
 class CompactConsoleTests(unittest.TestCase):
     def test_manual_views_and_compact_navigation(self):
         html = (UI / "index.html").read_text(encoding="utf-8")

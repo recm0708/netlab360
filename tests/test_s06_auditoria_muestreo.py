@@ -33,6 +33,7 @@ def inventory(normal=(2, 2, 2), degraded=(3, 3, 3, 3),
     return rows
 
 
+# Comprobamos el inventario y los roles de las sesiones, el muestreo original y el rechazo de datos incoherentes.
 class S06051AuditTests(unittest.TestCase):
     def test_summarize_class_separation(self):
         d = m.summarize(inventory())

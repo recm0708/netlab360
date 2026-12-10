@@ -22,6 +22,7 @@ SPEC.loader.exec_module(MODULE)
 from netlab360_s08_docs import swagger_assets
 
 
+# Verificamos recursos locales, contraste, controles de copia y restricciones de destino de Swagger.
 class AssetTests(unittest.TestCase):
     def test_verified_members_only(self):
         out = io.BytesIO()
@@ -149,6 +150,7 @@ class AssetTests(unittest.TestCase):
 
 @unittest.skipUnless(all(importlib.util.find_spec(x) for x in ("fastapi", "httpx", "pydantic"))
                      and os.geteuid() != 0, "API autenticada sin root")
+# Comprobamos acceso exclusivo del operador y documentación de rutas realmente registradas.
 class DocsTests(unittest.TestCase):
     def test_operator_only_and_actual_routes(self):
         from fastapi.testclient import TestClient

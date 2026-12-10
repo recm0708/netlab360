@@ -23,6 +23,7 @@ def plan_fixture():
                      "change":{"actions":["create"]}})
     return {"resource_changes":rows}
 
+# Aceptamos solo las creaciones declaradas y rechazamos borrados, proveedores y recursos ajenos.
 class TestS03PlanGate(unittest.TestCase):
     def test_allow_only_seventeen_creates(self):
         self.assertEqual(m.verify_plan(plan_fixture()),

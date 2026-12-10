@@ -544,6 +544,7 @@ main().catch(error=>{
 """
 
 
+# Verificamos el ciclo del controlador visual y la integración del panel en la consola.
 class RcaIntegrationTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "Node requerido")

@@ -17,6 +17,7 @@ fm = importlib.util.module_from_spec(fspec)
 fspec.loader.exec_module(fm)
 
 
+# Validamos identidades, selección primaria y alternativa, recuperación y respuesta cuando ambos backends fallan.
 class HAHTTPTests(unittest.TestCase):
     def test_fixed_roles_and_addresses(self):
         self.assertEqual(m.ROLES["backend-hq"]["address"], "10.70.20.21")
@@ -107,6 +108,7 @@ class HAHTTPTests(unittest.TestCase):
             self.assertNotIn("User=root", config)
 
 
+# Comprobamos el alcance de la intervención y que el retorno se intente aun cuando no se observe conmutación.
 class HAHTTPFailoverTests(unittest.TestCase):
     def test_failure_script_only_touches_backend_hq_service(self):
         source = FAILOVER.read_text(encoding="utf-8")

@@ -15,6 +15,7 @@ m = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(m)
 
 
+# Verificamos que la auditoría de clientes solo consulta destinos fijos y bloquea rutas o recursos ajenos.
 class ProductionReadonlyAuditTests(unittest.TestCase):
     def test_clientes_y_destinos_fijos(self):
         self.assertEqual(m.NS, "nl360-s02-h-hq-120")

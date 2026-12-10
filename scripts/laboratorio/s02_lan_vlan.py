@@ -72,6 +72,7 @@ def plan() -> dict:
     return out
 
 
+# Comprobamos que el estado WAN pertenece al proyecto antes de asociar las LAN a los routers.
 def router_state() -> dict:
     if not WAN_STATE.is_file() or WAN_STATE.is_symlink():
         raise RuntimeError("WAN S02 sin propiedad/estado; LAN bloqueada")
@@ -126,6 +127,7 @@ def management_snapshot_equal(actual: dict, recorded: dict) -> bool:
     if not isinstance(actual["routes"], str) or not isinstance(recorded["routes"], str):
         return False
 
+    # Normalizamos únicamente la variación transitoria admitida en la ruta conectada de docker0.
     def normalize(line: str) -> str:
         words = line.split()
         if (words and words[-1] == "linkdown" and words[0] != "default"
@@ -149,6 +151,7 @@ def management_snapshot_equal(actual: dict, recorded: dict) -> bool:
 
 
 
+# Contrastamos el plan de switches y clientes con los namespaces existentes para impedir colisiones.
 def check(plan_data: dict, routers: dict) -> dict:
     before = host_state()
     if STATE.exists() or STATE.is_symlink():
@@ -188,6 +191,7 @@ def owns(data: dict, routers: dict) -> None:
             raise RuntimeError(f"Router cambió desde LAN up: {s}")
 
 
+# Verificamos la propiedad del estado LAN antes de retirar sus recursos.
 def cleanup(d: dict, routers: dict) -> None:
     if not STATE.is_file() or STATE.is_symlink():
         raise RuntimeError("No hay LAN state")
@@ -286,6 +290,7 @@ def up(d: dict, routers: dict) -> None:
         raise
 
 
+# Validamos la identidad y configuración observada de switches y clientes frente al plan.
 def status(d: dict, routers: dict) -> None:
     if not STATE.is_file() or STATE.is_symlink():
         raise RuntimeError("LAN aun no desplegada")
@@ -305,6 +310,7 @@ def status(d: dict, routers: dict) -> None:
     print("S02_HOST_GESTION_INTACTO=SI")
 
 
+# Separamos planificación, prevalidación, consulta y operaciones mutantes mediante acciones delimitadas.
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=("plan", "precheck", "up", "status", "down"))

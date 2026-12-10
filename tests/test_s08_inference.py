@@ -224,6 +224,7 @@ if AVAILABLE:
 
 
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0,"API S08 con dependencias y sin root")
+# Verificamos el acceso protegido a las proyecciones de diagnóstico inteligente.
 class InferenceHttpTests(unittest.TestCase):
     def test_protected_diagnostics(self):
         with tempfile.TemporaryDirectory() as tmp:

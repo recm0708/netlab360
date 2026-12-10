@@ -18,6 +18,7 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
+# Validamos propiedad del bridge, aislamiento, colisiones, confirmación y rechazo de estados parciales.
 class TestS05SDNIsolated(unittest.TestCase):
     def test_identidad_y_recursos_estrictos(self):
         self.assertEqual(module.BRIDGE, "br-s05-sdn")

@@ -15,6 +15,7 @@ m = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(m)
 
 
+# Comprobamos guardas de propiedad y que el temporizador anteceda a la aplicación de la disciplina de cola.
 class IsolatedRollbackTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

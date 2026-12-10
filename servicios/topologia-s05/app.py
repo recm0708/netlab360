@@ -131,6 +131,7 @@ def source_age_ok(value: object) -> bool:
         return False
 
 
+# Solo presentamos los miembros y estados LACP cuando la fuente y su identidad permiten una observación válida.
 def observed_lacp(source: dict | None) -> tuple[dict, str]:
     unknown = {"available": False, "status": "unknown",
                "observed_at_utc": None,
@@ -172,6 +173,7 @@ def observed_lacp(source: dict | None) -> tuple[dict, str]:
             "source": "Linux bonding 802.3ad, observación root read-only"}, ""
 
 
+# Exigimos procedencia y vigencia; una muestra ausente no demuestra desconexión del controlador.
 def observed_sdn(source: dict | None) -> tuple[dict, str]:
     unknown = {"available": False, "status": "unknown",
                "connected": None, "flow_count": None, "observed_at_utc": None}
@@ -544,6 +546,7 @@ def graph(inv: dict, snap: dict | None, ns: set[str] | None, ext: dict,
     }
 
 
+# Integramos inventario, telemetría y fuentes privilegiadas de lectura sin inventar rutas ni nodos activos.
 def current() -> dict:
     inv = inventory()
     ext = extensions()
@@ -703,7 +706,9 @@ def s06_diagnostics() -> dict:
     }
 
 
+# Publicamos el grafo y la vista local mediante un servidor exclusivamente de lectura.
 def serve(port: int) -> None:
+    # Centralizamos cabeceras y codificación de las respuestas del servidor topológico.
     class Handler(BaseHTTPRequestHandler):
         def send(self, status: int, content: bytes, mime: str):
             self.send_response(status)
@@ -714,6 +719,7 @@ def serve(port: int) -> None:
             self.end_headers()
             self.wfile.write(content)
 
+        # Separamos la página estática de la adquisición dinámica del grafo y rechazamos rutas ajenas.
         def do_GET(self):
             route = urlsplit(self.path).path
             if route in ("/", "/index.html"):
@@ -753,6 +759,7 @@ def serve(port: int) -> None:
         print("S05_TOPOLOGIA_DETENIDA=SI", flush=True)
 
 
+# Seleccionamos verificación, proyección puntual o servidor local mediante modos excluyentes.
 def main():
     parser = argparse.ArgumentParser()
     group = parser.add_mutually_exclusive_group(required=True)
