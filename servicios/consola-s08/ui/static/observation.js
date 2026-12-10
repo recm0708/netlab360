@@ -222,7 +222,7 @@
       scope.disabled=!active;
       el("http-export").disabled=!active||!data||!httpHistory(data,Number(el("span").value)).rows.length;
       const option=scope.querySelector('option[value="validation"]');
-      option.hidden=context()?.role!=="OPERATOR";option.disabled=option.hidden;
+      option.hidden=!["OPERATOR","MASTER"].includes(context()?.role);option.disabled=option.hidden;
       if(option.hidden&&scope.value==="validation"){scope.value="operational";table("notifications",[]);text("notify-status","Esperando notificaciones operacionales.");}
     }
     // Preservamos la posición de lectura al actualizar la observabilidad.
@@ -363,7 +363,7 @@
     async function queryNotifications(sequence,retry){
       if(!permitted()||document.hidden||sequence!==notifySequence)return;
       const e=epoch,actor=context().key,selected=scope.value;
-      if(!["operational","validation"].includes(selected)||(selected==="validation"&&context().role!=="OPERATOR"))return;
+      if(!["operational","validation"].includes(selected)||(selected==="validation"&&!["OPERATOR","MASTER"].includes(context().role)))return;
       controls();text("notify-status","Consultando notificaciones…");
       try{
         const {status,data:result}=await read("/api/v1/alerts/notifications/"+selected,2097152);

@@ -161,6 +161,7 @@ async function render(grant) {
   // El alcance se determina en el servidor; una sesión temporal no lee perfil ni auditoría.
   session = grant; setClock(grant); lastActivity = performance.now();
   byId("session-summary").hidden = false;
+  byId("return-console").hidden = grant.scope !== "FULL" || grant.role === "ADMIN";
   byId("session-user").textContent = grant.username + " · " + grant.role;
   byId("session-scope").textContent = grant.scope === "FULL" ? "Sesión completa" : "Sesión restringida";
   if (expiryTimer !== null) clearInterval(expiryTimer);
@@ -188,8 +189,9 @@ async function render(grant) {
 }
 // Los formularios de acceso y enrolamiento no revelan si un identificador existe.
 submit("signin", async data => {
-  await request("/login", "POST", {username:data.username,password:data.password,code:data.code || null,recovery:data.recovery === "on"});
-  location.replace("/identity-access");
+  const grant = await request("/login", "POST", {username:data.username,password:data.password,code:data.code || null,recovery:data.recovery === "on"});
+  // La página de destino vuelve a comprobar el alcance en el servidor.
+  location.replace(grant.scope === "FULL" ? (grant.role === "ADMIN" ? "/administration" : "/home") : "/identity-access");
 });
 byId("signin").elements.recovery.addEventListener("change", event => {
   const input = byId("signin").elements.code;

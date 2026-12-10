@@ -64,7 +64,8 @@ class RfcIdentityTests(unittest.TestCase):
     def test_assembled_v4_no_legacy_auth_or_ui(self):
         self.assertEqual(self.client.get('/healthz').status_code,200)
         self.assertEqual(self.client.post('/api/v1/auth/login',json={}).status_code,404)
-        self.assertEqual(self.client.get('/home').status_code,404)
+        # La navegación integrada redirige el acceso anónimo, sin registrar el login legado.
+        self.assertEqual(self.client.get('/home',follow_redirects=False).headers['location'],'/login')
         grant=self.grant('MASTER')
         self.assertEqual(self.client.get('/api/v1/identity/me').json()['role'],'MASTER')
         self.assertEqual(self.client.get(PREFIX+'/catalog').status_code,200)

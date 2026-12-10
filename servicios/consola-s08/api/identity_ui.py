@@ -1,4 +1,4 @@
-"""Presentación de identidad v4 sin activar las vistas operacionales legadas."""
+"""Presentación de identidad v4 y punto de entrada a la navegación autorizada."""
 from pathlib import Path
 
 from fastapi import Request
@@ -27,7 +27,10 @@ def register_identity_ui(app, directory):
 
     @app.get('/', include_in_schema=False)
     async def index(request: Request):
-        return RedirectResponse('/identity-access' if await active(request) else '/login', status_code=303)
+        # Enviamos las sesiones restringidas a seguridad y las completas a su área autorizada.
+        grant = await active(request)
+        target = '/login' if not grant else '/identity-access' if grant['scope'] != 'FULL' else '/administration' if grant['role'] == 'ADMIN' else '/home'
+        return RedirectResponse(target, status_code=303)
 
     @app.get('/login', include_in_schema=False)
     async def login(request: Request):
@@ -63,3 +66,7 @@ def register_identity_ui(app, directory):
     @app.get('/ui/static/identity-access.js', include_in_schema=False)
     def script():
         return Response((UI / 'static/identity-access.js').read_text(encoding='utf-8'), media_type='text/javascript')
+
+    # Las vistas operacionales reutilizan los recursos de la consola con guardas v4.
+    from .identity_navigation import register_navigation
+    register_navigation(app, directory)

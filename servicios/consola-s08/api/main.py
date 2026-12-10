@@ -119,7 +119,7 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
         register_topology(app, directory)
         from .alerts_http import register_alerts
         register_alerts(app, directory)
-        # Separamos el acceso v4 y el perfil propio de la navegación operacional aún no adaptada.
+        # Seleccionamos las rutas y navegación correspondientes a la generación de identidad.
         if identity_key is None:
             from .ui_http import register_ui
             register_ui(app, directory)

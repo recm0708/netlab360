@@ -602,6 +602,16 @@ function reconcileConsole(parent, ...incoming) {
 
 /* La consola solo se inicializa en su documento autenticado. */
 function initializeConsole() {
+  // El servidor marca exclusivamente las páginas v4 y enumera su navegación autorizada.
+  const identityV4 = document.documentElement.getAttribute("data-identity-mode") === "v4";
+  const allowedIdentityPages = new Set((document.documentElement.getAttribute("data-allowed-pages") || "").split(" "));
+  const pageIdentityRole = document.documentElement.getAttribute("data-identity-role");
+  const identityRoutes = Object.freeze({
+    "/api/v1/auth/resume": "/api/v1/identity/resume",
+    "/api/v1/auth/activity": "/api/v1/identity/activity",
+    "/api/v1/auth/continue": "/api/v1/identity/continue",
+    "/api/v1/auth/logout": "/api/v1/identity/logout"
+  });
   const refresh = document.getElementById("refresh");
   const apiState = document.getElementById("api-state");
   const capabilities = document.getElementById("capabilities");
@@ -776,13 +786,15 @@ function initializeConsole() {
   function validIdentity(data) {
     return data && typeof data.username === "string" &&
       /^[a-z][a-z0-9_-]{2,31}$/.test(data.username) &&
-      ["VIEWER", "OPERATOR"].includes(data.role) &&
+      (identityV4 ? data.scope === "FULL" && ["VIEWER", "OPERATOR", "SUPPORT", "AUDITOR", "ADMIN", "MASTER"].includes(data.role) &&
+        (!["ADMIN", "MASTER"].includes(data.role) || data.mfa_verified === true) : ["VIEWER", "OPERATOR"].includes(data.role)) &&
       data.network_mutations_authorized === false;
   }
 
   // Restringimos las solicitudes autenticadas al mismo origen, sin caché ni redirecciones.
   async function authRequest(path, options = {}) {
-    return fetch(path, {
+    const target = identityV4 && Object.hasOwn(identityRoutes,path) ? identityRoutes[path] : path;
+    return fetch(target, {
       credentials: "same-origin", cache: "no-store", redirect: "error",
       signal: AbortSignal.timeout(10000), ...options
     });
@@ -790,6 +802,17 @@ function initializeConsole() {
 
   // Comprobamos los plazos del servidor y reinicializamos vistas cuando cambia la identidad.
   function showIdentity(data) {
+    // Una sesión restringida o sustituida nunca activa las vistas operacionales.
+    if (identityV4 && data && data.scope !== "FULL") {
+      clearIdentity("Complete la autenticación para continuar.", false);
+      location.replace("/identity-access");
+      return;
+    }
+    if (identityV4 && data && data.role !== pageIdentityRole) {
+      clearIdentity("La identidad ha cambiado.", false);
+      location.replace("/");
+      return;
+    }
     if (!validIdentity(data) || typeof data.csrf_token !== "string" ||
         !/^[A-Za-z0-9_-]{43}$/.test(data.csrf_token) ||
         ![data.warning_at, data.expires_at, data.absolute_expires_at, data.server_now]
@@ -819,8 +842,17 @@ function initializeConsole() {
     document.getElementById("session-expiry").textContent =
       formatPanama(new Date(session.expiresAt * 1000));
     identityLabel.textContent = session.username + " · " + session.role;
-    document.querySelector('[data-view="debug"]').hidden = session.role !== "OPERATOR";
-    if (location.pathname === "/debug" && session.role !== "OPERATOR") {
+    // La navegación procede del servidor; los endpoints vuelven a comprobar cada permiso.
+    if (identityV4) {
+      for (const link of links) link.hidden = !allowedIdentityPages.has(link.getAttribute("href"));
+      for (const heading of document.querySelectorAll("#navigation .nav-label")) {
+        let visible = false;
+        for (let next = heading.nextElementSibling; next && !next.classList.contains("nav-label"); next = next.nextElementSibling)
+          if (next.matches("a[data-view]") && !next.hidden) visible = true;
+        heading.hidden = !visible;
+      }
+    } else document.querySelector('[data-view="debug"]').hidden = session.role !== "OPERATOR";
+    if (location.pathname === "/debug" && (identityV4 ? !allowedIdentityPages.has("/debug") : session.role !== "OPERATOR")) {
       resetDebug();
       location.replace("/home");
       return;
@@ -1041,7 +1073,7 @@ function initializeConsole() {
 
   // Limitamos el explorador técnico a la vista y al perfil autorizado.
   function debugAllowed() {
-    return location.pathname === "/debug" && session?.role === "OPERATOR" &&
+    return location.pathname === "/debug" && (identityV4 ? session !== null && allowedIdentityPages.has("/debug") : session?.role === "OPERATOR") &&
       serverNow() < session.expiresAt;
   }
 
@@ -1243,7 +1275,7 @@ function initializeConsole() {
       const seen = new Set();
       for (const item of data.endpoints) {
         if (seen.has(item.id) || !debugPaths.has(item.id) || debugPaths.get(item.id) !== item.path ||
-            item.method !== "GET" || item.role !== "OPERATOR" ||
+            item.method !== "GET" || item.role !== (identityV4 ? session?.role : "OPERATOR") ||
             item.probe !== "/api/v1/debug/probe/" + item.id) throw new Error("CATALOG");
         seen.add(item.id);
         const option = document.createElement("option");

@@ -9,7 +9,7 @@ function createRfcView(identity, request) {
   let catalog = [], current = [], busy = false, epoch = 0, enabled = false, pending = null, lastRead = -Infinity;
   const labels = {PENDING:"Pendiente de autorización", CLAIMED:"Autorización consumida", LINKED:"Vinculada al ejecutor", VERIFIED:"Restauración verificada", CANCELLED:"Cancelada", EXPIRED:"Expirada", FAILED_NO_STIMULUS:"Fallida sin estímulo", FAILED_BASELINE_VERIFIED:"Fallida; línea base verificada", REVIEW_REQUIRED:"Revisión requerida"};
   const canRead = () => location.pathname === "/rfcs" && identity() !== null;
-  const canWrite = () => canRead() && identity().role === "OPERATOR" && identity().active;
+  const canWrite = () => canRead() && ["OPERATOR", "MASTER"].includes(identity().role) && identity().active;
   // Los controles reflejan el rol, la vigencia y el estado de la solicitud; no conceden autoridad.
   function controls() {
     reload.disabled = busy || !canRead();
@@ -57,7 +57,7 @@ function createRfcView(identity, request) {
     const prior=select.value;select.replaceChildren();
     for(const s of catalog){const op=document.createElement("option");op.value=s.action;op.textContent=s.family+" · "+s.stimulus;select.append(op);}
     if(catalog.some(s=>s.action===prior))select.value=prior;describe();
-    if(owner.role!=="OPERATOR"||!enabled){current=[];render();notice.textContent=owner.role!=="OPERATOR"?"Consulta de catálogo. Se requiere operador para solicitar.":"Solicitudes persistentes no habilitadas en esta instancia.";return;}
+    if(!["OPERATOR","MASTER"].includes(owner.role)||!enabled){current=[];render();notice.textContent=!["OPERATOR","MASTER"].includes(owner.role)?"Consulta de catálogo. Se requiere permiso de solicitud.":"Solicitudes persistentes no habilitadas en esta instancia.";return;}
     const rr=await request("/api/v1/rfcs/requests");if(!rr.ok)throw Error("REQUESTS_UNAVAILABLE");
     const body=await rr.json();if(!still())return;
     if(body.ok!==true||!Array.isArray(body.requests)||body.network_mutations_authorized!==false)throw Error("REQUESTS_INVALID");

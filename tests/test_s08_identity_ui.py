@@ -47,7 +47,8 @@ class IdentityUiTests(unittest.TestCase):
         for path in ('styles.css', 'identity-access.css', 'identity-access.js'):
             self.assertEqual(self.client.get('/ui/static/'+path).status_code, 200)
         self.assertEqual(self.client.get('/ui/static/login.js').status_code, 404)
-        self.assertEqual(self.client.get('/home').status_code, 404)
+        # La navegación v4 integrada conserva el rechazo anónimo mediante redirección.
+        self.assertEqual(self.client.get('/home', follow_redirects=False).headers['location'], '/login')
 
     def test_full_session_and_profile(self):
         grant = self.grant()

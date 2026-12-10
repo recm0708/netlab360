@@ -38,7 +38,7 @@ function createJobsView(context, request, formatDate, preserve = operation => op
   let historical=null,historyFingerprint=null,historicalOpen=false;
   const text = (id,value) => {byId(id).textContent = String(value ?? "—");};
   const number = NetlabNumbers.format;
-  const permitted = () => location.pathname === "/diagnostics" && context()?.role === "OPERATOR" && context()?.active;
+  const permitted = () => location.pathname === "/diagnostics" && ["OPERATOR", "MASTER", "SUPPORT"].includes(context()?.role) && context()?.active;
   const selection = () => choices.find(row => fields.every((field,i) => field.value === row[["action","route","profile"][i]]));
   // Construimos las opciones de un selector a partir del catálogo y sus etiquetas.
   function options(field, values, labels = {}) {
