@@ -5,7 +5,8 @@ from datetime import datetime, timezone
 from . import storage
 
 VERSION = 4
-TABLES = storage.TABLES_V3 | {"identity_roles"}
+SECURITY_TABLES = ("identity_recovery", "identity_attempts", "identity_mfa")
+TABLES = storage.TABLES_V3 | {"identity_roles", *SECURITY_TABLES}
 # No alteramos las restricciones del rol legado ni sus consumidores protegidos.
 # La tabla nueva no es una fuente de autorización hasta integrar la autenticación v4.
 DDL = (
@@ -20,6 +21,23 @@ DDL = (
         application_role TEXT NOT NULL CHECK(application_role IN
             ('VIEWER','OPERATOR','SUPPORT','AUDITOR','ADMIN','MASTER')),
         assigned_at_utc TEXT NOT NULL)""",
+    # Custodiamos solo ciphertext autenticado, verificadores y contadores de seguridad.
+    """CREATE TABLE identity_mfa (
+        username TEXT PRIMARY KEY NOT NULL REFERENCES users(username) ON DELETE CASCADE,
+        encrypted_seed BLOB NOT NULL CHECK(length(encrypted_seed)=48),
+        confirmed INTEGER NOT NULL CHECK(confirmed IN (0,1)),
+        last_counter INTEGER NOT NULL CHECK(last_counter>=-1),
+        pending_until INTEGER NOT NULL CHECK(pending_until>=0),
+        CHECK((confirmed=0 AND last_counter=-1 AND pending_until>0) OR
+              (confirmed=1 AND last_counter>=0 AND pending_until=0)))""",
+    """CREATE TABLE identity_attempts (
+        username TEXT PRIMARY KEY NOT NULL REFERENCES users(username) ON DELETE CASCADE,
+        window_start INTEGER NOT NULL CHECK(window_start>=0),
+        attempts INTEGER NOT NULL CHECK(attempts BETWEEN 1 AND 5))""",
+    """CREATE TABLE identity_recovery (
+        username TEXT NOT NULL REFERENCES identity_mfa(username) ON DELETE CASCADE,
+        digest BLOB NOT NULL CHECK(length(digest)=32),
+        PRIMARY KEY(username,digest))""",
 )
 
 
@@ -101,6 +119,12 @@ def rollback_v4(directory):
             if db.execute("SELECT 1 FROM identity_roles r JOIN users u USING(username) "
                           "WHERE r.application_role != u.role LIMIT 1").fetchone():
                 raise ValueError("IDENTITY_ROLLBACK_REQUIRES_RESTORE")
+            # Una reversión lógica jamás descarta material de autenticación o intentos.
+            if any(db.execute("SELECT 1 FROM " + table + " LIMIT 1").fetchone()
+                   for table in SECURITY_TABLES):
+                raise ValueError("IDENTITY_ROLLBACK_REQUIRES_RESTORE")
+            for table in SECURITY_TABLES:
+                db.execute("DROP TABLE " + table)
             db.execute("DROP TABLE identity_roles")
             db.execute("ALTER TABLE schema_migrations RENAME TO schema_migrations_v4")
             db.execute("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY "

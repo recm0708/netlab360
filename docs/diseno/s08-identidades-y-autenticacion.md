@@ -27,9 +27,13 @@ La migración candidata v4 crea una asignación por usuario y conserva las tabla
 
 Las primitivas TOTP candidatas utilizan semillas aleatorias de 160 bits, HMAC-SHA1, seis dígitos y períodos de 30 segundos. Admitimos una ventana de un paso a cada lado y rechazamos contadores reutilizados. La aceptación del contador debe realizarse mediante una operación atómica en la persistencia antes de emitir sesión. No registramos semillas ni códigos de usuario.
 
+## Custodia candidata y bootstrap local
+
+Ampliamos el esquema candidato v4 con tablas de semillas cifradas, intentos y verificadores de recuperación. Utilizamos AES-256-GCM con nonce aleatorio y datos asociados al identificador de cuenta. La clave de 32 bytes se suministra desde fuera de SQLite; su instalación, permisos, respaldo y recuperación quedan pendientes del despliegue protegido. El bootstrap inicial crea un MASTER deshabilitado, con rol legado VIEWER y asignación explícita MASTER. Rechazamos una segunda alta maestra mediante este mecanismo y la promoción de identidades previas. La confirmación exige contraseña y TOTP dentro de diez minutos y habilita la cuenta en una transacción que revoca sesiones. Los diez códigos de recuperación aleatorios de 128 bits se devuelven una sola vez al consumidor y solo conservamos sus verificadores SHA-256. Limitamos a cinco intentos por cuenta cada cinco minutos; la limitación global y el tratamiento de cuentas inexistentes pertenecen a la futura frontera HTTP. Consumimos contadores y códigos de recuperación de forma transaccional. La verificación de factor no emite una sesión ni constituye autorización administrativa.
+
 ## Validación y limitaciones
 
-El módulo candidato no está registrado en FastAPI ni modifica el almacenamiento operacional. Las pruebas sintéticas cubren el catálogo, la delegación, la migración, la reversión y los vectores públicos TOTP. Quedan pendientes el bootstrap administrativo, la protección criptográfica de semillas, la confirmación MFA, los códigos de recuperación, los límites persistentes de intentos, la gestión de sesiones, la integración HTTP y la aceptación visual. No habilitamos roles adicionales ni creamos cuentas reales hasta completar dichos controles.
+El módulo candidato no está registrado en FastAPI ni modifica el almacenamiento operacional. Las pruebas sintéticas cubren el catálogo, la delegación, la migración, la reversión y los vectores públicos TOTP. Quedan pendientes el CLI local supervisado, la custodia y restauración de la clave, la recuperación de un bootstrap vencido, el enrolamiento de otras cuentas, los cambios de contraseña, la recuperación administrativa supervisada, la emisión y gestión de sesiones con MFA, la integración HTTP y la aceptación visual. No habilitamos roles adicionales ni creamos cuentas reales hasta completar dichos controles.
 
 ## Documentación relacionada
 
