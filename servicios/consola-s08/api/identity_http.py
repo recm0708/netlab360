@@ -208,6 +208,9 @@ def register_identity(app, directory, key):
         require_origin(request)
         await identity(request)
         result_or_deny(await invoke(sessions.logout, directory, cookie(request), csrf(request)))
+        discard = getattr(app.state, 'rag_discard', None)
+        if discard is not None:
+            discard(cookie(request))
         clear(response)
         return {'logged_out': True}
 
@@ -217,6 +220,9 @@ def register_identity(app, directory, key):
         data = await payload(request, Change)
         result_or_deny(await invoke(accounts.change_session_password, directory, cookie(request), csrf(request),
                                     data.password, data.code, key, data.new_password, expensive=True))
+        discard = getattr(app.state, 'rag_discard', None)
+        if discard is not None:
+            discard(cookie(request))
         clear(response)
         return {'changed': True, 'reauthentication_required': True}
 

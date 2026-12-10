@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from . import readers, sessions, prometheus_reader, inference_reader, advisory_reader
+from . import identity_access
 from .auth_http import COOKIE
 from .models import SourceBatch, SourceObservation
 
@@ -17,9 +18,7 @@ def register_sources(app: FastAPI, directory):
     gates = {name: asyncio.Lock() for name in ("sources", "metrics", "diagnostics", "advisory")}
 
     async def acquire(request: Request, source: str, collector) -> SourceBatch:
-        identity = await run_in_threadpool(sessions.resolve, directory, request.cookies.get(COOKIE))
-        if identity is None:
-            raise HTTPException(401)
+        identity = await run_in_threadpool(identity_access.authorize, request, directory, 'network:read')
         if request.query_params:
             raise HTTPException(400)
         gate = gates[source]
@@ -27,6 +26,10 @@ def register_sources(app: FastAPI, directory):
             raise HTTPException(429, headers={"Retry-After": "3"})
         async with gate:
             rows = await run_in_threadpool(collector)
+            # No entregamos observaciones v4 a una sesión revocada durante la lectura.
+            if identity_access.v4_enabled(request) and await run_in_threadpool(
+                    identity_access.authorize, request, directory, 'network:read') != identity:
+                raise HTTPException(403)
         return SourceBatch(observations=[SourceObservation(**row) for row in rows])
 
     @app.get("/api/v1/sources", response_model=SourceBatch)

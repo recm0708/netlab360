@@ -71,3 +71,7 @@ El enrolamiento y la rotación entregan el URI TOTP exclusivamente al titular au
 ## Administración HTTP y aprovisionamiento visual
 
 Incorporamos un inventario paginado de cuentas con proyección mínima de datos y operaciones delegadas de alta, roles, habilitación, credenciales y sesiones. Validamos la sesión y CSRF dentro de las transacciones de escritura, además de la reautenticación del actor. El QR se genera localmente a partir del URI TOTP con qrcode 8.2 y Pillow; la respuesta no se cachea y contiene material de enrolamiento sensible. La instalación protegida y la lectura mediante un autenticador físico requieren aceptación posterior.
+
+## Integración de lectores operacionales
+
+Separamos la autorización granular de los contratos legados mediante una selección explícita de la aplicación. Validamos el alcance de sesión antes de consultar topología, fuentes, históricos, sondas, alertas, RCA, AIOps y Copilot RAG. Conservamos los catálogos y los límites de los lectores; la consulta documental exige origen y CSRF y utiliza la cookie de su generación. No habilitamos todavía la selección v4 en el ensamblador oficial. Los trabajos, RFC, diagnóstico técnico y la navegación requieren conciliación adicional con los consumidores protegidos.

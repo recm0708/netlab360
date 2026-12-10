@@ -10,6 +10,7 @@ from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 
 from . import rca_reader, sessions
+from . import identity_access
 from .auth_http import COOKIE
 from .models import PublicModel
 
@@ -67,24 +68,8 @@ def register_rca(app: FastAPI, directory):
 
     # Exigimos sesión vigente y rol permitido antes de acceder a la fuente RCA.
     async def authorize(request):
-
-        identity = await run_in_threadpool(
-            sessions.resolve,
-            directory,
-            request.cookies.get(COOKIE),
-        )
-
-        if identity is None:
-
-            raise HTTPException(401)
-
-        if identity["role"] not in (
-            "VIEWER", "OPERATOR"
-        ):
-
-            raise HTTPException(403)
-
-        return identity
+        return await run_in_threadpool(identity_access.authorize, request, directory,
+                                       'rca:read', legacy_roles=('VIEWER','OPERATOR'))
 
     # Limitamos la concurrencia y saneamos errores del proveedor; no entregamos resultados a una sesión sustituida.
     @app.get(
