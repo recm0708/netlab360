@@ -61,3 +61,9 @@ El módulo candidato no está registrado en FastAPI ni modifica el almacenamient
 
 - [Consola interactiva y acciones](s08-consola-interactiva-y-acciones.md).
 - [Servicio de consola](../../servicios/consola-s08/README.md).
+
+## Frontera HTTP candidata de identidades
+
+Implementamos un registro explícito de rutas de identidad v4 bajo `/api/v1/identity`, con una aplicación ASGI aislada para pruebas. No conectamos todavía estas rutas a la consola operacional ni a los transportes de red. La cookie independiente es HttpOnly y SameSite estricta; exigimos origen local exacto en escrituras, CSRF y autorización por alcance, limitamos cuerpos y derivaciones scrypt simultáneas y evitamos reflejar credenciales o detalles de validación. El cambio de contraseña propio vincula la sesión a la misma transacción de modificación. Las rutas de perfil, fotografía y auditoría no aceptan identificadores de terceros.
+
+El enrolamiento y la rotación entregan el URI TOTP exclusivamente al titular autorizado, con prohibición de caché. La representación QR local, la custodia de clave en el servicio, la recuperación supervisada, las operaciones administrativas por HTTP y la conexión de los consumidores operacionales quedan pendientes de integración. Las pruebas ASGI no equivalen a aceptación en navegador ni despliegue.

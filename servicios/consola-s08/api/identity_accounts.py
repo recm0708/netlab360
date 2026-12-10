@@ -189,19 +189,34 @@ def assign_role(directory, actor, password, code, key, target, new_role):
         return True
 
 
+def _change_password(db, actor, password, code, key, new_password):
+    """Reautenticar y modificar dentro de la transacción que autorizó al actor."""
+    if _reauth(db, actor, password, code, key, 'password:change:self') is None:
+        return False
+    if password == new_password:
+        return False
+    salt, digest = _verifier(new_password, actor)
+    db.execute('UPDATE users SET password_salt=?,password_digest=? WHERE username=?', (salt, digest, actor))
+    db.execute('DELETE FROM identity_password_changes WHERE username=?', (actor,))
+    mfa.revoke(db, actor)
+    _audit(db, 'PASSWORD_CHANGED', actor, actor)
+    return True
+
+
 def change_password(directory, actor, password, code, key, new_password):
-    """Cambiar la contraseña propia, eliminar la obligación temporal y revocar sesiones."""
+    """Conservar el contrato local; HTTP utiliza la variante vinculada a la sesión."""
     with mfa.transaction(directory) as db:
-        if _reauth(db, actor, password, code, key, 'password:change:self') is None:
+        return _change_password(db, actor, password, code, key, new_password)
+
+
+def change_session_password(directory, token, csrf, password, code, key, new_password):
+    """Verificar CSRF y vigencia en la misma transacción que cambia la contraseña."""
+    from . import identity_sessions as sessions
+    with mfa.transaction(directory) as db:
+        actor = sessions.authorized(db, token, 'password:change:self', csrf=csrf, require_csrf=True)
+        if actor is None:
             return False
-        if password == new_password:
-            return False
-        salt, digest = _verifier(new_password, actor)
-        db.execute('UPDATE users SET password_salt=?,password_digest=? WHERE username=?', (salt, digest, actor))
-        db.execute('DELETE FROM identity_password_changes WHERE username=?', (actor,))
-        mfa.revoke(db, actor)
-        _audit(db, 'PASSWORD_CHANGED', actor, actor)
-        return True
+        return _change_password(db, actor['username'], password, code, key, new_password)
 
 
 def reset_with_mode(directory, actor, password, code, key, target, *, mode,
