@@ -111,3 +111,8 @@ Ensayamos el respaldo mediante SQLite Backup API en un directorio nuevo y privad
 Separamos la consulta transversal del contrato de solicitud. MASTER y AUDITOR consultan una proyección paginada de solicitudes; SUPPORT consulta únicamente agregados de escenario y estado. El broker comprueba el UID de su cliente y vuelve a validar el rol efectivo, contexto de sesión y MFA mediante un proceso sin privilegios. No expone digests, comprobantes ni comandos. La lectura no modifica el estado persistido, incluso si una solicitud ha vencido y aún no se ha reconciliado.
 
 El ensamblador dedicado admite una selección explícita de identidad v4. Bajo el lock de instancia verificamos esquema y clave antes de recuperar trabajos. No activamos esta selección automáticamente ni modificamos el servicio instalado; la conciliación de dependencias, copias protegidas y respaldo operacional se realiza antes del despliegue.
+
+
+## Verificación aislada de la trazabilidad
+
+Separamos la comprobación de sesión de lectura del broker RFC mediante un socket Unix privado, activado por systemd y reservado a root. El verificador se ejecuta con la identidad de aplicación, sin capacidades Linux, sin acceso de escritura al directorio de estado y sin red IP. Validamos la credencial del par, una trama acotada y la política SQL de lectura. Ante indisponibilidad o respuesta inválida, denegamos la consulta. Conservamos el mecanismo de autorización local de ejecución sin modificaciones.
