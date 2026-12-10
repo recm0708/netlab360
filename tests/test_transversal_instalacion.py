@@ -58,6 +58,7 @@ class InstallationTests(unittest.TestCase):
             result.stderr,
         )
 
+    # Leemos el inventario de paquetes del perfil Ubuntu para verificar sus entradas declaradas.
     def test_system_package_manifest(self):
         path = OP / "perfiles/ubuntu-26.04-amd64/paquetes.tsv"
 
@@ -88,6 +89,7 @@ class InstallationTests(unittest.TestCase):
                 {"base", "externo", "opcional"},
             )
 
+    # Contrastamos las imágenes OCI registradas en el inventario reproducible.
     def test_oci_manifest(self):
         with (OP / "imagenes.tsv").open(encoding="utf-8") as f:
             rows = list(csv.DictReader(f, delimiter="\t"))
@@ -105,6 +107,7 @@ class InstallationTests(unittest.TestCase):
                 row["referencia_inmutable"],
             ))
 
+    # Comprobamos que las dependencias científicas tengan versiones fijadas.
     def test_scientific_requirements_are_pinned(self):
         path = ROOT / "requirements-cientifico.txt"
 

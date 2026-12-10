@@ -19,6 +19,7 @@ function readTheme() {
 
 let themePreference = readTheme();
 
+// Aplicamos la preferencia visual al documento y sincronizamos los controles del tema.
 function applyTheme() {
   const effective = themePreference === "auto"
     ? (systemTheme.matches ? "dark" : "light")
@@ -32,6 +33,7 @@ function applyTheme() {
   if (selector) selector.value = themePreference;
 }
 
+// Conservamos únicamente una preferencia visual válida; no guardamos datos de sesión.
 function setTheme(value) {
   themePreference = validTheme(value);
   try {
@@ -80,6 +82,7 @@ const NetlabNumbers = (() => {
       return (value>0?"<":">")+formats[n].format(Math.sign(value)*10**(-n));
     return formats[n].format(value===0?0:value);
   }
+  // Definimos la escala y las etiquetas según la magnitud representada, sin mezclar unidades.
   function axis(kind) {
     if(!Object.hasOwn(digits,kind))throw new RangeError("UNKNOWN_NUMBER_KIND");
     return ",."+digits[kind]+"f";
@@ -111,6 +114,7 @@ const dashboardInventory = {
     ["ADVISORY_S07",r,"Asesor",["Incidentes candidatos","Hipótesis","Guías de actuación"][i],60])
 };
 
+// Proyectamos una respuesta de adquisición con su procedencia y momento de recepción.
 function dashboardBatch(key, payload, started) {
   const inventory = dashboardInventory[key];
   if (!inventory || payload?.project !== "NETLAB360" || payload.schema_version !== 1 ||
@@ -161,6 +165,7 @@ function dashboardBatch(key, payload, started) {
   return inventory.map(x => map.get(x[0]+"/"+x[1]));
 }
 
+// Combinamos los cortes disponibles y evaluamos su vigencia antes de presentarlos.
 function dashboardRows(batches, now) {
   return Object.entries(dashboardInventory).flatMap(([key, inventory]) => {
     const batch = batches[key];
@@ -256,6 +261,7 @@ function inferenceCardModel(row){
     consensusState:values&&row.details.consensus==="NORMAL"?"normal":values&&row.details.consensus==="DEGRADED"?"warn":"unknown"
   };
 }
+// Separamos las predicciones y sus condiciones de calidad de los estados observados de la red.
 function renderInferenceCard(row,qualityLabels,formatStamp){
   const model=inferenceCardModel(row);
   function element(tag,cls,value){
@@ -295,6 +301,7 @@ function renderInferenceCard(row,qualityLabels,formatStamp){
   return card;
 }
 
+// Presentamos los detalles asociados a la fila sin sustituir la observación original.
 function dashboardDetail(row) {
   if(row.quality!=="VALID") return "—";
   const d=row.details;
@@ -339,6 +346,7 @@ function siteInventory(rows,site){
   const running=router?.quality==="VALID"&&[0,1].includes(router.details.running)?router.details.running:null;
   return {running,wan:counts("WAN-END-"),vlan:counts("VLAN-")};
 }
+// Limitamos la actualización periódica a las vistas que consumen observaciones.
 function automaticPage(path){
   return ["/home","/topology","/wan","/lan","/services","/lacp","/sdn","/intelligence","/observability","/incidents"].includes(path);
 }
@@ -431,6 +439,7 @@ function preserveConsoleScroll(operation, doc = document) {
     if (element === focused) focusKey = key;
   }
 
+  // Restituimos el desplazamiento dentro de los límites actuales del contenedor.
   function restore(element, saved) {
     // El navegador limita la posición si el contenido se ha reducido.
     if (element.scrollLeft !== saved.left)
@@ -496,6 +505,7 @@ function reconcileConsole(parent, ...incoming) {
       null;
   }
 
+  // Comparamos nodos antes de reconciliar el contenido para conservar elementos reutilizables.
   function compatible(oldNode, newNode) {
     return oldNode.nodeType === newNode.nodeType &&
       oldNode.nodeName === newNode.nodeName &&
@@ -503,6 +513,7 @@ function reconcileConsole(parent, ...incoming) {
       key(oldNode) === key(newNode);
   }
 
+  // Actualizamos el árbol de presentación conservando los nodos compatibles y sus controles.
   function synchronize(oldNode, newNode) {
     if (oldNode.isEqualNode(newNode)) return;
 
@@ -620,6 +631,7 @@ function initializeConsole() {
     ["frontend_enabled", "Estructura visual"]
   ];
 
+  // Consultamos metadatos públicos de la consola sin adjuntar credenciales.
   async function readPublic(path) {
     const response = await fetch(path, {
       method: "GET", credentials: "omit", cache: "no-store",
@@ -629,10 +641,12 @@ function initializeConsole() {
     return response.json();
   }
 
+  // Reconciliamos la presentación de capacidades con los valores recibidos.
   function showCapabilities(data) {
     return preserveConsoleScroll(()=>showCapabilitiesContent(data));
   }
 
+  // Construimos la lista de capacidades sin confundir disponibilidad de API con salud de red.
   function showCapabilitiesContent(data) {
     const fragment=document.createDocumentFragment();
     for (const [key, label] of fields) {
@@ -646,6 +660,7 @@ function initializeConsole() {
     reconcileConsole(capabilities,fragment);
   }
 
+  // Validamos conjuntamente salud y capacidades; ante errores no mostramos valores anteriores como actuales.
   async function update() {
     notice.textContent = "Consultando metadatos locales…";
     // Conservamos el último corte identificado hasta recibir
@@ -727,6 +742,7 @@ function initializeConsole() {
       session.expiresAt >= session.absoluteExpiresAt;
   }
 
+  // Invalidamos el estado local y limpiamos las vistas asociadas a la sesión antes de redirigir.
   function clearIdentity(message, redirect = true) {
     clearTimeout(activityTimer);
     activityTimer = null;
@@ -756,6 +772,7 @@ function initializeConsole() {
     if (redirect) location.replace("/login");
   }
 
+  // Aceptamos únicamente identidades con los roles y límites declarados por el contrato.
   function validIdentity(data) {
     return data && typeof data.username === "string" &&
       /^[a-z][a-z0-9_-]{2,31}$/.test(data.username) &&
@@ -763,6 +780,7 @@ function initializeConsole() {
       data.network_mutations_authorized === false;
   }
 
+  // Restringimos las solicitudes autenticadas al mismo origen, sin caché ni redirecciones.
   async function authRequest(path, options = {}) {
     return fetch(path, {
       credentials: "same-origin", cache: "no-store", redirect: "error",
@@ -770,6 +788,7 @@ function initializeConsole() {
     });
   }
 
+  // Comprobamos los plazos del servidor y reinicializamos vistas cuando cambia la identidad.
   function showIdentity(data) {
     if (!validIdentity(data) || typeof data.csrf_token !== "string" ||
         !/^[A-Za-z0-9_-]{43}$/.test(data.csrf_token) ||
@@ -824,6 +843,7 @@ function initializeConsole() {
     tick();
   }
 
+  // Recuperamos la sesión vigente mediante el servidor; la cookie no se lee desde JavaScript.
   async function recover() {
     if (busy) return;
     busy = true;
@@ -847,6 +867,7 @@ function initializeConsole() {
     }
   }
 
+  // Calculamos el tiempo restante y actualizamos controles sin extender por sí mismo la sesión.
   function tick() {
     syncRefreshControls();
     copilotControls();
@@ -889,6 +910,7 @@ function initializeConsole() {
     void rfcView.sync();
   }
 
+  // Solicitamos la renovación explícita y conservamos el plazo anterior si no se confirma.
   async function renew(confirmed) {
     if (busy || session === null) return;
     if (!confirmed && serverNow() >= session.warningAt) return;
@@ -918,6 +940,7 @@ function initializeConsole() {
     }
   }
 
+  // Registramos actividad humana delimitada; los sondeos no renuevan la sesión.
   function recordActivity(event) {
     // No renovamos por carga, foco, sondeos, movimientos accidentales ni
     // eventos sintéticos. Limitamos a una solicitud cada quince segundos.
@@ -935,6 +958,7 @@ function initializeConsole() {
     document.addEventListener(event, recordActivity, {passive: true});
   }
 
+  // Cerramos la sesión a través del servidor y retiramos la información asociada del navegador.
   async function closeSession() {
     if (busy || session === null) return;
     busy = true;
@@ -1015,11 +1039,13 @@ function initializeConsole() {
   let debugReady = false;
   let debugBusy = false;
 
+  // Limitamos el explorador técnico a la vista y al perfil autorizado.
   function debugAllowed() {
     return location.pathname === "/debug" && session?.role === "OPERATOR" &&
       serverNow() < session.expiresAt;
   }
 
+  // Invalidamos las consultas técnicas anteriores y retiramos su resultado de la interfaz.
   function resetDebug() {
     closeSwagger();
     debugEpoch++;
@@ -1066,6 +1092,7 @@ function initializeConsole() {
     "Diagnostics":"Diagnóstico","Topology":"Topología","Sources":"Fuentes","Metrics":"Métricas",
     "Alerts":"Alertas","Advisory":"Consulta asesora","Login":"Iniciar sesión","Logout":"Cerrar sesión"
   });
+  // Adaptamos la presentación local de Swagger sin habilitar operaciones de escritura.
   function decorateSwagger(doc){
     const root=doc.getElementById("swagger-ui");
     if(!root)return;
@@ -1111,6 +1138,7 @@ function initializeConsole() {
   }
 
 
+  // Retiramos el marco de documentación técnica cuando deja de ser necesario.
   function closeSwagger() {
     swaggerEpoch++;swaggerPending=false;
     swaggerObserver?.disconnect();swaggerObserver=null;
@@ -1121,6 +1149,7 @@ function initializeConsole() {
     queriesTab.classList.remove("secondary");
   }
 
+  // Abrimos exclusivamente la documentación local bajo las condiciones de acceso de operador.
   async function openSwagger() {
     if (!debugAllowed() || serverNow() >= session.warningAt) return;
     queryPanel.hidden = true;
@@ -1175,6 +1204,7 @@ function initializeConsole() {
   queriesTab.addEventListener("click", closeSwagger);
   window.addEventListener("pagehide", closeSwagger);
 
+  // Acotamos la respuesta técnica antes de interpretar el contenido recibido.
   async function debugRead(path, maxBytes = 262144) {
     const response = await fetch(path, {method: "GET", credentials: "same-origin",
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000)});
@@ -1198,6 +1228,7 @@ function initializeConsole() {
     }
   }
 
+  // Cargamos el catálogo permitido y comprobamos las opciones antes de habilitar la consulta.
   async function loadDebug() {
     if (!debugAllowed()) return;
     resetDebug();
@@ -1239,6 +1270,7 @@ function initializeConsole() {
     }
   }
 
+  // Ejecutamos únicamente la consulta seleccionada del catálogo local y verificamos su respuesta.
   async function runDebug() {
     if (!debugReady || !debugAllowed() || debugBusy || !debugPaths.has(debugSelect.value)) return;
     const epoch = debugEpoch;
@@ -1284,12 +1316,14 @@ function initializeConsole() {
     }
   }
 
+  // Escapamos los campos de exportación para conservar su representación tabular.
   function csvCell(value) {
     let text = String(value ?? "");
     if (/^[\s]*[=+@-]|^[\t\r\n]/.test(text)) text = "'" + text;
     return '"' + text.replace(/"/g, '""') + '"';
   }
 
+  // Convertimos el resultado técnico en filas delimitadas sin ejecutar su contenido.
   function debugCsv(data) {
     const fields = ["endpoint","queried_at_utc","source","resource","scope","transport",
       "quality","state","observed_at_utc","received_at_utc","age_seconds","max_age_seconds","value"];
@@ -1300,6 +1334,7 @@ function initializeConsole() {
         data[field] : row[field])).join(","))].join("\r\n") + "\r\n";
   }
 
+  // Exportamos una respuesta técnica ya recibida, no una nueva adquisición de red.
   function saveDebug(format) {
     if (!debugResult || !debugAllowed()) return;
     const text = format === "csv" ? debugCsv(debugResult) : JSON.stringify(debugResult, null, 2);
@@ -1345,14 +1380,17 @@ function initializeConsole() {
   let dashboardBatches = {};
   let dashboardEpoch = 0, dashboardBusy = false, dashboardSignature = "";
 
+  // Comprobamos la vista y vigencia de la sesión antes de actualizar el tablero.
   function dashboardAllowed() {
     return location.pathname === "/home" && session !== null && serverNow() < session.expiresAt;
   }
 
+  // Reconciliamos la presentación del tablero sin perder la posición de lectura.
   function renderDashboard(force=false) {
     return preserveConsoleScroll(()=>renderDashboardContent(force));
   }
 
+  // Presentamos las observaciones y sus estados de calidad en las tarjetas y filas correspondientes.
   function renderDashboardContent(force=false) {
     const rows=dashboardRows(dashboardBatches,performance.now());
     const signature=JSON.stringify([dashboardSite.value,rows.map(r=>[r.resource,r.quality,r.state,r.stamp,r.details])]);
@@ -1400,6 +1438,7 @@ function initializeConsole() {
     reconcileConsole(dashboardTable,fragment);
   }
 
+  // Retiramos los cortes de la sesión anterior e invalidamos respuestas todavía en tránsito.
   function clearDashboard() {
     dashboardEpoch++;
     dashboardBatches={};
@@ -1410,6 +1449,7 @@ function initializeConsole() {
     renderDashboard(true);
   }
 
+  // Adquirimos los datos del tablero y descartamos respuestas que ya no pertenecen al corte activo.
   async function updateDashboard() {
     if(!dashboardAllowed()||dashboardBusy||serverNow()>=session.warningAt) return;
     const epoch=dashboardEpoch;
@@ -1482,6 +1522,7 @@ function initializeConsole() {
     document.getElementById("network-title").textContent=networkCurrent.title;
     document.getElementById("network-scope").textContent=networkCurrent.scope;
   }
+  // Exigimos una vista de red y una sesión vigente antes de consultar sus datos.
   function networkAllowed(){return !!networkCurrent&&session!==null&&serverNow()<session.expiresAt;}
   // RCA comparte la sesión y el refresco de la vista de inferencia.
   const rcaPanel=document.getElementById("rca-panel");
@@ -1552,11 +1593,13 @@ function initializeConsole() {
   const copilotHistoryLimit=12;
   const copilotHistoryStatuses=new Set(["ANSWERED","GENERAL","GUIDANCE"]);
 
+  // Delimitamos el acceso al copiloto a la sesión y vista activas.
   function copilotAllowed(){
     return location.pathname==="/copilot" &&
       session!==null && serverNow()<session.expiresAt;
   }
 
+  // Bloqueamos el envío y la limpieza durante una consulta en curso o sin sesión válida.
   function copilotControls(){
     const allowed=copilotAllowed()&&serverNow()<session.warningAt;
     const length=copilotQuestion.value.length;
@@ -1567,6 +1610,7 @@ function initializeConsole() {
     copilotForm.setAttribute("aria-busy",String(copilotBusy));
   }
 
+  // Retiramos el contenido del copiloto e invalidamos las respuestas de una sesión anterior.
   function clearCopilot(){
     // Invalidamos la presentación, pero no liberamos una consulta aún activa.
     copilotEpoch++;
@@ -1588,6 +1632,7 @@ function initializeConsole() {
     copilotControls();
   }
 
+  // Representamos la fecha de consulta sin alterar el instante recibido.
   function formatCopilotTime(date){
     const parts=Object.fromEntries(panamaClock.formatToParts(date)
       .filter(part=>part.type!=="literal").map(part=>[part.type,part.value]));
@@ -1595,10 +1640,12 @@ function initializeConsole() {
       parts.hour+":"+parts.minute+":"+parts.second+" "+parts.dayPeriod;
   }
 
+  // Preparamos texto para la presentación del copiloto sin interpretarlo como HTML arbitrario.
   function copilotText(value){
     return value.replace(/\*\*/g,"").replace(/`/g,"");
   }
 
+  // Representamos el fragmento recibido mediante nodos de presentación controlados.
   function renderCopilotFragment(fragment){
     const wrapper=document.createElement("div");
     const value=fragment.text;
@@ -1616,11 +1663,13 @@ function initializeConsole() {
       const head=document.createElement("thead");
       const body=document.createElement("tbody");
 
+      // Descomponemos una fila Markdown en celdas sin interpretar su contenido como HTML.
       function cells(line){
         return line.trim().replace(/^\||\|$/g,"")
           .split("|").map(text=>text.trim());
       }
 
+      // Creamos las celdas de cabecera o datos con nodos del DOM y contenido de texto.
       function row(values,heading){
         const element=document.createElement("tr");
         for(const value of values){
@@ -1672,6 +1721,7 @@ function initializeConsole() {
     return wrapper;
   }
 
+  // Distinguimos la respuesta, sus fuentes y las condiciones de abstención del copiloto.
   function renderCopilot(data){
     const labels={
       ANSWERED:"Respuesta documental disponible.",
@@ -1749,11 +1799,13 @@ function initializeConsole() {
     copilotResult.hidden=false;
   }
 
+  // Mostramos el estado de continuidad sin convertir una consulta no confirmada en respuesta válida.
   function continuityNotice(message){
     copilotContinuityNotice.textContent=message;
     copilotContinuityNotice.hidden=!message;
   }
 
+  // Incorporamos la consulta visible al historial de la sesión antes de representar otra.
   function archiveCopilotCurrent(){
     if(!copilotRetained||copilotResult.hidden)return;
     const turn=document.createElement("div");
@@ -1772,6 +1824,7 @@ function initializeConsole() {
     copilotRetained=false;
   }
 
+  // Verificamos la estructura del historial antes de mostrar intercambios recuperados.
   function validCopilotHistory(body){
     if(!body||!Array.isArray(body.history)||body.history.length>copilotHistoryLimit)
       throw new Error("INVALID_HISTORY");
@@ -1783,6 +1836,7 @@ function initializeConsole() {
     return body.history;
   }
 
+  // Reconstruimos las consultas y respuestas de la sesión a partir del historial recibido.
   function renderCopilotHistory(records){
     copilotThread.replaceChildren();
     copilotThread.hidden=true;
@@ -1799,6 +1853,7 @@ function initializeConsole() {
     copilotResult.hidden=records.length===0;
   }
 
+  // Consultamos el historial con CSRF y descartamos resultados de una identidad o época anterior.
   async function readCopilotHistory(csrf,epoch){
     const response=await authRequest("/api/v1/rag/last",{
       method:"POST",headers:{"X-CSRF-Token":csrf}
@@ -1810,6 +1865,7 @@ function initializeConsole() {
     return validCopilotHistory(body);
   }
 
+  // Recuperamos la conversación vigente sin iniciar una nueva consulta generativa.
   async function restoreCopilot(){
     if(!copilotAllowed()||copilotBusy)return;
 
@@ -1972,10 +2028,12 @@ function initializeConsole() {
   const aiopsRoot=document.getElementById("aiops-content");
   const aiopsNotice=document.getElementById("aiops-notice");
 
+  // Comprobamos que el diagnóstico AIOps pertenece a la vista y sesión vigentes.
   function aiopsAllowed(){
     return aiopsPage&&session!==null&&serverNow()<session.expiresAt;
   }
 
+  // Presentamos el modelo AIOps mediante el renderizador especializado.
   function renderAiops(view){
     return preserveConsoleScroll(()=>{
       const opened=new Set(
@@ -2017,6 +2075,7 @@ function initializeConsole() {
 
   window.addEventListener("pagehide",()=>rcaView.clear());
 
+  // Retiramos las observaciones de red al invalidar la vista o sesión.
   function clearNetwork(){
     clearCopilot();
     rcaView.clear();
@@ -2024,10 +2083,12 @@ function initializeConsole() {
     networkEpoch++;networkBusy=false;networkBatches={};networkSignature="";
     networkBody.replaceChildren();if(inferenceGrid)inferenceGrid.replaceChildren();networkStatus.textContent="Sin observaciones autenticadas.";
   }
+  // Conservamos el desplazamiento mientras reconciliamos la presentación por dominio.
   function renderNetwork() {
     return preserveConsoleScroll(()=>renderNetworkContent());
   }
 
+  // Mostramos los datos del dominio seleccionado con sus observaciones y estados correspondientes.
   function renderNetworkContent() {
     if(!networkAllowed())return;
     const rows=dashboardRows(networkBatches,performance.now()).filter(r=>
@@ -2054,6 +2115,7 @@ function initializeConsole() {
     }
     reconcileConsole(networkBody,fragment);
   }
+  // Adquirimos las fuentes de la vista operacional y verificamos que su respuesta sigue vigente.
   async function updateNetwork(){
     if(!networkAllowed()||networkBusy||serverNow()>=session.warningAt)return;
     const epoch=networkEpoch,key=networkCurrent.key,started=performance.now();
@@ -2091,6 +2153,7 @@ function initializeConsole() {
   const topologySite=document.getElementById("topology-site");
   let topologyBox=window.NetlabTopology.viewport(topologyMode);
   function applyTopologyBox(){topologyMap.setAttribute("viewBox",topologyBox.join(" "));}
+  // Restablecemos el área y la selección inicial del mapa según el modo de topología.
   function resetTopologyBox(){topologySite.value="all";topologyBox=window.NetlabTopology.viewport(topologyMode);applyTopologyBox();}
   topologySite.addEventListener("change",()=>{
     topologyBox=window.NetlabTopology.viewport(topologyMode,topologySite.value);applyTopologyBox();
@@ -2104,10 +2167,12 @@ function initializeConsole() {
   topologyFull.hidden=false;
   document.getElementById("topology-title").textContent="Topología en vivo";
 
+  // Delimitamos las consultas del mapa a la vista activa con sesión vigente.
   function topologyAllowed() {
     return location.pathname==="/topology" && session!==null && serverNow()<session.expiresAt;
   }
 
+  // Invalidamos el corte topológico y limpiamos el inspector de elementos.
   function clearTopology() {
     topologyEpoch++;topologyBusy=false;topologyData=null;topologySelected=null;
     topologyUnavailable=false;topologyInspectorKey="";topologySources=null;
@@ -2119,10 +2184,12 @@ function initializeConsole() {
     if(document.fullscreenElement===topologyWorkspace)document.exitFullscreen().catch(()=>{});
   }
 
+  // Reconciliamos el mapa sin alterar innecesariamente la posición de lectura.
   function renderTopology() {
     return preserveConsoleScroll(()=>renderTopologyContent());
   }
 
+  // Proyectamos la topología con edad y procedencia, separando selección de estado operacional.
   function renderTopologyContent() {
     if(!topologyData||!topologyAllowed()) return;
     const model=window.NetlabTopology;
@@ -2152,6 +2219,7 @@ function initializeConsole() {
     }
   }
 
+  // Comprobamos el corte recibido antes de actualizar la representación del grafo.
   async function updateTopology() {
     if(!topologyAllowed()||topologyBusy)return;
     if(serverNow()>=session.warningAt)return;
@@ -2226,6 +2294,7 @@ function initializeConsole() {
     for(const id of ["alerts-current-rows","alerts-history-rows"])document.getElementById(id).replaceChildren();
     for(const id of ["alerts-current-status","alerts-history-status"])document.getElementById(id).textContent="Sin consulta confirmada.";
   }
+  // Validamos el contrato de alertas antes de construir filas o exportaciones.
   function validateAlerts(data){
     if(data?.project!=="NETLAB360"||data.schema_version!==1||data.network_mutations_authorized!==false)throw Error("ALERTS");
     for(const [batch,max,historical] of [[data.current,50,false],[data.history,200,true]]){
@@ -2243,13 +2312,16 @@ function initializeConsole() {
     }
     return data;
   }
+  // Proyectamos las alertas recibidas para su presentación tabular.
   function alertRows(batch){
     return batch.records.filter(row=>alertsSite.value==="all"||row.site===alertsSite.value||row.site==="GLOBAL");
   }
+  // Conservamos la posición de lectura al actualizar la tabla de alertas.
   function renderAlerts() {
     return preserveConsoleScroll(()=>renderAlertsContent());
   }
 
+  // Mostramos las alertas disponibles y sus estados sin inventar registros ausentes.
   function renderAlertsContent() {
     if(!alertsData||!historyAllowed())return;
     for(const [batch,key,historical] of [[alertsData.current,"current",false],[alertsData.history,"history",true]]){
@@ -2284,6 +2356,7 @@ function initializeConsole() {
     const link=document.createElement("a");link.href=url;link.download="alertas-historicas.csv";link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
+  // Recuperamos alertas con los límites de consulta y descartamos respuestas obsoletas.
   async function updateAlerts(retry=true){
     if(!historyAllowed()||historyBusy||serverNow()>=session.warningAt)return;
     const epoch=historyEpoch;historyBusy=true;alertsExport.disabled=true;
@@ -2309,11 +2382,13 @@ function initializeConsole() {
     () => session ? {key:session.username+":"+session.role,role:session.role,active:serverNow()<session.warningAt} : null,
     formatPanama,loadPlotly,NetlabNumbers.format,preserveConsoleScroll) || {clear(){},controls(){},refresh(){},refreshNotifications(){}};
 
+  // Restringimos la consulta histórica a la vista y sesión correspondientes.
   function historyAllowed() {
     return location.pathname === "/observability" && session !== null &&
       serverNow() < session.expiresAt;
   }
 
+  // Invalidamos la adquisición histórica y retiramos las series anteriores.
   function clearHistory() {
     historyEpoch++;
     clearTimeout(historyTimer);historyTimer=null;
@@ -2346,6 +2421,7 @@ function initializeConsole() {
     return plotlyLoading;
   }
 
+  // Dibujamos la serie validada únicamente si corresponde a la selección vigente.
   function drawHistory(data,epoch) {
     historyDraw=historyDraw.catch(()=>{}).then(async ()=>{
       const plotly=await loadPlotly();
@@ -2367,6 +2443,7 @@ function initializeConsole() {
     return historyDraw;
   }
 
+  // Recuperamos el intervalo solicitado y comprobamos su vigencia antes de graficarlo.
   async function updateHistory(retry=true) {
     if(!historyAllowed()||historyBusy||serverNow()>=session.warningAt) return;
     const group=historyGroup.value, span=historyWindow.value;
@@ -2415,12 +2492,14 @@ function initializeConsole() {
     }
   }
 
+  // Coordinamos consultas históricas para evitar actualizaciones concurrentes incompatibles.
   function queueHistory(epoch=historyEpoch,retry=true){
     historyRequest=historyRequest.catch(()=>{}).then(()=>{
       if(epoch===historyEpoch&&historyAllowed()&&!document.hidden)return updateHistory(retry);
     });
     return historyRequest;
   }
+  // Invalidamos la consulta anterior cuando cambia la selección del intervalo o grupo.
   function historySelectionChanged(){
     clearHistory();
     const alerts=historyGroup.value==="alerts";
@@ -2478,10 +2557,12 @@ function initializeConsole() {
     return presentation.collapsed ? "collapsed" : "expanded";
   }
 
+  // Elegimos el contenedor de desplazamiento según el ancho de la presentación.
   function contentScroller() {
     return matchMedia("(min-width: 701px)").matches ? contentPanel : document.scrollingElement;
   }
 
+  // Conservamos únicamente preferencias de navegación y desplazamiento en el navegador.
   function savePresentation() {
     if (!presentationReady || shell.hidden) return;
     if (navigation.clientHeight > 0) presentation.menu[menuMode()] = scrollValue(navigation.scrollTop);
@@ -2601,9 +2682,11 @@ function initializeConsole() {
   }
 
   const manualLabel=manualDebug?"Ejecutar consulta":"Actualizar";
+  // Determinamos si la vista admite actualización según su estado y sesión.
   function refreshAvailable(){
     return dashboardAllowed()||topologyAllowed()||networkAllowed()||historyAllowed()||debugAllowed()||aiopsAllowed();
   }
+  // Sincronizamos los controles manuales y automáticos con el estado real de actualización.
   function syncRefreshControls(){
     const automatic=manualRefreshBlocked(autoPage,refreshPreference);
     refresh.disabled=automatic||refreshBusy||!refreshAvailable()||!session||serverNow()>=session.warningAt;
@@ -2614,6 +2697,7 @@ function initializeConsole() {
     const label=refreshBusy&&!automatic?"Consultando…":manualLabel;
     if(refresh.textContent!==label)refresh.textContent=label;
   }
+  // Coordinamos las adquisiciones de la vista activa evitando solapamientos.
   async function refreshCurrent(reason="manual"){
     if(refreshBusy||!refreshAvailable()||document.hidden||serverNow()>=session.warningAt)return;
     if(reason==="auto"&&(!autoPage||!refreshPreference.auto))return;
@@ -2638,6 +2722,7 @@ function initializeConsole() {
       }
     }finally{refreshBusy=false;syncRefreshControls();}
   }
+  // Aplicamos la cadencia permitida y sincronizamos el programador de consultas.
   function applyRefreshPreference(){
     if(observationPage&&refreshPreference.seconds<10)refreshPreference={...refreshPreference,seconds:10};
     refreshAuto.checked=refreshPreference.auto;
@@ -2646,6 +2731,7 @@ function initializeConsole() {
     scheduler.configure({...refreshPreference,auto:autoPage&&refreshPreference.auto});
     syncRefreshControls();
   }
+  // Persistimos la preferencia de cadencia, no los datos de adquisición ni credenciales.
   function saveRefreshPreference(){
     const value=refreshValue(refreshAuto.checked,Number(refreshInterval.value));
     refreshPreference=parseRefresh(value);

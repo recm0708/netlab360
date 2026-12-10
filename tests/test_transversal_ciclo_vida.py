@@ -20,6 +20,7 @@ lifecycle = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(lifecycle)
 
 
+# Validamos catálogo de recursos, orden de servicios, planificación y apagado inverso sin ejecución automática.
 class LifecycleTests(unittest.TestCase):
 
     def test_catalog_complete(self):
@@ -42,6 +43,7 @@ class LifecycleTests(unittest.TestCase):
             )
             self.assertEqual(flag, expected)
 
+    # Comprobamos la composición y unicidad de las unidades del ciclo de vida.
     def test_service_order(self):
         units = lifecycle.UNITS
         self.assertEqual(len(units), 7)
@@ -75,6 +77,7 @@ class LifecycleTests(unittest.TestCase):
             output.getvalue(),
         )
 
+    # Registramos el orden de apagado y lo contrastamos con el orden inverso de dependencias.
     def test_shutdown_reverse_order(self):
         output = io.StringIO()
 

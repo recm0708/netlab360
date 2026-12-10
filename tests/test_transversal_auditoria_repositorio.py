@@ -5,6 +5,7 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts/validacion"))
 from auditar_repositorio import anchors, markdown_lines, proposed_name, resolve_link
 
+# Comprobamos nomenclatura, enlaces relativos e históricos, anclas y exclusión de bloques de código.
 class AuditoriaRepositorioTests(unittest.TestCase):
     def test_documento(self):
         self.assertEqual(proposed_name("docs/decisiones/ADR-001-vmware-vm-sin-iso.md"),"docs/decisiones/adr-001-entorno-virtualizacion.md")

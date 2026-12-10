@@ -21,6 +21,7 @@ locals {
   ]...)
 }
 
+# Protegemos el alcance administrativo mediante las precondiciones del modelo declarativo.
 resource "terraform_data" "management_guard" {
   input = local.sot.management_host
 
@@ -50,18 +51,21 @@ resource "terraform_data" "management_guard" {
   }
 }
 
+# Representamos las sedes como recursos declarativos locales, sin crear infraestructura externa.
 resource "terraform_data" "site" {
   for_each   = local.sites
   input      = merge(each.value, { site_id = each.key })
   depends_on = [terraform_data.management_guard]
 }
 
+# Representamos los enlaces WAN del inventario como metadatos locales del modelo.
 resource "terraform_data" "wan" {
   for_each   = local.wans
   input      = each.value
   depends_on = [terraform_data.management_guard]
 }
 
+# Representamos las VLAN del inventario como metadatos locales del estado deseado.
 resource "terraform_data" "vlan" {
   for_each   = local.vlans
   input      = each.value

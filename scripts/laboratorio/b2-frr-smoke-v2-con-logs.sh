@@ -31,6 +31,7 @@ TMP="$(mktemp -d /tmp/nl360-smoke-v2.XXXXXXXX)"
 IP_BEFORE="$(ip -4 -o address show dev ens33)"
 ROUTES_BEFORE="$(ip -4 route show table main)"
 
+# Conservamos el código de retorno al cerrar el piloto y sus recursos temporales.
 cleanup() {
   local rc=$?
   trap - EXIT

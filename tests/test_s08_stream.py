@@ -29,6 +29,7 @@ def available():
     yield
 
 
+# Contrastamos intervalos, progreso, cancelación y limpieza del flujo ante desconexiones.
 class StreamTests(unittest.TestCase):
     def test_sample_and_interval_rate(self):
         first = sample(EVENT, PAYLOAD["profile"])
@@ -57,6 +58,7 @@ class StreamTests(unittest.TestCase):
             progress.poll(handle)
         emit.assert_called_once_with(EVENT)
 
+    # Contrastamos muestras completas y parciales de progreso del flujo TCP sintético.
     def test_native_progress_complete_and_partial(self):
         selection = select({"action":"test.iperf.tcp","route":"HQ_A_S1","profile":"tcp-10s"})
         emit = Mock()

@@ -25,6 +25,7 @@ STAGE="$(mktemp -d "$CACHE/.grafana.XXXXXX")"
 STARTED=0
 ACCEPTED=0
 
+# Preservamos el código de salida y gestionamos la limpieza del despliegue Grafana.
 finish() {
     local rc=$?
     trap - EXIT

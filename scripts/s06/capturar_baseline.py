@@ -62,6 +62,7 @@ def request_json(source: str, path: str, *, params: dict | None = None,
     return value
 
 
+# Exigimos una respuesta instantánea vectorial y limitamos el número de series aceptadas.
 def parse_prom_vector(payload: dict, *, s04_only: bool) -> list[dict]:
     if (payload.get("status") != "success" or
             payload.get("data", {}).get("resultType") != "vector"):
@@ -95,6 +96,7 @@ def parse_prom_vector(payload: dict, *, s04_only: bool) -> list[dict]:
     return sorted(items, key=lambda x: (x["name"], str(sorted(x["labels"].items()))))
 
 
+# Determinamos si la muestra tiene respaldo de las fuentes; una lectura ausente no equivale a normalidad.
 def quality(exporter: dict, graph: dict, health: dict,
             metrics: list[dict], scrape: list[dict]) -> tuple[bool, list[str]]:
     reasons = []
@@ -134,6 +136,7 @@ def quality(exporter: dict, graph: dict, health: dict,
     return not reasons, reasons
 
 
+# Reunimos las observaciones de las fuentes locales y sus metadatos en una muestra de referencia.
 def get_sample(*, timeout: float = 6) -> dict:
     started_at = utc()
     exporter = request_json("s04", "/api/v1/state", timeout=timeout)
@@ -219,6 +222,7 @@ def write_json(path: Path, data: dict) -> None:
     os.replace(temporary, path)
 
 
+# Organizamos la captura de la línea base sin atribuir una clase experimental verificada.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check-only", action="store_true")

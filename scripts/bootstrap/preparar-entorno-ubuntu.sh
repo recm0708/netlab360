@@ -32,6 +32,7 @@ echo "Hora: $(date -Is) | Host: $(hostname) | OS: $PRETTY_NAME"
 echo "Reporte: $REPORT_FILE"
 sudo -v
 
+# Instalamos únicamente los paquetes seleccionados mediante APT en modo no interactivo.
 install_apt() {
   sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"
 }

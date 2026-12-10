@@ -13,6 +13,7 @@ spec.loader.exec_module(module)
 HEADER = "fecha_local,segundos_desde_inicio,sondeo,fase,interfaz_fib,icmp_ok,rtt_ms,codigo_ping\n"
 
 
+# Contrastamos estadísticas por etapa y selección FIB; rechazamos sondas duplicadas y mediciones no finitas.
 class B4ProfileTests(unittest.TestCase):
     def test_phase_statistics_and_fib_counts(self):
         with tempfile.TemporaryDirectory(prefix="nl360-b4-stat-test-") as d:

@@ -22,7 +22,7 @@ El alcance fijo es R-S1/s1b: estímulo 100→150 y restauración 150→100 media
 
 ## Validación
 
-Se comprobaron ocho costos conformes, FIB y adyacencias en intención y HTTP observado disponible, cinco escenarios sintéticos de intención y 12 rechazos de política. El preview validó autoaprobación rechazada, persistencia, consumo concurrente único y cancelación. La lectura privilegiada verificó tres observaciones coherentes y rechazó cambios.
+Comprobamos ocho costos conformes, FIB y adyacencias en intención y HTTP observado disponible, cinco escenarios sintéticos de intención y 12 rechazos de política. El preview validó autoaprobación rechazada, persistencia, consumo concurrente único y cancelación. La lectura privilegiada verificó tres observaciones coherentes y rechazó cambios.
 
 El broker operacional completó 15/15 pruebas aisladas y una intervención real con dos aprobaciones de UID 0 y solicitante UID 1000. Se rechazaron acción arbitraria, autoaprobación, alteración de argumentos, solicitud cancelada y reutilización. El vencimiento se probó con backend aislado. El ciclo 100→150→100 terminó VERIFIED, con restauración HUMAN_APPROVED, dos consumos auditados y postcondiciones coincidentes. Se conservaron 21 namespaces, cuatro contenedores, siete servicios y 116 registros. La regresión comprendió 1242 pruebas, una omitida y ninguna fallida.
 

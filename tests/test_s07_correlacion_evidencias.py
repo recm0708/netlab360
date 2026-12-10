@@ -22,6 +22,7 @@ def evidence(r,source,resource):
     return next(e for e in r["evidence"] if e["source"]==source and e["resource_id"]==resource)
 
 
+# Contrastamos correlaciones con evidencias observadas y conservamos incertidumbre cuando falta soporte.
 class EvidenceTests(unittest.TestCase):
     def test_baseline(self):
         r=m.correlate(acquisition())

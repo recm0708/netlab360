@@ -16,6 +16,7 @@ m = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(m)
 
 
+# Contrastamos etiquetas independientes de RTT, características válidas y cálculo de la matriz de confusión.
 class BinaryEvaluationTests(unittest.TestCase):
     def setUp(self):
         t = tempfile.TemporaryDirectory()
@@ -31,6 +32,7 @@ class BinaryEvaluationTests(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
+    # Generamos sesiones de degradación o recuperación con identificadores y ventanas reproducibles.
     def session(self, kind="DEGRADED", session=None, token="0123456789abcdef",
                 corrupt=None, windows=4):
         if session is None:

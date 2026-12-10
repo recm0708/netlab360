@@ -34,6 +34,7 @@ def signal(**changes):
     return make_event(**args)
 
 
+# Contrastamos ventanas compartidas de adquisición y la validez temporal de sus fuentes.
 class WindowTests(unittest.TestCase):
     def test_inventory_and_baseline(self):
         b=baseline()

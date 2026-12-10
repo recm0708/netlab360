@@ -14,6 +14,7 @@ SPEC.loader.exec_module(MODULE)
 from netlab360_s08_temporal_test import iperf_native as I, slo_window as W
 
 
+# Validamos progreso observado, identidad del par y rechazo de intervalos superpuestos o incompletos.
 class NativeTests(unittest.TestCase):
     def stream(self):
         stream = I.NativeStream("tcp-10s", "HQ_A_S1", "sender")
@@ -60,6 +61,7 @@ class NativeTests(unittest.TestCase):
             s.feed(self.interval(1, 2, 100))
 
 
+# Contrastamos ventanas completas y huecos; un scrape fallido no acredita fallo de la sonda.
 class WindowTests(unittest.TestCase):
     def setUp(self):
         self.end = 10000

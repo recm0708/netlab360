@@ -35,6 +35,7 @@ class PageParser(HTMLParser):
 
 
 class StructureTests(unittest.TestCase):
+    # Comprobamos recursos exclusivamente locales, identificadores únicos y ausencia de scripts en línea.
     def test_local_resources_and_unique_ids(self):
         parser = PageParser()
         parser.feed((UI / "index.html").read_text(encoding="utf-8"))
@@ -76,6 +77,7 @@ class StructureTests(unittest.TestCase):
         for value in ("localStorage","sessionStorage","document.cookie","innerHTML"):
             self.assertNotIn(value,js)
 
+    # Verificamos restricciones del cliente sobre HTML dinámico, código arbitrario y almacenamiento de secretos.
     def test_no_arbitrary_fetch_or_secret_storage(self):
         js = (UI / "static/app.js").read_text(encoding="utf-8")
         for value in ("innerHTML",
@@ -114,6 +116,7 @@ class StructureTests(unittest.TestCase):
         self.assertIn("await debugRead(path)", js)
         self.assertIn("clearDashboard();", js)
 
+    # Comprobamos rutas de diagnóstico permitidas, límites de respuesta y exportaciones controladas.
     def test_debug_structure_and_exports(self):
         html = (UI / "index.html").read_text(encoding="utf-8")
         self.assertIn('id="debug-view" hidden', html)
@@ -159,6 +162,7 @@ class StructureTests(unittest.TestCase):
         self.assertIn('window.addEventListener("pagehide", savePresentation)', js)
         self.assertIn("restorePresentation()", js)
 
+    # Contrastamos el selector de tema compartido y los elementos del menú adaptable.
     def test_shared_theme_and_hamburger(self):
         for name in ("index.html", "login.html"):
             html = (UI / name).read_text(encoding="utf-8")
@@ -186,6 +190,7 @@ class StructureTests(unittest.TestCase):
         self.assertIn("localStorage.getItem(themeKey)", js)
         self.assertIn('systemTheme.addEventListener("change"', js)
 
+    # Calculamos contraste a partir de los colores reales de los temas, no de capturas.
     def test_semantic_palette_contrast(self):
         css = (UI / "static/styles.css").read_text(encoding="utf-8")
 
@@ -309,7 +314,9 @@ if AVAILABLE:
     from netlab360_s08_ui.main import create_app
 
 
+# Usamos una base temporal por prueba y un cliente HTTP local sin tocar la consola instalada.
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0, "API S08 con dependencias y sin root")
+# Comprobamos sesiones, CSP, recursos locales y protección de rutas de la consola.
 class UIHttpTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -406,6 +413,7 @@ class UIHttpTests(unittest.TestCase):
                          headers={**origin, "X-CSRF-Token": result.json()["csrf_token"]}).status_code, 200)
         self.assertEqual(self.client.get("/api/v1/auth/me").status_code, 401)
 
+    # Verificamos redirecciones sin sesión y acceso autenticado, incluido el cierre de sesión.
     def test_navigation_guards_and_logout(self):
         from netlab360_s08_ui.ui_http import PAGES
         self.assertEqual(len(PAGES), 16)
@@ -459,6 +467,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
+# Contrastamos las vistas por dominio y sus controles de foco.
 class NetworkViewStructureTests(unittest.TestCase):
     def test_domain_views_and_focus(self):
         html = (UI / "index.html").read_text(encoding="utf-8")
@@ -499,6 +508,7 @@ class GlobalRefreshTests(unittest.TestCase):
         self.assertIn('topologyWorkspace.prepend(refreshControls)', js)
 
 
+# Verificamos la presentación compacta y la disponibilidad de controles según la vista.
 class CompactConsoleTests(unittest.TestCase):
     def test_manual_views_and_compact_navigation(self):
         html = (UI / "index.html").read_text(encoding="utf-8")

@@ -129,6 +129,7 @@ m.reset(svg);assert.equal(svg.children.length,0);
 """
 
 
+# Contrastamos geometría, selección, pantalla completa e inspector sin cambiar el grafo observado.
 class TopologyVisualTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "Node requerido para SVG")
     def test_views_geometry_and_stable_elements(self):
@@ -137,6 +138,7 @@ class TopologyVisualTests(unittest.TestCase):
             capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    # Contrastamos el controlador integrado y el modo de pantalla completa sin depender de una ruta externa.
     def test_controller_and_fullscreen(self):
         html = (UI / "index.html").read_text(encoding="utf-8")
         js = (UI / "static/app.js").read_text(encoding="utf-8")

@@ -12,6 +12,7 @@ PATTERN = re.compile(r"^\[(S0[1-9]|S10|GESTIÓN)\] .{12,}$")
 BAD_STATUS = re.compile(r"\s*[—–-]\s*(cerrad[oa]|pendiente|concluid[oa]|completad[oa])\s*$",re.I)
 
 
+# Comprobamos la completitud mínima del inventario, la unicidad de los números y el formato de los títulos.
 def check(prs: list[dict]) -> dict:
     if not isinstance(prs, list) or len(prs) < 129:
         raise ValueError("pr_inventory_short_or_invalid")

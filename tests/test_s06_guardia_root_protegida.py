@@ -27,6 +27,7 @@ ROUTE = json.dumps([{
 QDISC = json.dumps([{"kind": "noqueue", "root": True, "handle": "0:"}])
 
 
+# Simulamos respuestas de solo lectura para la dirección administrativa y la ruta predeterminada.
 def readonly_response(*cmd):
     if cmd == ("ip", "-4", "-o", "addr", "show", "dev", "ens33"):
         return "2: ens33 inet 192.168.47.40/24 scope global ens33"
@@ -46,6 +47,7 @@ def readonly_response(*cmd):
     raise AssertionError(f"unexpected command {cmd}")
 
 
+# Comprobamos el catálogo fijo y la autorización del temporizador de ensayo sin conceder shell libre.
 class GuardRootNoopTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

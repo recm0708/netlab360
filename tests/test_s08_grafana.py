@@ -74,6 +74,7 @@ class GrafanaTests(unittest.TestCase):
         self.assertIn('-g "$ACCOUNT" -m 0750 "$PREFIX"', installer)
         self.assertIn('sudo -n -u "$ACCOUNT" test -x "$INSTALL/bin/grafana"', installer)
 
+    # Contrastamos zona horaria, tipos de panel y unidades; los huecos de datos deben permanecer visibles.
     def test_visual_contract(self):
         dashboard = json.loads((CONFIG / "dashboards/sondas.json").read_text())
         self.assertEqual(dashboard["timezone"], "America/Panama")
@@ -101,6 +102,7 @@ class GrafanaTests(unittest.TestCase):
             self.assertEqual(sli["thresholds"]["steps"][-1]["color"], "blue")
 
 
+    # Verificamos la distribución de tarjetas SLI y sus paneles de cobertura correspondientes.
     def test_sli_cards(self):
         dashboard = json.loads((CONFIG / "dashboards/sondas.json").read_text())
         panels = {p["id"]: p for p in dashboard["panels"]}
@@ -134,6 +136,7 @@ class GrafanaTests(unittest.TestCase):
             self.assertEqual(panel["targets"][0]["legendFormat"], "{{probe_id}}")
 
 
+    # Comprobamos etiquetas legibles y coherentes para las cinco sondas de la topología.
     def test_visible_probe_names(self):
         dashboard = json.loads((CONFIG / "dashboards/sondas.json").read_text())
         panels = {p["id"]: p for p in dashboard["panels"]}
@@ -167,6 +170,7 @@ class GrafanaTests(unittest.TestCase):
                                  "Sin datos")
 
 
+    # Verificamos orden cronológico, dimensiones y presentación tabular del histórico HTTP.
     def test_http_state_history(self):
         dashboard = json.loads((CONFIG / "dashboards/sondas.json").read_text())
         panels = {p["id"]: p for p in dashboard["panels"]}

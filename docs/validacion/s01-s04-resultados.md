@@ -23,7 +23,7 @@ La fuente de información de la automatización fue una configuración **candida
 
 ## Observabilidad
 
-La supervisión multisede registró la interrupción y recuperación de un enlace WAN con transición de alerta `pending → firing → resolved`. Se comprobó la persistencia del historial SQLite y de las series del sistema de métricas después de reiniciar los servicios correspondientes.
+La supervisión multisede registró la interrupción y recuperación de un enlace WAN con transición de alerta `pending → firing → resolved`. Comprobamos la persistencia del historial SQLite y de las series del sistema de métricas después de reiniciar los servicios correspondientes.
 
 La recogida de métricas alcanzó el **100 %** en una ventana de 15 minutos y el **97,586 %** en una ventana de 60 minutos. Esta última medición quedó por debajo de la referencia experimental del **99 %**, lo cual se presenta como resultado medido y no como cumplimiento de ese objetivo.
 
@@ -39,7 +39,7 @@ La recogida de métricas alcanzó el **100 %** en una ventana de 15 minutos y el
 | G5 | Medición válida de SLI y evaluación del presupuesto de errores |
 | G6 | Regresión y desmontaje controlado de recursos experimentales |
 
-Durante G3 se interrumpió el enlace principal HQ/s1p durante 60 segundos y se comprobó la selección de la ruta alternativa. S2 permaneció estable.
+Durante G3 interrumpimos el enlace principal HQ/s1p durante 60 segundos y comprobamos la selección de la ruta alternativa. S2 permaneció estable.
 
 G4 verificó la persistencia de los registros y la representación conservadora del estado UNKNOWN cuando faltaban datos confiables.
 
@@ -64,7 +64,7 @@ Estos resultados representan observabilidad del laboratorio y no un SLA contract
 
 ## Limitaciones
 
-Los ensayos se realizaron en redes y servicios virtualizados sobre una máquina anfitriona. Las pruebas no acreditan redundancia física, SLA de producción ni algoritmos de aprendizaje automático entrenados. Las ampliaciones posteriores no modifican retroactivamente el alcance acreditado en estas pruebas.
+Realizamos los ensayos en redes y servicios virtualizados sobre una máquina anfitriona. Las pruebas no acreditan redundancia física, SLA de producción ni algoritmos de aprendizaje automático entrenados. Las ampliaciones posteriores no modifican retroactivamente el alcance acreditado en estas pruebas.
 
 ## Documentación relacionada
 

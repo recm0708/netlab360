@@ -72,6 +72,7 @@ def check_management(ip: str, route: str) -> None:
         raise RuntimeError("Rutas experimentales fuera del namespace detectadas")
 
 
+# Exigimos una interfaz experimental inequívoca y operativa antes de aceptar su identidad.
 def check_address(items: object) -> None:
     if not isinstance(items, list) or len(items) != 1:
         raise RuntimeError("Interfaz experimental no univoca")
@@ -129,6 +130,7 @@ def classify_qdisc(raw: object) -> dict:
     }
 
 
+# Validamos el dataset de referencia y su metadato antes de preparar nuevos escenarios.
 def validate_curated() -> dict:
     target = BASE / "s06/datasets/curated" / CURATED_ID
     meta = target / "reporte_calidad.json"
@@ -147,6 +149,7 @@ def validate_curated() -> dict:
     }
 
 
+# Comprobamos en solo lectura la identidad de gestión, el repositorio y los recursos del laboratorio.
 def inspect() -> dict:
     if os.geteuid() == 0:
         raise RuntimeError("No ejecutar el programa completo como root")
@@ -221,6 +224,7 @@ def save(report: dict) -> Path:
     return path
 
 
+# La salida representa un precheck y un plan opcional, no una autorización de intervención.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--save-plan", action="store_true")

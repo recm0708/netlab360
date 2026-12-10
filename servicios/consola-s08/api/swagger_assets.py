@@ -72,6 +72,7 @@ def asset(directory, name):
     return content
 
 
+# Contrastamos nombre, versión y origen del paquete Swagger antes de instalar los recursos locales.
 def install(directory):
     storage.inspect(directory)
     metadata = json.loads(download(REGISTRY + "/" + VERSION, 1024 * 1024))

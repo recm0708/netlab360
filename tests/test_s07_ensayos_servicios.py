@@ -8,6 +8,7 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts/s07"))
 from ensayos_servicios_s07 import assess,CASES,reuse_http
 
+# Comprobamos los criterios de aceptación de servicios a partir de evidencia delimitada por escenario.
 class AcceptanceTests(unittest.TestCase):
     def fixture(self,case,stage):
         subject,resource,rule,ctx,action=CASES[case]
@@ -57,6 +58,7 @@ class AcceptanceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"ADVISORY_SCOPE_VIOLATED"):
             assess("HTTP","FAULT",a,r,rec)
 
+# Validamos la continuidad de ensayos sin repetir resultados previamente aceptados.
 class ResumeTests(unittest.TestCase):
     def test_reuse_rejects_unaccepted_http(self):
         with tempfile.TemporaryDirectory() as td:

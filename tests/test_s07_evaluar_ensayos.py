@@ -12,6 +12,7 @@ from test_s07_diagnostico_rca import change
 from diagnostico_rca import diagnose
 from recomendaciones_rca import recommend
 
+# Contrastamos los resultados experimentales con sus criterios y registros de restauración.
 class EvaluationTests(unittest.TestCase):
     def test_baseline(self):
         a=acquisition()

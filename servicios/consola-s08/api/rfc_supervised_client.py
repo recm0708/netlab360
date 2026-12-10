@@ -13,6 +13,7 @@ from .rfc_supervised_store import SCHEMA
 SOCKET = Path('/run/netlab360-s08-rfc/rfc-noop.sock')
 
 
+# Comprobamos la identidad de servicio y los directorios del socket antes de enviar una propuesta delimitada.
 def request(payload):
     user=pwd.getpwnam('netlab360-s08-api')
     if os.getuid()!=user.pw_uid or os.geteuid()!=user.pw_uid or user.pw_uid<=0:

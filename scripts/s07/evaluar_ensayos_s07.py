@@ -33,6 +33,7 @@ def expected_actions(rule,context):
         return [("S07_READ_FIB_V1",{"route":context}),("S07_AUDIT_OSPF_COST_V1",{})]
     raise ValueError("UNEXPECTED_RULE")
 
+# Exigimos el escenario y etapa autorizados, alineación temporal y ausencia de autoridad en las recomendaciones.
 def assess(case,stage,r,rec):
     require(case in TARGETS and stage in STAGES,"INVALID_SCOPE")
     require(r["temporal_gate"] and not r["network_mutations_authorized"]
@@ -64,6 +65,7 @@ def assess(case,stage,r,rec):
             "hypotheses":[{"rule":h["rule"],"context":h["context_id"],"uncertainty":h["uncertainty"],
                            "actions":items[h["hypothesis_id"]]["suggested_read_only_actions"]} for h in r["hypotheses"]]}
 
+# Contrastamos los informes de los escenarios y exigimos restauración demostrada para cada uno.
 def review(services,network,compound,watchdog,human,denial):
     rows=[]; sample=None
     for case,directory in (("HTTP",services),("LACP",services),("WAN",network),("SDN",network),("COMPOUND",compound)):

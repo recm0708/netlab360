@@ -122,6 +122,7 @@ def dependence(a,b):
     return "DISTINCT_SOURCES_NOT_PROVEN_INDEPENDENT"
 
 
+# Relacionamos eventos y referencias del mismo contexto temporal antes de construir las evidencias.
 def correlate(acquisition):
     context=build_context(acquisition)
     events={e["event_id"]:e for e in acquisition["batch"]["events"]}

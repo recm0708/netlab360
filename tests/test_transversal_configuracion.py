@@ -71,6 +71,7 @@ class ConfigurationTests(unittest.TestCase):
         self.assertIn("ProtectSystem=strict", unit)
         self.assertNotIn("[Install]", unit)
 
+    # Contrastamos la regla de observación con el permiso fijo previsto.
     def test_observer_rule_is_fixed(self):
         text = (
             OP / "plantillas/netlab360-observer"
@@ -91,6 +92,7 @@ class ConfigurationTests(unittest.TestCase):
             ],
         )
 
+    # Generamos el paquete de configuración en un directorio temporal independiente.
     def test_generate_new_bundle(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "bundle"

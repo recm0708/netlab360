@@ -9,6 +9,7 @@ INSTALL = ROOT / "scripts/operacion/s05-lote-145a-instalar-observador.sh"
 ROLLOUT = ROOT / "scripts/operacion/s05-lote-145b-activar-noc.sh"
 
 
+# Contrastamos los lotes de instalación y activación NOC, incluida la reversión sin cambiar la red.
 class NocRolloutBashTests(unittest.TestCase):
     def test_sintaxis_de_los_dos_lotes(self):
         for path in (INSTALL, ROLLOUT):

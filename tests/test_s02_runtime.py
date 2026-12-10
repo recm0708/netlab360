@@ -11,6 +11,7 @@ module = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(module)
 
 
+# Validamos la habilitación de demonios FRR sin duplicar entradas ni depender del espaciado.
 class TestRuntimeS02(unittest.TestCase):
     def test_missing_daemons_are_added(self):
         template = "# frr\nmgmtd=yes\nstaticd=yes\n"

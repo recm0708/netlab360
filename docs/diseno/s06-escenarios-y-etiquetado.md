@@ -42,4 +42,4 @@ Salida esperada: S06_035_PRECHECK=OK_SOLO_LECTURA, S06_035_CAMBIOS_DE_RED=NINGUN
 
 ## Validación y alcance
 
-El precheck S06-035 identificó el cliente HQ, estado CANDIDATE_NOQUEUE y rutas esperadas, sin autorizar cambios. El estímulo de 40 ms y su retorno se verificaron posteriormente mediante el [ejecutor protegido](s06-experimentos-hq-reales-y-watchdog.md). La [falla HTTP](s06-fault-http-hq-etiquetado-independiente.md) constituye un escenario independiente; no se añade al corpus ICMP. El diseño no cubre automáticamente otras clases de falla.
+El precheck S06-035 identificó el cliente HQ, estado CANDIDATE_NOQUEUE y rutas esperadas, sin autorizar cambios. Verificamos posteriormente el estímulo de 40 ms y su retorno mediante el [ejecutor protegido](s06-experimentos-hq-reales-y-watchdog.md). La [falla HTTP](s06-fault-http-hq-etiquetado-independiente.md) constituye un escenario independiente; no se añade al corpus ICMP. El diseño no cubre automáticamente otras clases de falla.

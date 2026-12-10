@@ -10,6 +10,7 @@ from scripts.s08 import rag_broker as broker
 import test_s08_ui as ui
 
 
+# Comprobamos procedencia, citas exactas, abstención y precedencia de la política.
 class GroundingTests(unittest.TestCase):
 
     def setUp(self):
@@ -60,6 +61,7 @@ class GroundingTests(unittest.TestCase):
         self.assertIsNone(raw)
         self.assertEqual(result["status"], "BLOCKED")
 
+    # Comprobamos que la orientación sobre capacidades se resuelve localmente, sin modelo generativo, citas ni autoridad de red.
     def test_guidance_local(self):
         questions = (
             "Hola",
@@ -100,6 +102,7 @@ class GroundingTests(unittest.TestCase):
             self.assertIsNone(raw)
             self.assertEqual(value["status"], status)
 
+    # Verificamos que consultas equivalentes recuperan las referencias documentales previstas.
     def test_retrieval_aliases(self):
         cases = {
             "coste OSPF": "COST",
@@ -118,6 +121,7 @@ class GroundingTests(unittest.TestCase):
             rag.retrieve("zqxv987inexistente"), []
         )
 
+    # Distinguimos conocimiento general de respuestas fundamentadas en el corpus.
     def test_general_explicit_mode(self):
         with patch.object(rag, "generate_general", return_value=(
             {"done": True}, rag.general_result("OSPF es un protocolo de estado de enlace.")
@@ -152,6 +156,7 @@ class GroundingTests(unittest.TestCase):
         self.assertFalse(value["network_mutations_authorized"])
         self.assertIsNone(value["root_cause"])
 
+    # Acotamos el transporte al modelo local y a la pregunta, sin herramientas ni parámetros de ejecución.
     def test_general_model_transport(self):
         import json
         from unittest.mock import MagicMock
@@ -175,6 +180,7 @@ class GroundingTests(unittest.TestCase):
         self.assertIsNone(raw)
         self.assertEqual(result["status"], "ABSTAIN")
 
+    # Restringimos el transporte a consultas permitidas sin autoridad de intervención.
     def test_broker_no_arbitrary_parameters(self):
         with self.assertRaises(ValueError):
             broker.process_request({
@@ -192,6 +198,7 @@ class GroundingTests(unittest.TestCase):
         self.assertFalse(reply["generative_model_used"])
 
 
+# Verificamos la estructura de interfaz, el historial y la continuidad sin almacenamiento de secretos.
 class AssistantStructureTests(unittest.TestCase):
 
     def setUp(self):
@@ -211,6 +218,7 @@ class AssistantStructureTests(unittest.TestCase):
         self.assertIn('id="copilot-result-title"', self.html)
         self.assertIn('background:transparent', self.css)
 
+    # Verificamos la identidad visual, el anuncio accesible y el estado de procesamiento del copiloto.
     def test_copilot_refined_presentation(self):
         self.assertIn('>Copilot RAG</span>', self.html)
         self.assertIn('<h1>Copilot RAG</h1>', self.html)
@@ -230,6 +238,7 @@ class AssistantStructureTests(unittest.TestCase):
         self.assertIn('aria-busy="true"', self.css)
         self.assertIn('var(--accent)', self.css)
 
+    # Comprobamos que el historial no se guarda en almacenamiento del navegador y que una consulta en curso bloquea nuevos envíos.
     def test_assistant_no_storage_and_request_lock(self):
         start = self.js.index('  const copilotForm=')
         end = self.js.index('  const aiopsPage=', start)
@@ -293,6 +302,7 @@ class AssistantStructureTests(unittest.TestCase):
 
 
 @unittest.skipUnless(ui.AVAILABLE, "Dependencias API requeridas")
+# Ejercitamos el contrato HTTP con identidades sintéticas y transporte controlado.
 class RagHttpTests(unittest.TestCase):
 
     def setUp(self):
@@ -301,6 +311,7 @@ class RagHttpTests(unittest.TestCase):
         from netlab360_s08_ui import rag_http
         self.api = rag_http
 
+    # Preparamos identidades sintéticas por rol para probar el acceso sin utilizar credenciales reales.
     def identity(self, role="VIEWER"):
         username = role.lower()
 
@@ -337,6 +348,7 @@ class RagHttpTests(unittest.TestCase):
             self.assertEqual(response.status_code, 401)
             provider.assert_not_called()
 
+    # Comparamos las respuestas de los perfiles permitidos y preservamos la ausencia de autoridad operacional.
     def test_roles(self):
         question = "costos OSPF SoT"
 
@@ -382,6 +394,7 @@ class RagHttpTests(unittest.TestCase):
                     response.headers["cache-control"], "no-store"
                 )
 
+    # Validamos respuestas de costos OSPF respaldadas por el corpus y su conservación en el historial.
     def test_documented_costs_natural_queries_and_history(self):
         questions = (
             "¿Cuáles son los costos OSPF de NETLAB360?",
@@ -419,6 +432,7 @@ class RagHttpTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.api.documented_ospf_costs("¿Cuáles son los costos OSPF de NETLAB360?")
 
+    # Comprobamos origen, comprobantes de sesión y forma de solicitud antes de consultar.
     def test_csrf_and_origin(self):
         headers = self.identity()
 
@@ -439,6 +453,7 @@ class RagHttpTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 403)
                 provider.assert_not_called()
 
+    # Rechazamos estructuras de consulta ajenas al contrato HTTP establecido.
     def test_request_contract(self):
         headers = self.identity()
 
@@ -456,6 +471,7 @@ class RagHttpTests(unittest.TestCase):
 
             self.assertEqual(response.status_code, 400)
 
+    # Verificamos que un proveedor indisponible devuelve 503 sin revelar datos internos.
     def test_unavailable(self):
         headers = self.identity()
 
@@ -473,6 +489,7 @@ class RagHttpTests(unittest.TestCase):
             self.assertEqual(response.status_code, 503)
             self.assertNotIn("PRIVATE_MARKER", response.text)
 
+    # Construimos una consulta de costos OSPF con fragmentos autorizados para preparar el intercambio de prueba.
     def create_exchange(self, headers):
         question = "costos OSPF SoT"
         fragments = rag.prepare_fragments(
@@ -502,6 +519,7 @@ class RagHttpTests(unittest.TestCase):
             "result": response.json(),
         }
 
+    # Comprobamos aislamiento, revocación y límites del contexto conversacional.
     def test_continuity_access_guards(self):
         routes = (
             "/api/v1/rag/last",
@@ -537,6 +555,7 @@ class RagHttpTests(unittest.TestCase):
                 json={"user": "operator"},
             ).status_code, 400)
 
+    # Aislamos las conversaciones por sesión y comprobamos que el cierre de sesión impide recuperar la anterior.
     def test_continuity_isolation_and_logout(self):
         viewer = self.identity()
         viewer_token = self.client.cookies.get(
@@ -595,6 +614,7 @@ class RagHttpTests(unittest.TestCase):
             "/api/v1/rag/last", headers=headers
         ).json(), {"exchange": None, "history": []})
 
+    # Verificamos la limpieza explícita del historial y que una consulta bloqueada no elude la política mediante el contexto.
     def test_continuity_clear_and_policy(self):
         headers = self.identity()
         self.create_exchange(headers)
@@ -648,6 +668,7 @@ class RagHttpTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/v1/rag/last", headers=headers).json(),
                          {"exchange": third, "history": [second, third]})
 
+    # Comprobamos que el seguimiento general conserva el tema, acota el contexto y registra las preguntas originales.
     def test_followup_bounded_and_authorized(self):
         headers = self.identity()
         with patch.object(self.api, "query_provider") as provider:
@@ -691,6 +712,7 @@ class RagHttpTests(unittest.TestCase):
             "/api/v1/rag/last", headers=headers
         ).json(), {"exchange": None, "history": []})
 
+    # Contrastamos la orientación válida con una respuesta modificada que debe rechazarse.
     def test_guidance_http_and_tampering(self):
         question = "¿Qué puedes hacer?"
 
@@ -737,6 +759,7 @@ class RagHttpTests(unittest.TestCase):
 
             self.assertEqual(response.status_code, 503)
 
+    # Verificamos el modo general y la integridad de la proyección conservada en el historial.
     def test_general_http_and_integrity(self):
         question = "Consulta general: ¿Qué es BGP?"
         headers = self.identity()
@@ -756,6 +779,7 @@ class RagHttpTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.api.validate_reply("OSPF", reply)
 
+    # Rechazamos una respuesta alterada en lugar de mostrarla como fundamentada.
     def test_modified_answer(self):
         headers = self.identity()
         question = "costos OSPF SoT"

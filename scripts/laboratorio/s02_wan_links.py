@@ -57,6 +57,7 @@ def privilege(*argv: str, **kwargs) -> str:
     return execute("sudo", "-n", *argv, **kwargs)
 
 
+# Exigimos el esquema IPAM candidato y los cuatro enlaces WAN definidos para las tres sedes.
 def plan() -> list[dict]:
     data = yaml.safe_load(IPAM.read_text(encoding="utf-8"))
     if data.get("schema_version") != "0.2" or data.get("status") != "candidate":
@@ -82,6 +83,7 @@ def plan() -> list[dict]:
     return records
 
 
+# Verificamos la identidad, ejecución y aislamiento de red de los routers antes de usar sus PID.
 def containers() -> dict:
     info = {}
     for logical, name in ROUTERS.items():
@@ -137,6 +139,7 @@ def management_snapshot_equal(actual: dict, recorded: dict) -> bool:
     if not isinstance(actual["routes"], str) or not isinstance(recorded["routes"], str):
         return False
 
+    # Admitimos solo la variación transitoria de linkdown en la ruta conectada de docker0.
     def normalize(line: str) -> str:
         words = line.split()
         if (words and words[-1] == "linkdown" and words[0] != "default"
@@ -160,6 +163,7 @@ def management_snapshot_equal(actual: dict, recorded: dict) -> bool:
 
 
 
+# Comprobamos la línea base de gestión y ausencia de enlaces o estado previo antes de crear recursos.
 def precheck(records: list[dict], current: dict) -> dict:
     host = host_before()
     if STATE.exists() or STATE.is_symlink():
@@ -228,6 +232,7 @@ def cleanup(records: list[dict], current: dict) -> None:
     print("S02_WAN_DOWN=OK")
 
 
+# Registramos propiedad e identidad del escenario para poder comprobar y retirar únicamente sus enlaces.
 def up(records: list[dict], current: dict) -> None:
     host = precheck(records, current)
     BASE.mkdir(parents=True, exist_ok=True)
@@ -300,6 +305,7 @@ def status(records: list[dict], current: dict) -> None:
     print("S02_HOST_GESTION_INTACTO=SI")
 
 
+# Exigimos confirmación explícita para desplegar; las consultas del plan y estado permanecen separadas.
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["plan", "precheck", "up", "status", "down"])

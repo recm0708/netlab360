@@ -12,6 +12,7 @@ NOW = "2026-11-24T03:00:00Z"
 STAMP = "2026-11-24T02:59:55Z"
 
 
+# Construimos un grafo con esquema y fecha fijos para comprobar el adaptador NOC.
 def graph():
     return {
         "project": "NETLAB360", "phase": "S05", "schema_version": 1,
@@ -49,6 +50,7 @@ def lookup(g, resource):
     return next(e for e in m.graph_events(g, NOW) if e["resource_id"] == resource)
 
 
+# Verificamos la proyección de fuentes NOC al contrato de eventos sin inventar observaciones.
 class AdapterTests(unittest.TestCase):
     def test_inventory(self):
         events = m.graph_events(graph(), NOW)

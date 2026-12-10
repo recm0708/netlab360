@@ -120,6 +120,7 @@ def interrupt(signal_number: int, _frame: object) -> None:
     raise InterruptedError(f"Interrupcion recibida: {signal_number}")
 
 
+# Registramos el estado previo y conservamos la referencia de rescate para gestionar errores e interrupciones.
 def run_fault() -> None:
     data = precheck()
     rescue: str | None = None

@@ -81,6 +81,7 @@ def identity_content(e):
     return canonical({k: v for k, v in e.items() if k not in excluded})
 
 
+# Rechazamos destinos simbólicos y esquemas ajenos; inicializamos solo una base vacía mediante transacción.
 def open_store(path):
     path = Path(path)
     if path.is_symlink() or (path.exists() and not path.is_file()):

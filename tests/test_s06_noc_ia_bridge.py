@@ -17,6 +17,7 @@ m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 
 
+# Creamos una observación de inferencia con ruta y fecha controladas.
 def sample(route="HQ_A_S1", observed=None):
     if observed is None:
         observed = datetime.now(timezone.utc).isoformat()
@@ -69,6 +70,7 @@ class StubReply:
         return self.raw[:n]
 
 
+# Comprobamos la proyección del diagnóstico en el NOC mediante las dos rutas fijas de lectura local.
 class BridgeTests(unittest.TestCase):
     def test_valid_source_yields_scoped_normal(self):
         value = m._s06_ai_validate("HQ_A_S1", sample())
@@ -179,6 +181,7 @@ class BridgeTests(unittest.TestCase):
                             for row in result["routes"].values()))
         self.assertTrue(result["graph_s05_independent"])
 
+    # Registramos las consultas para comprobar que ambas rutas utilizan únicamente las lecturas locales previstas.
     def test_both_routes_are_fixed_loopback_reads(self):
         class FakeOpener:
             def __init__(self):

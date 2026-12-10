@@ -36,6 +36,7 @@ class Ledger:
         if not 0<=age<=MAX_EVIDENCE_AGE:
             raise ValueError("EVIDENCE_NOT_FRESH")
 
+    # Comprobamos el contrato de intención y la alineación temporal sin atribuir autoridad operacional al simulador.
     def _policy(self,args,intent,now):
         validate_action(ACTION,args)
         if (intent.get("schema")!="NETLAB360_S07_INTENT_V1"

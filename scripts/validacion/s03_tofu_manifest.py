@@ -19,6 +19,7 @@ IPAM = ROOT / "inventario/ipam/topologia-s02.yaml"
 SOFT = Path.home() / "netlab360-bootstrap/s03/rendered/sot-s03.json"
 
 
+# Verificamos que el manifiesto candidato solo describa metadatos y corresponda al inventario original.
 def validate_manifest(manifest: dict, src: dict, sha256: str) -> dict[str, int]:
     if manifest.get("scope") != "metadata_only_no_live_network_apply":
         raise ValueError("Manifiesto sin alcance seguro: no es metadata_only")
@@ -56,6 +57,7 @@ def validate_manifest(manifest: dict, src: dict, sha256: str) -> dict[str, int]:
             "records": 1+len(sites)+len(links)+len(vlans)}
 
 
+# Leemos el IPAM original para contrastar el manifiesto recibido con su contenido e identidad.
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("manifest", type=Path)

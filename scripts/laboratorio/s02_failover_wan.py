@@ -99,6 +99,7 @@ def host_guard(before: tuple[str, str]) -> None:
         raise RuntimeError("ATENCION: hubo cambio host; no modificar ens33")
 
 
+# Limitamos la selección a las sucursales conocidas y acotamos la ventana de observación del respaldo.
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("branch", choices=sorted(CASES))

@@ -1,6 +1,7 @@
 [Unit]
 Description=NETLAB360 - Cadencia de inferencia exploratoria
 
+# La cadencia se cuenta desde la inactividad de la unidad; no recuperamos ejecuciones omitidas.
 [Timer]
 OnActiveSec=1s
 OnUnitInactiveSec=12s

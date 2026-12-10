@@ -11,6 +11,7 @@ sys.modules[SPEC.name] = MOD
 SPEC.loader.exec_module(MOD)
 
 
+# Exigimos extremos verificados, límites y combinaciones válidas de las sondas.
 class ProbeCatalogTests(unittest.TestCase):
     def test_verified_endpoints(self):
         self.assertEqual(set(MOD.ENDPOINTS), {"HQ", "S1", "S2", "FRONTAL_HQ"})

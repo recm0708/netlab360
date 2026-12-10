@@ -8,7 +8,7 @@ El alcance experimental es R-S1/s1b, con costo OSPF deseado 100, desviación tem
 
 El [ensayo protegido](../../scripts/s07/recovery_rehearsal.py) utiliza un archivo root-owned, no un router. Registra PREPARED, ARMED, APPLYING, DRIFT_APPLIED, RECOVERING, RECOVERED y ESCALATION_REQUIRED mediante escrituras atómicas sincronizadas. Vincula identificador, boot ID y valores permitidos.
 
-El temporizador systemd de 15 s exige un margen mínimo de 4 s y se arma antes de modificar el archivo. La recuperación compara identidad y valor observado; no altera valores inesperados. Se verificó la secuencia 100→150→100 en 15,089 s, con gestión, OSPF, FIB y bases SQLite intactas. Este resultado demuestra recuperación aislada, no rollback de OSPF.
+El temporizador systemd de 15 s exige un margen mínimo de 4 s y se arma antes de modificar el archivo. La recuperación compara identidad y valor observado; no altera valores inesperados. Verificamos la secuencia 100→150→100 en 15,089 s, con gestión, OSPF, FIB y bases SQLite intactas. Este resultado demuestra recuperación aislada, no rollback de OSPF.
 
 ## Ejecutor operacional
 
@@ -33,7 +33,7 @@ Se conservaron los siete costos no intervenidos, ocho adyacencias FULL, seis sel
 
 ## Limitaciones
 
-Los intervalos derivan del reloj monotónico. La diferencia descriptiva de 78,193329 s incluye la espera programada del watchdog y no constituye SLA, comparación estadística ni tiempo de reacción humana aislado. Las sondas no miden disponibilidad continua. Los dos ensayos corresponden al ejecutor administrativo; el broker operacional y la API se validaron posteriormente con solicitudes independientes. El bloqueo es cooperativo y no acredita protección frente a un administrador malicioso, sustitución externa del recurso ni arranque frío.
+Los intervalos derivan del reloj monotónico. La diferencia descriptiva de 78,193329 s incluye la espera programada del watchdog y no constituye SLA, comparación estadística ni tiempo de reacción humana aislado. Las sondas no miden disponibilidad continua. Los dos ensayos corresponden al ejecutor administrativo; posteriormente validamos el broker operacional y la API con solicitudes independientes. El bloqueo es cooperativo y no acredita protección frente a un administrador malicioso, sustitución externa del recurso ni arranque frío.
 
 ## Documentación relacionada
 

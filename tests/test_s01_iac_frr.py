@@ -12,6 +12,7 @@ VALIDADOR = ROOT / "scripts/validacion/validar_iac_frr.py"
 BASE = ROOT / "topologias/b2-frr/configs"
 
 
+# Comparamos cumplimiento inicial y deriva controlada de la configuración FRR.
 class TestIacFrrCompliance(unittest.TestCase):
     def test_baseline_is_compliant(self):
         with tempfile.TemporaryDirectory(prefix="netlab360-iac-") as folder:

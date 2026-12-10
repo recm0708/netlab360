@@ -16,6 +16,7 @@ mod = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(mod)
 
 
+# Comprobamos las configuraciones candidatas de los tres routers, sus WAN y sus VLAN.
 class TestRenderS02(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

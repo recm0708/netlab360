@@ -20,6 +20,7 @@ def register_history(app: FastAPI, directory):
             raise HTTPException(401)
         return actor
 
+    # Comprobamos la identidad y limitamos la consulta histórica a grupos y ventanas del catálogo.
     @app.get("/api/v1/history/{group}/{window}")
     async def history(request: Request, group: str, window: str):
         nonlocal last

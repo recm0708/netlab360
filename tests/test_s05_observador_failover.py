@@ -14,6 +14,7 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
+# Construimos un grafo sintético con selección principal, respaldo y disponibilidad de fuente configurables.
 def graph(primary="selected", backup="standby", *, source=True,
           topology="active", site="S1"):
     return {
@@ -32,6 +33,7 @@ def graph(primary="selected", backup="standby", *, source=True,
     }
 
 
+# Separamos selección FIB principal, respaldo y transición; una línea base no verificada bloquea el ensayo.
 class ObserverTests(unittest.TestCase):
     def test_primary_state(self):
         d = module.clasificar(graph(), "S1")

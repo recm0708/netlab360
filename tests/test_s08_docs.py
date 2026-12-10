@@ -22,6 +22,7 @@ SPEC.loader.exec_module(MODULE)
 from netlab360_s08_docs import swagger_assets
 
 
+# Verificamos recursos locales, contraste, controles de copia y restricciones de destino de Swagger.
 class AssetTests(unittest.TestCase):
     def test_verified_members_only(self):
         out = io.BytesIO()
@@ -37,6 +38,7 @@ class AssetTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             swagger_assets.extract(raw, "sha512-invalid")
 
+    # Contrastamos las reglas de tema y contraste del explorador sin extender sus estilos a otras vistas.
     def test_theme_scoped_and_contrast(self):
         import re
 
@@ -113,6 +115,7 @@ class AssetTests(unittest.TestCase):
         self.assertIn('doc?.getElementById("swagger-ui")', js)
         self.assertIn('frame.src = "/docs?embedded=1"', js)
 
+    # Verificamos los contratos de presentación compacta de Inicio y Swagger.
     def test_compact_home_and_swagger_presentation(self):
         static = ROOT / "servicios/consola-s08/ui/static"
         shared = (static / "styles.css").read_text()
@@ -147,8 +150,10 @@ class AssetTests(unittest.TestCase):
             swagger_assets.download("https://example.invalid/file", 10)
 
 
+# Contrastamos el acceso del operador al explorador con las rutas realmente publicadas.
 @unittest.skipUnless(all(importlib.util.find_spec(x) for x in ("fastapi", "httpx", "pydantic"))
                      and os.geteuid() != 0, "API autenticada sin root")
+# Comprobamos acceso exclusivo del operador y documentación de rutas realmente registradas.
 class DocsTests(unittest.TestCase):
     def test_operator_only_and_actual_routes(self):
         from fastapi.testclient import TestClient

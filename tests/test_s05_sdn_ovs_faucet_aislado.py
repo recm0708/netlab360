@@ -18,6 +18,7 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
+# Validamos propiedad del bridge, aislamiento, colisiones, confirmación y rechazo de estados parciales.
 class TestS05SDNIsolated(unittest.TestCase):
     def test_identidad_y_recursos_estrictos(self):
         self.assertEqual(module.BRIDGE, "br-s05-sdn")
@@ -46,6 +47,7 @@ class TestS05SDNIsolated(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("--confirm-isolated", result.stderr)
 
+    # Simulamos un inventario limpio para comprobar que el precheck acepta solo recursos previstos.
     def test_precheck_sin_recursos_ajenos(self):
         before = {"management": {"ens33": "UP", "route": "via"},
                   "docker": sorted(module.FRR), "namespaces": []}
@@ -75,6 +77,7 @@ class TestS05SDNIsolated(unittest.TestCase):
                 module.precheck()
         privileged.assert_not_called()
 
+    # Introducimos un puerto ocupado para verificar el rechazo antes del despliegue SDN.
     def test_precheck_rechaza_puerto_sdn_ya_ocupado(self):
         before = {"management": {}, "docker": sorted(module.FRR), "namespaces": []}
         with mock.patch.object(module, "STATE",

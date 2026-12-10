@@ -33,6 +33,7 @@ router ospf
 !
 """
 
+# Verificamos costos OSPF por interfaz y rechazamos duplicados o recursos ausentes.
 class TestS03CostParser(unittest.TestCase):
     def test_interface_costs(self):
         result=m.parse_frr_costs(SAMPLE)

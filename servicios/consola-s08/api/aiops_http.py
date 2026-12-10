@@ -60,6 +60,7 @@ def register_aiops(app: FastAPI, directory):
 
     gate = asyncio.Lock()
 
+    # Resolvemos la sesión antes de consultar AIOps y limitamos la lectura a los roles admitidos.
     async def authorize(request):
 
         identity = await run_in_threadpool(
@@ -80,6 +81,7 @@ def register_aiops(app: FastAPI, directory):
 
         return identity
 
+    # Rechazamos parámetros libres y consultas simultáneas; comprobamos de nuevo la identidad al terminar la adquisición.
     @app.get(
         "/api/v1/aiops",
         response_model=AiopsResponse,

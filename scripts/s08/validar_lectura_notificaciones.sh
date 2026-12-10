@@ -21,6 +21,7 @@ STAGE="$(mktemp -d /tmp/netlab360-s08-alert-read.XXXXXX)"
 CREATED=0
 ACCEPTED=0
 
+# Conservamos el resultado y gestionamos la limpieza de la validación de notificaciones.
 finish() {
     local rc=$?
     trap - EXIT
@@ -39,6 +40,7 @@ finish() {
 }
 trap finish EXIT
 
+# Consultamos el almacenamiento con la identidad propietaria del servicio de alertas.
 inspect() {
     sudo -n -u "$OWNER" /usr/bin/python3 -I -B "$INSTALL/recibir_alertas.py" "$1" --database "$DB"
 }

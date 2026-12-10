@@ -25,6 +25,7 @@ def batch(*events):
             "network_mutations_authorized":False,"events":list(events)}
 
 
+# Comprobamos el almacenamiento de eventos y sus garantías de identidad y persistencia.
 class StoreTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()

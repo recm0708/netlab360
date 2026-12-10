@@ -62,6 +62,7 @@ def require(condition, reason):
         raise RuntimeError(reason)
 
 
+# Exigimos la identidad y conectividad administrativa esperadas antes de reconstruir.
 def check_management():
     require(os.geteuid() != 0, "OPERATOR_REQUIRED")
 
@@ -407,6 +408,7 @@ def read_http(url):
         return json.load(response)
 
 
+# Verificamos condiciones específicas de disponibilidad del grafo para la etapa solicitada.
 def graph_ready(graph, phase):
     if phase not in {"baseline", "ha"}:
         raise ValueError("UNKNOWN_READINESS_PHASE")
@@ -519,6 +521,7 @@ def apply():
     print("VALIDACION_CIENTIFICA_HISTORICA=NO_REPRODUCIDA")
 
 
+# Separamos la consulta del plan, el precheck y la aplicación explícita.
 def arguments(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
 

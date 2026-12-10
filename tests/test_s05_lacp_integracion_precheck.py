@@ -17,6 +17,7 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
+# Validamos el inventario selectivo de sedes y la lectura de VLAN sin ofrecer operaciones de cambio.
 class TestS05LACPIntegrationPrecheck(unittest.TestCase):
     def test_plan_three_sites_and_fixed_existing_service_vlans(self):
         self.assertEqual(set(module.SITES), {"HQ", "S1", "S2"})

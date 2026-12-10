@@ -8,6 +8,7 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts/s07"))
 from rfc_live_read import Store,ACTION,ARGS,RESTORE,RESTORE_ARGS,TTL
 
+# Comprobamos la adquisición de estado para RFC y las restricciones del canal de lectura.
 class LiveReadTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()

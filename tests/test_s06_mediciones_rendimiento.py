@@ -51,6 +51,7 @@ HTTP = {
 }
 
 
+# Validamos mediciones observacionales y sus límites sin confundir errores de adquisición con resultados de red.
 class PerformanceObservationalTests(unittest.TestCase):
     def test_catalogo_permitido(self):
         self.assertEqual(len(mod.PROBES), 3)

@@ -19,6 +19,7 @@ def comandos(path: Path) -> list[str]:
     return result
 
 
+# Limitamos la validación al directorio generado fuera del repositorio, sin aplicar configuraciones a la red.
 def main() -> None:
     if len(sys.argv) != 2:
         raise ValueError("Uso: python3 scripts/validacion/validar-iac-frr.py DIRECTORIO_GENERADO")

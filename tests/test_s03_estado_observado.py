@@ -13,6 +13,7 @@ mod = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(mod)
 
 
+# Comprobamos direcciones IPv4 observadas y la detección de interfaces ausentes.
 class TestObservedS03(unittest.TestCase):
     def test_ipv4_address_normalization(self):
         raw = [

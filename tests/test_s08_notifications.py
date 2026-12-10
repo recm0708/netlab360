@@ -39,6 +39,7 @@ def frame(scope="operational"):
                        "records": [row]}}
 
 
+# Contrastamos alcance, identidad del socket y coherencia de eventos de notificación.
 class ReaderTests(unittest.TestCase):
     def test_scope_and_fingerprint(self):
         for scope in N.SCOPES:
@@ -76,6 +77,7 @@ class ReaderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             N.project(json.dumps(data).encode(), "operational")
 
+    # Comprobamos el catálogo de solicitudes Unix y la identidad admitida del proceso remoto.
     @unittest.skipIf(os.getuid() == 0, "El servidor exige cliente no root")
     def test_socket_scope_and_peer(self):
         for request, uid, accepted in (
@@ -95,7 +97,9 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual(inspect.call_count, int(accepted))
 
 
+# Contrastamos los permisos por rol en el acceso HTTP al historial de notificaciones.
 @unittest.skipUnless(AVAILABLE and os.geteuid() != 0, "API con dependencias y usuario sin root")
+# Verificamos permisos de lectura de las notificaciones por rol.
 class HttpTests(unittest.TestCase):
     def test_roles(self):
         from fastapi.testclient import TestClient

@@ -10,6 +10,7 @@ sli = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sli)
 
 
+# Contrastamos límites del presupuesto de error y rechazamos recuentos inválidos o ventanas vacías.
 class SLIValidation(unittest.TestCase):
     def test_exact_396_success_is_observed_100(self):
         result = sli.summarize(396.0, 396.0, 99.0)

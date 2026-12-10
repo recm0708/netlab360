@@ -15,6 +15,7 @@ ROOT="$HOME/proyectos/netlab360"
 OWNED=""
 section() { printf '\n========== %s ==========\n' "$1"; }
 fail() { echo "S05_ERROR=$*" >&2; exit 2; }
+# Verificamos la identidad del laboratorio, la gestión y las dependencias antes de crear namespaces.
 precheck() {
   [[ "$(hostname)" == netlab360-lab && "$(id -u)" -ne 0 ]] || fail "Identidad de host/usuario incorrecta"
   for tool in ip iperf3 python3 git sudo modinfo ping awk grep; do
@@ -49,6 +50,7 @@ LOG="$BASE/S05_P1_$(date +%Y%m%d-%H%M%S).log"
 OLD_IP="$(ip -4 -o addr show dev ens33)"
 OLD_ROUTES="$(ip -4 route show table main)"
 exec > >(tee "$LOG") 2>&1
+# Detenemos los procesos de los espacios de red registrados como propios antes de retirarlos.
 cleanup() {
   code=$?
   trap - EXIT INT TERM
@@ -86,6 +88,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+# Esperamos que el agregador declare el número requerido de miembros antes de medir.
 ports() {
   local ns="$1" count="$2" info
   for i in $(seq 1 30); do
@@ -98,15 +101,18 @@ ports() {
   echo "$info" | grep -E 'Bonding Mode:|MII Status:|Number of ports:' || true
   fail "Esperados $count puertos activos en $ns"
 }
+# Consultamos el modo de agregación, el estado MII y los miembros efectivos del bonding.
 bond() {
   echo "S05_BOND=$1"
   sudo -n ip netns exec "$1" cat /proc/net/bonding/bond0 |
     grep -E 'Bonding Mode:|Transmit Hash Policy:|MII Status:|LACP active:|Number of ports:|Slave Interface:'
 }
+# Leemos bytes transmitidos del miembro desde los contadores del kernel; -1 indica dato ausente.
 tx() {
   sudo -n ip -n "$A" -j -s link show dev "$1" |
     python3 -c 'import json,sys; x=json.load(sys.stdin)[0]; s=x.get("stats64") or x.get("stats") or {}; print(s.get("tx",{}).get("bytes",-1))'
 }
+# Solo calculamos diferencias cuando ambos contadores son válidos y no retroceden.
 delta() {
   if (( $2 >= 0 && $3 >= 0 && $4 >= $2 && $5 >= $3 )); then
     printf 'S05_%s_A1_TX_BYTES=%s\n' "$1" "$(( $4 - $2 ))"
@@ -115,6 +121,7 @@ delta() {
     printf 'S05_%s_CONTADORES=NO_VERIFICABLES\n' "$1"
   fi
 }
+# Proyectamos caudal y flujos del resultado iPerf3 sin interpretar una respuesta con error como válida.
 json_report() {
   python3 - "$1" "$2" <<'PY'
 import json,sys

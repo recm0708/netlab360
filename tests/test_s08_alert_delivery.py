@@ -20,6 +20,7 @@ def payload(*rows):
             "status": "firing", "alerts": list(rows)}
 
 
+# Contrastamos el contrato de entrega de alertas y el descubrimiento del destino permitido.
 class DeliveryTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -99,6 +100,7 @@ else:
         subprocess.run([sys.executable, "-I", "-B", "-c", code, str(path)],
                        check=True, timeout=10)
 
+    # Comprobamos el descubrimiento de destinos por el procedimiento de despliegue de alertas.
     def test_destination_discovery(self):
         path = ROOT / "scripts/s08/desplegar_alertas.py"
         import subprocess

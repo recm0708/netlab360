@@ -189,6 +189,7 @@ class IssuesSpanishTests(unittest.TestCase):
                 {"labels":["fase:05","tipo:infraestructura"]})
 
 
+    # Comprobamos que el auditor vigente admite la clasificación de fase 10.
     def test_current_catalogue_accepts_phase10(self):
         row = {
             "number": 218,
@@ -215,6 +216,7 @@ class IssuesSpanishTests(unittest.TestCase):
         self.assertEqual(result["missing_phase_labels"], [])
         self.assertEqual(result["outdated_phase_descriptions"], [])
 
+    # Verificamos que la actualización vigente no repita la migración histórica de issues.
     def test_current_apply_does_not_run_legacy_migration(self):
         labels = {
             name: {"name": name, "color": color,

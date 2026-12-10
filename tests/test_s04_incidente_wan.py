@@ -12,6 +12,7 @@ incident = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(incident)
 
 
+# Contrastamos las alertas por sede e interfaz y exigimos restauración incluso cuando falla el corte.
 class IncidentTests(unittest.TestCase):
     def test_alert_filtrada_por_sede_e_interfaz(self):
         snapshot = {
@@ -45,6 +46,7 @@ class IncidentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             incident.read_json("https://example.org/api/v1/alerts")
 
+    # Inyectamos un fallo durante el corte y comprobamos que se intenta restaurar la red.
     def test_restauracion_aun_si_falla_corte(self):
         calls = []
 

@@ -2,7 +2,7 @@
 
 ## Antecedente
 
-Ejecutamos S06-038B en Ubuntu y obtuvimos `S06-038B_ROLLBACK_AISLADO_VALIDADO=OK`, RC 0; 24 tests específicos y 523 globales correctos. En el namespace temporal `nl360-s06-isotest`, la interfaz `dummy0` no recibió direcciones IP ni ruta default. Se comprobó que un temporizador systemd de 20 segundos, armado **antes** de netem 106:, eliminó esta qdisc de prueba y devolvió el estado `noqueue`. El estado `RESTORED` fue verificado; luego `cleanup` regresó el inventario a 21 namespaces. No se modificó el cliente HQ, el host VMware, FRR, HA, LACP, SDN ni los servicios de observabilidad. Bitácora privada: `~/netlab360-bootstrap/s06/rollback-aislado-20261123_004737/S06_038B_Rollback_Aislado.txt`.
+Ejecutamos S06-038B en Ubuntu y obtuvimos `S06-038B_ROLLBACK_AISLADO_VALIDADO=OK`, RC 0; 24 tests específicos y 523 globales correctos. En el namespace temporal `nl360-s06-isotest`, la interfaz `dummy0` no recibió direcciones IP ni ruta default. Comprobamos que un temporizador systemd de 20 segundos, armado **antes** de netem 106:, eliminó esta qdisc de prueba y devolvió el estado `noqueue`. El estado `RESTORED` fue verificado; luego `cleanup` regresó el inventario a 21 namespaces. No se modificó el cliente HQ, el host VMware, FRR, HA, LACP, SDN ni los servicios de observabilidad. Bitácora privada: `~/netlab360-bootstrap/s06/rollback-aislado-20261123_004737/S06_038B_Rollback_Aislado.txt`.
 
 **Un dummy sin conectividad y un cliente veth integrado a la topología no tienen el mismo riesgo.** El resultado demuestra restitución de qdisc aislada, no seguridad automática de cambios en el cliente productivo ni etiquetas reales de degradación.
 

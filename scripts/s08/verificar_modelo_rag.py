@@ -46,6 +46,7 @@ for p in sorted(blobs.iterdir()):
 req(target.name[7:] in verified,'DESTINO_NO_VERIFICADO')
 seen=set(); leaves=set()
 manifest_types={'application/vnd.docker.distribution.manifest.v2+json','application/vnd.oci.image.manifest.v1+json','application/vnd.ollama.manifest.list.v2+json','application/vnd.oci.image.index.v1+json','application/vnd.docker.distribution.manifest.list.v2+json'}
+# Recorremos el manifiesto del modelo sin repetir identidades y exigimos el esquema esperado.
 def walk(p):
     h=sha(p) if p==legacy else p.name[7:]
     if h in seen: return

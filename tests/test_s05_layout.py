@@ -41,6 +41,7 @@ class GeometryTests(unittest.TestCase):
                 self.assertGreaterEqual(left, g["x"] + 15)
                 self.assertLessEqual(right, g["x"] + g["w"] - 15)
 
+    # Extraemos las coordenadas de los enlaces WAN para evaluar su trazado.
     def wan_paths(self):
         pattern = (
             r'"(WAN-(PRIMARIA|RESPALDO)-HQ-(S1|S2))":'
@@ -144,6 +145,7 @@ class GeometryTests(unittest.TestCase):
         self.assertLess(s2["sy"], s2["hy"])
         self.assertIn('{site:"S2",y:510}', self.html)
 
+    # Contrastamos los segmentos de los circuitos WAN para detectar cruces visuales.
     def test_wan_circuits_do_not_cross_each_other(self):
         links=self.wan_paths()
 

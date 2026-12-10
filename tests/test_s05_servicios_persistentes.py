@@ -25,6 +25,7 @@ s04 = load(S04, "s05_s04")
 noc = load(NOC, "s05_noc")
 
 
+# Comprobamos que las consultas privilegiadas tienen destinos fijos y que las unidades web no reciben autoridad libre.
 class ReadOnlyHelperTests(unittest.TestCase):
     def test_fixed_containers_and_routes_no_arbitrary_args(self):
         self.assertEqual(set(helper.NAMES), {"R-HQ", "R-S1", "R-S2"})
@@ -57,6 +58,7 @@ class ReadOnlyHelperTests(unittest.TestCase):
             self.assertNotIn("ExecStart=/usr/bin/sudo", content)
 
 
+# Validamos que exporter y NOC aprovechan instantáneas confiables sin consultar namespaces arbitrarios.
 class IntegratedSnapshotTests(unittest.TestCase):
     def setUp(self):
         self.sample = {
@@ -93,6 +95,7 @@ class IntegratedSnapshotTests(unittest.TestCase):
         self.assertEqual(snapshot["routers"]["R-HQ"]["links"]["s1p"]["flags"], ["UP"])
         self.assertEqual(invoked, [["sudo", "-n", s04.PRIV_HELPER, "snapshot"]])
 
+    # Creamos una fuente temporal de rutas para comprobar que el NOC no necesita entrar directamente a namespaces.
     def test_noc_trusted_fib_without_direct_nsenter(self):
         import tempfile
         with tempfile.TemporaryDirectory() as d:

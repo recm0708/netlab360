@@ -12,6 +12,7 @@ assert SPEC and SPEC.loader
 m=importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(m)
 
+# Limitamos la deriva al enlace de respaldo autorizado y distinguimos detección de aplicación.
 class TestS03Drift(unittest.TestCase):
     def test_one_safe_backup_target(self):
         self.assertEqual(m.TARGET_ROUTER,"R-S1")

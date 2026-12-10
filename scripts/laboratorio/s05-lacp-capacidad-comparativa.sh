@@ -19,6 +19,7 @@ OWNED=""
 section() { printf '\n========== %s ==========\n' "$1"; }
 die() { printf 'S05_P1B_ERROR=%s\n' "$*" >&2; exit 2; }
 
+# Comprobamos dependencias de medición y la línea base administrativa antes de iniciar el piloto.
 preflight() {
   [[ "$(hostname)" == netlab360-lab && "$(id -u)" -ne 0 ]] ||
     die "Host o usuario equivocado"
@@ -73,6 +74,7 @@ LOG="$DIR/S05_P1B_$(date +%Y%m%d-%H%M%S).log"
 BEFORE_ADDR="$(ip -4 -o addr show dev ens33)"
 BEFORE_ROUTES="$(ip -4 route show table main)"
 exec > >(tee "$LOG") 2>&1
+# Retiramos procesos y recursos registrados como propios y conservamos el resultado de la prueba.
 cleanup() {
   rc=$?
   trap - EXIT INT TERM
@@ -111,6 +113,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# Confirmamos el número de puertos activos mediante la información del agregador del kernel.
 ports() {
   local ns="$1" count="$2" info
   for i in $(seq 1 30); do
@@ -124,10 +127,12 @@ ports() {
   echo "$info" | grep -E 'Bonding Mode:|MII Status:|Number of ports:' || true
   die "Puertos agregados no son $count en $ns"
 }
+# Obtenemos el contador acumulado de bytes TX por miembro para calcular diferencias.
 tx() {
   sudo -n ip -n "$A" -j -s link show dev "$1" |
     python3 -c 'import sys,json; x=json.load(sys.stdin)[0]; s=x.get("stats64") or x.get("stats") or {}; print(s.get("tx",{}).get("bytes",-1))'
 }
+# Rechazamos resultados iPerf3 incompletos o con una cantidad inesperada de flujos.
 report() {
   python3 - "$1" "$2" "$3" <<'PY'
 import json, sys
@@ -148,6 +153,7 @@ print(f"S05_P1B_{name}_CPU_IPERF_LOCAL_PCT={cpu.get('host_total','NO_REPORTADO')
 print(f"S05_P1B_{name}_CPU_IPERF_REMOTA_PCT={cpu.get('remote_total','NO_REPORTADO')}")
 PY
 }
+# Medimos durante un intervalo acotado con afinidad de CPU y comparamos los contadores por miembro.
 measure() {
   local label="$1" count="$2" c1 c2 d1 d2
   c1="$(tx s5c1)"; c2="$(tx s5c2)"

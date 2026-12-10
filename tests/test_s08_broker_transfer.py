@@ -24,6 +24,7 @@ def available():
     yield
 
 
+# Validamos planes de transferencia, identidad del par, exclusión y limpieza de trabajos.
 class BrokerTransferTests(unittest.TestCase):
     def test_all_transfer_plans(self):
         rows = [row for row in catalog() if row["profile"] != "default"]

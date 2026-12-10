@@ -32,6 +32,7 @@ def ping(source: str, dest: str) -> bool:
     return re.search(r"(?:^|,\s)0% packet loss(?:,|$)", out, re.MULTILINE) is not None
 
 
+# Contrastamos el plan LAN con los estados existentes de routers y recursos del laboratorio.
 def main() -> None:
     d = mod.plan()
     if not mod.STATE.is_file() or mod.STATE.is_symlink():

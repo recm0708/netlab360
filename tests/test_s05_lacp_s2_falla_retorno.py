@@ -18,6 +18,7 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
+# Comprobamos que el estímulo S2 afecte exclusivamente su miembro autorizado y siempre contemple restauración.
 class TestS05LACPS2Failover(unittest.TestCase):
     def test_single_member_is_exclusively_owned(self):
         self.assertEqual(module.MEMBER, "s5c1")
@@ -55,6 +56,7 @@ class TestS05LACPS2Failover(unittest.TestCase):
         self.assertIn("signal.SIGHUP", source)
         self.assertIn("S05_LACP_S2_ESTADOS_2_1_2=OK", source)
 
+    # Reproducimos el estado LACP de S2 y los fallos de disponibilidad mediante dobles de prueba.
     def _simulate(self, fail_during_availability: bool) -> tuple[list, list]:
         record = {
             "status": "active",

@@ -94,6 +94,7 @@ def guard_host(mod):
     return host
 
 
+# Contrastamos la identidad del operador y la guarda de la topología antes de registrar el incidente.
 def precheck(mod):
     if mod.os.geteuid() == 0:
         raise RuntimeError("Ejecutar como usuario normal, no root")
@@ -249,6 +250,7 @@ def stop_as_interrupt(_signum, _frame):
     raise KeyboardInterrupt("interrupcion recibida; ejecutar finalmente restauracion")
 
 
+# Separamos la comprobación de solo lectura de la ejecución autorizada del ensayo.
 def main():
     p = argparse.ArgumentParser()
     group = p.add_mutually_exclusive_group(required=True)

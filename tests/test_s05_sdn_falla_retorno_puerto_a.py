@@ -18,6 +18,7 @@ mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
 
+# Comprobamos el alcance exclusivo de sdna0 y la conservación del retorno protegido ante fallos.
 class TestS05SDNLinkFault(unittest.TestCase):
     def test_only_sdna0_is_target(self):
         self.assertEqual(mod.PORT, "sdna0")
@@ -53,6 +54,7 @@ class TestS05SDNLinkFault(unittest.TestCase):
                 mod.precheck()
         root.assert_not_called()
 
+    # Simulamos una línea base SDN válida y comprobamos que la prevalidación solo realiza consultas.
     def test_precheck_estado_correcto_solo_consultas(self):
         baseline = {"status": "active", "before": {"management": {},
                     "docker": [], "namespaces": []}}
@@ -93,6 +95,7 @@ class TestS05SDNLinkFault(unittest.TestCase):
                 mod.run_fault()
         root.assert_not_called()
 
+    # Inyectamos errores durante el ensayo y exigimos conservar la protección si no se acredita la restauración final.
     def test_error_en_falla_restaura_puerto_y_conserva_watchdog_si_postcheck_falla(self):
         data = {"status": "active", "before": {}}
         with mock.patch.object(mod, "precheck", return_value=data), \

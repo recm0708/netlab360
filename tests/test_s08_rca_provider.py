@@ -33,6 +33,7 @@ IDS = {
 }
 
 
+# Construimos observaciones de inferencia con la procedencia exigida por el contrato RCA.
 def observations():
     payload = ia()
     payload["source"] = contract.INFERENCE_SOURCE
@@ -51,6 +52,7 @@ def observations():
     }
 
 
+# Validamos observaciones simuladas sin adquirir datos de la infraestructura real.
 class ProviderTests(unittest.TestCase):
 
     def test_baseline(self):
@@ -87,6 +89,7 @@ class ProviderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             provider.assemble(**args)
 
+    # Comprobamos la adquisición de las fuentes previstas y que el trabajador no usa el lector privilegiado.
     def test_collect_complete_worker_path(self):
         args = observations()
 
@@ -132,6 +135,7 @@ class ProviderTests(unittest.TestCase):
             provider.assemble(**args)
         )
 
+    # La ausencia de inferencia no debe fabricar incidentes candidatos.
     def test_collect_missing_inference_worker_path(self):
         args = observations()
 
@@ -170,6 +174,7 @@ class ProviderTests(unittest.TestCase):
 
         self.assertEqual(result["candidate_incidents"], [])
 
+    # Comprobamos el canal de comunicación del trabajador y la forma de las entradas.
     def test_worker_json_channel(self):
         from io import BytesIO
         from types import SimpleNamespace
@@ -226,6 +231,7 @@ class ProviderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             provider.collect({"command": "ip link set"})
 
+    # Contrastamos la identidad de los recursos y el alcance del manifiesto protegido.
     def test_ownership_manifest(self):
         data = {
             "owner": supervisor.frr.OWNER,
@@ -243,6 +249,7 @@ class ProviderTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 supervisor.manifest_ids(bad)
 
+    # Verificamos que la identidad de recursos se obtiene del manifiesto protegido previsto.
     def test_private_manifest_location(self):
         data = {
             "owner": supervisor.frr.OWNER,
@@ -273,6 +280,7 @@ class ProviderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             supervisor.manifest_ids(data)
 
+    # Verificamos que la lista cerrada de lecturas rechaza operaciones ajenas.
     def test_commands_allowed(self):
         commands = (
             ("ip", "-4", "-o", "addr", "show", "dev", "ens33"),
@@ -289,6 +297,7 @@ class ProviderTests(unittest.TestCase):
                 result = supervisor.command_allowed(command, IDS)
                 self.assertNotIn("sudo", result)
 
+    # Rechazamos consultas fuera del catálogo de comandos permitido.
     def test_commands_denied(self):
         commands = (
             ("sudo", "-n", "docker", "stop", IDS["R-HQ"]),
@@ -319,6 +328,7 @@ class ProviderTests(unittest.TestCase):
 
             run.assert_not_called()
 
+    # Diferenciamos ausencia, datos inválidos y observaciones conservadas.
     def test_inference_absent(self):
         with patch.object(
             supervisor, "read_protected",
@@ -351,6 +361,7 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(status, "OK")
         self.assertEqual(observed, payload)
 
+    # Contrastamos el resultado del trabajador con las fuentes utilizadas para su elaboración.
     def test_worker_source_contrast(self):
         args = observations()
         snapshot = provider.assemble(**args)
@@ -381,6 +392,7 @@ class ProviderTests(unittest.TestCase):
                     contract.canonical(snapshot), bad
                 )
 
+    # Una publicación fuera de la ventana temporal debe rechazarse.
     def test_worker_expired_publication_rejected(self):
         args = observations()
         snapshot = provider.assemble(**args)
@@ -401,6 +413,7 @@ class ProviderTests(unittest.TestCase):
                     contract.canonical(snapshot), request
                 )
 
+    # Comprobamos la publicación atómica y la conservación del estado válido ante errores.
     def test_atomic_publication(self):
         raw = contract.canonical(contract.build(rca_fixture()))
 

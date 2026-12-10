@@ -24,6 +24,7 @@ def entry(scope,args,refs,requirements,description,change=False):
             "execution_authorized":False}
 
 
+# Definimos acciones cerradas y sus requisitos comunes de frescura, propiedad y protección de gestión.
 def catalog():
     common=["FRESH_EVIDENCE","OWNERSHIP_VERIFIED","MANAGEMENT_PROTECTED"]
     entries={
@@ -43,6 +44,7 @@ def catalog():
             "network_mutations_authorized":False}
 
 
+# Contrastamos identificador y argumentos contra el catálogo, sin aceptar acciones libres.
 def validate_action(action_id,arguments):
     if type(action_id) is not str or type(arguments) is not dict:
         raise ValueError("ACTION_CONTRACT_INVALID")

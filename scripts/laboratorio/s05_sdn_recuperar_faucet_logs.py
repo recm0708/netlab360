@@ -164,6 +164,7 @@ def recover() -> None:
     print("S05_SDN_RECOVERY=OK_SIN_RECREAR_RECURSOS", flush=True)
 
 
+# Distinguimos la precomprobación de la recuperación y exigimos confirmación para esta última.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("precheck", "recover"))

@@ -29,6 +29,7 @@ ORIGIN = "http://127.0.0.1:9140"
 ROUTES = ("/api/v1/sources", "/api/v1/metrics", "/api/v1/diagnostics", "/api/v1/advisory")
 
 
+# Contrastamos los criterios integrados y límites independientes de adquisición de la consola.
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0,"API S08 con dependencias y sin root")
 class AcceptanceTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -66,6 +67,7 @@ class AcceptanceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await self.client.get(path+"?url=other")).status_code,400)
             self.assertEqual((await self.client.post(path)).status_code,405)
 
+    # Coordinamos adquisiciones mediante eventos para comprobar la independencia de sus límites.
     async def test_independent_acquisition_limits(self):
         self.client.cookies.set("netlab360_session",self.token)
         entered, release = Event(), Event()

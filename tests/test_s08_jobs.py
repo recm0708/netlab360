@@ -18,6 +18,7 @@ from netlab360_s08_jobs import job_contract as C, jobs as J, storage, security
 PAYLOAD = {"action": "test.ping.short", "route": "HQ_A_S1", "profile": "default"}
 
 
+# Comprobamos el catálogo de trabajos y rechazamos parámetros fuera de las combinaciones autorizadas.
 class ContractTests(unittest.TestCase):
     def test_catalog(self):
         rows = C.catalog()
@@ -37,6 +38,7 @@ class ContractTests(unittest.TestCase):
                 C.select(payload)
 
 
+# Verificamos propiedad, exclusión, cancelación, ciclo de vida y auditoría de trabajos.
 @unittest.skipIf(os.geteuid() == 0, "La persistencia exige usuario sin root")
 class JobTests(unittest.TestCase):
     def setUp(self):

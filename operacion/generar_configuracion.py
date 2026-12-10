@@ -280,6 +280,7 @@ def prepare(repo, output):
     print("CONFIGURACION_PREPARADA=OK")
 
 
+# Delimitamos las opciones del generador antes de preparar el paquete de configuración local.
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__

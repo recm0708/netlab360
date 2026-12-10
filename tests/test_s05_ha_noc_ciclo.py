@@ -24,6 +24,7 @@ def obs(active="BACKEND_HQ"):
     }
 
 
+# Exigimos backend y frontal observados, FIB consistente y retorno del servicio HQ aun ante un fallo.
 class NOCFailoverContractTests(unittest.TestCase):
     def test_phase_needs_actual_backend_and_frontend(self):
         self.assertTrue(m.is_phase(obs("BACKEND_HQ"), "BACKEND_HQ"))
@@ -59,6 +60,7 @@ class NOCFailoverContractTests(unittest.TestCase):
             result = m.sample()
         self.assertTrue(m.is_phase(result, "BACKEND_HQ"))
 
+    # Simulamos un respaldo fallido y verificamos el retorno del servicio HQ.
     def test_backup_failure_always_starts_hq_again(self):
         cmds = []
         def fake_cmd(*args):

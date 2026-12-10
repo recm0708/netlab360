@@ -17,6 +17,7 @@ m=importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(m)
 
 
+# Comprobamos integridad de sesiones, características sin etiquetas de verdad y separación de entrenamiento y prueba.
 class BaselineMLTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory()
@@ -25,6 +26,7 @@ class BaselineMLTests(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
+    # Generamos una sesión normal sintética con posibilidad de modificar sus registros para las pruebas negativas.
     def session(self, n=12, session="S06_WINDOW_NORMAL_20261123T070000Z_abc123",
                 mutate=None):
         folder=m.RAW/session

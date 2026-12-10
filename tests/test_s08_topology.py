@@ -20,6 +20,7 @@ from netlab360_s08_topology import topology_reader as reader
 NOW = "2026-11-24T23:00:00+00:00"
 
 
+# Construimos los nodos del inventario topológico con identificadores conocidos.
 def fixture():
     nodes = []
     for key, (site, kind) in reader.NODES.items():
@@ -48,6 +49,7 @@ def fixture():
                 ha_service=dict(available=True, observed_at_utc=NOW))
 
 
+# Contrastamos inventario, frescura y coherencia de rutas y enlaces.
 class TopologyTests(unittest.TestCase):
     def test_inventory_and_scope(self):
         result = reader.project(fixture(), NOW, "OK")
@@ -110,7 +112,9 @@ AVAILABLE = all(importlib.util.find_spec(name) is not None
                 for name in ("fastapi", "httpx", "pydantic", "uvicorn"))
 
 
+# Comprobamos acceso autenticado y lectura fija de la topología integrada.
 @unittest.skipUnless(AVAILABLE and os.geteuid() != 0, "API sin root")
+# Comprobamos autenticación y consulta de una fuente fija para la topología.
 class TopologyHttpTests(unittest.TestCase):
     def test_auth_and_fixed_read(self):
         from fastapi.testclient import TestClient

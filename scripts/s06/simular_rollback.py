@@ -54,6 +54,7 @@ class Slot:
         self.owner = None
 
 
+# Representamos el ciclo de autorización y retorno mediante estados y un reloj simulados, sin actuar sobre la red.
 class Trial:
     def __init__(self, slot: Slot | None = None, *, token: str = "demo-s06-037"):
         self.slot = slot if slot is not None else Slot()
@@ -71,6 +72,7 @@ class Trial:
         self.events.append({"virtual_seconds": self.clock, "event": event,
                             "state": self.state, "details": details})
 
+    # Validamos la aprobación, rol, recurso, gestión y TTL antes de habilitar la transición simulada.
     def approve(self, *, operator_role: str = "operator", approved: bool = True,
                 management: dict | None = None, target: dict | None = None,
                 original_qdisc: str = "noqueue", ttl: int = 30) -> None:
@@ -125,6 +127,7 @@ class Trial:
             raise Refusal("no_controller_to_lose")
         self.log("controller_crash_simulated")
 
+    # Admitimos la restauración desde estados previstos y comprobamos que repetirla no cambia un resultado restaurado.
     def restore(self, *, caller: str = "watchdog",
                 restore_success: bool = True) -> None:
         if self.state == "RESTORED":
@@ -161,6 +164,7 @@ class Trial:
             self.restore(caller="watchdog")
 
 
+# Construimos un caso independiente para comprobar transiciones normales y rechazos del contrato.
 def run_case(case: str) -> dict:
     if case not in CASES:
         raise ValueError("unknown_simulation")
@@ -262,6 +266,7 @@ def run_case(case: str) -> dict:
     }
 
 
+# Seleccionamos casos de simulación y, opcionalmente, guardamos su informe sin instalar controladores.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--all", action="store_true")

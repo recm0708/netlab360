@@ -13,6 +13,7 @@ mod = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(mod)
 
 
+# Comprobamos la cardinalidad del inventario candidato sin presentarlo como observación en vivo.
 class TestS03SoT(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -24,6 +24,7 @@ NOW = "2026-01-01T00:00:10+00:00"
 STAMP = "2026-01-01T00:00:05+00:00"
 
 
+# Generamos un incidente candidato sin causa confirmada ni autorización de mutación.
 def fixture(section):
     candidate = {"schema":"NETLAB360_S07_INCIDENT_V1","status":"CANDIDATE",
                  "confirmed":False,"root_cause":None,"ground_truth":"UNKNOWN",
@@ -49,6 +50,7 @@ def fixture(section):
         "historical":True,"authorization_evidence":False,"data":data}}
 
 
+# Verificamos vigencia, abstención y límites de las recomendaciones, sin ejecución de runbooks.
 class AdvisoryTests(unittest.TestCase):
     def test_fresh_summary(self):
         rows = [m.project(s,fixture(s),NOW,"OK") for s in m.SECTIONS]
@@ -142,7 +144,9 @@ if AVAILABLE:
     from netlab360_s08_advisory.main import create_app
 
 
+# Comprobamos acceso y respuestas HTTP de recomendaciones sin convertirlas en acciones.
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0,"API S08 con dependencias y sin root")
+# Comprobamos que la proyección asesora exige una sesión autorizada.
 class AdvisoryHttpTests(unittest.TestCase):
     def test_protected_advisory(self):
         with tempfile.TemporaryDirectory() as tmp:

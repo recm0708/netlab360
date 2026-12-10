@@ -12,6 +12,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts/s07"))
 from rfc_protegido_preview import Store,ACTION,ARGS,TTL
 import rfc_protegido_preview as broker
 
+# Validamos la vista previa protegida sin convertirla en una autorización de actuación.
 class ProtectedPreviewTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()

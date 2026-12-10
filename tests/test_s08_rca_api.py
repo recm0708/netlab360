@@ -67,6 +67,7 @@ def snapshot():
     return original_contract.build(fixture())
 
 
+# Contrastamos importación aislada, calidad temporal y procedencia de snapshots.
 class RcaReaderTests(unittest.TestCase):
 
     def test_isolated_contract_import(self):
@@ -217,6 +218,7 @@ print("CLEAN_ISOLATED_CASES=3/3")
             result.stdout
         )
 
+    # Contrastamos el resultado reciente y sus límites de autoridad sin atribuir causa raíz no confirmada.
     def test_recent_response(self):
 
         value = snapshot()
@@ -253,6 +255,7 @@ print("CLEAN_ISOLATED_CASES=3/3")
             result["network_mutations_authorized"]
         )
 
+    # Una observación histórica conserva su procedencia pero no se utiliza como diagnóstico actual.
     def test_historical_result_not_current(self):
 
         value = snapshot()
@@ -282,6 +285,7 @@ print("CLEAN_ISOLATED_CASES=3/3")
             result["snapshot"], value
         )
 
+    # Impedimos que un resultado futuro aparezca como diagnóstico vigente.
     def test_future_result_not_exposed(self):
 
         value = snapshot()
@@ -303,6 +307,7 @@ print("CLEAN_ISOLATED_CASES=3/3")
         self.assertIsNone(result["current_diagnosis"])
         self.assertFalse(result["usable_as_current"])
 
+    # Comprobamos que fuentes ausentes o inválidas no generan un diagnóstico ficticio.
     def test_missing_and_invalid_sources(self):
 
         for status in (
@@ -328,6 +333,7 @@ print("CLEAN_ISOLATED_CASES=3/3")
                 self.assertIsNone(result["snapshot"])
                 self.assertIsNone(result["current_diagnosis"])
 
+    # Comprobamos permisos, propietario, tipo de archivo y rechazo de enlaces.
     def test_directory_metadata(self):
 
         info = {
@@ -356,6 +362,7 @@ print("CLEAN_ISOLATED_CASES=3/3")
                     42
                 )
 
+    # Rechazamos archivos cuyos metadatos no cumplen los requisitos del lector protegido.
     def test_file_metadata(self):
 
         info = {
@@ -389,6 +396,7 @@ print("CLEAN_ISOLATED_CASES=3/3")
                     42
                 )
 
+    # Verificamos la lectura del archivo esperado y el rechazo de enlaces simbólicos.
     def test_file_read_and_symlink_rejection(self):
 
         value = snapshot()
@@ -435,6 +443,7 @@ print("CLEAN_ISOLATED_CASES=3/3")
                     (None, "INVALID")
                 )
 
+    # Rechazamos datos manipulados o ambiguos sin exponer resultados anteriores.
     def test_tampered_snapshot_rejected(self):
 
         value = deepcopy(snapshot())
@@ -462,6 +471,7 @@ print("CLEAN_ISOLATED_CASES=3/3")
                     (None, "INVALID")
                 )
 
+    # Rechazamos claves duplicadas para evitar interpretaciones ambiguas de la publicación.
     def test_duplicate_json_rejected(self):
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -502,12 +512,14 @@ print("CLEAN_ISOLATED_CASES=3/3")
     AVAILABLE and os.geteuid() != 0,
     "API S08 con dependencias y usuario sin root"
 )
+# Ejercitamos las rutas autenticadas con fuentes de prueba y sin acciones de red.
 class RcaHttpTests(unittest.TestCase):
 
     ORIGIN = "http://127.0.0.1:9140"
     ROUTE = "/api/v1/rca"
     PASSWORD = "synthetic test phrase only"
 
+    # Preparamos recursos temporales compartidos para las pruebas de la API RCA.
     @classmethod
     def setUpClass(cls):
 
@@ -570,6 +582,7 @@ class RcaHttpTests(unittest.TestCase):
 
             collect.assert_not_called()
 
+    # Comprobamos la lectura del diagnóstico por un visor autenticado sin modificar su contenido.
     def test_viewer_read(self):
 
         self.login("viewer")
@@ -606,6 +619,7 @@ class RcaHttpTests(unittest.TestCase):
             result.json()["status"], "RECENT_WINDOW"
         )
 
+    # Impedimos que parámetros arbitrarios provoquen una consulta del proveedor.
     def test_query_rejected_before_read(self):
 
         self.login("viewer")
@@ -629,6 +643,7 @@ class RcaHttpTests(unittest.TestCase):
 
             collect.assert_not_called()
 
+    # Verificamos la frontera de solo lectura y la sanitización de errores.
     def test_mutating_methods_rejected(self):
 
         self.login("operator")
@@ -649,6 +664,7 @@ class RcaHttpTests(unittest.TestCase):
 
             collect.assert_not_called()
 
+    # Un error interno se comunica como indisponibilidad sin divulgar detalles privados.
     def test_internal_error_redacted(self):
 
         self.login("viewer")
@@ -666,6 +682,7 @@ class RcaHttpTests(unittest.TestCase):
             "PRIVATE_MARKER", result.text
         )
 
+    # La ausencia de publicación RCA no constituye evidencia de un fallo de red.
     def test_missing_snapshot_is_not_fault(self):
 
         self.login("viewer")
@@ -692,6 +709,7 @@ class RcaHttpTests(unittest.TestCase):
             "UNKNOWN"
         )
 
+    # Verificamos que la ruta documentada es GET y exige autenticación.
     def test_openapi_authenticated_get(self):
 
         self.login("operator")

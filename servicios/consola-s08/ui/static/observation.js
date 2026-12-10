@@ -13,7 +13,9 @@
   const count=n=>Number.isSafeInteger(n)&&n>=0;
   const binary=n=>n===0||n===1;
   const nullable=(n,p)=>n===null||p(n);
+  // Rechazamos una respuesta que no cumple las condiciones del contrato de observabilidad.
   function requireValue(ok){if(!ok)throw Error("INVALID_OBSERVATION_CONTRACT");}
+  // Comprobamos las sondas, ventanas y muestras antes de construir indicadores o gráficas.
   function validate(data){
     requireValue(data?.schema==="NETLAB360_S08_OBSERVABILITY_V1"&&data.source==="PROMETHEUS_REAL"&&
       data.cadence_s===10&&data.target_pct===99&&finite(data.window_end_unix)&&
@@ -67,6 +69,7 @@
     }
     return data;
   }
+  // Validamos las notificaciones y su alcance antes de presentarlas.
   function validateNotifications(data,scope){
     requireValue(data?.source==="ALERTMANAGER_WEBHOOK"&&data.scope===scope&&
       ["OK","INVALID","UNAVAILABLE","UNKNOWN"].includes(data.transport)&&Array.isArray(data.records)&&
@@ -83,7 +86,9 @@
     }
     return data;
   }
+  // Distinguimos un código HTTP real, la falta de respuesta y la ausencia de datos.
   function httpLabel(code){return code===null?"Sin datos":code===0?"0 · Sin respuesta":code===200?"200 OK":String(code);}
+  // Asignamos una categoría visual al código sin convertir ausencia en disponibilidad.
   function httpState(code){return code===null||code===0?"unknown":code>=500?"fault":code>=400?"warn":code>=300?"recovery":code>=200?"ok":"unknown";}
   // Resúmenes de presentación: no sustituyen los valores del contrato.
   function overview(data){
@@ -120,6 +125,7 @@
         max:values.length?Math.max(...values):null};
     });
   }
+  // Construimos series temporales a partir de muestras y del intervalo elegido.
   function figure(data,key,format,colors,span){
     requireValue(["scrape_up","probe_success","duration_seconds"].includes(key)&&minutes.includes(span));
     const start=data.window_end_unix-span*60,end=data.window_end_unix, duration=key==="duration_seconds";
@@ -159,6 +165,7 @@
         {tickmode:"array",tickvals:ids.map((_,i)=>ids.length-1-i),ticktext:ids.map(id=>names[id]),ticklabelstandoff:12,range:[-0.6,4.6],fixedrange:true,gridcolor:colors.line,zeroline:false},
       legend:{orientation:"h",x:0.5,xanchor:"center",y:-0.24,yanchor:"top",entrywidth:138,entrywidthmode:"pixels",font:{size:11},traceorder:"normal"},uirevision:"sondas-"+key+"-"+span,showlegend:duration}};
   }
+  // Coordinamos adquisición, presentación y limpieza del módulo de observabilidad.
   function create(read,context,format,loadPlotly,number,preserve=operation=>operation()){
     const el=id=>document.getElementById("obs-"+id);
     const scope=el("scope");
@@ -169,10 +176,12 @@
     const same=(e,actor)=>epoch===e&&permitted()&&context().key===actor;
     const text=(id,value)=>{el(id).textContent=value;};
     const state=(node,value)=>{node.dataset.state=value;};
+    // Construimos celdas de texto con estado semántico cuando corresponde.
     function cell(row,value,semantic){
       const td=document.createElement("td");td.textContent=String(value??"—");
       if(semantic)state(td,semantic);row.append(td);
     }
+    // Reconciliamos las filas de una tabla de observación.
     function table(id,rows){
       const update=()=>{
         if(typeof reconcileConsole==="function")
@@ -195,6 +204,7 @@
       table("http-codes",[]);table("http-distribution",[]);table("duration-stats",[]);
       state(el("http-latest"),"unknown");
     }
+    // Invalidamos la información anterior y limpiamos los componentes de la vista.
     function clear(){
       epoch++;data=null;busy=false;notifySequence++;
       clearTimeout(notifyTimer);clearTimeout(probeTimer);
@@ -206,6 +216,7 @@
       draw=draw.catch(()=>{}).then(()=>{for(const key of charts){const node=el(key);if(root.Plotly)root.Plotly.purge(node);node.replaceChildren();}});
       controls();
     }
+    // Ajustamos los controles de consulta a las condiciones de la vista activa.
     function controls(){
       const active=permitted();
       scope.disabled=!active;
@@ -214,10 +225,12 @@
       option.hidden=context()?.role!=="OPERATOR";option.disabled=option.hidden;
       if(option.hidden&&scope.value==="validation"){scope.value="operational";table("notifications",[]);text("notify-status","Esperando notificaciones operacionales.");}
     }
+    // Preservamos la posición de lectura al actualizar la observabilidad.
     function render(result){
       return preserve(()=>renderContent(result));
     }
 
+    // Presentamos recuentos, indicadores y calidad de las fuentes disponibles.
     function renderContent(result){
       const summary=overview(result);
       text("fresh",summary.fresh+" / 5");
@@ -264,10 +277,12 @@
       })));
       renderInterval(result);
     }
+    // Conservamos el desplazamiento al actualizar la ventana temporal seleccionada.
     function renderInterval(result){
       return preserve(()=>renderIntervalContent(result));
     }
 
+    // Proyectamos los indicadores de la ventana elegida sin mezclar intervalos.
     function renderIntervalContent(result){
       const ms=n=>n===null?"—":number(n,"latency")+" ms";
       table("duration-stats",durationStats(result,Number(el("span").value)).map(s=>rowOf([names[s.id],s.count,ms(s.last),ms(s.mean),ms(s.max)])));
@@ -293,6 +308,7 @@
       table("http",h.recent.map(s=>rowOf([format(new Date(s.timestamp_unix*1000)),[httpLabel(s.http_status_code),httpState(s.http_status_code)]])));
       el("http-export").disabled=!permitted()||!h.rows.length;
     }
+    // Actualizamos las gráficas según el intervalo y las muestras disponibles.
     function renderPlots(){
       const current=data,e=epoch,actor=context()?.key;
       draw=draw.catch(()=>{}).then(async()=>{
@@ -311,6 +327,7 @@
       }).catch(()=>{if(same(e,actor)){for(const key of charts)el(key).hidden=true;text("notice","Datos recibidos; no se pudo representar el gráfico.");}});
       return draw;
     }
+    // Solicitamos una adquisición válida y evitamos que un resultado anterior sustituya el vigente.
     async function refresh(retry=true){
       if(!permitted()||busy||document.hidden)return;
       clearTimeout(probeTimer);
@@ -334,6 +351,7 @@
           text("notice",error.message==="HTTP_429"?"Consulta ocupada. Reintente después de dos segundos.":"No se pudo confirmar la observación.");}
       }finally{if(epoch===e){busy=false;controls();}}
     }
+    // Coordinamos la actualización de notificaciones sin generar alertas nuevas.
     function refreshNotifications(){
       const sequence=++notifySequence;
       clearTimeout(notifyTimer);
@@ -341,6 +359,7 @@
       notifyRequest=notifyRequest.catch(()=>{}).then(()=>queryNotifications(sequence,true));
       return notifyRequest;
     }
+    // Consultamos las notificaciones del alcance solicitado y descartamos respuestas invalidadas.
     async function queryNotifications(sequence,retry){
       if(!permitted()||document.hidden||sequence!==notifySequence)return;
       const e=epoch,actor=context().key,selected=scope.value;
@@ -376,6 +395,7 @@
         text("notify-status",error.message==="HTTP_429"?"Consulta ocupada. Reintente después de dos segundos.":"No se pudo confirmar la fuente.");}}
       finally{if(epoch===e)controls();}
     }
+    // Exportamos los códigos HTTP observados, incluyendo la distinción entre ausencia y fallo.
     function downloadHttp(){
       if(!permitted()||!data)return;
       const span=Number(el("span").value),h=httpHistory(data,span);

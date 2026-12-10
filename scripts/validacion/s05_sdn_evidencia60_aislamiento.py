@@ -60,6 +60,7 @@ def measure(site: str, target: str, allowed: bool) -> None:
         print(f"S05_SDN_PRUEBA_{site.upper()}_{target}=DENEGADO_RC_1", flush=True)
 
 
+# Exigimos el dominio SDN activo y la propiedad comprobada de OVS y Faucet antes del ensayo de aislamiento.
 def main() -> None:
     state = lab.state_read()
     if state.get("status") != "active":

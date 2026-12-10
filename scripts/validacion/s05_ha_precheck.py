@@ -97,6 +97,7 @@ def api_state() -> None:
     print("S05_HA_FIB_PRINCIPALES=S1:s1p,S2:s2p")
 
 
+# La interfaz solo admite la comprobación previa y rechaza la ejecución directa como root.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", required=True)

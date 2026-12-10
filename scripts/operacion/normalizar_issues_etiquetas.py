@@ -126,6 +126,7 @@ def validate_definitions() -> None:
             raise ValueError(f"label_description_invalid_{name}")
 
 
+# Centralizamos las consultas REST y distinguimos las peticiones paginadas de las que envían datos.
 def gh(path: str, method: str = "GET", obj: dict | None = None,
        paginated: bool = False):
     args = ["gh", "api", "--method", method, path]
@@ -190,6 +191,7 @@ def labels_for(number: int) -> list[str]:
     return out
 
 
+# Esta comprobación histórica exige el conjunto original de issues; no representa el catálogo vigente.
 def check_baseline(items: list[dict]) -> list[dict]:
     issues = [x for x in items if "pull_request" not in x]
     ids = {x["number"] for x in issues}
@@ -218,6 +220,7 @@ def check_baseline(items: list[dict]) -> list[dict]:
     return issues
 
 
+# Contrastamos etiquetas y asignaciones contra la línea base histórica antes de proponer cambios.
 def inspect(items: list[dict], labels: dict[str, dict]) -> dict:
     issues = check_baseline(items)
     unexpected = sorted(set(labels)-OLD_OR_CANONICAL)

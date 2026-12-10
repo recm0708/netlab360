@@ -10,6 +10,7 @@ sys.path.insert(0, str(REPO / "servicios/consola-s08"))
 from api import observability_reader as R, readers, slo_contract as S
 
 
+# Consultamos PromQL con fuente y ventana fijas y exigimos recuentos enteros por sonda en el instante solicitado.
 def aggregate(function, metric, minutes, end):
     expression = f'{function}({metric}{{job="{R.JOB}"}}[{minutes}m])'
     path = "/api/v1/query?" + urlencode({"query": expression, "time": str(end)})
@@ -32,6 +33,7 @@ def aggregate(function, metric, minutes, end):
     return result
 
 
+# Comparamos cada ventana de la consola con recuentos directos de Prometheus antes de aceptar la adquisición.
 def main(destination):
     snapshot = R.collect()
     if set(snapshot["transport"].values()) != {"OK"}:

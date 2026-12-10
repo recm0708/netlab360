@@ -27,6 +27,7 @@ TMP="$(mktemp -d)"
 ORIG_IP="$(ip -4 -o addr show ens33)"
 ORIG_ROUTES="$(ip -4 route show table main)"
 
+# Conservamos el resultado del ensayo y limpiamos su entorno FRR temporal.
 cleanup() {
   RC=$?
   trap - EXIT

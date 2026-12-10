@@ -15,6 +15,7 @@ TYPE = 'application/vnd.docker.distribution.manifest.v2+json'
 TAG = '4b-instruct-2507-q4_K_M'
 
 
+# Verificamos el modelo RAG y sus archivos contra el inventario esperado, rechazando corrupción y enlaces externos.
 class ReproducibilityTests(unittest.TestCase):
     def fixture(self, root):
         blobs = root / 'blobs'

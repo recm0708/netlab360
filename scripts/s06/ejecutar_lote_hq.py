@@ -74,6 +74,7 @@ def check_ready() -> None:
         raise RuntimeError("guard_audit_failed")
 
 
+# Contrastamos los identificadores y rutas emitidos por la captura con los parámetros de la sesión esperada.
 def validated_session(log: str, expected: str, token: str,
                       expected_rounds: int, expected_packets: int | None = None) -> dict:
     ids = re.findall(r"^S06_042_SESION=(.+)$", log, flags=re.MULTILINE)
@@ -266,6 +267,7 @@ def run_one(index: int, folder: Path, report: dict, packets: int = 2) -> dict:
     return cycle
 
 
+# Acotamos el lote y exigimos un operador sin privilegios para coordinar los ciclos protegidos.
 def orchestrate(cycles: int, approval: str, packets: int = 2) -> dict:
     if os.geteuid() == 0:
         raise RuntimeError("execute_orchestrator_as_unprivileged_user")
@@ -318,6 +320,7 @@ def orchestrate(cycles: int, approval: str, packets: int = 2) -> dict:
     return report
 
 
+# La interfaz requiere la autorización del lote y el número explícito de ciclos y paquetes.
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--cycles", required=True, type=int)

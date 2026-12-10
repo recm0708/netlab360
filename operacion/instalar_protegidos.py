@@ -352,6 +352,7 @@ def install_new(rows):
     print("SERVICIOS_INICIADOS=NO")
     print("INSTALACION_PROTEGIDOS=OK")
 
+# Distinguimos la planificación de la instalación y exigimos las confirmaciones de procedencia correspondientes.
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description=__doc__

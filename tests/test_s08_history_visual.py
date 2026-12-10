@@ -68,6 +68,7 @@ for(const change of [
 """
 
 
+# Contrastamos la representación de marcadores reales y la estructura de consulta fija.
 class HistoryVisualTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "Node requerido para modelo visual")
     def test_real_marker_projection(self):

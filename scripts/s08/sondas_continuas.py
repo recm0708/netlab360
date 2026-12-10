@@ -164,11 +164,13 @@ class Gateway(BoundedThreads, HTTPServer):
         super().__init__(address, GatewayHandler)
 
 
+# Acotamos el tiempo de conexión del gateway antes de procesar las consultas de sondas.
 class GatewayHandler(BaseHTTPRequestHandler):
     def setup(self):
         super().setup()
         self.connection.settimeout(7)
 
+    # Resolvemos exclusivamente las rutas del catálogo y devolvemos 404 ante una selección no admitida.
     def do_GET(self):
         try:
             item = selection(self.path)

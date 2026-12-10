@@ -39,6 +39,7 @@ def sample_noc():
                           "selected_path":"PRINCIPAL","observed_at_utc":STAMP}}
 
 
+# Comprobamos lectores con alcance e identidad fija, tiempos independientes y rechazo de destinos arbitrarios.
 class ReaderTests(unittest.TestCase):
     def test_exporter_scope(self):
         r = readers.exporter(sample_exporter(),NOW,"OK")[0]
@@ -134,6 +135,7 @@ if AVAILABLE:
     from netlab360_s08_readers.main import create_app
 
 
+# Verificamos que la consulta de fuentes requiera autenticación antes de exponer resultados.
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0,"API S08 sin root y con dependencias")
 class ReaderHttpTests(unittest.TestCase):
     def test_protected_route(self):

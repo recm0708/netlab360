@@ -84,6 +84,7 @@ def precheck() -> dict:
     return data
 
 
+# Preparamos una unidad de rescate independiente para recuperar el miembro de agregación autorizado.
 def failsafe_arm() -> str:
     unit = "nl360-s05-lacp-s1-rescate-" + secrets.token_hex(5)
     ip = shutil.which("ip")

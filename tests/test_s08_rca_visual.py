@@ -236,6 +236,7 @@ console.log("RCA_VISUAL_CONTRACT=OK");
 """
 
 
+# Generamos escenarios normales y de ausencia de fuentes para comprobar la presentación RCA.
 def scenarios():
     normal = snapshot()
 
@@ -316,6 +317,7 @@ def scenarios():
 
 class RcaVisualTests(unittest.TestCase):
 
+    # Ejecutamos el código JavaScript en un entorno de prueba para contrastar la proyección y representación de los escenarios.
     @unittest.skipUnless(
         shutil.which("node"), "Node requerido"
     )
@@ -544,6 +546,7 @@ main().catch(error=>{
 """
 
 
+# Verificamos el ciclo del controlador visual y la integración del panel en la consola.
 class RcaIntegrationTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "Node requerido")
@@ -567,6 +570,7 @@ class RcaIntegrationTests(unittest.TestCase):
             result.stdout
         )
 
+    # Contrastamos el HTML y el controlador del portal para verificar la integración de la vista RCA.
     def test_portal_integration(self):
         html = (UI / "index.html").read_text(encoding="utf-8")
         js = (UI / "static/app.js").read_text(encoding="utf-8")

@@ -33,6 +33,7 @@ def row(payload, key):
     return next(r for r in payload["data"]["result"] if r["metric"]==dict(key))
 
 
+# Contrastamos tiempos reales, alcance fijo, huecos de series y distinción entre cero y ausencia.
 class HistoryTests(unittest.TestCase):
     def test_catalog_and_fixed_query(self):
         for group, size in (("collection",2),("routers",3),("wan",8),("vlan",9)):
@@ -83,6 +84,7 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(data["series"][0]["points"][0],[END-4,0])
         self.assertEqual(data["series"][1]["points"][0],[END-4,None])
 
+    # Alteramos respuestas sintéticas de Prometheus para verificar el rechazo de advertencias y series inválidas.
     def test_invalid_envelopes(self):
         for change in (
             lambda p:p.update(warnings=["partial"]),
@@ -116,7 +118,9 @@ if AVAILABLE:
     from netlab360_s08_history.main import create_app
 
 
+# Validamos el acceso autenticado y acotado al historial de solo lectura.
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0,"API S08 sin root")
+# Comprobamos autorización, límites de consulta y ausencia de mutaciones en los históricos.
 class HistoryHttpTests(unittest.TestCase):
     def test_auth_selection_rate_and_read_only(self):
         with tempfile.TemporaryDirectory() as temp:

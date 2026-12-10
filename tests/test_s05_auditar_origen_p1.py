@@ -14,6 +14,7 @@ m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 
 
+# Verificamos el origen del archivo histórico sin extraer miembros ni seguir enlaces simbólicos.
 class TestP1Origen(unittest.TestCase):
     def test_hash_matches_expected_documented_sha_format(self):
         self.assertEqual(set(m.EXPECTED), {

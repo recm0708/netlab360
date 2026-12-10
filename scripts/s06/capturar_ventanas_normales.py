@@ -147,6 +147,7 @@ def health_failures(samples: list[dict]) -> list[str]:
     return bad
 
 
+# Validamos el tamaño de la muestra y la cadencia antes de adquirir las ventanas normales.
 def capture(rounds: int, packets: int, pause: float) -> tuple[dict, list[dict]]:
     if not 2 <= rounds <= 80:
         raise ValueError("rounds debe estar entre 2 y 80")
@@ -231,6 +232,7 @@ def capture(rounds: int, packets: int, pause: float) -> tuple[dict, list[dict]]:
     return {"path": str(path), "meta": meta}, observations
 
 
+# Exponemos las opciones de muestreo y pausa que controlan la adquisición normal.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rounds", type=int, default=20)

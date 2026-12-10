@@ -15,6 +15,7 @@ mod = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(mod)
 
 
+# Comprobamos nueve VLAN, direcciones válidas, namespaces exclusivos y preservación de la gestión.
 class TestS02Lan(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

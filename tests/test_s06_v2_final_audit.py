@@ -32,6 +32,7 @@ def tables(n):
     return {"S": vectors(n)}
 
 
+# Contrastamos la auditoría científica final y la interpretación temporal de los eventos retrospectivos.
 class FinalAuditTests(unittest.TestCase):
     def test_ks_identical(self):
         self.assertEqual(m.ks([1.,2.,3.],[1.,2.,3.]),0)
@@ -88,6 +89,7 @@ class FinalAuditTests(unittest.TestCase):
             m.predicted([(.1,.2,.01,0.)],"TRAIN",1.,
                         {"iforest":MockIF(),"logistic":MockLR()})
 
+    # Comprobamos que la latencia derivada de registros retrospectivos no se presente como detección en línea.
     def test_event_latency_offline_not_online(self):
         sid="S06_WINDOW_DEGRADED_20261123T153534Z_abcdef"
         events=[]
@@ -120,6 +122,7 @@ class FinalAuditTests(unittest.TestCase):
             self.assertEqual(result[name][0]["retrospective_detection_opportunity_ms"],100.)
             self.assertFalse(result[name][0]["true_online_alert_time_measured"])
 
+    # Impedimos acreditar detección antes del instante de aplicación del estímulo verificado.
     def test_event_not_premature(self):
         sid="S06_WINDOW_DEGRADED_20261123T153534Z_abcdef"
         event={

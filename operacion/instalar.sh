@@ -35,6 +35,7 @@ No ejecuta apt upgrade, autoremove, purge ni Docker prune.
 EOF
 }
 
+# Centralizamos la salida de error de las precondiciones de instalación.
 fail() {
     echo "ERROR: $*" >&2
     exit 1

@@ -27,6 +27,7 @@ def graph(routes: dict) -> dict:
     }
 
 
+# Rechazamos observaciones FIB incompletas o que no acrediten la selección principal esperada.
 class TestS05NocFibSnapshots(unittest.TestCase):
     def test_respuesta_parcial_pasa_al_siguiente_intento(self):
         partial = graph({"S2": {"dev": "s2p"}})

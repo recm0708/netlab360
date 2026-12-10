@@ -65,6 +65,7 @@ def register_rca(app: FastAPI, directory):
 
     gate = asyncio.Lock()
 
+    # Exigimos sesión vigente y rol permitido antes de acceder a la fuente RCA.
     async def authorize(request):
 
         identity = await run_in_threadpool(
@@ -85,6 +86,7 @@ def register_rca(app: FastAPI, directory):
 
         return identity
 
+    # Limitamos la concurrencia y saneamos errores del proveedor; no entregamos resultados a una sesión sustituida.
     @app.get(
         "/api/v1/rca",
         response_model=RcaResponse,

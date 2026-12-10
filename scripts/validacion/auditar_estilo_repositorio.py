@@ -59,6 +59,7 @@ def classify(path, source):
     return "CODIGO_CONFIGURACION", purpose, flags
 
 
+# Inventariamos las rutas versionadas y separamos las observaciones de estilo de las modificaciones.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path)

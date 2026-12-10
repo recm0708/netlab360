@@ -31,6 +31,7 @@ TMP="$(mktemp -d /tmp/nl360-smoke-v4.XXXXXXXX)"
 IP_BEFORE="$(ip -4 -o address show dev ens33)"
 ROUTES_BEFORE="$(ip -4 route show table main)"
 
+# Liberamos el entorno de prueba al salir sin perder el resultado de la verificación PID.
 cleanup() {
   local rc=$?
   trap - EXIT

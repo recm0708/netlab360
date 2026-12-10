@@ -80,6 +80,7 @@ def wait(backend: str, phase: str, timeout: float = 12) -> dict:
     raise RuntimeError(f"Timeout HTTP {phase} {backend}: {last}")
 
 
+# Verificamos host, servicios y red administrativa antes de observar la conmutación HTTP.
 def check() -> None:
     if cmd("hostname") != "netlab360-lab":
         raise RuntimeError("Máquina no autorizada")
@@ -110,6 +111,7 @@ def fib_check() -> None:
     log("S05_HTTP_WAN_SIN_CAMBIOS=S1:s1p,S2:s2p")
 
 
+# Contrastamos FIB y backend principal, observamos la selección alternativa y protegemos el retorno.
 def experiment(hold: int) -> None:
     check()
     fib_check()
@@ -147,6 +149,7 @@ def experiment(hold: int) -> None:
     log("========== FIN_PRUEBA_S05_HTTP_HA ==========")
 
 
+# Tratamos las interrupciones como solicitudes de restauración y separamos precheck y ensayo.
 def main() -> None:
     def interrupt(_sig, _frame):
         raise KeyboardInterrupt("Interrupción; restaurar backend HQ")

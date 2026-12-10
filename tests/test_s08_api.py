@@ -28,6 +28,7 @@ if AVAILABLE:
     from netlab360_s08_api.models import Capabilities, Health
 
 
+# Verificamos el contrato inicial de API y los límites de sus recursos expuestos.
 @unittest.skipUnless(AVAILABLE, "Ejecutar API en el job S08 con dependencias científicas")
 class BootstrapApiTests(unittest.TestCase):
     def setUp(self):

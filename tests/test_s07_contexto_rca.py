@@ -14,6 +14,7 @@ def acquisition(batch=None,end=END,elapsed=2):
     return {"batch":b,"window":evaluate_window(b,START,end,elapsed)}
 
 
+# Comprobamos la construcción del contexto de diagnóstico a partir de fuentes y alcance declarados.
 class ContextTests(unittest.TestCase):
     def test_inventory(self):
         rows,groups=m.inventory()

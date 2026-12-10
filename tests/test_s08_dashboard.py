@@ -188,6 +188,7 @@ if(scenario==="missing") {
 """
 
 
+# Validamos el tablero agregado con expiración y fallos independientes, sin representar ausencia como salud.
 @unittest.skipUnless(shutil.which("node"), "Node requerido para la proyección visual")
 class DashboardTests(unittest.TestCase):
     def run_case(self, scenario):

@@ -16,6 +16,7 @@ BACKEND="netlab360-s05-ha-backend-hq.service"
 SUFFIX="netlab360-s05-ha-hq-rescue-$(date -u +%Y%m%dT%H%M%SZ)-$$"
 TIMER="${SUFFIX}.timer"
 
+# Exigimos el host de laboratorio previsto antes de actuar sobre la instancia HA.
 preflight() {
   echo "========== S05 HA INSTANCIA PREFLIGHT =========="
   test "$(hostname)" = "netlab360-lab"

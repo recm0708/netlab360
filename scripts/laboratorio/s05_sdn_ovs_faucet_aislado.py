@@ -105,6 +105,7 @@ def check_image() -> None:
         raise RuntimeError("La imagen Faucet no esta fijada por digest")
 
 
+# Comprobamos configuración, imagen, directorios y ausencia de bridges preexistentes.
 def precheck() -> dict:
     if STATE.exists() or STATE.is_symlink():
         raise RuntimeError("Ya existe estado SDN; NO repetir up")
@@ -268,6 +269,7 @@ def ping(site: str, target: str, *, expect_success: bool) -> None:
     raise RuntimeError(f"Conectividad no validada de {site} hacia {target}: RC={last}")
 
 
+# Contrastamos propiedad y estado de OVS y Faucet, diferenciando recuperación de operación normal.
 def status(*, allow_recovery: bool = False) -> None:
     state = state_read()
     permitted = ("active", "provisioning", "needs_inspection") if allow_recovery else ("active", "provisioning")
@@ -312,6 +314,7 @@ def status(*, allow_recovery: bool = False) -> None:
     print("S05_SDN_STATUS=OK_SEGMENTACION_A_B_Y_C", flush=True)
 
 
+# Retiramos únicamente recursos propios y rechazamos eliminar un bridge que contenga puertos ajenos.
 def down() -> None:
     state = state_read()
     if owned_bridge():

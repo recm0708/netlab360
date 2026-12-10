@@ -196,6 +196,7 @@ html, body { background:var(--surface); color:var(--text); }
 #swagger-ui .swagger-ui .btn { min-height:28px; padding:4px 9px; font-size:.82rem; }
 #swagger-ui .swagger-ui :is(.execute-wrapper,.btn-group) { padding:8px 12px; }
 #swagger-ui .swagger-ui section.models h4 { font-size:1rem; padding:9px 12px; }
+/* Apilamos la cabecera documental y el selector de servidor en pantallas estrechas. */
 @media(max-width:700px) {
   #swagger-ui .swagger-ui .netlab-docs-grid { grid-template-columns:minmax(0,1fr); }
   #swagger-ui .swagger-ui .netlab-docs-grid > .netlab-docs-servers { grid-column:1; grid-row:2; justify-self:start; max-width:240px; }

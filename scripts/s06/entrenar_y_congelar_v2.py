@@ -50,6 +50,7 @@ def assert_legacy_lock() -> None:
         raise ValueError("legacy_frozen_contract_not_blocked")
 
 
+# Exigimos la partición de entrenamiento aprobada, sesiones distintas y ventanas de tres paquetes.
 def validate_train_map(data: dict) -> tuple[list[str], list[str], list[str], Path]:
     if (not isinstance(data, dict)
             or data.get("schema") != TRAIN_SCHEMA
@@ -166,6 +167,7 @@ def verified_training() -> tuple[dict, dict]:
     }, tables
 
 
+# Ajustamos los estimadores por ruta sobre vectores de entrenamiento con recuentos verificados.
 def build_estimators(vectors: dict) -> tuple[dict, dict]:
     try:
         from sklearn.ensemble import IsolationForest
@@ -260,6 +262,7 @@ def persist_freeze(source: dict, models: dict, cutoffs: dict) -> Path:
     return REPORT
 
 
+# Comprobamos que el informe congelado no acredita uso de VALIDATION ni TEST ni autoriza despliegue.
 def verify_report(data: dict, source: dict) -> None:
     if (data.get("schema") != SCHEMA
             or data.get("training_complete") is not True
@@ -297,6 +300,7 @@ def verify_report(data: dict, source: dict) -> None:
         raise ValueError("v2_scope_overclaimed")
 
 
+# Separamos la congelación inicial de la verificación y rechazamos sobrescribir modelos existentes.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group(required=True)

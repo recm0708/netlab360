@@ -34,6 +34,7 @@ LOGOUT = "/api/v1/auth/logout"
 OPERATOR = "/api/v1/auth/operator-check"
 
 
+# Contrastamos autenticación, origen, CSRF y sustitución de sesiones sin exponer credenciales.
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0,"API S08 con dependencias y usuario sin root")
 class AuthTests(unittest.TestCase):
     @classmethod

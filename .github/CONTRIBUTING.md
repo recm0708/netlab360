@@ -36,6 +36,28 @@ La autoría académica corresponde al equipo. Centralizamos el aviso de derechos
 
 Al cambiar nombres o rutas, actualizar referencias Markdown, importaciones, rutas declarativas, scripts, workflows y pruebas dependientes en la misma integración. Verificar sintaxis, regresión, enlaces y ausencia de secretos. Las pruebas offline no sustituyen las comprobaciones de red activa.
 
+### Cobertura de comentarios y revisión editorial permanente
+
+Aplicamos estas reglas a todos los archivos propios, existentes y futuros, incluidos código, scripts, pruebas, configuración, plantillas y documentación. Redactamos las explicaciones en español técnico, desde la perspectiva del equipo al describir decisiones y resultados. Conservamos el infinitivo para procedimientos y la voz impersonal para contratos, condiciones y definiciones. No atribuimos capacidades o comprobaciones inexistentes.
+
+Cada archivo de código debe identificar su propósito y explicar los bloques funcionales no triviales. Los comentarios describen **qué hace el bloque, por qué existe y qué condición o límite preserva**. Un encabezado aislado no basta en un archivo extenso. Evitamos repetir instrucciones evidentes, comentarios desactualizados, relleno por cuotas o referencias conversacionales. Actualizamos los comentarios cuando cambia la lógica.
+
+| Formato | Bloques que documentamos |
+|---|---|
+| Python | Módulos, clases, contratos de funciones, procesamiento, validaciones, excepciones, concurrencia y limpieza. |
+| JavaScript y TypeScript | Inicialización, eventos, consultas, transformación, renderizado, estados, identidad y errores. |
+| Java, C y otros lenguajes incorporados | Clases, interfaces, métodos, responsabilidades, contratos, recursos y casos límite, con su sintaxis propia. |
+| CSS | Tokens de tema, grupos de selectores, componentes, estados, accesibilidad y media queries. |
+| HTML y XML | Estructura funcional, navegación, formularios, paneles y regiones de datos, sin insertar comentarios en atributos o contenidos sensibles. |
+| Bash y PowerShell | Precondiciones, preparación, etapas, intervención, verificación, rollback y limpieza, sin alterar heredocs ni directivas. |
+| Pruebas y fixtures | Preparación, casos normales y negativos, propósito de cada grupo de pruebas, entradas sintéticas, resultado esperado y limpieza. |
+| YAML, HCL, systemd, FRR y plantillas | Bloques declarativos, dependencias, restricciones y parámetros no evidentes, utilizando comentarios admitidos por el consumidor. |
+| Markdown y TXT documentales | Título, alcance, estructura, redacción propia, validación y límites cuando correspondan. |
+
+Revisamos por ruta y responsabilidad, no solo por extensión o cantidad de comentarios. En archivos triviales basta una explicación pertinente; los archivos vacíos requeridos por el ecosistema, JSON y otros formatos sin comentarios, licencias, dependencias, datos generados, fuentes de terceros y registros originales conservan su formato. No editamos evidencias ni copias operativas protegidas por motivos de estilo. En recursos cuyo contenido se verifica por identidad, coordinamos el cambio de fuente y consumidores, las pruebas y el despliegue en una integración independiente. Los corpus y referencias fijados a revisiones históricas no se regeneran por una corrección editorial.
+
+Antes de fusionar, revisamos la documentación y los comentarios de todos los archivos nuevos o modificados. El [auditor de comentarios](../scripts/validacion/auditar_comentarios.py) inventaría bloques Python y señales de cobertura en otros formatos; sus candidatos requieren lectura del código. No interpretamos una coincidencia léxica como una prueba de calidad semántica. Registramos las excepciones justificadas en el PR y ejecutamos la regresión correspondiente. La política se aplica también al mantenimiento de issues, PR y milestones, conservando estados, criterios y resultados históricos.
+
 ## Gestión de cambios
 
 Mantenemos ramas de trabajo acotadas, historial ordinario y commits descriptivos. Cada PR, abierto o cerrado, debe disponer de al menos una etiqueta temática y un responsable (assignee). Asignamos las etiquetas de fase que describen su alcance real; un PR de gestión general puede no tener fase. El milestone es condicional: lo asignamos únicamente cuando existe un hito de aceptación inequívoco, incluso si el cambio afecta varias fases. Si no existe tal hito, dejamos el campo vacío y conservamos la trazabilidad mediante etiquetas, descripción e issues relacionadas. Antes de fusionar verificamos estos criterios y la CI aplicable; no modificamos estados ni criterios históricos para completar metadatos. No incluir estados privados, credenciales, material ajeno ni copias temporales. Consultar [convenciones de GitHub](../docs/gestion/convenciones-issues-etiquetas.md) y [política de seguridad](../SECURITY.md).

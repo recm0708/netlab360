@@ -15,6 +15,7 @@ g=importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(g)
 
 
+# Probamos la guarda del cliente HQ, la autorización literal y el watchdog antes de instalar netem.
 class HQGuardTests(unittest.TestCase):
     def setUp(self):
         temp=tempfile.TemporaryDirectory()
@@ -130,6 +131,7 @@ class HQGuardTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,"previous_experiment"):
             g.start(g.APPROVAL)
 
+    # Registramos las llamadas para demostrar que el watchdog precede a la modificación de la disciplina de cola.
     def test_start_arma_watchdog_antes_de_qdisc(self):
         calls=[]
         def fake(*args):

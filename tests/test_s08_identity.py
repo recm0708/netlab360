@@ -23,6 +23,7 @@ from netlab360_s08_identity import security as s, storage as db
 PASSWORD = "synthetic test phrase only"
 
 
+# Exigimos migración reversible, contraseñas protegidas y roles sin autoridad implícita sobre la red.
 @unittest.skipIf(os.geteuid() == 0, "La persistencia exige usuario sin root")
 class IdentityTests(unittest.TestCase):
     def setUp(self):

@@ -18,6 +18,7 @@ def row(seq, phase="normal", fib="wan-p", ok="1", rtt="0.03"):
             "icmp_ok": ok, "rtt_ms": rtt, "codigo_ping": "0"}
 
 
+# Contrastamos cambios FIB esperados con incidentes y rechazamos muestras o umbrales inválidos.
 class B4RulesTests(unittest.TestCase):
     def test_expected_fib_and_phase_change_not_incident(self):
         result = rules.evaluate_rows([

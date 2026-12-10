@@ -48,7 +48,7 @@ Las primeras sesiones permitieron observar **DEGRADED/RECOVERY reales del client
 
 ## Validación
 
-El lote completo S06-042 terminó en `S06-042_EXPERIMENTO_REAL_VALIDADO=OK`, RC 0, con fuente `main=2ffe8fd`, script root íntegro, 26 pruebas de guardia y 16 del recolector correctas, CI previa de 644 pruebas. Se verificaron 21 namespaces, cuatro Docker, ausencia de recursos dummy temporales de experimentación, `ens33 192.168.47.40/24` gateway `.2` y `eth0` de cliente HQ conectado a switch original; 7 servicios y Prometheus siguieron disponibles.
+El lote completo S06-042 terminó en `S06-042_EXPERIMENTO_REAL_VALIDADO=OK`, RC 0, con fuente `main=2ffe8fd`, script root íntegro, 26 pruebas de guardia y 16 del recolector correctas, CI previa de 644 pruebas. Verificamos 21 namespaces, cuatro Docker, ausencia de recursos dummy temporales de experimentación, `ens33 192.168.47.40/24` gateway `.2` y `eth0` de cliente HQ conectado a switch original; 7 servicios y Prometheus siguieron disponibles.
 
 El token usado `b3484afcd16995a4` solo identifica el **experimento histórico**; no es válido para nuevas sesiones. El timer se armó antes de `netem 40ms` handle `142:`, expiró autónomamente y registró `RESTORED` a `2026-11-23T07:04:20.031+00:00` y `final_qdisc_state=BASELINE`, seguido de `cleanup=OK` y `state=NONE`. El estímulo generó `S06_WINDOW_DEGRADED_20261123T070344Z_984563` con 4/4 ventanas, 8 mediciones ICMP, RTT medio 40.440 ms. La fase posterior `S06_WINDOW_RECOVERY_20261123T070420Z_6c4e05` produjo 6/6 ventanas, 12 ICMP, RTT 0.070 ms. Ninguna de estas ventanas se ha presentado como puntuación F1 o recall sobre test externo.
 

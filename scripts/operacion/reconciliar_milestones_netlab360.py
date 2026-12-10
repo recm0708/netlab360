@@ -91,7 +91,7 @@ La aceptación no demuestra pronóstico futuro ni remediación autónoma.
 
 **Criterio de aceptación:** integración con datos reales, controles de seguridad, acciones delimitadas con retorno independiente, recuperación desde apagado completo, regresión y catálogo gráfico de la fase.
 
-**Estado:** ABIERTA. Implementación pendiente. Las ampliaciones tecnológicas corresponden a la fase 09 y la aceptación científica y entrega final a la fase 10.""",
+**Estado:** ABIERTA. Aceptamos la consola autenticada, las pruebas interactivas, la observabilidad, ML/RCA, RAG y RFC supervisadas. Mantenemos pendientes identidades/MFA, equivalencia de interfaces, actualización tecnológica, recuperación en frío, regresión integral y consolidación documental. Las ampliaciones tecnológicas corresponden a la fase 09 y la aceptación científica y entrega final a la fase 10.""",
 
   9: """## Fase 9 — Ampliación tecnológica y automatización avanzada
 

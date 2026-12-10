@@ -44,6 +44,7 @@ def register_rfc(app: FastAPI, directory, transport=None):
                 "scenarios": catalog(), "supervised_requests_enabled": transport is not None, "approval_granted": False,
                 "network_mutations_authorized": False}
 
+    # Exigimos operador, CSRF y una solicitud JSON válida para la vista previa sin ejecución.
     @app.post("/api/v1/rfcs/preview", summary="Previsualizar una intervención sin autorizarla")
     async def read_preview(request: Request):
         actor = await identity(request, operator=True, csrf=True)

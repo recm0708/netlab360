@@ -39,6 +39,7 @@ LOG="$HOME/netlab360-bootstrap/evidencias/05-b2-l2-$(date +%Y%m%d-%H%M%S).log"
 exec > >(tee "$LOG") 2>&1
 ORIGINAL_IP="$(ip -4 -o addr show ens33)"
 ORIGINAL_ROUTE="$(ip -4 route show table main)"
+# Cerramos los recursos de la topología L2 aislada y conservamos el resultado.
 cleanup() {
   rc=$?
   trap - EXIT

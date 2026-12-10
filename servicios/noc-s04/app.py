@@ -260,6 +260,7 @@ def normalize_prometheus(targets: dict | None, alerts: dict | None,
     return p
 
 
+# Obtenemos las fuentes de telemetría y Prometheus por separado, conservando los errores de adquisición.
 def overview(reader=get_json, now=None) -> dict:
     response = {"project": "NETLAB360", "phase": "S04",
                 "collected_at_utc": (now or utc_now()).isoformat(timespec="seconds"),
@@ -281,6 +282,7 @@ def overview(reader=get_json, now=None) -> dict:
     return response
 
 
+# Iniciamos el historial y su monitor periódico junto con el servidor de consulta.
 def serve(port: int) -> None:
     HISTORY.initialize()
     stop = threading.Event()
@@ -295,6 +297,7 @@ def serve(port: int) -> None:
                 print(f"S04_NOC_HISTORIAL_ERROR={type(exc).__name__}: {exc}", flush=True)
             stop.wait(2)
 
+    # Servimos recursos locales con tipo de contenido explícito y sin almacenar respuestas en caché.
     class Handler(BaseHTTPRequestHandler):
         def send_body(self, code: int, body: bytes, content_type: str):
             self.send_response(code)
@@ -305,6 +308,7 @@ def serve(port: int) -> None:
             self.end_headers()
             self.wfile.write(body)
 
+        # Resolvemos las rutas de lectura; la salud de la API no equivale a disponibilidad de la infraestructura.
         def do_GET(self):
             path = urlsplit(self.path).path
             if path == "/":
@@ -361,6 +365,7 @@ def serve(port: int) -> None:
         print("S04_NOC_DETENIDO=SI", flush=True)
 
 
+# Separamos comprobación, consulta puntual, importación histórica y ejecución del servidor.
 def main() -> None:
     cli = argparse.ArgumentParser(description="NETLAB360 S04: panel local de tres sedes")
     group = cli.add_mutually_exclusive_group(required=True)

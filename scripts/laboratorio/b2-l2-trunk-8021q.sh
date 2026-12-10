@@ -33,6 +33,7 @@ ORIG_ROUTE="$(ip -4 route show table main)"
 OWNED=""
 exec > >(tee "$LOG") 2>&1
 
+# Retiramos los recursos del ensayo troncal al finalizar o ante una interrupción.
 cleanup() {
   rc=$?
   trap - EXIT

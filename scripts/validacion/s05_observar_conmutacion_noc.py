@@ -37,6 +37,7 @@ def consultar() -> dict:
     return data
 
 
+# Separamos el estado de enlaces, las observaciones de telemetría y la selección de ruta.
 def clasificar(data: dict, sede: str) -> dict:
     telemetry = data.get("telemetry") or {}
     routing = data.get("routing") or {}
@@ -89,6 +90,7 @@ def precheck(sede: str) -> dict:
     return sample
 
 
+# Tras la comprobación previa, registramos muestras de la secuencia principal-respaldo-principal.
 def observar(sede: str, seconds: int, interval: float) -> int:
     precheck(sede)
     DEST.mkdir(parents=True, exist_ok=True)

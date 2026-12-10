@@ -25,6 +25,7 @@ WAN_NAMES = {
 }
 
 
+# Derivamos el estado deseado y el inventario de automatización a partir de las cuatro WAN declaradas.
 def build(data: dict) -> tuple[dict, dict]:
     if data.get("schema_version") != "0.2" or set(data["sites"]) != set(CONTAINERS):
         raise ValueError("SoT requiere inventario S02 tres sedes y schema 0.2")
@@ -92,6 +93,7 @@ def build(data: dict) -> tuple[dict, dict]:
     return sot, inv
 
 
+# Leemos IPAM y resolvemos el directorio de salida antes de escribir los artefactos declarativos.
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output-dir", type=Path, default=DEFAULT)

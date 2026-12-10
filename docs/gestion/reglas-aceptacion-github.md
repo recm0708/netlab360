@@ -21,3 +21,7 @@ Conservamos estados, autores, commits, fechas, descripciones y resultados origin
 ## Aplicación
 
 Consultamos metadatos antes de fusionar o cerrar. La plantilla y la auditoría apoyan este procedimiento; no constituyen por sí solas un bloqueo de protección de ramas. Los resultados ambiguos se resuelven por alcance y evidencia, no por asignaciones masivas arbitrarias.
+
+## Revisión editorial y comentarios
+
+Aplicamos las [convenciones de contribución](../../.github/CONTRIBUTING.md) a todos los cambios, incluidos código, pruebas y configuración. Revisamos comentarios por bloque funcional y la redacción de las decisiones y resultados desde la perspectiva del equipo. La comprobación estructural apoya la revisión del diff; no acredita por sí sola la calidad de los comentarios. Conservamos las excepciones documentadas de formato, integridad y procedencia.

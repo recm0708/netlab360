@@ -167,6 +167,7 @@ def documented_ospf_costs(question):
     return {**value, "generative_model_used": False}
 
 
+# Limitamos el cuerpo JSON durante la lectura y rechazamos parámetros fuera del contrato.
 async def read_question(request):
     if request.query_params:
         raise HTTPException(400)
@@ -289,6 +290,7 @@ def register_rag(app: FastAPI, directory):
                 raise HTTPException(400)
 
 
+    # Comprobamos la sesión, el rol, el origen y la autorización antes de consultar el proveedor.
     async def authorize(request):
         token = request.cookies.get(COOKIE)
 
@@ -349,6 +351,7 @@ def register_rag(app: FastAPI, directory):
         discard(request.cookies.get(COOKIE))
         return {"cleared": True}
 
+    # Limitamos consultas simultáneas y frecuencia; la autenticación precede a cualquier trabajo del copiloto.
     @app.post(
         "/api/v1/rag",
         summary="Consultar el copiloto documental",

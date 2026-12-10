@@ -26,6 +26,7 @@ if AVAILABLE:
 BASE = "/api/v1/debug"
 
 
+# Exigimos catálogo fijo, permisos y límites de consultas; saneamos los errores internos.
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0, "API con dependencias y sin root")
 class DebugTests(unittest.TestCase):
     def setUp(self):
@@ -67,6 +68,7 @@ class DebugTests(unittest.TestCase):
             self.assertEqual(self.client.post(BASE+"/probe/sources").status_code,405)
             collector.assert_not_called()
 
+    # Comprobamos la proyección de observaciones autorizadas y el límite de consultas de diagnóstico.
     def test_projection_and_rate_limit(self):
         self.login()
         stamp = readers.now_utc()

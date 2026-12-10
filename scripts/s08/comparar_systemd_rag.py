@@ -23,6 +23,7 @@ def normalize(text):
     return lines
 
 
+# Contrastamos la configuración de systemd anterior y posterior conservando las diferencias originales.
 def compare(before, after):
     a = before.read_text(encoding="utf-8")
     b = after.read_text(encoding="utf-8")

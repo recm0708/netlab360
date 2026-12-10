@@ -22,6 +22,7 @@ def run(*cmd):
         raise ValueError("Comando no aprobado: "+" ".join(map(str,cmd))+"\n"+result.stderr)
     return result.stdout.strip()
 
+# Contrastamos el manifiesto y las configuraciones generadas con la identidad de la fuente SoT.
 def main():
     assert sys.argv[1:]==[], "Uso sin argumentos"
     assert MANIFEST.is_file() and not MANIFEST.is_symlink()

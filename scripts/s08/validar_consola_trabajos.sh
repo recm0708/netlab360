@@ -25,6 +25,7 @@ STAGE=""
 UPDATED=0
 ACCEPTED=0
 
+# Contrastamos la referencia original y las cinco fuentes protegidas mediante lecturas.
 verify_data() {
     test "$(sha256sum "$BASELINE" | cut -d" " -f1)" = "$BASELINE_HASH"
     "$PY" -B - "$BASELINE" <<'PY'
@@ -81,10 +82,12 @@ print("ARCHIVOS_PROTEGIDOS_INTACTOS=5/5")
 PY
 }
 
+# Identificamos los procesos asociados al puerto para cotejar su continuidad.
 pid_for() {
     ss -H -ltnp "sport = :$1" | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u
 }
 
+# Esperamos la ausencia de trabajos y comprobamos procesos, sockets y bloqueo del broker.
 idle_broker() {
     local running ns port
     for _ in $(seq 1 50); do
@@ -104,6 +107,7 @@ idle_broker() {
     echo "BROKER_LIBRE=OK PUERTOS_LIBRES=6/6 PROCESOS_RESIDUALES=0"
 }
 
+# Revertimos los archivos y la unidad del broker si la aceptación no se completó.
 restore() {
     local rc=$?
     trap - EXIT

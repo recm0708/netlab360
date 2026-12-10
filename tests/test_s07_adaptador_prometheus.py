@@ -34,6 +34,7 @@ def by_id(payload, resource):
     return next(e for e in m.project(payload, NOW) if e["resource_id"] == resource)
 
 
+# Contrastamos series y eventos procedentes de Prometheus con los límites del adaptador de lectura.
 class PrometheusAdapterTests(unittest.TestCase):
     def test_inventory(self):
         events = m.project(fixture(), NOW)

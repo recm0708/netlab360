@@ -67,6 +67,7 @@ def preflight():
     return {k:d[k] for k in ("costs","neighbors","routes","management")}
 
 
+# Contrastamos el recurso y la etapa esperados con una ventana temporal utilizable y eventos inequívocos.
 def assess(case,stage,a,r,rec,not_before=None):
     subject,resource,rule,ctx,action=CASES[case]
     if stage not in ("BASELINE","FAULT","RECOVERY"):
@@ -107,6 +108,7 @@ def assess(case,stage,a,r,rec,not_before=None):
     return True,"MATCH"
 
 
+# Repetimos adquisiciones hasta el límite temporal y conservamos cada diagnóstico y recomendación.
 def capture(directory,case,stage,not_before=None,timeout=18):
     end=time.monotonic()+timeout
     attempt=0
@@ -265,6 +267,7 @@ def reuse_http(source,directory):
     return old
 
 
+# Exigimos ejecución interactiva en el laboratorio y un directorio vacío; podemos conservar un HTTP ya aceptado.
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("directory",type=Path)

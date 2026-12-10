@@ -21,6 +21,7 @@ def metadata(**changes):
     return m.source_metadata(**values)
 
 
+# Distinguimos observaciones recientes, históricas, desconocidas y no iniciadas sin conceder autoridad.
 class SourceMetadataTests(unittest.TestCase):
     def test_valid(self):
         r = metadata()

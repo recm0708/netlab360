@@ -40,6 +40,7 @@ def sources(metric, end):
                   for key in S.PROBES}
 
 
+# Contrastamos adquisición, calidad de sondas, ventanas de disponibilidad y representación de datos ausentes.
 class ReaderTests(unittest.TestCase):
     def test_full_windows(self):
         with patch.object(R, "fetch", side_effect=sources) as fetch:
@@ -96,6 +97,7 @@ class ReaderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             R.expression("arbitrary")
 
+    # Una adquisición fallida o no emparejada no debe contabilizarse como fallo de la sonda.
     def test_failed_scrape_and_unpaired(self):
         def data(metric, end):
             if metric == "up":
@@ -123,6 +125,7 @@ class ProjectionTests(unittest.TestCase):
         subprocess.run(["node", "-e", program, str(script)],
                        input=json.dumps(payload), text=True, check=True, capture_output=True)
 
+    # Verificamos la estructura de las series, escalas y leyendas con datos del contrato de observabilidad.
     def test_real_contract_shape_and_plot(self):
         with patch.object(R, "fetch", side_effect=sources):
             data = R.collect(END)
@@ -165,6 +168,7 @@ d.probes[0].windows[0].probe_ok--;
 assert.throws(()=>M.validate(d));
 """, data)
 
+    # Los intervalos parciales y las muestras ausentes no acreditan cumplimiento del objetivo.
     def test_partial_and_absence_not_success(self):
         def partial(metric, end):
             status, rows = sources(metric, end)
@@ -187,6 +191,7 @@ assert(f.traces.every(t=>t.y.includes(null)));
 assert(M.figure(empty,"probe_success",x=>x.toISOString(),{},5).traces.every(t=>t.x.length===0));
 """, [data, absent])
 
+    # Contrastamos recuentos de sondas y ventanas válidas sin incorporar mediciones inexistentes.
     def test_overview_preserves_quality_and_counts(self):
         with patch.object(R, "fetch", side_effect=sources):
             full = R.collect(END)
@@ -208,6 +213,7 @@ for(const span of [5,15,60]){
 }
 """, [full, empty])
 
+    # Comprobamos los códigos HTTP exactos, el intervalo reciente y su representación en CSV.
     def test_http_distribution_exact_codes_and_interval(self):
         def mixed(metric, end):
             if metric == "probe_http_status_code":
@@ -280,8 +286,10 @@ assert.equal(M.validateNotifications({...empty,transport:"UNAVAILABLE",total:nul
         self.assertIn('rel="noopener noreferrer">Abrir Grafana', (ui / "index.html").read_text())
 
 
+# Verificamos los límites de acceso, selección y frecuencia de las consultas de observabilidad.
 @unittest.skipUnless(AVAILABLE and os.geteuid() != 0, "API con dependencias y usuario sin root")
 class HttpTests(unittest.TestCase):
+    # Exigimos sesión vigente y selección fija; el límite de frecuencia evita adquisiciones repetidas.
     def test_session_and_fixed_selection(self):
         from fastapi.testclient import TestClient
         from netlab360_s08_observation import security, sessions, storage

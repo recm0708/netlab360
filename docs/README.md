@@ -60,6 +60,27 @@ Organizamos la documentación vigente por responsabilidad. Cada documento descri
 - [Runbooks y recomendaciones](diseno/s07-runbooks-y-recomendaciones.md)
 - [Consola interactiva y acciones](diseno/s08-consola-interactiva-y-acciones.md)
 
+- [Adquisición continua de sondas](diseno/s08-adquisicion-continua.md)
+- [Entrega y registro de alertas](diseno/s08-alertas-operacionales.md)
+- [Broker local de diagnóstico y transferencias](diseno/s08-broker-local-diagnostico.md)
+- [Consulta del registro de notificaciones](diseno/s08-consulta-notificaciones.md)
+- [Contrato y persistencia de trabajos de diagnóstico](diseno/s08-contrato-trabajos.md)
+- [Copiloto documental generativo](diseno/s08-copiloto-rag.md)
+- [Diagnóstico operacional y correlación de evidencias](diseno/s08-diagnostico-rca-integrado.md)
+- [Ejecución manual de diagnóstico](diseno/s08-ejecucion-manual-diagnostico.md)
+- [Convención numérica de presentación](diseno/s08-formato-numerico.md)
+- [Acceso nativo de lectura a Grafana](diseno/s08-grafana-acceso-lector.md)
+- [Ejecución de paneles Grafana](diseno/s08-grafana-ejecucion-paneles.md)
+- [Grafana especializado](diseno/s08-grafana-especializado.md)
+- [Integración de incidentes, AIOps e Intent Assurance](diseno/s08-incidentes-aiops-intent.md)
+- [Integración HTTP de trabajos de diagnóstico](diseno/s08-integracion-http-trabajos.md)
+- [Progreso nativo y cancelación de iPerf3](diseno/s08-iperf-activo.md)
+- [Contratos temporales de observabilidad y rendimiento](diseno/s08-metricas-temporales.md)
+- [Observabilidad integrada](diseno/s08-observabilidad-integrada.md)
+- [Solicitudes de intervención supervisada](diseno/s08-rfc-supervisadas.md)
+- [Sondas de servicio y presupuesto de errores](diseno/s08-sondas-y-presupuesto.md)
+- [Transferencias de rendimiento por tiempo y volumen](diseno/s08-transferencias-rendimiento.md)
+
 ## Validación
 
 - [Validación técnica de entorno, red y observabilidad](validacion/s01-s04-resultados.md)
@@ -75,6 +96,8 @@ Organizamos la documentación vigente por responsabilidad. Cada documento descri
 - [Convenciones de issues, pull requests y metadatos de GitHub](gestion/convenciones-issues-etiquetas.md)
 - [Gestión y aceptación de hitos](gestion/gestion-milestones-s01-s08.md)
 - [Acta de aceptación técnica](gestion/s05-acta-aceptacion-tecnica.md)
+
+- [Reglas de aceptación y metadatos de GitHub](gestion/reglas-aceptacion-github.md)
 
 ## Catálogos y componentes
 

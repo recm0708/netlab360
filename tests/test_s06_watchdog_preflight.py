@@ -104,6 +104,7 @@ class WatchdogPreflightTests(unittest.TestCase):
         )
         self.assertFalse(saved["network_change_executed"])
 
+    # Simulamos una dirección de gestión distinta para comprobar que la guarda rechaza el ensayo.
     def test_consulta_falla_si_gestion_alterada(self):
         values = {
             "git": "",

@@ -52,6 +52,7 @@ def packet_count(session: str, controlled: bool) -> int:
     return count
 
 
+# Vinculamos el diseño prospectivo al informe verificado y al estado de preparación científica.
 def build(now: datetime | None = None) -> dict:
     report = verified_report()
     audit = json.loads(read_regular(AUDIT))
@@ -131,6 +132,7 @@ def compare_frozen(old: dict, current: dict) -> None:
         raise ValueError("frozen_timestamp_invalid")
 
 
+# Diferenciamos la congelación del protocolo de su comprobación posterior.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group(required=True)

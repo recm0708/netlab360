@@ -15,6 +15,7 @@ S1="nl360-b2-r-s1"
 PID_TMPFS="/run/frr:rw,nosuid,nodev,size=16m,uid=0,gid=101,mode=0770"
 CRASH_TMPFS="/var/tmp/frr:rw,nosuid,nodev,size=16m,uid=100,gid=101,mode=0770"
 UP_PENDING=0; UP_COMPLETE=0
+# Limitamos las operaciones disponibles y exigimos confirmación para crear la topología.
 usage() { echo "Uso: bash $0 precheck | up --snapshot-confirmado | status | fail | restore | down"; }
 [[ "$ACTION" =~ ^(precheck|up|status|fail|restore|down)$ ]] || { usage; exit 2; }
 if [[ "$ACTION" == up && "$CONF" != --snapshot-confirmado ]]; then usage; exit 2; fi
@@ -28,14 +29,17 @@ exec > >(tee "$LOG") 2>&1
 echo "========== NETLAB360 B2-L3: $ACTION =========="
 date -Is; hostname; echo "LOG_LOCAL: $LOG"
 
+# Consultamos primero la existencia del contenedor, sin iniciarlo ni modificarlo.
 exists() { sudo docker container inspect "$1" >/dev/null 2>&1; }
 running() { [[ "$(sudo docker inspect -f '{{.State.Running}}' "$1")" == true ]]; }
 pid_of() { sudo docker inspect -f '{{.State.Pid}}' "$1"; }
+# Resolvemos el PID del router antes de entrar exclusivamente en su espacio de red.
 ns() {
   local p; p="$(pid_of "$1")"; shift
   [[ "$p" =~ ^[1-9][0-9]*$ ]] || { echo "ERROR: PID no válido"; return 3; }
   sudo nsenter -t "$p" -n "$@"
 }
+# Exigimos el marcador de propiedad antes de intervenir recursos previamente creados.
 state_guard() {
   [[ -f "$STATE/.nl360-owner" ]] || {
     echo "ERROR: no existe marcador de propiedad B2. No modificar ni borrar recursos."
@@ -46,6 +50,7 @@ state_guard() {
     return 3
   }
 }
+# Protegemos la dirección y la ruta administrativa, además de los servicios de soporte.
 host_guard() {
   ip -4 -o addr show dev ens33 | grep -q '192\.168\.47\.40/24' ||
     { echo "ERROR: dirección ens33 inesperada"; return 3; }
@@ -56,6 +61,7 @@ host_guard() {
       { echo "ERROR: servicio detenido $s"; return 3; }
   done
 }
+# Comprobamos dependencias, IPAM y ausencia de recursos en conflicto antes del despliegue.
 precheck() {
   host_guard
   command -v nsenter >/dev/null
@@ -79,6 +85,7 @@ precheck() {
   fi
   echo "RESULTADO_B2_DUALWAN_PRECHECK=0"
 }
+# Extraemos la configuración de demonios de la imagen y habilitamos los requeridos por FRR.
 prepare_config() {
   local name="$1" router="$2" d="$STATE/$1"
   mkdir -p "$d"
@@ -105,6 +112,7 @@ prepare_config() {
   sudo chmod 640 "$d/daemons"
   sudo chmod 660 "$d/frr.conf" "$d/vtysh.conf"
 }
+# Creamos el router sin red Docker automática y con límites explícitos de recursos y capacidades.
 start_router() {
   sudo docker run -d --name "$1" --network none \
     --cap-drop ALL --cap-add NET_ADMIN --cap-add NET_RAW \
@@ -115,6 +123,7 @@ start_router() {
     --tmpfs "$PID_TMPFS" --tmpfs "$CRASH_TMPFS" \
     --mount "type=bind,source=$STATE/$1,target=/etc/frr" "$IMAGE"
 }
+# Trasladamos ambos extremos veth a los espacios de red de los routers correspondientes.
 pair() {
   local a="$1" b="$2" dest="$3"
   sudo ip link add "$a" type veth peer name "$b"
@@ -124,6 +133,7 @@ pair() {
   ns "$S1" ip link set "$b" name "$dest"
 }
 add_addr() { ns "$1" ip address add "$3" dev "$2"; ns "$1" ip link set "$2" up; }
+# Configuramos loopbacks, enlaces WAN y direcciones del escenario aislado.
 interfaces() {
   ns "$HQ" ip link set lo up
   ns "$S1" ip link set lo up
@@ -140,6 +150,7 @@ interfaces() {
   add_addr "$HQ" lan0 10.70.10.1/24
   add_addr "$S1" lan0 10.71.10.1/24
 }
+# Comprobamos también los mensajes de FRR porque un código de salida no garantiza una configuración válida.
 apply_config() {
   local out
   out="$(sudo docker exec "$1" vtysh -b 2>&1)" || { printf '%s\n' "$out"; return 5; }
@@ -150,6 +161,7 @@ apply_config() {
 }
 neighbors() { sudo docker exec "$1" vtysh -c 'show ip ospf neighbor'; }
 routes() { sudo docker exec "$1" vtysh -c 'show ip route ospf'; }
+# Esperamos un número acotado de intentos hasta observar las dos adyacencias completas.
 wait_full() {
   local n count
   echo "========== ESPERAR VECINOS OSPF FULL =========="
@@ -188,6 +200,7 @@ wait_remote_routes() {
   echo "FIB_S1=$s1_route"
   return 4
 }
+# Conservamos el estado y los registros de Docker para explicar un fallo de arranque.
 diagnostic() {
   for c in "$HQ" "$S1"; do
     if exists "$c"; then
@@ -197,6 +210,7 @@ diagnostic() {
     fi
   done
 }
+# Limitamos la retirada a los contenedores del escenario y conservamos sus registros.
 cleanup() {
   local code=0
   echo "========== LIMPIEZA B2 EXCLUSIVA =========="
@@ -225,6 +239,7 @@ cleanup() {
   echo "RESULTADO_B2_LIMPIEZA=$code"
   return "$code"
 }
+# Si el despliegue se interrumpe antes de completarse, recogemos diagnóstico y activamos la limpieza.
 on_exit() {
   local rc=$?
   trap - EXIT

@@ -25,6 +25,7 @@ def load_script(name: str):
     return module
 
 
+# Verificamos que los módulos, IPAM y clientes resuelven rutas relativas al repositorio utilizado.
 class TestS02PortablePaths(unittest.TestCase):
     def test_each_module_uses_checked_out_repository(self):
         for filename in FILES:

@@ -30,6 +30,7 @@ def load(site):
     return module
 
 
+# Contrastamos aislamiento de sedes, propiedad de recursos, confirmaciones y validaciones de estado LACP.
 class TestS05SucursalesLACP(unittest.TestCase):
     def test_identidad_de_sede_y_no_colision_con_hq(self):
         for site, (sw, client, ip, gw, vlan, protected) in SITES.items():
@@ -60,6 +61,7 @@ class TestS05SucursalesLACP(unittest.TestCase):
                 self.assertIn(m.IP, t)
                 self.assertIn("NO_MODIFICAR=WAN_FRR", t)
 
+    # Verificamos por sucursal que las consultas previas no abarcan recursos ajenos.
     def test_precheck_limitado_a_la_sede(self):
         for site in SITES:
             with self.subTest(site=site):
@@ -106,6 +108,7 @@ class TestS05SucursalesLACP(unittest.TestCase):
                     self.assertNotEqual(p.returncode, 0)
                     self.assertIn("--confirm-isolated", p.stderr)
 
+    # Contrastamos los puertos y VLAN propios de cada sucursal en los scripts versionados.
     def test_puertos_y_vlan_aislados_en_codigo(self):
         for site in SITES:
             with self.subTest(site=site):
@@ -123,6 +126,7 @@ class TestS05SucursalesLACP(unittest.TestCase):
                 self.assertNotIn('"link", "delete", "dev", "tr-sw"', t)
                 self.assertNotIn('"ens33", "down"', t)
 
+    # Exigimos que la consulta de estado compruebe tanto la dirección como los servicios asociados.
     def test_status_valida_ip_y_no_omite_check_services(self):
         for site in SITES:
             with self.subTest(site=site):

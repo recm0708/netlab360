@@ -40,6 +40,7 @@ def requested():
     return l,l.request(REQ,ACTION,ARGS,fixture(),NOW)
 
 
+# Comprobamos el contrato de intención frente al estado observado y sus límites de diagnóstico.
 class IntentTests(unittest.TestCase):
     def test_baseline(self):
         r=fixture(False)
@@ -84,6 +85,7 @@ class IntentTests(unittest.TestCase):
         with self.assertRaises(ValueError): evaluate(acquisition(),a)
 
 
+# Validamos solicitudes de cambio supervisadas sin confundir propuesta y ejecución.
 class RfcTests(unittest.TestCase):
     def test_full_simulated_cycle(self):
         l,r=requested()

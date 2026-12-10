@@ -66,6 +66,7 @@ def choose_backend(reader=backend_health) -> tuple[dict, dict, str] | None:
     return None
 
 
+# Los backends declaran su identidad; el frontal selecciona un backend saludable y proyecta su estado.
 def payload(role: str, reader=backend_health) -> tuple[int, dict]:
     if role in ("backend-hq", "backend-s1"):
         backend = ROLES[role]
@@ -88,7 +89,9 @@ def payload(role: str, reader=backend_health) -> tuple[int, dict]:
                  "observed_at_panama": now_panama()}
 
 
+# Creamos un manejador vinculado al rol fijo de la instancia HTTP.
 def handler(role: str):
+    # Restringimos las peticiones a rutas de estado y disponibilidad; el frontal no actúa como proxy de archivos.
     class Handler(BaseHTTPRequestHandler):
         server_version = "NETLAB360-HA/1"
 
@@ -114,6 +117,7 @@ def handler(role: str):
     return Handler
 
 
+# Seleccionamos una identidad predefinida de servicio o verificamos su configuración sin iniciarlo.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--role", choices=tuple(ROLES))

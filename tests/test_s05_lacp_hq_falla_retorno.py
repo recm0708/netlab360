@@ -18,6 +18,7 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
+# Simulamos la pérdida de un miembro propio de HQ y comprobamos su restauración incluso ante fallos.
 class TestS05LACPHQFailover(unittest.TestCase):
     def test_single_member_is_exclusively_owned(self):
         self.assertEqual(module.MEMBER, "s5c1")
@@ -46,6 +47,7 @@ class TestS05LACPHQFailover(unittest.TestCase):
         self.assertIn("signal.SIGHUP", source)
         self.assertIn("S05_LACP_HQ_ESTADOS_2_1_2=OK", source)
 
+    # Construimos un estado HQ sintético y permitimos inyectar un fallo durante la comprobación de disponibilidad.
     def _simulate(self, fail_during_availability: bool) -> tuple[list, list]:
         record = {
             "status": "active",

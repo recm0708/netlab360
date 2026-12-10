@@ -24,6 +24,7 @@ class Backend:
     def arm(self,rid): self.timer=True; return True
     def timer_active(self,rid): return self.timer
 
+# Comprobamos la delimitación del ensayo de costo OSPF y el retorno a la línea base.
 class TrialTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory()

@@ -22,6 +22,7 @@ STAMP = "2026-11-24T22:00:00+00:00"
 RULE = "NETLAB360S04WANAdminDown"
 
 
+# Comprobamos alertas observadas, datos ausentes y permisos HTTP de la consulta.
 class AlertsTests(unittest.TestCase):
     def test_active_empty_unavailable_and_valid(self):
         self.assertEqual(reader.active_alerts({"status":"success","data":{"alerts":[]}},STAMP,"OK")["records"],[])
@@ -32,6 +33,7 @@ class AlertsTests(unittest.TestCase):
         data["data"]["alerts"][0]["state"] = "resolved"
         self.assertEqual(reader.active_alerts(data,STAMP,"OK")["transport"],"INVALID")
 
+    # Contrastamos una publicación temporal válida y la ausencia de la fuente de alertas.
     @unittest.skipIf(os.geteuid()==0,"Persistencia sin root")
     def test_snapshot_and_missing(self):
         with tempfile.TemporaryDirectory() as root:
@@ -60,6 +62,7 @@ class AlertsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             reader.snapshot_data(payload)
 
+    # Usamos el cliente HTTP de pruebas para comprobar autenticación y permisos de lectura.
     @unittest.skipUnless(all(importlib.util.find_spec(x) for x in ("fastapi","httpx","pydantic"))
                          and os.geteuid()!=0,"API autenticada sin root")
     def test_http_permissions(self):

@@ -224,6 +224,7 @@ def plan() -> None:
     print("S05_LACP_S2_PLAN=OK_SIN_CAMBIOS")
 
 
+# Comprobamos identidad y recursos de la sede antes de crear la agregación aislada.
 def precheck() -> dict:
     identity()
     if STATE.exists() or STATE.is_symlink():
@@ -333,6 +334,7 @@ def ping_verified(ns: str, target: str, *,
     ) from last
 
 
+# Contrastamos estado, propiedad y configuración observada de los miembros y del enlace agregado.
 def status(data: dict, ping: bool = True) -> None:
     if data.get("status") != "active":
         raise RuntimeError("Estado S05 no está activo")
@@ -461,6 +463,7 @@ def up() -> None:
         raise
 
 
+# Separamos plan, precheck y consulta de las acciones delimitadas de creación y retirada.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("plan", "precheck", "up", "status", "down"))

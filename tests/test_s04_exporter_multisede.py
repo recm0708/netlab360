@@ -41,6 +41,7 @@ def docker_obj(name, up=True, label=mod.DOCKER_PROJECT):
              "State": {"Running": up, "Pid": 1234 if up else 0}}]
 
 
+# Comprobamos cardinalidad e identidad del inventario; la falta de permisos no acredita routers fuera de línea.
 class S04Tests(unittest.TestCase):
     def setUp(self):
         self.sot = sot_fixture()
@@ -105,6 +106,7 @@ class S04Tests(unittest.TestCase):
         with self.assertRaises(mod.ObserveError):
             mod.inspect_router(cname, runner)
 
+    # Simulamos consultas de gestión y de routers para validar la proyección de VLAN y WAN.
     def test_running_routers_and_vlan_wan_status(self):
         def runner(argv):
             if argv[-2:] == ["show", "ens33"]:

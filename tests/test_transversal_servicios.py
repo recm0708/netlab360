@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "operacion"))
 import instalar_servicios as module
 
 
+# Comprobamos inventario, unidades y políticas protegidas; el plan no instala recursos por sí mismo.
 class ServicesTests(unittest.TestCase):
 
     def test_exact_inventory(self):

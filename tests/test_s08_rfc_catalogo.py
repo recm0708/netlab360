@@ -13,6 +13,7 @@ sys.modules[spec.name] = contract
 spec.loader.exec_module(contract)
 
 
+# Validamos el catálogo inmutable y vistas previas inertes ante selecciones arbitrarias.
 class ContractTests(unittest.TestCase):
     def test_inventory(self):
         rows = contract.catalog()
@@ -44,6 +45,7 @@ class ContractTests(unittest.TestCase):
         self.assertFalse(contract.catalog()[0]['execution_enabled'])
 
 
+# Exigimos sesión, rol, origen y CSRF; comprobamos que no existan rutas de ejecución web.
 @unittest.skipUnless(ui.AVAILABLE and os.geteuid()!=0, 'API S08 con dependencias y sin root')
 class HttpTests(unittest.TestCase):
     def setUp(self):

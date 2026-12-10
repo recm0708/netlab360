@@ -23,6 +23,7 @@ WAN_IFACES = {
 }
 
 
+# Exigimos el esquema candidato y la topología de tres sedes antes de generar configuraciones FRR.
 def render(data: dict) -> dict[str, str]:
     if data.get("status") != "candidate" or data.get("schema_version") != "0.2":
         raise ValueError("Solo se admiten inventarios S02 candidate schema 0.2")

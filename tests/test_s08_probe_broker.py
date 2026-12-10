@@ -38,6 +38,7 @@ def measurement(selection):
             "route": selection.route, "transport": "OK", "measurement": {"status": "OK"}}
 
 
+# Validamos tramas y credenciales Unix, exclusión y rechazo de parámetros o resultados no autorizados.
 class BrokerTests(unittest.TestCase):
     def test_valid_frame(self):
         self.assertEqual(B.decode_request(json.dumps(PAYLOAD).encode() + b"\n").action,

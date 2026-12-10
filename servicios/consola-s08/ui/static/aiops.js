@@ -62,10 +62,12 @@
 
   const label = value => labels[value] || value || "—";
 
+  // Rechazamos proyecciones que incumplen el contrato de diagnóstico.
   function ensure(condition) {
     if (!condition) throw Error("AIOPS_CONTRACT");
   }
 
+  // Evaluamos estructura, vigencia y límites de autoridad antes de presentar un corte AIOps.
   function project(data, elapsed) {
     /* El tiempo se mide desde el inicio de la solicitud,
        no desde el momento en que llegó la respuesta. */
@@ -155,6 +157,7 @@
     };
   }
 
+  // Construimos nodos con texto controlado en lugar de interpretar HTML de las fuentes.
   function node(tag, text, className) {
     const element = document.createElement(tag);
 
@@ -165,6 +168,7 @@
     return element;
   }
 
+  // Agrupamos la información del diagnóstico en secciones de lectura independientes.
   function section(title) {
     const result = node("section",undefined,"panel aiops-section");
     result.dataset.refreshKey=title;
@@ -172,6 +176,7 @@
     return result;
   }
 
+  // Organizamos encabezados y filas del diagnóstico sin perder la identidad de la tabla.
   function table(key, headers, rows) {
     const wrapper = node(
       "div",undefined,"dashboard-table-wrap aiops-table-wrap"
@@ -208,6 +213,7 @@
     return wrapper;
   }
 
+  // Presentamos detalles bajo demanda para mantener legible la vista principal.
   function disclosure(key, title, content) {
     const element = node("details",undefined,"aiops-disclosure");
 
@@ -261,10 +267,12 @@
     FRR_S02:"FRRouting"
   });
 
+  // Traducimos identificadores documentales a nombres reconocibles sin alterar su referencia.
   function documentName(id) {
     return documentNames[id] || id;
   }
 
+  // Mostramos el nombre del procedimiento asociado a su identificador original.
   function procedureName(id,row) {
     if(id==="S07_AUDIT_OSPF_COST_V1")
       return "Comparar costos OSPF con el estado deseado";
@@ -294,6 +302,7 @@
     return span;
   }
 
+  // Preparamos el extracto de evidencia asociado al registro, manteniendo su procedencia.
   function excerpt(row) {
     const content=node("div",undefined,"aiops-excerpt");
 
@@ -380,6 +389,7 @@
     return content;
   }
 
+  // Representamos referencias documentales según el alcance de la sección.
   function references(rows,scope="general") {
     const content=node("div");
 
@@ -417,6 +427,7 @@
     return content;
   }
 
+  // Presentamos el diagnóstico validado, sus hipótesis y referencias sin conceder autoridad operacional.
   function render(root,view,formatDate,
     commit=(target,...children)=>target.replaceChildren(...children)) {
     const content = node("div",undefined,"aiops-content");
@@ -795,6 +806,7 @@
     commit(root,content);
   }
 
+  // Coordinamos la adquisición y el ciclo de vida del diagnóstico en la vista activa.
   function createController(options) {
     /* Compartimos el refresco global y no creamos un temporizador. */
     const {
@@ -816,6 +828,7 @@
       notice(message);
     }
 
+    // Reevaluamos la vigencia local del último corte sin realizar otra adquisición.
     function tick() {
       if (!allowed()) {
         if (data !== null || busy) clear();
@@ -838,6 +851,7 @@
       }
     }
 
+    // Solicitamos un nuevo corte y descartamos respuestas pertenecientes a una vista invalidada.
     async function refresh() {
 
       if (!allowed() || busy) return;

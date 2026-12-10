@@ -9,6 +9,7 @@ MOD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MOD)
 
 
+# Reconstruimos únicamente tareas de integración acreditadas y conservamos las descripciones y estados originales.
 class HistoricalTasksTests(unittest.TestCase):
     def setUp(self):
         self.pr = dict(body="Alcance original", state="MERGED", mergedAt="2026-11-25",

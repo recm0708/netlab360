@@ -22,6 +22,7 @@ MAX_BYTES = 32 * 1024 * 1024
 MANIFEST = "MANIFIESTO_RECUPERACION_ORIGINALES_P1_20261110.sha256"
 
 
+# Extraemos en memoria únicamente miembros del archivo histórico que corresponden al inventario esperado.
 def verified_members(tar_path: Path, expected: dict[str, str]) -> dict[str, bytes]:
     if not tar_path.is_file() or tar_path.is_symlink():
         raise RuntimeError("TAR no es archivo regular o está ausente")
@@ -49,6 +50,7 @@ def verified_members(tar_path: Path, expected: dict[str, str]) -> dict[str, byte
     return found
 
 
+# Escribimos la evidencia recuperada en un directorio privado nuevo, sin sobrescribir registros anteriores.
 def recover(data: dict[str, bytes], dest: Path) -> None:
     if dest.exists() or dest.is_symlink():
         raise RuntimeError("Destino ya existe; no sobrescribir evidencia recuperada")

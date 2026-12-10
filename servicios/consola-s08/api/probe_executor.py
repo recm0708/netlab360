@@ -126,6 +126,7 @@ def parse_ping(raw, expected, rc):
             "rtt_p95_ms": percentile([x["rtt_ms"] for x in samples]), "samples": samples}
 
 
+# Conservamos los saltos sin respuesta, comprobamos numeración y solo declaramos llegada si coincide el destino final.
 def parse_trace(raw, destination, maximum, rc):
     if rc != 0:
         raise ValueError("TRACE_OUTPUT_INVALID")
@@ -154,6 +155,7 @@ def parse_trace(raw, destination, maximum, rc):
     return {"status": "OK" if reached else "NOT_REACHED", "reached": reached, "hops": hops}
 
 
+# Distinguimos error de transporte, código HTTP y disponibilidad efectiva del frontal HA con identidad verificada.
 def parse_http(raw, rc):
     match = re.search(r"\nHTTP_STATUS=(\d{3})\nHTTP_TOTAL_S=([\d.]+)\n?$", raw)
     if rc != 0 or not match:

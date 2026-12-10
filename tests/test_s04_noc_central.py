@@ -32,6 +32,7 @@ def alerts(items=None):
     return {"status": "success", "data": {"alerts": [] if items is None else items}}
 
 
+# Distinguimos fuentes vencidas, errores de adquisición y ausencia confirmada de alertas en la vista agregada.
 class NocOfflineTests(unittest.TestCase):
     def test_fresh_offline_topology_is_not_a_fault(self):
         r = mod.normalize_telemetry(snapshot(), NOW)
@@ -82,6 +83,7 @@ class NocOfflineTests(unittest.TestCase):
         p = mod.normalize_prometheus(targets(), alerts([event]))
         self.assertEqual(p["alerts"][0]["activeAt"], event["activeAt"])
 
+    # Registramos las URL consultadas para comprobar que el NOC se limita a las dos fuentes locales.
     def test_aggregated_overview_uses_two_local_sources_only(self):
         urls = []
         def reader(url):

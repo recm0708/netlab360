@@ -36,6 +36,7 @@ def projection():
     )
 
 
+# Contrastamos las proyecciones RCA e intención con fuentes sintéticas, ausentes o incoherentes.
 class AiopsContractTests(unittest.TestCase):
 
     def test_baseline(self):
@@ -79,6 +80,7 @@ class AiopsContractTests(unittest.TestCase):
         self.assertIsNotNone(result["cut"])
         self.assertIsNone(result["intent"])
 
+    # Comprobamos que un corte histórico tiene vigencia cero tanto en RCA como en intención.
     def test_historical(self):
 
         snapshot, value = normal()
@@ -126,6 +128,7 @@ class AiopsContractTests(unittest.TestCase):
         self.assertIsNone(result["intent"])
         self.assertEqual(result["intent_status"], "NO_RCA")
 
+    # Impedimos que una observación fechada en el futuro se publique como diagnóstico actual.
     def test_future_not_exposed(self):
 
         snapshot,value = normal()
@@ -154,6 +157,7 @@ class AiopsContractTests(unittest.TestCase):
                 value["evaluated_at_utc"]
             )
 
+    # Una inferencia degradada puede aportar hipótesis, pero no confirma incidentes ni causa raíz.
     def test_degraded_inference_is_unconfirmed(self):
 
         from adaptadores_noc import METHODS
@@ -189,6 +193,7 @@ class AiopsContractTests(unittest.TestCase):
             result["cut"]["recommendations"]["recommendations"]
         )
 
+    # Verificamos lectura aislada, errores de transporte y permisos.
     def test_isolated_reader(self):
 
         snapshot,value = normal()
@@ -227,10 +232,12 @@ class AiopsContractTests(unittest.TestCase):
                 )
 
 
+# Verificamos autenticación, consultas permitidas, errores redactados y ausencia de autoridad en el contrato HTTP.
 @unittest.skipUnless(
     base.AVAILABLE and os.geteuid() != 0,
     "API S08 con dependencias y usuario sin root"
 )
+# Comprobamos autenticación, roles, restricciones HTTP y sanitización de errores.
 class AiopsHttpTests(unittest.TestCase):
 
     ORIGIN = base.RcaHttpTests.ORIGIN
@@ -257,6 +264,7 @@ class AiopsHttpTests(unittest.TestCase):
 
             collect.assert_not_called()
 
+    # Comprobamos la consulta autorizada por perfil sin habilitar mutaciones de red.
     def test_roles(self):
 
         for role in ("viewer","operator"):
@@ -277,6 +285,7 @@ class AiopsHttpTests(unittest.TestCase):
                 response.headers["cache-control"],"no-store"
             )
 
+    # Rechazamos parámetros y métodos no registrados antes de invocar la adquisición.
     def test_parameters_and_methods(self):
 
         self.login("operator")
@@ -313,6 +322,7 @@ class AiopsHttpTests(unittest.TestCase):
         self.assertEqual(result.status_code,503)
         self.assertNotIn("PRIVATE_TEST_MARKER",result.text)
 
+    # Verificamos la descripción de la ruta y su ausencia en el modo de arranque sin sesión.
     def test_openapi_and_bootstrap(self):
 
         self.login("operator")
@@ -339,7 +349,9 @@ class AiopsHttpTests(unittest.TestCase):
         )
 
 
+# Contrastamos la proyección, la invalidación de cortes y el ciclo de presentación en el navegador.
 @unittest.skipUnless(shutil.which("node"),"Node requerido")
+# Contrastamos la presentación y la caducidad sin conceder operaciones activas.
 class AiopsVisualTests(unittest.TestCase):
 
     def test_browser_projection_and_expiration(self):
@@ -440,6 +452,7 @@ const controller=model.createController({
             "AIOPS_CONTROLLER=OK",result.stdout
         )
 
+    # Verificamos la integración del módulo y la ausencia de operaciones de actuación en su código cliente.
     def test_integration_and_no_active_operations(self):
 
         ui = ROOT / "servicios/consola-s08/ui"

@@ -32,6 +32,7 @@ class MemorySocket:
         self.closed_write = True
 
 
+# Comprobamos volúmenes y contenido reproducible; distinguimos corrupción, exceso y transferencia incompleta.
 class ContentTests(unittest.TestCase):
     def test_profiles(self):
         self.assertEqual(tuple(M.PROFILES.values()), W.VOLUMES)

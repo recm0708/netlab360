@@ -10,6 +10,7 @@ import ospf_trial as trial
 from rfc_ospf_operacional import Broker,ACTIONS
 from test_s07_ospf_trial import Backend
 
+# Contrastamos la autorización y las condiciones del procedimiento RFC de costo OSPF.
 class OperationalTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)

@@ -46,6 +46,7 @@ def fake_report():
     }
 
 
+# Preparamos una observación temporal con los campos de la frontera de seguridad.
 def sample(*, timestamp=None):
     now = timestamp or datetime.now(timezone.utc)
     t = now.isoformat()
@@ -90,6 +91,7 @@ def sample(*, timestamp=None):
     }
 
 
+# Comprobamos las condiciones de vigencia y validez de la telemetría exploratoria de HQ.
 class FreshTelemetryTests(unittest.TestCase):
     def test_snapshot_valid_two_real_probe_ids(self):
         d = m.validate_snapshot(sample())

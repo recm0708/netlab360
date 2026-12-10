@@ -53,6 +53,7 @@ def feature_row(values: dict) -> tuple[float, ...]:
     return tuple(result)
 
 
+# Verificamos identidad y clase esperada de cada sesión controlada antes de utilizar sus ventanas.
 def read_controlled(sid: str, expected: str) -> tuple[dict, dict[str, list[tuple[float, ...]]]]:
     if expected not in ("DEGRADED", "RECOVERY"):
         raise ValueError("invalid_expected_class")
@@ -128,6 +129,7 @@ def read_controlled(sid: str, expected: str) -> tuple[dict, dict[str, list[tuple
     return metadata, features
 
 
+# Admitimos solamente el informe fijado de los tres ciclos completos con gestión conservada.
 def read_event_batches(manifest_path: Path) -> list[dict]:
     if manifest_path.is_symlink() or not manifest_path.is_file():
         raise ValueError("source_manifest_missing_or_symlink")
@@ -195,6 +197,7 @@ def validate_split(normal_ids: tuple[str, ...], degraded_ids: tuple[str, ...],
         raise ValueError("degraded_split_incorrect")
 
 
+# Calculamos la matriz de confusión y métricas binarias sin mezclar recuperación con una clase de entrenamiento.
 def confusion(y: list[int], pred: list[int]) -> dict:
     if len(y) != len(pred) or not y or set(y) != {0, 1}:
         raise ValueError("binary_test_labels_missing")
@@ -339,6 +342,7 @@ def evaluate() -> tuple[dict, dict]:
     return report, models
 
 
+# Proyectamos las métricas por ruta y método junto con la separación experimental para la evidencia textual.
 def capture_text(report: dict) -> str:
     lines = [
         f"========== INICIO CAPTURA {CAPTURE} ==========",
@@ -368,6 +372,7 @@ def capture_text(report: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+# Guardamos los modelos y el informe en un directorio nuevo sin sobrescribir resultados previos.
 def persist(report: dict, models: dict) -> Path:
     import joblib
     out = OUT / ("S06_044_" +
@@ -392,6 +397,7 @@ def persist(report: dict, models: dict) -> Path:
     return out
 
 
+# Evaluamos por grupos independientes y publicamos métricas, persistiendo resultados solo cuando se solicita.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--save", action="store_true")

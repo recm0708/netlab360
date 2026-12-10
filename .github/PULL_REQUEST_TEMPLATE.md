@@ -14,7 +14,8 @@ Describimos el propósito, los componentes modificados, las issues relacionadas 
 - [ ] Ejecutar las pruebas automatizadas aplicables.
 - [ ] Confirmar CI satisfactoria sobre la última revisión, o justificar con evidencia que no aplica.
 - [ ] Validar localmente los cambios operacionales o visuales cuando corresponda.
-- [ ] Actualizar documentación, comentarios y enlaces pertinentes.
+- [ ] Revisar la redacción del equipo, el alcance documental y los enlaces de todos los archivos nuevos o modificados.
+- [ ] Documentar los bloques funcionales, controles y familias de pruebas; justificar las excepciones por formato o integridad conforme a [CONTRIBUTING](./CONTRIBUTING.md).
 - [ ] Verificar que no se incluyen credenciales, claves privadas ni estados personales.
 - [ ] Registrar resultados, limitaciones y evidencia de aceptación.
 

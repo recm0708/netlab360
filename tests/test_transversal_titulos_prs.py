@@ -21,6 +21,7 @@ def make(count=129):
     ]
 
 
+# Verificamos prefijos de fase y gestión, ausencia de estados en títulos y unicidad del inventario.
 class PullRequestTitleTests(unittest.TestCase):
     def test_accept_all_129_merged(self):
         data=m.check(make())

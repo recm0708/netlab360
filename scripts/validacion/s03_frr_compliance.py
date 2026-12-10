@@ -71,6 +71,7 @@ def compare_costs(reference: dict[str, int], observed: dict[str, int]) -> list[s
             if observed.get(name) != cost]
 
 
+# Exigimos SoT y estado WAN conocidos antes de contrastar la configuración de los routers seleccionados.
 def audit(routers: list[str]) -> int:
     if not SOT.is_file() or not WAN_STATE.is_file():
         raise RuntimeError("Faltan SoT o state WAN existentes; no ejecutar contra red desconocida")

@@ -32,6 +32,7 @@ def cmd(*argv: str) -> str:
     return p.stdout.strip()
 
 
+# Consultamos el grafo local y exigimos la presencia de los tres servicios HA antes de interpretar el estado.
 def sample() -> dict:
     with urlopen("http://127.0.0.1:9130/api/v1/graph", timeout=5) as r:
         graph = json.load(r)
@@ -161,6 +162,7 @@ def run_trial(hold: int) -> None:
     print("S05_HA_NOC_SERVICIOS_RESTAURADOS=OK", flush=True)
 
 
+# Registramos las interrupciones para activar la restauración de HQ durante el ciclo autorizado.
 def main() -> None:
     def interrupt(_sig, _frame):
         raise KeyboardInterrupt("Interrupción; restauración automática de HQ")

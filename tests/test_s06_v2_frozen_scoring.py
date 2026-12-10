@@ -26,6 +26,7 @@ class DummyLogistic:
         return [0 if row[0] < 10 else 1 for row in rows]
 
 
+# Evaluamos el contrato de puntuación de modelos congelados sin reentrenamiento ni fuga de datos.
 class FrozenScoringTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -164,6 +165,7 @@ class FrozenScoringTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "test_not_after_validation"):
             m.parse_manifest("test", self.frozen)
 
+    # Contrastamos ventanas normales, degradadas y recuperadas de un evento de latencia delimitado.
     def test_route_metrics_for_scoped_40ms_event(self):
         normal = [(0.1, .15, .03, 0.)] * 20
         degraded = [(40.5, 41., .04, 0.)] * 4

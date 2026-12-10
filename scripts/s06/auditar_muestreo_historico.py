@@ -49,6 +49,7 @@ def verified_freeze() -> dict:
     return frozen
 
 
+# Separamos las sesiones normales y los ciclos controlados según su papel experimental original.
 def session_catalog(report: dict, cycles: list[dict]) -> list[tuple[str, str, str]]:
     normal = [NORMAL_A, NORMAL_B, NORMAL_TEST]
     controlled = {
@@ -157,6 +158,7 @@ def inspect_session(session: str, label: str, role: str) -> dict:
     }
 
 
+# Agregamos el inventario de once sesiones por clase y rol para comprobar el protocolo de muestreo.
 def summarize(records: list[dict]) -> dict:
     if not isinstance(records, list) or len(records) != 11:
         raise ValueError("session_inventory_count_invalid")
@@ -215,6 +217,7 @@ def audit() -> dict:
     return result
 
 
+# Conservamos el informe en un directorio privado y exclusivo de auditoría.
 def persist(report: dict) -> Path:
     if ROOT.is_symlink():
         raise ValueError("output_folder_symlink")
@@ -233,6 +236,7 @@ def persist(report: dict) -> Path:
     return file
 
 
+# Auditamos los datos originales sin ejecutar nuevas mediciones ni entrenar modelos.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--save", action="store_true")

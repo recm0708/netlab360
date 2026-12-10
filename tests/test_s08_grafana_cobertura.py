@@ -10,6 +10,7 @@ sys.path.insert(0, str(ROOT / "scripts/s08"))
 import contrastar_cobertura_grafana as C
 
 
+# Verificamos la cobertura de sondas y leyendas sin aceptar duplicados ni recuentos inconsistentes.
 class CoverageTests(unittest.TestCase):
     def setUp(self):
         dashboard = json.loads((ROOT / "servicios/observabilidad/grafana/dashboards/sondas.json").read_text())

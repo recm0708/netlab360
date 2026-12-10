@@ -41,6 +41,7 @@ def by_id(rows, resource):
     return next(row for row in rows if row["resource"]==resource)
 
 
+# Contrastamos inventario, tiempo de scrape y consultas fijas, distinguiendo ausencia y fallo de medición.
 class MetricsTests(unittest.TestCase):
     def test_inventory_and_scope(self):
         rows = m.project(fixture(),NOW,"OK")
@@ -101,6 +102,7 @@ if AVAILABLE:
     from netlab360_s08_metrics.main import create_app
 
 
+# Comprobamos el acceso protegido a métricas y la representación JSON equivalente.
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0,"API S08 con dependencias y sin root")
 class MetricsHttpTests(unittest.TestCase):
     def test_protected_metrics_and_json_alias(self):

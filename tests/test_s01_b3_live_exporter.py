@@ -11,6 +11,7 @@ spec = importlib.util.spec_from_file_location("netlab360_live_exporter", TARGET)
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
+# Comprobamos que la falta de permisos no se confunde con la ausencia o detención de un contenedor.
 class DockerInspectionTests(unittest.TestCase):
     def test_absent_container_lowercase(self):
         result = subprocess.CompletedProcess(["docker"], 1, "", "error: no such object: nl360-b2-r-hq")

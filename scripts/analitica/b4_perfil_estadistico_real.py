@@ -135,6 +135,7 @@ def analyze_csv(path: Path) -> dict:
     }
 
 
+# Seleccionamos únicamente CSV ICMP registrados en el inventario auditado para construir el perfil.
 def generate(inventory: dict) -> dict:
     files = inventory.get("files")
     if not isinstance(files, list):
@@ -187,6 +188,7 @@ def persist(payload: dict, target: Path) -> None:
         tmp.unlink(missing_ok=True)
 
 
+# Leemos el inventario previo y generamos el informe estadístico sin alterar los datos originales.
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--save", action="store_true")

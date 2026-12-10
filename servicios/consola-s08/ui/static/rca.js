@@ -73,10 +73,12 @@
   const label = (dictionary, value) =>
     own(dictionary, value) ? dictionary[value] : String(value);
 
+  // Detenemos la proyección si incumple una condición del contrato RCA.
   function requireValue(condition) {
     if (!condition) throw new Error("INVALID_RCA_PRESENTATION");
   }
 
+  // Indexamos registros mediante sus identificadores para resolver referencias del diagnóstico.
   function index(rows, key) {
     requireValue(Array.isArray(rows));
 
@@ -96,6 +98,7 @@
     return map;
   }
 
+  // Resolvemos las referencias con los registros disponibles sin inventar evidencias.
   function references(ids, entries) {
     requireValue(
       Array.isArray(ids) &&
@@ -104,6 +107,7 @@
     );
   }
 
+  // Comprobamos los límites de autoridad declarados por el resultado RCA.
   function authority(value) {
     requireValue(
       object(value) &&
@@ -112,6 +116,7 @@
     );
   }
 
+  // Evaluamos la estructura y vigencia del resultado antes de presentarlo como diagnóstico.
   function project(body, elapsedMs = 0) {
     // La edad adicional utiliza tiempo monotónico, no el reloj local.
     requireValue(Number.isFinite(elapsedMs) && elapsedMs >= 0);
@@ -449,6 +454,7 @@
     return wrapper;
   }
 
+  // Construimos la representación de un indicador con su etiqueta y valor.
   function metric(title, value) {
     const element = node("div", undefined, "rca-metric");
 
@@ -522,6 +528,7 @@
     UNAVAILABLE: "Evidencia no disponible"
   });
 
+  // Aplicamos la traducción visible sin alterar el identificador del contrato.
   function translated(dictionary, value) {
     return {
       text: label(dictionary, value),
@@ -529,6 +536,7 @@
     };
   }
 
+  // Organizamos el resultado RCA con sus fuentes, hipótesis, evidencias y límites.
   function render(root,view,formatDate,
     commit=(target,...children)=>target.replaceChildren(...children)) {
     const content = node("div", undefined, "rca-content");
@@ -847,6 +855,7 @@
       notice(message);
     }
 
+    // Reevaluamos la vigencia del diagnóstico mostrado sin iniciar adquisiciones.
     function tick() {
       if (!allowed()) {
         if (response !== null || busy) clear();
@@ -872,6 +881,7 @@
       }
     }
 
+    // Adquirimos un nuevo resultado y descartamos respuestas de una vista invalidada.
     async function refresh() {
       if (!allowed() || busy) return;
 

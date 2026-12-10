@@ -10,6 +10,7 @@ m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 
 
+# Validamos recursos exclusivos del servicio HA y protegemos gestión y topología preexistente.
 class HADeploymentContract(TestCase):
     def test_ownership_and_unique_resources(self):
         self.assertEqual(m.OWNER, "NETLAB360_S05_HA_RED_V1")
@@ -41,6 +42,7 @@ class HADeploymentContract(TestCase):
             with self.assertRaisesRegex(RuntimeError, "inválido"):
                 m.read_state()
 
+    # Distinguimos la retirada opcional de VLAN 1 de la incorporación necesaria de la VLAN de acceso.
     def test_vlan1_removal_is_optional_and_new_access_vlan_is_required(self):
         calls = []
         def fake_cmd(*argv, **kwargs):

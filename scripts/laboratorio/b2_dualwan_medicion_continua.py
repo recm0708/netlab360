@@ -42,6 +42,7 @@ def log(message):
 def run(cmd, timeout=150):
     return subprocess.run(cmd, text=True, capture_output=True, timeout=timeout)
 
+# Registramos las acciones del orquestador y extraemos sus indicadores de convergencia y restauración.
 def orchestrate(action, extra=None, timeout=150):
     cmd = ["bash", str(ORCH), action]
     if extra:
@@ -112,6 +113,7 @@ def monitor():
         ERRORS.append(repr(ex))
         log(f"ERROR_MONITOR={ex!r}")
 
+# Exportamos las muestras a CSV y contrastamos la interfaz FIB esperada de cada etapa.
 def summary():
     with CSV.open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
@@ -142,6 +144,7 @@ def summary():
     log(f"MUESTRAS_TOTALES={len(ROWS)} ERRORES_MONITOR={len(ERRORS)}")
     return all_ok and not ERRORS
 
+# Respetamos la autorización histórica del ensayo, el host y las restricciones temporales del procedimiento.
 def main():
     if len(sys.argv) != 2 or sys.argv[1] != "--snapshot-confirmado":
         print(f"Uso: python3 {sys.argv[0]} --snapshot-confirmado")

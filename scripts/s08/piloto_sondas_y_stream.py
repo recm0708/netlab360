@@ -343,6 +343,7 @@ def alertmanager(stage, evidence, prefix, binary):
     received = []
     guard = threading.Lock()
 
+    # El receptor local del piloto recoge las peticiones de prueba sin emitir registros HTTP de acceso.
     class Receiver(BaseHTTPRequestHandler):
         def log_message(self, *_):
             pass
