@@ -4,7 +4,7 @@
 
 Evaluamos TEST V2 con modelos congelados y protocolo común de tres paquetes ICMP. VALIDATION y TEST contienen **20 NORMAL, 8 DEGRADED y 12 RECOVERY por ruta**, con dos eventos de retardo 40 ms cada uno, capturados después de TRAIN. Los tres métodos reconocieron las ocho ventanas positivas de cada ruta en TEST; FP=0 para LogisticRegression, FP=0/1 para P95 según ruta y FP=1 por ruta para IsolationForest; FN=0 en los seis resultados de TEST. No hubo falsas alarmas en las 12 ventanas RECOVERY de TEST de cada ruta. La validez experimental se limita al egreso HQ sometido al mismo tipo de retardo artificial.
 
-TRAIN por ruta: 40 NORMAL, 8 DEGRADED, 12 RECOVERY; los 4 modelos V2 se congelaron antes de VALIDATION y TEST. Se comprobó que el TEST es cronológicamente posterior a VALIDATION y usa nuevos tokens. Los 6 tokens son eventos diferentes en el tiempo, pero ambas rutas comparten cada perturbación; no representan 12 fallas independientes.
+TRAIN por ruta: 40 NORMAL, 8 DEGRADED, 12 RECOVERY; congelamos los 4 modelos V2 antes de VALIDATION y TEST. Comprobamos que el TEST es cronológicamente posterior a VALIDATION y usa nuevos tokens. Los 6 tokens son eventos diferentes en el tiempo, pero ambas rutas comparten cada perturbación; no representan 12 fallas independientes.
 
 ## Implementación
 
@@ -19,12 +19,12 @@ Se guarda una sola vez en `~/netlab360-bootstrap/s06/estudio-uniforme-v2/evaluac
 - **Data drift:** comparar normalidad de tres sesiones cronológicamente separadas con protocolo homogéneo; no inferir alarma de drift por una diferencia pequeña ni mezclar `NORMAL` con `DEGRADED`.
 - **Concept drift:** dos eventos positivos por cada split de prueba aportan baja potencia; puede describirse estabilidad de los errores, pero **no hay prueba confiable de un cambio de relación entre telemetría y verdad de terreno**. Estado `NO_EVALUABLE` como conclusión inferencial.
 - **Detección temporal vs pronóstico:** la primera ventana clasificada positiva ocurre después de aplicar `netem`. No hay ventana objetivo `t+h` ni horizonte futuro anticipado; **MAE de pronóstico y tiempo de alerta previa** permanecen `NO_EVALUABLE`. No escribir cero ni atribuir una alerta en producción.
-- **FAULT independiente:** la degradación ICMP de 40 ms no equivale a FAULT. La [falla del backend HTTP HQ](s06-fault-http-hq-etiquetado-independiente.md) se verificó aparte, sin mezclar datos ni atribuir al modelo ICMP capacidad de detectarla.
+- **FAULT independiente:** la degradación ICMP de 40 ms no equivale a FAULT. Verificamos aparte la [falla del backend HTTP HQ](s06-fault-http-hq-etiquetado-independiente.md), sin mezclar datos ni atribuir al modelo ICMP capacidad de detectarla.
 - **Costo operativo:** presentar FP en NORMAL, FP en RECOVERY, FN en DEGRADED y tasa de detección por evento; una sola ruta/estímulo no prueba confiabilidad universal.
 
 ## Resultados de la auditoría
 
-S06_V2_CIERRE_CIENTIFICO=OK: 16 pruebas específicas aprobadas. Se verificaron los cuatro modelos V2 congelados y los cuatro modelos históricos originales.
+S06_V2_CIERRE_CIENTIFICO=OK: 16 pruebas específicas aprobadas. Verificamos los cuatro modelos V2 congelados y los cuatro modelos históricos originales.
 
 | Ruta | RTT medio TRAIN (ms) | VALIDATION (ms) | TEST (ms) | KS TRAIN–TEST |
 |---|---:|---:|---:|---:|

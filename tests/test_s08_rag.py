@@ -10,6 +10,7 @@ from scripts.s08 import rag_broker as broker
 import test_s08_ui as ui
 
 
+# Comprobamos procedencia, citas exactas, abstención y precedencia de la política.
 class GroundingTests(unittest.TestCase):
 
     def setUp(self):
@@ -118,6 +119,7 @@ class GroundingTests(unittest.TestCase):
             rag.retrieve("zqxv987inexistente"), []
         )
 
+    # Distinguimos conocimiento general de respuestas fundamentadas en el corpus.
     def test_general_explicit_mode(self):
         with patch.object(rag, "generate_general", return_value=(
             {"done": True}, rag.general_result("OSPF es un protocolo de estado de enlace.")
@@ -175,6 +177,7 @@ class GroundingTests(unittest.TestCase):
         self.assertIsNone(raw)
         self.assertEqual(result["status"], "ABSTAIN")
 
+    # Restringimos el transporte a consultas permitidas sin autoridad de intervención.
     def test_broker_no_arbitrary_parameters(self):
         with self.assertRaises(ValueError):
             broker.process_request({
@@ -192,6 +195,7 @@ class GroundingTests(unittest.TestCase):
         self.assertFalse(reply["generative_model_used"])
 
 
+# Verificamos la estructura de interfaz, el historial y la continuidad sin almacenamiento de secretos.
 class AssistantStructureTests(unittest.TestCase):
 
     def setUp(self):
@@ -293,6 +297,7 @@ class AssistantStructureTests(unittest.TestCase):
 
 
 @unittest.skipUnless(ui.AVAILABLE, "Dependencias API requeridas")
+# Ejercitamos el contrato HTTP con identidades sintéticas y transporte controlado.
 class RagHttpTests(unittest.TestCase):
 
     def setUp(self):
@@ -419,6 +424,7 @@ class RagHttpTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.api.documented_ospf_costs("¿Cuáles son los costos OSPF de NETLAB360?")
 
+    # Comprobamos origen, comprobantes de sesión y forma de solicitud antes de consultar.
     def test_csrf_and_origin(self):
         headers = self.identity()
 
@@ -502,6 +508,7 @@ class RagHttpTests(unittest.TestCase):
             "result": response.json(),
         }
 
+    # Comprobamos aislamiento, revocación y límites del contexto conversacional.
     def test_continuity_access_guards(self):
         routes = (
             "/api/v1/rag/last",

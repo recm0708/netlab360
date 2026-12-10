@@ -51,6 +51,7 @@ def observations():
     }
 
 
+# Validamos observaciones simuladas sin adquirir datos de la infraestructura real.
 class ProviderTests(unittest.TestCase):
 
     def test_baseline(self):
@@ -170,6 +171,7 @@ class ProviderTests(unittest.TestCase):
 
         self.assertEqual(result["candidate_incidents"], [])
 
+    # Comprobamos el canal de comunicación del trabajador y la forma de las entradas.
     def test_worker_json_channel(self):
         from io import BytesIO
         from types import SimpleNamespace
@@ -226,6 +228,7 @@ class ProviderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             provider.collect({"command": "ip link set"})
 
+    # Contrastamos la identidad de los recursos y el alcance del manifiesto protegido.
     def test_ownership_manifest(self):
         data = {
             "owner": supervisor.frr.OWNER,
@@ -273,6 +276,7 @@ class ProviderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             supervisor.manifest_ids(data)
 
+    # Verificamos que la lista cerrada de lecturas rechaza operaciones ajenas.
     def test_commands_allowed(self):
         commands = (
             ("ip", "-4", "-o", "addr", "show", "dev", "ens33"),
@@ -319,6 +323,7 @@ class ProviderTests(unittest.TestCase):
 
             run.assert_not_called()
 
+    # Diferenciamos ausencia, datos inválidos y observaciones conservadas.
     def test_inference_absent(self):
         with patch.object(
             supervisor, "read_protected",
@@ -401,6 +406,7 @@ class ProviderTests(unittest.TestCase):
                     contract.canonical(snapshot), request
                 )
 
+    # Comprobamos la publicación atómica y la conservación del estado válido ante errores.
     def test_atomic_publication(self):
         raw = contract.canonical(contract.build(rca_fixture()))
 

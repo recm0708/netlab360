@@ -10,21 +10,25 @@ function createRfcView(identity, request) {
   const labels = {PENDING:"Pendiente de autorización", CLAIMED:"Autorización consumida", LINKED:"Vinculada al ejecutor", VERIFIED:"Restauración verificada", CANCELLED:"Cancelada", EXPIRED:"Expirada", FAILED_NO_STIMULUS:"Fallida sin estímulo", FAILED_BASELINE_VERIFIED:"Fallida; línea base verificada", REVIEW_REQUIRED:"Revisión requerida"};
   const canRead = () => location.pathname === "/rfcs" && identity() !== null;
   const canWrite = () => canRead() && identity().role === "OPERATOR" && identity().active;
+  // Los controles reflejan el rol, la vigencia y el estado de la solicitud; no conceden autoridad.
   function controls() {
     reload.disabled = busy || !canRead();
     select.disabled = busy || !canWrite() || !enabled;
     propose.disabled = busy || !canWrite() || !enabled || !select.value || current.some(r=>r.state === "PENDING");
     rows.querySelectorAll("button").forEach(b=>b.disabled=busy||!canWrite()||!enabled);
   }
+  // Mostramos el alcance fijo y la restauración definidos por el catálogo.
   function describe() {
     const s = catalog.find(r=>r.action===select.value);
     detail.textContent = s ? `${s.resource} · ${s.stimulus}. Retorno: ${s.restoration}.` : "Seleccione un escenario del catálogo.";
   }
+  // Invalidamos respuestas en vuelo y eliminamos la información de la sesión anterior.
   function reset() {
     epoch++; busy=false; catalog=[]; current=[]; pending=null; enabled=false;lastRead=-Infinity;
     select.replaceChildren(); rows.replaceChildren(); detail.textContent=""; notice.textContent="Sin solicitudes cargadas."; controls();
   }
   function cell(row, value) { const c=document.createElement("td"); c.textContent=value; row.append(c); return c; }
+  // Proyectamos únicamente identificadores y estados reconocidos; usamos texto, no HTML recibido.
   function render() {
     rows.replaceChildren();
     for (const r of current) {
@@ -41,6 +45,7 @@ function createRfcView(identity, request) {
     if(!current.length){const tr=document.createElement("tr");const td=cell(tr,"No hay solicitudes de esta sesión.");td.colSpan=5;rows.append(tr);}
     controls();
   }
+  // Contrastamos la sesión después de cada consulta para descartar respuestas de otra identidad.
   async function read() {
     if(!canRead())return;
     const owner=identity(), token=epoch;
@@ -59,11 +64,13 @@ function createRfcView(identity, request) {
     current=body.requests; if(pending && current.some(r=>r.id===pending.id))pending=null; render();
     notice.textContent="La solicitud no ejecuta cambios. La autorización se realiza exclusivamente desde la CLI administrativa.";
   }
+  // Acotamos el sondeo y evitamos consultas simultáneas; el fallo no implica actuación.
   async function sync(force=false) {
     if(!canRead()||busy||(!force&&performance.now()-lastRead<5000))return;lastRead=performance.now();busy=true;controls();const token=epoch;
     try {await read();}catch{if(token===epoch)notice.textContent="No se pudo consultar el broker. No se ha confirmado ninguna actuación.";}
     finally{if(token===epoch){busy=false;controls();}}
   }
+  // Las escrituras se limitan a solicitar o cancelar; un resultado incierto no se interpreta como éxito.
   async function mutate(op, body) {
     if(!canWrite()||!enabled||busy)return;
     const owner=identity(),token=epoch;busy=true;controls();

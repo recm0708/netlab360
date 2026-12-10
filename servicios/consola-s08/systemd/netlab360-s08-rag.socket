@@ -1,6 +1,7 @@
 [Unit]
 Description=NETLAB360 - Socket del copiloto documental
 
+# El grupo de la API puede consultar el socket local; no se expone el motor generativo por TCP.
 [Socket]
 ListenStream=/run/netlab360-s08-rag.sock
 SocketUser=root

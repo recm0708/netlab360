@@ -12,7 +12,7 @@ NETLAB360 estudia redes empresariales multisede dentro de una única VM Ubuntu s
 | Disponibilidad, LACP y SDN | Aceptados | [Integración HA, LACP y SDN](../validacion/s05-integracion-y-aceptacion.md) |
 | Diagnóstico inteligente | Aceptado | [Protocolo uniforme V2](s06-protocolo-uniforme-v2.md) |
 | AIOps supervisado | Aceptado; aceptación técnica y documental interna completa | [API controlada](s07-api-controlada.md) · [Ensayos](s07-ensayos-operacionales.md) |
-| Consola interactiva | En implementación; núcleo gráfico y explorador aceptados, equivalencia y aceptación integral pendientes | [Consola interactiva](s08-consola-interactiva-y-acciones.md) |
+| Consola interactiva | Consola oficial, pruebas, observabilidad, ML/RCA, RAG y RFC aceptados; identidades/MFA, equivalencia, actualización y recuperación integral pendientes | [Consola interactiva](s08-consola-interactiva-y-acciones.md) |
 | Ampliación tecnológica | Planificada; pendiente de implementación | [Issue maestra #212](https://github.com/recm0708/netlab360/issues/212) |
 | Evaluación y entrega | Planificada; pendiente de experimentación y entrega | [Issue maestra #218](https://github.com/recm0708/netlab360/issues/218) |
 
@@ -39,7 +39,7 @@ Criterios: adquisición verificable, etiquetas independientes, separación crono
 | Evaluación | [#196](https://github.com/recm0708/netlab360/issues/196) | [Escenarios y métricas](s07-ensayos-operacionales.md) |
 | API | [#197](https://github.com/recm0708/netlab360/issues/197) | [Interfaz local controlada](s07-api-controlada.md) |
 
-Los ocho componentes están aceptados técnicamente. Se verificaron 15 ventanas seleccionadas, 870 observaciones no independientes, 11 hipótesis y recomendaciones coincidentes y un ciclo RFC integrado por API. Se conservaron 116 registros históricos y la red administrativa. Las 49 imágenes están en el [catálogo de AIOps supervisado](../../evidencias/capturas/fase7/README.md).
+Los ocho componentes están aceptados técnicamente. Verificamos 15 ventanas seleccionadas, 870 observaciones no independientes, 11 hipótesis y recomendaciones coincidentes y un ciclo RFC integrado por API. Conservamos 116 registros históricos y la red administrativa. Las 49 imágenes están en el [catálogo de AIOps supervisado](../../evidencias/capturas/fase7/README.md).
 
 La autorización es determinista y no concede privilegios a un modelo generativo. UNKNOWN no autoriza cambios. El ciclo de detección, explicación, recomendación, aprobación, ejecución, verificación y restauración requiere evidencia privilegiada, acciones de alcance fijo y retorno independiente. La separación acreditada corresponde a privilegios del sistema operativo, no a personas independientes.
 
@@ -62,7 +62,11 @@ todavía pendientes.
 | Alertas y paneles | #208 | Alertmanager y evaluación de Grafana |
 | Diagnóstico y contexto | #209 | ML, RCA, incidentes y runbooks |
 | Intervenciones | #210 | RFC, autorización, watchdog y retorno |
+| Identidades y MFA | #242 | Administración de cuentas, perfiles y autenticación multifactor |
+| Inventario y actualización | #283 | Actualización compatible y dependencias reproducibles |
 | Aceptación | #211 | Regresión, seguridad y evidencias |
+
+Aceptamos #198, #204, #206, #207, #208, #209, #210 y #243. Conservamos abiertas #242, #205, #283, #34, #106, #211 y #8 hasta completar sus criterios. Los seis ejecutores y los pilotos WAN/LACP se describen en [solicitudes supervisadas](s08-rfc-supervisadas.md).
 
 Cada actuación adicional sobre WAN, HTTP, LACP, SDN o netem
 requiere validación individual de su ejecutor. No ampliamos

@@ -58,7 +58,7 @@ Los resultados originales se conservaron; la comprobación posterior fue de lect
 
 **Falsas alarmas reconstruidas (mismas ventanas de TEST, no nuevas muestras):** HQ→S1 P95=3 (índices 3/17/19), IsolationForest=1 (índice 3), LogisticRegression=0; HQ→S2 P95=1 e IsolationForest=1 (índice 16), LogisticRegression=0. FN DEGRADED=0 y FP RECOVERY=0 para todos. `S06_045_METRICAS_REPRODUCIDAS=OK`, `S06_045_ERROR_AUDIT=OK_REPLAY_ONLY`.
 
-**API temporal:** `API_HEALTH=OK`, `API_LIVE=UNKNOWN_CORRECTO`, `API_REPLAY_NORMAL=NORMAL`, `API_REPLAY_DEGRADED=DETECTADO_3_MODELOS`, `API_REPLAY_RECOVERY=UNKNOWN_CORRECTO`, `API_AUDITORIA=OK`, ruta no autorizada rechazada (422), POST rechazado (405), `S06_045_API_SMOKE=OK`. Se verificó `API_TEMPORAL=DETENIDA`; ningún servicio permanente instalado. Es inferencia **histórica reproducida**, no clasificación sobre tráfico en vivo ni validación prospectiva.
+**API temporal:** `API_HEALTH=OK`, `API_LIVE=UNKNOWN_CORRECTO`, `API_REPLAY_NORMAL=NORMAL`, `API_REPLAY_DEGRADED=DETECTADO_3_MODELOS`, `API_REPLAY_RECOVERY=UNKNOWN_CORRECTO`, `API_AUDITORIA=OK`, ruta no autorizada rechazada (422), POST rechazado (405), `S06_045_API_SMOKE=OK`. Verificamos `API_TEMPORAL=DETENIDA`; ningún servicio permanente instalado. Es inferencia **histórica reproducida**, no clasificación sobre tráfico en vivo ni validación prospectiva.
 
 **Poscondiciones:** 21 namespaces, cuatro contenedores, gestión, guardia NONE/BASELINE, qdisc noqueue, Prometheus y NOC conservados, sin intervención ni reentrenamiento.
 

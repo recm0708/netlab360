@@ -17,7 +17,7 @@ La selección de servicio se representa en el NOC junto con el estado de la red 
 
 ## Validación
 
-Durante una única interrupción controlada del backend HQ, el NOC registró **17 observaciones** con la secuencia **HQ → S1 → HQ**. La recuperación del servicio principal se comprobó después de restablecer su unidad de ejecución.
+Durante una única interrupción controlada del backend HQ, el NOC registró **17 observaciones** con la secuencia **HQ → S1 → HQ**. Comprobamos la recuperación del servicio principal después de restablecer su unidad de ejecución.
 
 La validación posterior acreditó seis servicios activos, rutas principales S1=`s1p` y S2=`s2p`, y continuidad de la interfaz administrativa `ens33`.
 

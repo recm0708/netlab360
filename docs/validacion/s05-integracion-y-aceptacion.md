@@ -2,7 +2,7 @@
 
 ## Descripción
 
-Integramos mecanismos de recuperación lógica y observación de una red empresarial multisede en la infraestructura de HQ, S1 y S2. Las comprobaciones se realizaron en el laboratorio virtual NETLAB360.
+Integramos mecanismos de recuperación lógica y observación de una red empresarial multisede en la infraestructura de HQ, S1 y S2. Realizamos las comprobaciones en el laboratorio virtual NETLAB360.
 
 ## Componentes validados
 

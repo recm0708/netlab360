@@ -1,6 +1,7 @@
 [Unit]
 Description=NETLAB360 S08 - Socket local de diagnostico
 
+# El socket pertenece a la identidad de la API y limita conexiones; no publica un puerto TCP.
 [Socket]
 ListenStream=/run/netlab360-s08-broker/control.sock
 SocketUser=netlab360-s08-api

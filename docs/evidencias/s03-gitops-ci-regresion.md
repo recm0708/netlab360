@@ -10,7 +10,7 @@ Los cambios se gestionaron mediante ramas de desarrollo y solicitudes de incorpo
 
 ## Validación
 
-Tras integrar la automatización, comprobamos que la configuración de FRRouting continuaba disponible y que la infraestructura multisede podía mantener sus tres sedes, cuatro enlaces WAN y nueve VLAN. La reconciliación de configuración y las pruebas de regresión se realizaron sobre los recursos de la automatización multisede.
+Tras integrar la automatización, comprobamos que la configuración de FRRouting continuaba disponible y que la infraestructura multisede podía mantener sus tres sedes, cuatro enlaces WAN y nueve VLAN. Realizamos la reconciliación de configuración y las pruebas de regresión sobre los recursos de la automatización multisede.
 
 El estado local de OpenTofu conservó **17 objetos de metadatos**, sin que se atribuya a estos recursos la creación de enlaces o routers externos.
 

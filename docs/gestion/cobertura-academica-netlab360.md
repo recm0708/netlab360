@@ -215,3 +215,9 @@ La ampliación de funcionalidades exige pruebas independientes y no modifica ret
 ## Actualización de cobertura de la consola
 
 Al 25 de noviembre de 2026, la consola integra observaciones por sede, topología resumida y detallada, estados WAN/VLAN/HA/LACP/SDN, históricos y alertas consultadas, temas y explorador de API con Swagger. Validamos 204 pruebas específicas y consultas reales en navegador. No se acredita todavía disponibilidad extremo a extremo mediante las observaciones administrativas, ni ingestión continua de alertas, diagnóstico activo, SLI de servicio, RAG generativo, intervención desde la consola o MFA. Estos aspectos permanecen sujetos a sus criterios de aceptación.
+
+## Cobertura funcional actualizada
+
+Al 9 de diciembre de 2026, aceptamos la integración de pruebas activas, transferencias delimitadas, observabilidad y alertas, diagnóstico ML/RCA, RAG y solicitudes supervisadas (#198, #206–#210). Comprobamos la autorización separada y la restauración de seis ejecutores, y correlacionamos tráfico UDP real durante los ensayos WAN y LACP. No atribuimos continuidad TCP, capacidad física, disponibilidad contractual ni predicción prospectiva a estos resultados. El servicio HTTP HA actual no transporta los flujos de transferencia.
+
+Conservamos el corte de la fase 7 y la evaluación inicial de consola como antecedentes. Permanecen pendientes identidades y MFA (#242), equivalencia gráfica (#205), inventario y mantenimiento tecnológico (#283 y #34), recuperación en frío (#106), aceptación integral (#211) y consolidación del informe y las evidencias (#8).

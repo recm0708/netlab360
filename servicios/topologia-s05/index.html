@@ -405,6 +405,7 @@ function clearInspector(){
  $("info-desc").textContent="Pulsa sobre un enrutador, conmutador, equipo final o enlace para examinar su función, dirección IP, VLAN y origen de los datos.";
  $("info-fields").replaceChildren();
 }
+// Conservamos la selección visual y actualizamos el inspector sin inferir conectividad.
 function renderSelection(){
  const item=selectedId&&latest?
   [...latest.nodes,...latest.links].find(x=>x.id===selectedId):null;
@@ -509,6 +510,7 @@ function wanBadge(w,parent){
      g.lx,g.ly+5,"wan-pill-title",badge).setAttribute("text-anchor","middle");
  attach(badge,w);
 }
+// Dibujamos el enlace y su estado observado sin confundirlo con un flujo medido.
 function drawWan(w,parent){
  const g=wanGeometry[w.id];
  if(!g)return;
@@ -605,6 +607,7 @@ function drawExtensions(data){
    });
  });
 }
+// Presentamos las fuentes de observación independientemente del grafo.
 function renderObservedSources(data){
  const lacp=data.lacp||{},sites=lacp.sites||{};
  for(const site of ["HQ","S1","S2"]){
@@ -631,6 +634,7 @@ function renderObservedSources(data){
   " · Lectura SDN: "+(b||"SIN DATOS")+
   " · Estado observado, sin inferir disponibilidad desde JSON persistido";
 }
+// Reconstruimos las capas gráficas a partir de la proyección recibida.
 function render(data){
  latest=data;
  renderObservedSources(data);

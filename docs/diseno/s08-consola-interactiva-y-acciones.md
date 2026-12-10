@@ -1,6 +1,6 @@
 # Consola interactiva y acciones
 
-**Estado:** backend, sesiones, dashboard, topología SVG, vistas por dominio, históricos Plotly y explorador Swagger implementados y validados incrementalmente. Conservamos el despliegue local de desarrollo; la equivalencia completa, inferencia activa, pruebas de red, sondas, actuación protegida, administración de identidades y reconstrucción permanecen pendientes.
+**Estado:** implementamos y desplegamos la consola oficial con sesiones, vistas operacionales, diagnóstico activo, observabilidad, ML/RCA, Copilot RAG y solicitudes supervisadas. La autorización de intervención continúa exclusivamente en la frontera administrativa local. Permanecen pendientes la administración de identidades y MFA, la equivalencia completa de interfaces, el mantenimiento tecnológico, la recuperación en frío y la aceptación integral. Las secciones de diseño inicial conservan su alcance histórico; contrastamos los estados vigentes con las comprobaciones por componente.
 
 ## 1. Experiencia de usuario
 
@@ -46,7 +46,7 @@ operacional. El diagnóstico técnico se reserva inicialmente a OPERATOR.
 ### Compatibilidad y dependencias
 
 Conservamos el entorno científico de referencia para la compatibilidad de la consola.
-La comprobación previa se realizó con Python
+Realizamos la comprobación previa con Python
 3.14.4 sobre Ubuntu 26.04.1 LTS,
 sin instalar ni actualizar paquetes.
 
@@ -245,7 +245,7 @@ Los límites son **propuestas de diseño**, no capacidades ya desplegadas. `iper
 
 ## 7. Cobertura académica y auditoría de inicio
 
-La [matriz de cobertura académica](../gestion/cobertura-academica-netlab360.md) establece las capacidades visibles, los componentes de segundo plano, la evidencia histórica y las brechas. Antes de implementar, reanudar y auditar la VM sin modificar la infraestructura. Los escenarios mutadores del catálogo son propuestas: la API protegida acredita únicamente el costo OSPF delimitado de R-S1/s1b; WAN, HTTP, LACP, SDN y netem requieren aceptación individual de ejecutores y rollback. El navegador y el copiloto no adquieren privilegios de aprobación administrativa. Las ampliaciones tecnológicas y la evaluación científica requieren sus propias validaciones. La consola ofrece puntos de extensión sin presentar capacidades pendientes como implementadas.
+La [matriz de cobertura académica](../gestion/cobertura-academica-netlab360.md) establece las capacidades visibles, los componentes de segundo plano, la evidencia histórica y las brechas. Antes de implementar, reanudar y auditar la VM sin modificar la infraestructura. En el diseño inicial, la API protegida acreditaba únicamente el costo OSPF delimitado de R-S1/s1b. Posteriormente validamos los seis ejecutores y la integración de solicitudes supervisadas con autorización local; consultamos [su contrato y resultados](s08-rfc-supervisadas.md). El navegador y el copiloto no adquieren privilegios de aprobación administrativa. Las ampliaciones tecnológicas y la evaluación científica requieren sus propias validaciones. La consola ofrece puntos de extensión sin presentar capacidades pendientes como implementadas.
 
 **Principio UX:** el usuario elige **qué comprobar o simular**; la aplicación decide **qué procedimiento autorizado ejecutar** y registra **qué ocurrió realmente**. Nunca se presenta como una consola de comandos arbitrarios.
 

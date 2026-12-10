@@ -1,6 +1,7 @@
 [Unit]
 Description=NETLAB360 - Cadencia de diagnóstico operacional
 
+# Programamos adquisiciones después de terminar la ejecución anterior, sin recuperar intervalos omitidos.
 [Timer]
 OnActiveSec=3s
 OnUnitInactiveSec=15s

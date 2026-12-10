@@ -36,6 +36,7 @@ def projection():
     )
 
 
+# Contrastamos las proyecciones RCA e intención con fuentes sintéticas, ausentes o incoherentes.
 class AiopsContractTests(unittest.TestCase):
 
     def test_baseline(self):
@@ -189,6 +190,7 @@ class AiopsContractTests(unittest.TestCase):
             result["cut"]["recommendations"]["recommendations"]
         )
 
+    # Verificamos lectura aislada, errores de transporte y permisos.
     def test_isolated_reader(self):
 
         snapshot,value = normal()
@@ -231,6 +233,7 @@ class AiopsContractTests(unittest.TestCase):
     base.AVAILABLE and os.geteuid() != 0,
     "API S08 con dependencias y usuario sin root"
 )
+# Comprobamos autenticación, roles, restricciones HTTP y sanitización de errores.
 class AiopsHttpTests(unittest.TestCase):
 
     ORIGIN = base.RcaHttpTests.ORIGIN
@@ -340,6 +343,7 @@ class AiopsHttpTests(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node"),"Node requerido")
+# Contrastamos la presentación y la caducidad sin conceder operaciones activas.
 class AiopsVisualTests(unittest.TestCase):
 
     def test_browser_projection_and_expiration(self):

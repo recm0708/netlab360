@@ -33,13 +33,15 @@ Desarrollamos NETLAB360 para integrar tres sedes (HQ, S1 y S2) en un laboratorio
 | Diagnóstico inteligente | Modelos históricos congelados e inferencia exploratoria de lectura |
 | AIOps supervisado | RCA, Intent Assurance, RFC, watchdog y API protegida validados en su alcance original |
 | Consola interactiva | FastAPI, SQLite privado, sesiones, topología SVG, vistas operacionales, históricos Plotly y Swagger integrado validados |
-| Pruebas de red y calidad de servicio | Implementación de diagnóstico activo, Blackbox Exporter y SLI/SLO pendiente |
-| Actuación integrada, RAG y gestión de identidades | Integración y aceptación pendientes |
+| Pruebas de red y calidad de servicio | Diagnósticos activos, transferencias TCP/UDP, Blackbox, SLI/SLO y observabilidad integrados y aceptados en su alcance experimental |
+| Actuación supervisada | Seis ejecutores protegidos, solicitudes persistentes, autorización administrativa local y dos pilotos UDP bajo carga aceptados |
+| Copiloto documental | RAG local, fundamentación, historial de sesión y abstención; sin autoridad de red |
+| Identidades y administración | Sesiones y perfiles persistentes; administración de cuentas y MFA pendientes |
 | Reconstrucción y extensiones | Arranque en frío, instalación limpia, ampliaciones multivendor y evaluación científica pendientes |
 
 La consola utiliza HTML, CSS y JavaScript locales, temas claro y oscuro, filtros por sede, actualización configurable, consultas históricas por selección y exportaciones delimitadas. La topología única conserva el inventario completo de la fuente NOC y sus observaciones originales; no se atribuye conectividad a un estado administrativo ni a la existencia de un contenedor.
 
-La regresión específica de la consola comprende 204 casos aprobados en el entorno científico de referencia. Validamos Swagger, consultas GET y exportaciones mediante el navegador. Conservamos las interfaces independientes mientras verificamos equivalencia completa, ingestión de alertas y recuperación. La [matriz de cobertura](docs/gestion/cobertura-academica-netlab360.md) registra los resultados y las brechas de validación.
+Validamos Swagger, consultas GET y exportaciones mediante el navegador. Integramos posteriormente las pruebas de red, la observabilidad, el diagnóstico RCA, el copiloto y las solicitudes supervisadas. Conservamos las interfaces independientes hasta verificar su equivalencia, así como la recuperación integral del laboratorio. Los resultados y límites específicos se documentan por componente. La [matriz de cobertura](docs/gestion/cobertura-academica-netlab360.md) registra los resultados y las brechas de validación.
 
 ## Documentación
 
@@ -85,7 +87,7 @@ Las regresiones de software no sustituyen las comprobaciones de la infraestructu
 
 ## Alcance y limitaciones
 
-El laboratorio funciona dentro de una única máquina virtual. La disponibilidad lógica no acredita redundancia física ni disponibilidad continua. Los modelos de diagnóstico inteligente se evaluaron bajo un protocolo ICMP controlado; el escenario HTTP es independiente. La actuación supervisada conserva incertidumbre, autorización humana y alcance acotado, sin remediación autónoma. La reconstrucción automática tras apagado completo y el despliegue permanente de la consola requieren aceptación independiente.
+El laboratorio funciona dentro de una única máquina virtual. La disponibilidad lógica no acredita redundancia física ni disponibilidad continua. Los modelos de diagnóstico inteligente se evaluaron bajo un protocolo ICMP controlado; el escenario HTTP es independiente. La actuación supervisada conserva incertidumbre, autorización humana y alcance acotado, sin remediación autónoma. La consola oficial está desplegada y sus servicios están activos; la reconstrucción autónoma tras apagado completo y la aceptación integral todavía requieren validación independiente.
 
 ## Autoría, licencia y contribuciones
 

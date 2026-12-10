@@ -67,6 +67,7 @@
           <button id="refresh" type="button" disabled>Actualizar</button>
         </div></div>
         </div>
+        <!-- Resumen de disponibilidad, fuentes y estado de la aplicación. -->
         <section id="home-view">
         <div class="heading">
           <div>
@@ -120,6 +121,7 @@
           <p id="notice" role="status" aria-live="polite">Esperando consulta local.</p>
         </details>
         </section>
+        <!-- Pruebas acotadas, resultados, transferencias e historial de trabajos. -->
         <section id="jobs-view" hidden>
           <div class="heading"><div><p class="eyebrow">Pruebas autorizadas</p><h1>Transferencias y diagnóstico</h1><p class="muted">Mediciones reales entre sedes; sin modificaciones de enlaces ni destinos libres.</p></div></div>
           <p id="jobs-notice" role="status" aria-live="polite">Esperando sesión y disponibilidad del catálogo.</p>
@@ -167,6 +169,7 @@
             <div class="dashboard-table-wrap"><table class="dashboard-table jobs-table"><thead><tr><th>Fecha y hora</th><th>Tipo de prueba</th><th>Configuración</th><th>Ruta</th><th>Estado</th><th>Resultado</th></tr></thead><tbody id="jobs-history"></tbody></table></div>
           </section>
         </section>
+        <!-- Solicitudes supervisadas de catálogo fijo; la aprobación permanece fuera del navegador. -->
         <section id="rfc-view" hidden>
           <h1>Intervenciones supervisadas</h1>
           <section class="panel">
@@ -182,10 +185,12 @@
             <div class="dashboard-table-wrap"><table class="dashboard-table"><thead><tr><th>Escenario</th><th>Estado</th><th>Vigencia</th><th>Identificador</th><th>Acción / referencia</th></tr></thead><tbody id="rfc-rows"></tbody></table></div>
           </section>
         </section>
+        <!-- Contenedor de módulos que no requieren una vista operacional propia. -->
         <section id="module-view" hidden>
           <h1 id="module-title"></h1>
           <div id="module-placeholder" class="panel"><h2>Función no disponible</h2><p>La vista de este módulo aún no está habilitada. No se han realizado consultas ni acciones.</p><a href="/home">Volver al inicio</a></div>
         </section>
+        <!-- Consulta documental y contexto de sesión del copiloto. -->
         <section id="copilot-view" hidden>
           <div class="assistant-heading">
             <div><h1>Copilot RAG</h1><p class="muted">Asistente de inteligencia artificial con recuperación documental.</p></div>
@@ -220,11 +225,13 @@
             </div>
           </div>
         </section>
+        <!-- Incidentes, correlación y diagnóstico asesor. -->
         <section id="aiops-view" hidden>
           <h1>Incidentes y AIOps</h1>
           <p id="aiops-notice" class="muted" role="status">Sin consulta autenticada.</p>
           <div id="aiops-content"></div>
         </section>
+        <!-- Vistas de supervisión de recursos por dominio. -->
         <section id="network-view" hidden>
           <div class="heading"><div><p class="eyebrow">Supervisión</p><h1 id="network-title"></h1><p id="network-scope" class="muted"></p></div></div>
           <p id="network-status" class="muted" role="status">Esperando observaciones autenticadas.</p>
@@ -238,6 +245,7 @@
           </section>
           <p><a href="/topology">Consultar topología e inspector</a> · <a href="/observability">Consultar históricos</a></p>
         </section>
+        <!-- Mapa, inspector y controles de presentación de la topología. -->
         <section id="topology-view" hidden>
           <div id="topology-workspace">
             <div class="heading"><div><p class="eyebrow">Supervisión</p><h1 id="topology-title">Topología en vivo</h1><p class="muted">Inventario multisede y observaciones reales de red.</p></div>
@@ -281,6 +289,7 @@
             </section>
           </div>
         </section>
+        <!-- Sondas, ventanas de observabilidad, históricos y notificaciones. -->
         <section id="history-view" hidden>
           <div class="heading"><div><p class="eyebrow">Observabilidad</p><h1>Observabilidad</h1><p class="muted">Sondas reales, objetivos provisionales, notificaciones e históricos de supervisión.</p></div></div>
           <section class="panel" id="obs-panel">
@@ -352,6 +361,7 @@
             </div>
           </section>
         </section>
+        <!-- Explorador técnico con consultas delimitadas y documentación de API. -->
         <section id="debug-view" hidden>
           <div class="heading"><div><p class="eyebrow">Administración técnica</p><h1>Diagnóstico técnico</h1><p class="muted">Explorador de API de solo lectura. No ejecuta comandos ni cambios de red.</p></div></div>
           <div class="debug-tabs"><button type="button" id="debug-tab-queries">Consultas y exportaciones</button><button type="button" id="debug-tab-docs" class="secondary">Documentación Swagger</button></div>

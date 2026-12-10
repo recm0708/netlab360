@@ -67,6 +67,7 @@ def snapshot():
     return original_contract.build(fixture())
 
 
+# Contrastamos importación aislada, calidad temporal y procedencia de snapshots.
 class RcaReaderTests(unittest.TestCase):
 
     def test_isolated_contract_import(self):
@@ -328,6 +329,7 @@ print("CLEAN_ISOLATED_CASES=3/3")
                 self.assertIsNone(result["snapshot"])
                 self.assertIsNone(result["current_diagnosis"])
 
+    # Comprobamos permisos, propietario, tipo de archivo y rechazo de enlaces.
     def test_directory_metadata(self):
 
         info = {
@@ -435,6 +437,7 @@ print("CLEAN_ISOLATED_CASES=3/3")
                     (None, "INVALID")
                 )
 
+    # Rechazamos datos manipulados o ambiguos sin exponer resultados anteriores.
     def test_tampered_snapshot_rejected(self):
 
         value = deepcopy(snapshot())
@@ -502,6 +505,7 @@ print("CLEAN_ISOLATED_CASES=3/3")
     AVAILABLE and os.geteuid() != 0,
     "API S08 con dependencias y usuario sin root"
 )
+# Ejercitamos las rutas autenticadas con fuentes de prueba y sin acciones de red.
 class RcaHttpTests(unittest.TestCase):
 
     ORIGIN = "http://127.0.0.1:9140"
@@ -629,6 +633,7 @@ class RcaHttpTests(unittest.TestCase):
 
             collect.assert_not_called()
 
+    # Verificamos la frontera de solo lectura y la sanitización de errores.
     def test_mutating_methods_rejected(self):
 
         self.login("operator")

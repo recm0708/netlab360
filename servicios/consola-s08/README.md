@@ -55,7 +55,7 @@ MFA hasta validar sus controles por separado. Conservamos el esquema v2
 para instalaciones anteriores; la restauración requiere la copia previa.
 Integramos los lectores de exporter, NOC, Prometheus, inferencia S06 y
 asesor S07. Incorporamos la estructura visual y el acceso gráfico; la navegación
-de detalle y las acciones requieren implementación independiente. La disponibilidad de una ruta no garantiza la de su fuente.
+de detalle y las acciones se ampliaron con los módulos de pruebas, observabilidad, diagnóstico y solicitudes supervisadas. La disponibilidad de una ruta no garantiza la de su fuente.
 
 ## Panel operacional
 
@@ -319,12 +319,11 @@ dedicada quedan pendientes. No ampliamos permisos del socket.
 ## Frontera de ejecución
 
 La identidad de desarrollo no constituye la identidad del servicio.
-La ejecución aislada deberá usar un UID sin privilegios, sin sudo,
+La consola oficial utiliza un UID sin privilegios, sin sudo,
 sin grupo Docker y sin acceso al socket mutador S07. No concedemos
 el UID del operador histórico a un servicio web para facilitar una
 consulta. Cuando la identidad dedicada no pueda consultar S07,
-la aplicación conservará UNAVAILABLE/MISSING/UNKNOWN; la futura
-interfaz asesora separada y el ejecutor autorizado requieren validación.
+la aplicación conservará UNAVAILABLE/MISSING/UNKNOWN; las consultas y la actuación administrativa permanecen separadas. Validamos el circuito de solicitudes supervisadas sin otorgar autoridad directa al portal.
 Los indicadores de capacidades señalan rutas habilitadas, no fuentes
 vigentes ni autorización administrativa.
 
@@ -461,7 +460,7 @@ En el navegador, iniciamos sesión con una cuenta de operador y abrimos `/debug?
 | `GET /api/v1/sources` | HTTP 200, siete observaciones |
 | `GET /api/v1/history/vlan/15m` | HTTP 200, nueve series históricas |
 
-La copia de cURL y JSON, las exportaciones y los controles temáticos se verificaron en el navegador. La regresión específica comprende 204 pruebas aprobadas; el despliegue permanente, la ingestión continua de alertas y la equivalencia integral permanecen pendientes. No se habilitan mutaciones de red.
+Verificamos en el navegador la copia de cURL y JSON, las exportaciones y los controles temáticos. En ese corte aprobamos 204 pruebas específicas. La equivalencia integral continúa pendiente; el despliegue y la observabilidad se ampliaron posteriormente. La interfaz no autoriza directamente mutaciones de red.
 
 ### Inventario gráfico complementario
 
@@ -484,3 +483,9 @@ Presentamos cada ruta de diagnóstico inteligente en una tarjeta independiente y
 ### Presentación de Inicio y documentación interactiva
 
 Estabilizamos las columnas de procedencia y vigencia en Inicio, manteniendo completas las palabras y el desplazamiento de la tabla. Compactamos Swagger mediante estilos exclusivos del marco, alineamos el selector de servidor con el título cuando ambos comparten contenedor y traducimos rótulos conocidos de presentación. Conservamos rutas, métodos HTTP, parámetros, valores, esquemas, ejemplos JSON y restricciones de ejecución originales. No modificamos los recursos del proveedor ni el contrato de la API.
+
+## Solicitudes, diagnóstico y copiloto integrados
+
+Desplegamos la consola oficial en `127.0.0.1:9140` con pruebas activas, observabilidad, ML/RCA, Copilot RAG y solicitudes supervisadas. La consola conserva su identidad no privilegiada; el proveedor RAG y el broker Unix tienen identidades y límites propios. Validamos la solicitud HTTP, la autorización local, la ejecución de retardo protegida, su restauración, el rechazo de reutilización y la auditoría vinculada. Conservamos la base NOOP histórica y los resultados de los seis ejecutores y los dos pilotos bajo carga.
+
+Consultamos los diseños de [RAG](../../docs/diseno/s08-copiloto-rag.md), [observabilidad](../../docs/diseno/s08-observabilidad-integrada.md), [RCA](../../docs/diseno/s08-diagnostico-rca-integrado.md) y [RFC](../../docs/diseno/s08-rfc-supervisadas.md). Mantenemos pendientes la administración de identidades/MFA, la equivalencia final, la actualización tecnológica, el arranque autónomo y la aceptación integral.

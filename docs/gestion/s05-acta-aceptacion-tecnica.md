@@ -22,7 +22,7 @@ Conservamos **71 capturas PNG** de las pruebas, junto con los registros original
 
 ## Alcance y limitaciones
 
-Los componentes descritos se comprobaron en un entorno virtualizado. El resultado acredita recuperación lógica de servicios, enlaces y rutas; no demuestra redundancia física del servidor ni reconstrucción automática del escenario después de apagar Ubuntu.
+Comprobamos los componentes descritos en un entorno virtualizado. El resultado acredita recuperación lógica de servicios, enlaces y rutas; no demuestra redundancia física del servidor ni reconstrucción automática del escenario después de apagar Ubuntu.
 
 ## Resultado
 

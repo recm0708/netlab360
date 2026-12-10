@@ -11,7 +11,7 @@ Construimos un escenario inicial de dos routers virtuales HQ y S1 con enlaces WA
 | Principal HQ–S1 | `10.78.0.0/30` | 10 |
 | Alternativo HQ–S1 | `10.78.0.4/30` | 100 |
 
-Las interfaces de loopback se configuraron como `10.79.0.1/32` y `10.79.0.2/32`. Las configuraciones de los routers están disponibles en [configs](configs/).
+Configuramos las interfaces de loopback como `10.79.0.1/32` y `10.79.0.2/32`. Las configuraciones de los routers están disponibles en [configs](configs/).
 
 ## Resultados
 

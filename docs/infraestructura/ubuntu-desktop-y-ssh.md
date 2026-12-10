@@ -24,7 +24,7 @@ Instalamos herramientas de administración de redes Linux, Docker, FRRouting med
 
 ## Seguridad y alcance de recuperación
 
-Comprobamos autenticación SSH por clave, acceso de usuario no privilegiado y operaciones específicas con `sudo`. El sistema está diseñado para un entorno académico aislado; no se configuró como infraestructura productiva.
+Comprobamos autenticación SSH por clave, acceso de usuario no privilegiado y operaciones específicas con `sudo`. El sistema está diseñado para un entorno académico aislado; no lo configuramos como infraestructura productiva.
 
 Una suspensión de VMware preserva temporalmente los recursos en memoria, pero un apagado del invitado no conserva automáticamente los namespaces efímeros. La recuperación tras reinicio requiere un procedimiento adicional de reconstrucción que no se considera validado.
 

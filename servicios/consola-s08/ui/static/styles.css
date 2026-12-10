@@ -1251,7 +1251,7 @@ button.secondary, .topology-action {
 }
 
 
-/* Asistente documental: composición adaptable, sin historial persistente. */
+/* Copiloto documental: composición adaptable e historial limitado a la sesión. */
 #copilot-view { width:100%; max-width:900px; margin-inline:auto; }
 #copilot-view .assistant-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; }
 #copilot-view .assistant-heading p { margin:4px 0; }
