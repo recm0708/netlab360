@@ -69,6 +69,7 @@ class StubReply:
         return self.raw[:n]
 
 
+# Comprobamos la proyección del diagnóstico en el NOC mediante las dos rutas fijas de lectura local.
 class BridgeTests(unittest.TestCase):
     def test_valid_source_yields_scoped_normal(self):
         value = m._s06_ai_validate("HQ_A_S1", sample())

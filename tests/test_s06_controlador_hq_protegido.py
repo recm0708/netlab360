@@ -15,6 +15,7 @@ g=importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(g)
 
 
+# Probamos la guarda del cliente HQ, la autorización literal y el watchdog antes de instalar netem.
 class HQGuardTests(unittest.TestCase):
     def setUp(self):
         temp=tempfile.TemporaryDirectory()

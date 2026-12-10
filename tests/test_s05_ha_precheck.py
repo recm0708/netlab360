@@ -11,6 +11,7 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
+# Comprobamos que la preparación HA sea de lectura y respete direcciones, espacios de red y propiedad.
 class HAReadOnlyTests(unittest.TestCase):
     def test_candidate_ips_and_namespaces_are_distinct(self):
         values = list(module.CANDIDATES.values())

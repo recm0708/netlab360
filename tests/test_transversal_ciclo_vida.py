@@ -20,6 +20,7 @@ lifecycle = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(lifecycle)
 
 
+# Validamos catálogo de recursos, orden de servicios, planificación y apagado inverso sin ejecución automática.
 class LifecycleTests(unittest.TestCase):
 
     def test_catalog_complete(self):

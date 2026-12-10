@@ -9,6 +9,7 @@ MOD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MOD)
 
 
+# Contrastamos campos faltantes y decisiones de clasificación, preservando metadatos existentes.
 class MetadataPlanTests(unittest.TestCase):
     def setUp(self):
         self.types = {"task": "Task", "feature": "Feature", "bug": "Bug"}

@@ -130,6 +130,7 @@ class VethIsolatedTests(unittest.TestCase):
                 m.prepare()
         self.assertIsNone(m.read_state())
 
+    # Comprobamos mediante comandos simulados que la preparación se limita a la pareja veth aislada.
     def test_prepare_crea_solo_veth_aislada_y_sin_ipv6(self):
         calls = []
         def fake(*args):
@@ -157,6 +158,7 @@ class VethIsolatedTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "not_prepared"):
             m.start()
 
+    # Exigimos el armado del temporizador antes de aplicar netem, conservando el orden de comandos.
     def test_start_arma_temporizador_antes_de_netem(self):
         self.seed("PREPARED")
         commands=[]
@@ -259,6 +261,7 @@ class VethIsolatedTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,"cannot_cleanup"):
             m.cleanup()
 
+    # Verificamos que la limpieza de una transacción restaurada solo retire los espacios temporales propios.
     def test_cleanup_elimina_solo_ns_temporales(self):
         self.seed("RESTORED")
         calls=[]

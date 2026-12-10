@@ -129,6 +129,7 @@ m.reset(svg);assert.equal(svg.children.length,0);
 """
 
 
+# Contrastamos geometría, selección, pantalla completa e inspector sin cambiar el grafo observado.
 class TopologyVisualTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "Node requerido para SVG")
     def test_views_geometry_and_stable_elements(self):

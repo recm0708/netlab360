@@ -16,6 +16,7 @@ m = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(m)
 
 
+# Contrastamos etiquetas independientes de RTT, características válidas y cálculo de la matriz de confusión.
 class BinaryEvaluationTests(unittest.TestCase):
     def setUp(self):
         t = tempfile.TemporaryDirectory()

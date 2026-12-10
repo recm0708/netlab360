@@ -17,6 +17,7 @@ m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 
 
+# Verificamos inicialización, permisos, migración y rechazo de bases ajenas, enlaces y ejecución como root.
 @unittest.skipIf(os.geteuid() == 0, "La persistencia exige usuario sin root")
 class StorageTests(unittest.TestCase):
     def setUp(self):

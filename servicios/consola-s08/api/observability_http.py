@@ -9,6 +9,7 @@ from . import observability_reader, sessions
 from .auth_http import COOKIE
 
 
+# Registramos el lector de sondas con exclusión mutua y autenticación independiente del proveedor.
 def register_observability(app, directory):
     gate = asyncio.Lock()
     last = float("-inf")
@@ -19,6 +20,7 @@ def register_observability(app, directory):
             raise HTTPException(401)
         return actor
 
+    # Limitamos frecuencia y concurrencia, sin aceptar parámetros ni entregar datos a una identidad modificada.
     @app.get("/api/v1/observability/probes")
     async def probes(request: Request):
         nonlocal last

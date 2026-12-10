@@ -32,6 +32,7 @@ def graph(primary="selected", backup="standby", *, source=True,
     }
 
 
+# Separamos selección FIB principal, respaldo y transición; una línea base no verificada bloquea el ensayo.
 class ObserverTests(unittest.TestCase):
     def test_primary_state(self):
         d = module.clasificar(graph(), "S1")

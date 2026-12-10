@@ -74,6 +74,7 @@ class TestNocExtendedSources(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "no acreditados"):
                 helper.observed_bond("nl360-s05-lacp-hq", "bond0", "S05_HQ_ffffffffffffffff")
 
+    # Completamos la lectura JSON con información de bonding de proc cuando falta el recuento de miembros.
     def test_root_observed_bond_json_sin_ad_num_ports_con_proc_real(self):
         alias = "S05_HQ_0000000000000000"
         proc = (
@@ -106,6 +107,7 @@ class TestNocExtendedSources(unittest.TestCase):
             result = helper.observed_bond("nl360-s05-lacp-hq", "bond0", alias)
         self.assertEqual(result["active_members"], 1)
 
+    # Rechazamos modo incorrecto, recuentos ausentes, fuera de alcance o ambiguos.
     def test_root_observed_bond_proc_no_acredita_modo_o_numero(self):
         alias = "S05_HQ_0000000000000000"
         invalids = (
@@ -160,6 +162,7 @@ class TestNocExtendedSources(unittest.TestCase):
         self.assertEqual(
             {x["status"] for x in out["sites"].values()}, {"unknown"})
 
+    # Preparamos estados por sede y contrastamos que la observación conserve la degradación real del agregado.
     def test_root_lacp_stores_real_degraded_members(self):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
@@ -189,6 +192,7 @@ class TestNocExtendedSources(unittest.TestCase):
         self.assertEqual(out["status"], "unknown")
         self.assertEqual(commands.call_count, 1)
 
+    # Comprobamos conectividad SDN observada; un archivo de estado activo no basta para acreditar el controlador.
     def test_root_sdn_observes_connected_not_from_state_only(self):
         container = [{"Name": "/nl360-s05-faucet",
                       "State": {"Running": True},

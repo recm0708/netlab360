@@ -15,6 +15,7 @@ mod = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(mod)
 
 
+# Ejercitamos el contrato de restauración mediante simulaciones separadas de la infraestructura real.
 class SimulatedRollbackTests(unittest.TestCase):
     def test_catalogo_de_estados(self):
         self.assertEqual(len(mod.CASES), 14)

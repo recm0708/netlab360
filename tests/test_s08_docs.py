@@ -148,6 +148,7 @@ class AssetTests(unittest.TestCase):
             swagger_assets.download("https://example.invalid/file", 10)
 
 
+# Contrastamos el acceso del operador al explorador con las rutas realmente publicadas.
 @unittest.skipUnless(all(importlib.util.find_spec(x) for x in ("fastapi", "httpx", "pydantic"))
                      and os.geteuid() != 0, "API autenticada sin root")
 # Comprobamos acceso exclusivo del operador y documentación de rutas realmente registradas.

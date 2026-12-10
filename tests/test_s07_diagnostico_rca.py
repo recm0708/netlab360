@@ -29,6 +29,7 @@ def one(result,rule):
     return next(h for h in result["hypotheses"] if h["rule"]==rule)
 
 
+# Comprobamos que el diagnóstico causal respete su evidencia y no otorgue autoridad de intervención.
 class RcaTests(unittest.TestCase):
     def test_baseline(self):
         r=rules(baseline())

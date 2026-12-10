@@ -27,6 +27,7 @@ def record(source):
         "arguments":{"site":"S1","interface":"s1b","cost":100},"baseline":b,
         "drift_observation":d,"final_observation":deepcopy(b),"events":events}}
 
+# Contrastamos ciclos OSPF registrados para distinguir resultados comparables de evidencias insuficientes.
 class ComparisonTests(unittest.TestCase):
     def setUp(self):
         self.a=record("WATCHDOG")

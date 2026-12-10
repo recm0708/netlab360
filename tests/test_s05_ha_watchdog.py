@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PATH = ROOT / "scripts/operacion/s05-lote-ha-instancia-con-watchdog.sh"
 
 
+# Exigimos un temporizador de recuperación delimitado al backend y una preparación sin estímulo.
 class TestGuardedHA(unittest.TestCase):
     def test_script_only_modifies_backend_and_guarded_timer(self):
         content = PATH.read_text(encoding="utf-8")

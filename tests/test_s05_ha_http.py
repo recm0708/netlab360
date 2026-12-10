@@ -90,6 +90,7 @@ class HAHTTPTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Identidad"):
                 m.backend_health(m.BACKENDS[0])
 
+    # Contrastamos los tres servicios con los espacios de red establecidos para HA, sin iniciar unidades.
     def test_systemd_units_refer_only_fixed_namespaces(self):
         units = {
             "backend-hq": ("netlab360-s05-ha-backend-hq", "nl360-s05-ha-hq"),
@@ -120,6 +121,7 @@ class HAHTTPFailoverTests(unittest.TestCase):
                        '"route", "replace"', '"shutdown"', "shell=True"):
             self.assertNotIn(danger, source)
 
+    # Simulamos la falta de respaldo observable y comprobamos que el backend principal sea iniciado nuevamente.
     def test_restarts_backend_even_if_fallback_not_observed(self):
         calls = []
         def sudo(*args):
@@ -138,6 +140,7 @@ class HAHTTPFailoverTests(unittest.TestCase):
         self.assertIn(("systemctl", "stop", fm.ROOT), calls)
         self.assertIn(("systemctl", "start", fm.ROOT), calls)
 
+    # Registramos las acciones de un ciclo simulado y exigimos continuidad del extremo de consulta y retorno.
     def test_successful_cycle_uses_same_endpoint_and_restores(self):
         calls = []
         def sudo(*args):

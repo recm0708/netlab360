@@ -26,6 +26,7 @@ if AVAILABLE:
 BASE = "/api/v1/debug"
 
 
+# Exigimos catálogo fijo, permisos y límites de consultas; saneamos los errores internos.
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0, "API con dependencias y sin root")
 class DebugTests(unittest.TestCase):
     def setUp(self):

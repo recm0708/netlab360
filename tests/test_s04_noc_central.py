@@ -32,6 +32,7 @@ def alerts(items=None):
     return {"status": "success", "data": {"alerts": [] if items is None else items}}
 
 
+# Distinguimos fuentes vencidas, errores de adquisición y ausencia confirmada de alertas en la vista agregada.
 class NocOfflineTests(unittest.TestCase):
     def test_fresh_offline_topology_is_not_a_fault(self):
         r = mod.normalize_telemetry(snapshot(), NOW)

@@ -7,6 +7,7 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts/s07"))
 from recovery_rehearsal import Trial,plan,save,TTL,BASE,DRIFT,unit_name
 
+# Verificamos el contrato del ensayo de recuperación y sus restricciones de alcance.
 class RecoveryTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()

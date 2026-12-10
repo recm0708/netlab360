@@ -22,6 +22,7 @@ STAMP = "2026-11-24T22:00:00+00:00"
 RULE = "NETLAB360S04WANAdminDown"
 
 
+# Comprobamos alertas observadas, datos ausentes y permisos HTTP de la consulta.
 class AlertsTests(unittest.TestCase):
     def test_active_empty_unavailable_and_valid(self):
         self.assertEqual(reader.active_alerts({"status":"success","data":{"alerts":[]}},STAMP,"OK")["records"],[])

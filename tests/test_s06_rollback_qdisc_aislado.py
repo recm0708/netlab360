@@ -100,6 +100,7 @@ class IsolatedRollbackTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "previous_test"):
                 m.prepare()
 
+    # Registramos los comandos simulados para comprobar que la preparación no añade rutas ni toca gestión.
     def test_preparar_solo_espacio_sin_rutas(self):
         calls = []
         def fake_run(*args):
@@ -128,6 +129,7 @@ class IsolatedRollbackTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "not_prepared"):
             m.start()
 
+    # Contrastamos el orden registrado: el temporizador debe estar activo antes de aplicar la disciplina de cola.
     def test_start_arma_timer_antes_de_tc(self):
         self.seed("PREPARED")
         commands = []
@@ -151,6 +153,7 @@ class IsolatedRollbackTests(unittest.TestCase):
         self.assertLess(idx_timer, idx_tc)
         self.assertEqual(m.read_state()["state"], "APPLIED")
 
+    # Simulamos un temporizador inactivo y comprobamos que no se ejecute el estímulo tc.
     def test_start_timer_no_activo_impide_tc(self):
         self.seed("PREPARED")
         calls = []

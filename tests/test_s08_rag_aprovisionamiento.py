@@ -12,6 +12,7 @@ release = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(release)
 
 
+# Contrastamos un árbol sintético de aprovisionamiento y rechazamos enlaces ajenos o destinos existentes.
 class RagProvisionTests(unittest.TestCase):
     def test_reject_external_engine_link(self):
         with tempfile.TemporaryDirectory() as directory:

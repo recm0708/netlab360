@@ -110,6 +110,7 @@ console.log("RENDER_DOCUMENTAL=OK");
 """
 
 
+# Verificamos que la representación conserve la estructura original del documento de AIOps.
 class AiopsDocumentRenderTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "Node requerido")

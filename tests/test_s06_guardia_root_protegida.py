@@ -46,6 +46,7 @@ def readonly_response(*cmd):
     raise AssertionError(f"unexpected command {cmd}")
 
 
+# Comprobamos el catálogo fijo y la autorización del temporizador de ensayo sin conceder shell libre.
 class GuardRootNoopTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

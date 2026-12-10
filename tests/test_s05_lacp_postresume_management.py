@@ -37,6 +37,7 @@ def snapshot(*, ip: str = "192.168.47.40/24", default: str = DEFAULT,
     }
 
 
+# Permitimos diferencias ajenas de Docker y OVS, pero no cambios en la conectividad administrativa.
 class TestS05ResumeManagementRouting(unittest.TestCase):
     def test_ignora_exclusivamente_rutas_ajenas_docker_ovs(self):
         previous = snapshot()

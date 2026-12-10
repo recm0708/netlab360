@@ -33,6 +33,7 @@ HTTP = ('{"id":"FRONTAL_HQ","service":"netlab360-s05-ha","status":"available",'
         '"backend_status":"healthy"}\nHTTP_STATUS=200\nHTTP_TOTAL_S=0.001602\n')
 
 
+# Contrastamos comandos fijos, resultados ICMP, HTTP y trazas; rechazamos identidades y formatos inválidos.
 class ExecutorTests(unittest.TestCase):
     def test_commands(self):
         _, dst, profile, args = M.command("test.ping.short", "HQ_A_S1")

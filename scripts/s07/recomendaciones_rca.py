@@ -11,6 +11,7 @@ else:
 SCHEMA="NETLAB360_S07_RECOMMENDATION_V1"
 
 
+# Asociamos cada hipótesis a consultas fijas de solo lectura y conservamos incertidumbre y citas de soporte.
 def recommendation(h):
     rule,ctx=h["rule"],h["context_id"]
     mapping={

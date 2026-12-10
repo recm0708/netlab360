@@ -49,6 +49,7 @@ def lookup(g, resource):
     return next(e for e in m.graph_events(g, NOW) if e["resource_id"] == resource)
 
 
+# Verificamos la proyección de fuentes NOC al contrato de eventos sin inventar observaciones.
 class AdapterTests(unittest.TestCase):
     def test_inventory(self):
         events = m.graph_events(graph(), NOW)

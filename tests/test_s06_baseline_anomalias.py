@@ -17,6 +17,7 @@ m=importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(m)
 
 
+# Comprobamos integridad de sesiones, características sin etiquetas de verdad y separación de entrenamiento y prueba.
 class BaselineMLTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory()

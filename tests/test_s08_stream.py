@@ -29,6 +29,7 @@ def available():
     yield
 
 
+# Contrastamos intervalos, progreso, cancelación y limpieza del flujo ante desconexiones.
 class StreamTests(unittest.TestCase):
     def test_sample_and_interval_rate(self):
         first = sample(EVENT, PAYLOAD["profile"])

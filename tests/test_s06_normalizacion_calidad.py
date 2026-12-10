@@ -96,6 +96,7 @@ def create_data(root):
         (folder / "metadata.json").write_text(json.dumps(metadata))
 
 
+# Contrastamos sesiones y sondas normalizadas, preservando errores de calidad y procedencia.
 class NormalizacionS06Tests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

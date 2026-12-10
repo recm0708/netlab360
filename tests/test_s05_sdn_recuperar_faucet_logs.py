@@ -18,6 +18,7 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
+# Limitamos la recuperación al contenedor propio existente y exigimos OpenFlow, pings y FIB válidos.
 class TestFaucetLogRecovery(unittest.TestCase):
     def test_recover_requiere_confirmacion(self):
         result = subprocess.run([sys.executable, str(PATH), "recover"],

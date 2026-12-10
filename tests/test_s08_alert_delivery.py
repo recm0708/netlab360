@@ -20,6 +20,7 @@ def payload(*rows):
             "status": "firing", "alerts": list(rows)}
 
 
+# Contrastamos el contrato de entrega de alertas y el descubrimiento del destino permitido.
 class DeliveryTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

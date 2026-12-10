@@ -56,6 +56,7 @@ def meta_session(folder: Path, token="0123456789abcdef",
     return "S06_042_SESION="+folder.name+"\nS06_042_DIRECTORIO="+str(folder)+"\n"
 
 
+# Contrastamos identidad y calidad de las sesiones múltiples con mediciones independientes de tres paquetes.
 class MultiSessionTests(unittest.TestCase):
     def setUp(self):
         temp=tempfile.TemporaryDirectory()

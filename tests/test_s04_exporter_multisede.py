@@ -41,6 +41,7 @@ def docker_obj(name, up=True, label=mod.DOCKER_PROJECT):
              "State": {"Running": up, "Pid": 1234 if up else 0}}]
 
 
+# Comprobamos cardinalidad e identidad del inventario; la falta de permisos no acredita routers fuera de línea.
 class S04Tests(unittest.TestCase):
     def setUp(self):
         self.sot = sot_fixture()

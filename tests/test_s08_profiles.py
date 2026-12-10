@@ -21,6 +21,7 @@ spec.loader.exec_module(module)
 from netlab360_s08_profiles import profiles, security, sessions, storage
 
 
+# Verificamos la migración de perfiles sin perder históricos ni sesiones y sin crear permisos administrativos.
 @unittest.skipIf(os.geteuid() == 0, "La persistencia exige usuario sin root")
 class ProfileTests(unittest.TestCase):
     def setUp(self):

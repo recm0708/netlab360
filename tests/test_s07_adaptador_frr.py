@@ -31,6 +31,7 @@ def record(site):
                       for p in m.SITES if p!=site}}
 
 
+# Validamos la transformación de observaciones FRR en eventos, preservando identidad y datos ausentes.
 class FrrAdapterTests(unittest.TestCase):
     def test_full_inventory(self):
         events=[e for s in m.SITES for e in m.project_site(s,record(s))]

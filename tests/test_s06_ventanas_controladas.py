@@ -32,6 +32,7 @@ def measure(rtt=0.2, valid=True):
         "loss_pct":0.0}} for p in m.PROBES]
 
 
+# Comprobamos el muestreo controlado y sus requisitos de identidad, calidad y alcance.
 class ControlledWindowTests(unittest.TestCase):
     def test_catalogo_ninguna_interfaz_temporal(self):
         self.assertEqual(m.NS,"nl360-s02-h-hq-120")

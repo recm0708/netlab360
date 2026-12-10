@@ -31,6 +31,7 @@ def fixture(protocol="TCP", volume=25000000):
     return tx, rx
 
 
+# Verificamos perfiles TCP y UDP, volúmenes, métricas y consistencia entre emisor y receptor.
 class TransferTests(unittest.TestCase):
     def test_duration_profiles(self):
         for profile in ("tcp-10s", "udp-10s"):

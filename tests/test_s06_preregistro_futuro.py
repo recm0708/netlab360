@@ -49,6 +49,7 @@ def cycles():
     }]
 
 
+# Verificamos la planificación congelada de la evaluación prospectiva y sus restricciones de datos.
 class FrozenStudyTests(unittest.TestCase):
     def plan(self, packet=2, at=datetime(2026, 11, 24, tzinfo=timezone.utc)):
         def fetch(path, limit=150000):

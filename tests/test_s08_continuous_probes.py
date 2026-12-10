@@ -7,6 +7,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# Exigimos rutas fijas de sondas, fallo medido y conservación de la configuración Prometheus.
 class ContinuousTests(unittest.TestCase):
     def run_code(self, name, code):
         subprocess.run([sys.executable, "-I", "-B", "-c", code,

@@ -12,6 +12,7 @@ from api_s07 import API,Replay,response,Server,Handler,call
 import api_s07
 import os
 
+# Verificamos el contrato de acceso de la API de diagnóstico y la separación de actuación.
 class APITests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)

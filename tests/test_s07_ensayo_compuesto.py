@@ -6,6 +6,7 @@ from unittest import mock
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts/s07"))
 import ensayo_compuesto_s07 as c
 
+# Validamos el contrato de observación conjunta de escenarios sin atribuir una señal a un recurso ajeno.
 class JointTests(unittest.TestCase):
     def fixture(self):
         return {},{"network_mutations_authorized":False},{"approval_granted":False,"network_mutations_authorized":False}

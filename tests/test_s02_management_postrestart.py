@@ -42,6 +42,7 @@ def snapshot(*, ens33: str = MGMT_ADDR,
     }
 
 
+# Distinguimos cambios transitorios de docker0 de alteraciones reales de dirección, rutas y gateway de gestión.
 class ManagementPostRestartTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -136,6 +137,7 @@ class ManagementPostRestartTests(unittest.TestCase):
 
 
 
+# Verificamos que el validador LAN preserve las mismas garantías de gestión tras el reinicio.
 class LanValidatorManagementTests(unittest.TestCase):
 
     @classmethod

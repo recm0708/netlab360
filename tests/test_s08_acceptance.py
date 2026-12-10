@@ -29,6 +29,7 @@ ORIGIN = "http://127.0.0.1:9140"
 ROUTES = ("/api/v1/sources", "/api/v1/metrics", "/api/v1/diagnostics", "/api/v1/advisory")
 
 
+# Contrastamos los criterios integrados y límites independientes de adquisición de la consola.
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0,"API S08 con dependencias y sin root")
 class AcceptanceTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):

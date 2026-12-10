@@ -18,6 +18,7 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
+# Comparamos secuencia, alcance, costos y tiempos de cada ciclo restaurado, distinguiendo autorización humana y watchdog.
 def evaluate(record,source):
     require(source in ("WATCHDOG","HUMAN_APPROVED"),"SOURCE_DENIED")
     require(record.get("ok") is True,"RECORD_NOT_OK")

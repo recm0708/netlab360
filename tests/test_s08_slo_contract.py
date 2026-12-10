@@ -86,6 +86,7 @@ for unit, ns, root in (("pilot-am", hq, False), ("pilot-bb-hq", None, False),
         subprocess.run([sys.executable, "-I", "-B", "-c", code, str(pilot)],
                        check=True, timeout=10)
 
+    # Usamos un paquete temporal sintético para comprobar la verificación de integridad del piloto.
     def test_cached_package_integrity(self):
         pilot = Path(__file__).resolve().parents[1] / "scripts/s08/piloto_sondas_y_stream.py"
         code = """
@@ -109,6 +110,7 @@ with tempfile.TemporaryDirectory() as directory:
         subprocess.run([sys.executable, "-I", "-B", "-c", code, str(pilot)],
                        check=True, timeout=10)
 
+    # Comprobamos la resolución de recursos desde el paquete extraído, sin instalar Alertmanager en el host.
     def test_alertmanager_uses_extracted_template(self):
         pilot = Path(__file__).resolve().parents[1] / "scripts/s08/piloto_sondas_y_stream.py"
         code = """
@@ -149,6 +151,7 @@ with tempfile.TemporaryDirectory() as directory:
         subprocess.run([sys.executable, "-I", "-B", "-c", code, str(pilot)],
                        check=True, timeout=10)
 
+    # Contrastamos argumentos y eventos del flujo iPerf sin lanzar una transferencia real.
     def test_iperf_stream_only(self):
         pilot = Path(__file__).resolve().parents[1] / "scripts/s08/piloto_sondas_y_stream.py"
         code = """

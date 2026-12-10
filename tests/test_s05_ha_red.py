@@ -10,6 +10,7 @@ m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 
 
+# Validamos recursos exclusivos del servicio HA y protegemos gestión y topología preexistente.
 class HADeploymentContract(TestCase):
     def test_ownership_and_unique_resources(self):
         self.assertEqual(m.OWNER, "NETLAB360_S05_HA_RED_V1")

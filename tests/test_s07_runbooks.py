@@ -12,6 +12,7 @@ from test_s07_diagnostico_rca import change,ospf
 from adaptadores_noc import METHODS
 
 
+# Comprobamos que el catálogo de procedimientos conserve sus acciones y parámetros delimitados.
 class RunbookTests(unittest.TestCase):
     def test_catalog_inventory(self):
         a=catalog()["actions"]

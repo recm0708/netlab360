@@ -18,6 +18,7 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
+# Simulamos la pérdida de un miembro propio de HQ y comprobamos su restauración incluso ante fallos.
 class TestS05LACPHQFailover(unittest.TestCase):
     def test_single_member_is_exclusively_owned(self):
         self.assertEqual(module.MEMBER, "s5c1")

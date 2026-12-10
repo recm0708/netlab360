@@ -45,6 +45,7 @@ def entries7():
     }]
 
 
+# Contrastamos el inventario real de hitos, estados y contadores; solo permitimos editar metadatos previstos.
 class MilestoneTests(unittest.TestCase):
 
     def test_description_sections(self):

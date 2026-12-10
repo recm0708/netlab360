@@ -17,6 +17,7 @@ S=importlib.import_module(NAME+'.rfc_supervised_store')
 A=importlib.import_module(NAME+'.rfc_supervised_admin')
 
 
+# Comprobamos idempotencia, TTL, aislamiento por sesión y consumo único, incluido el retorno incierto sin replay.
 class SupervisedTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)

@@ -96,6 +96,7 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual(inspect.call_count, int(accepted))
 
 
+# Contrastamos los permisos por rol en el acceso HTTP al historial de notificaciones.
 @unittest.skipUnless(AVAILABLE and os.geteuid() != 0, "API con dependencias y usuario sin root")
 # Verificamos permisos de lectura de las notificaciones por rol.
 class HttpTests(unittest.TestCase):

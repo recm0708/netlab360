@@ -31,6 +31,7 @@ def trace():
              'watchdog_active':0<i<7} for i,stage in enumerate(stages)]
 
 
+# Contrastamos seis acciones fijas, trazas ordenadas y watchdog previo al estímulo, sin asumir restauración.
 class AdapterTests(unittest.TestCase):
     def test_six_actions(self):
         self.assertEqual(len(M.ADAPTERS),6)

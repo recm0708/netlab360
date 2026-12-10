@@ -18,6 +18,7 @@ lab = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(lab)
 
 
+# Contrastamos el alcance HQ, la autorización explícita, los recursos exclusivos y la limpieza protegida.
 class TestS05LacpHQ(unittest.TestCase):
     def test_plan_displays_only_hq_and_protected_interfaces(self):
         with redirect_stdout(io.StringIO()) as stream:

@@ -7,6 +7,7 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts/s07"))
 import preflight_protegido as p
 
+# Exigimos condiciones operacionales válidas antes de admitir un ensayo protegido.
 class PreflightTests(unittest.TestCase):
     def test_profile(self):
         self.assertEqual(sum(map(len,p.profile().values())),8)

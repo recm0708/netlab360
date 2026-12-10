@@ -22,6 +22,7 @@ def fake(rc, received):
             ("0" if received == 2 else "100") + "% packet loss, time 1000ms\n", "")
 
 
+# Distinguimos denegación ICMP observada de errores de ejecución y exigimos conectividad permitida comprobada.
 class TestS05SDNEvidencia60(unittest.TestCase):
     def test_negativa_real_rc1_y_100porciento(self):
         with mock.patch.object(module.subprocess, "run", return_value=fake(1, 0)) as run, \

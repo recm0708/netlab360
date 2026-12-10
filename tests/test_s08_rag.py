@@ -311,6 +311,7 @@ class RagHttpTests(unittest.TestCase):
         from netlab360_s08_ui import rag_http
         self.api = rag_http
 
+    # Preparamos identidades sintéticas por rol para probar el acceso sin utilizar credenciales reales.
     def identity(self, role="VIEWER"):
         username = role.lower()
 
@@ -488,6 +489,7 @@ class RagHttpTests(unittest.TestCase):
             self.assertEqual(response.status_code, 503)
             self.assertNotIn("PRIVATE_MARKER", response.text)
 
+    # Construimos una consulta de costos OSPF con fragmentos autorizados para preparar el intercambio de prueba.
     def create_exchange(self, headers):
         question = "costos OSPF SoT"
         fragments = rag.prepare_fragments(

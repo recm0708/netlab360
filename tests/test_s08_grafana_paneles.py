@@ -15,6 +15,7 @@ def frame(stamps, values, probe="hq-s1-icmp"):
         "data": {"values": [stamps, values]}}
 
 
+# Contrastamos frames y vectores de paneles con valores, sondas y puntos esperados.
 class PanelTests(unittest.TestCase):
     def test_frames(self):
         actual = G.frame_points({"frames": [frame([10000, 20000], [1, 0])]})

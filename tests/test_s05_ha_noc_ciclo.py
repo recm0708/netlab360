@@ -24,6 +24,7 @@ def obs(active="BACKEND_HQ"):
     }
 
 
+# Exigimos backend y frontal observados, FIB consistente y retorno del servicio HQ aun ante un fallo.
 class NOCFailoverContractTests(unittest.TestCase):
     def test_phase_needs_actual_backend_and_frontend(self):
         self.assertTrue(m.is_phase(obs("BACKEND_HQ"), "BACKEND_HQ"))

@@ -30,6 +30,7 @@ def fake_report():
     }
 
 
+# Exigimos cronología y separación de sesiones, conservando límites de la evaluación retrospectiva.
 class ProspectiveAuditTests(unittest.TestCase):
     def test_session_timestamp_exact(self):
         self.assertEqual(m.session_time(N_A).isoformat(),

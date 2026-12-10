@@ -111,6 +111,7 @@ AVAILABLE = all(importlib.util.find_spec(name) is not None
                 for name in ("fastapi", "httpx", "pydantic", "uvicorn"))
 
 
+# Comprobamos acceso autenticado y lectura fija de la topología integrada.
 @unittest.skipUnless(AVAILABLE and os.geteuid() != 0, "API sin root")
 # Comprobamos autenticación y consulta de una fuente fija para la topología.
 class TopologyHttpTests(unittest.TestCase):

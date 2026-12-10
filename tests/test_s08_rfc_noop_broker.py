@@ -18,6 +18,7 @@ sys.modules[NAME] = module
 spec.loader.exec_module(module)
 broker = importlib.import_module(NAME+'.rfc_noop_broker')
 
+# Rechazamos rutas relativas, ancestros inseguros, sockets ajenos y grupos inesperados.
 class BrokerTests(unittest.TestCase):
     def test_relative_path(self):
         with self.assertRaises(ValueError):

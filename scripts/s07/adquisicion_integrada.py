@@ -54,6 +54,7 @@ def assess(event, as_of):
     return "ELIGIBLE", round(age, 3)
 
 
+# Contrastamos los relojes, el inventario de fuentes y la dispersión temporal antes de admitir una ventana integrada.
 def evaluate_window(batch, started, ended, elapsed):
     start, end = utc(started), utc(ended)
     duration = (end-start).total_seconds()

@@ -26,6 +26,7 @@ class DummyLogistic:
         return [0 if row[0] < 10 else 1 for row in rows]
 
 
+# Evaluamos el contrato de puntuación de modelos congelados sin reentrenamiento ni fuga de datos.
 class FrozenScoringTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

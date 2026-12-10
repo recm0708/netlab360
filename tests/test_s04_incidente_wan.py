@@ -12,6 +12,7 @@ incident = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(incident)
 
 
+# Contrastamos las alertas por sede e interfaz y exigimos restauración incluso cuando falla el corte.
 class IncidentTests(unittest.TestCase):
     def test_alert_filtrada_por_sede_e_interfaz(self):
         snapshot = {

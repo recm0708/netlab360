@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "config/s05/sdn/faucet.yaml"
 
 
+# Verificamos un datapath exclusivo y asignaciones VLAN y puertos independientes de gestión y S02.
 class TestS05FaucetIsolation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

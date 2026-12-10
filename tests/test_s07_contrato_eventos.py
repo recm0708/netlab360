@@ -22,6 +22,7 @@ def event(**changes):
     return m.make_event(**values)
 
 
+# Exigimos eventos válidos, con identidad y tiempo explícitos, antes de incorporarlos al diagnóstico.
 class EventContractTests(unittest.TestCase):
     def test_baseline(self):
         e = event()

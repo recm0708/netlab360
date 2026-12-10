@@ -15,6 +15,7 @@ m = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(m)
 
 
+# Validamos las condiciones de preparación de los escenarios antes de admitir cualquier ensayo.
 class ExperimentPrecheckTests(unittest.TestCase):
     def test_catalogo_no_incluye_cambios(self):
         self.assertEqual(m.NS, "nl360-s02-h-hq-120")

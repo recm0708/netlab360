@@ -117,6 +117,7 @@ if AVAILABLE:
     from netlab360_s08_history.main import create_app
 
 
+# Validamos el acceso autenticado y acotado al historial de solo lectura.
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0,"API S08 sin root")
 # Comprobamos autorización, límites de consulta y ausencia de mutaciones en los históricos.
 class HistoryHttpTests(unittest.TestCase):

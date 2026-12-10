@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "operacion/comandos"
 
 
+# Contrastamos cobertura de fases, enlaces y comandos reproducibles sin automatizar intervenciones.
 class CommandCatalogTests(unittest.TestCase):
 
     def test_phase_coverage(self):

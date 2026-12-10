@@ -28,6 +28,7 @@ def identity():
         raise ValueError("NOTIFICATION_SOCKET_IDENTITY")
 
 
+# Validamos esquema, alcance y huella de etiquetas antes de proyectar notificaciones operacionales.
 def project(raw, scope):
     frame = readers.decode(raw, MAX_RESPONSE)
     if (set(frame) != {"schema", "status", "result"}
@@ -81,6 +82,7 @@ def project(raw, scope):
     return {"total": result["total"], "records": rows, "truncated": result["total"] > len(rows)}
 
 
+# Consultamos únicamente el socket fijo con identidad root y recepción acotada en tamaño y tiempo.
 def collect(scope):
     if scope not in SCOPES:
         raise ValueError("INVALID_NOTIFICATION_SCOPE")

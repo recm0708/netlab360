@@ -33,7 +33,9 @@ def rows():
     ]+[sample("recovery",i) for i in range(7,10)]
 
 
+# Validamos las etapas HTTP antes, durante y después sin incorporar el escenario al entrenamiento.
 class FaultHttpReadOnlyTests(unittest.TestCase):
+    # Preparamos evidencia HTTP sintética en un directorio temporal y registramos su limpieza automática.
     def setUp(self):
         self.tmp=TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

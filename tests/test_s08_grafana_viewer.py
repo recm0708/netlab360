@@ -11,6 +11,7 @@ import aprovisionar_grafana_viewer as V
 from ejecutar_paneles_grafana import decode_payload, fetch, PROM
 
 
+# Comprobamos el perfil Viewer sin edición ni escalada y protegemos sus credenciales específicas.
 class ViewerTests(unittest.TestCase):
     def setUp(self):
         self.user = {"login": V.LOGIN, "isGrafanaAdmin": False, "isDisabled": False}

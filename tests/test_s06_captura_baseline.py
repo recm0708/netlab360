@@ -41,6 +41,7 @@ def good_graph():
     }
 
 
+# Exigimos métricas del catálogo, valores finitos y calidad de adquisición; una línea base sana no es ground truth.
 class TestS06Baseline(unittest.TestCase):
     def test_familias_metricas_exactas(self):
         items = mod.parse_prom_vector(prom(sorted(mod.METRICS)), s04_only=True)

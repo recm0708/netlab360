@@ -143,6 +143,7 @@ if AVAILABLE:
     from netlab360_s08_advisory.main import create_app
 
 
+# Comprobamos acceso y respuestas HTTP de recomendaciones sin convertirlas en acciones.
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0,"API S08 con dependencias y sin root")
 # Comprobamos que la proyección asesora exige una sesión autorizada.
 class AdvisoryHttpTests(unittest.TestCase):

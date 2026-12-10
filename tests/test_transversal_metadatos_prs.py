@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/operacion"
 from auditar_metadatos_prs import audit
 
 
+# Verificamos títulos, etiquetas, responsables y pertinencia de hitos sin forzar milestones transversales.
 class MetadatosPRTests(unittest.TestCase):
     def setUp(self):
         self.pr = {"number": 1, "title": "[GESTIÓN] Consolidar documentación técnica",

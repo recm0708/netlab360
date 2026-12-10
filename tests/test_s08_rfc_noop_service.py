@@ -17,6 +17,7 @@ spec.loader.exec_module(module)
 service = importlib.import_module(NAME+'.rfc_noop_service')
 
 
+# Contrastamos identidad y rutas fijas del broker y ausencia de autoridad de red en su unidad.
 class ServiceTests(unittest.TestCase):
     def setUp(self):
         for target, kwargs in (

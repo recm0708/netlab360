@@ -15,6 +15,7 @@ m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 
 
+# Exigimos coincidencia del contenido histórico y rechazamos destinos existentes o miembros simbólicos.
 class TestS05Recovery(unittest.TestCase):
     def test_tar_matching_content(self):
         raw = b'{"run":"historic"}'
