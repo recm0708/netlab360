@@ -1,0 +1,31 @@
+"""Inventario mínimo de cuentas y autorización delegada para consumidores HTTP."""
+from contextlib import closing
+
+from . import identity_policy as policy, identity_sessions as sessions
+
+
+def list_accounts(directory, token, *, after='', limit=50):
+    """Proyectar únicamente datos de seguridad necesarios, con paginación y alcance por rol."""
+    if type(limit) is not int or not 1 <= limit <= 100 or not isinstance(after, str) or len(after) > 32:
+        raise ValueError('INVALID_PAGE')
+    with closing(sessions._read(directory)) as db:
+        db.execute('BEGIN')
+        actor = sessions.authorized(db, token, 'accounts:read')
+        if actor is None:
+            return None
+        # ADMIN no obtiene datos de MASTER ni de otros ADMIN. El titular puede verse a sí mismo.
+        restriction = " AND (r.application_role IN ('VIEWER','OPERATOR','SUPPORT','AUDITOR') OR u.username=?)" if actor['role'] == 'ADMIN' else ''
+        args = (after, actor['username'], limit + 1) if restriction else (after, limit + 1)
+        rows = db.execute('SELECT u.username,r.application_role,u.enabled,coalesce(m.confirmed,0),'
+                          'EXISTS(SELECT 1 FROM identity_password_changes p WHERE p.username=u.username),'
+                          'EXISTS(SELECT 1 FROM identity_admin_enrollment e WHERE e.username=u.username) '
+                          'FROM users u JOIN identity_roles r USING(username) LEFT JOIN identity_mfa m USING(username) '
+                          'WHERE u.username>?'+restriction+' ORDER BY u.username LIMIT ?', args).fetchall()
+        items = []
+        for username, role, enabled, confirmed, temporary, pending in rows[:limit]:
+            items.append({'username': username, 'role': role, 'enabled': bool(enabled),
+                          'mfa_confirmed': bool(confirmed), 'mfa_required': role in policy.PRIVILEGED,
+                          'must_change': bool(temporary), 'enrollment_pending': bool(pending),
+                          'manageable': username != actor['username'] and policy.may_manage(
+                              actor['role'], role, mfa_verified=True, reauthenticated=True)})
+        return {'accounts': items, 'next_after': items[-1]['username'] if len(rows)>limit else None}

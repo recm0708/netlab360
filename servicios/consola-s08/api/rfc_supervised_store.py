@@ -10,6 +10,7 @@ import stat
 import time
 
 from .rfc_contract import preview
+from . import rfc_trace
 from .rfc_store import secure, canonical, HEX_ID, HEX_DIGEST, TTL_NS, CAPACITY
 
 SCHEMA = 'NETLAB360_S08_RFC_SUPERVISED_V1'
@@ -42,10 +43,11 @@ def bound_digest(row):
 
 class SupervisedStore:
     """El broker solo propone/consulta/cancela; la CLI root reclama y ejecuta aparte."""
-    def __init__(self, directory, uid, *, clock=time.monotonic_ns, boot=None):
+    def __init__(self, directory, uid, *, clock=time.monotonic_ns, boot=None, audit_verify=None):
         require(type(uid) is int and uid > 0, 'INVALID_REQUESTER_UID')
         self.directory = Path(directory)
         self.uid, self.clock = uid, clock
+        self.audit_verify = audit_verify
         self.boot = boot if boot is not None else Path('/proc/sys/kernel/random/boot_id').read_text().strip()
         self.path = self.directory/'rfcs-supervised.sqlite3'
         secure(self.directory, 0o700, stat.S_ISDIR)
@@ -114,6 +116,16 @@ class SupervisedStore:
             require(uid==self.uid and type(msg) is dict,'ROLE_DENIED')
             op=msg.get('op')
             common={'op','actor','session'}
+            # La lectura transversal tiene contrato y verificación propios; no llama a expire ni a transition.
+            if op=='supervised_audit':
+                require(set(msg)==common|{'scope','offset'},'INVALID_REQUEST')
+                require(valid(msg['actor'],USER) and valid(msg['session'],HEX_DIGEST),'INVALID_OWNER')
+                scope,offset=msg['scope'],msg['offset']
+                require(scope in rfc_trace.SCOPES and rfc_trace.valid_page(offset),'INVALID_REQUEST')
+                require(self.audit_verify is not None and self.audit_verify(msg['actor'],msg['session'],scope) is True,'ROLE_DENIED')
+                data=rfc_trace.read(self,scope,offset)
+                require(self.audit_verify(msg['actor'],msg['session'],scope) is True,'ROLE_DENIED')
+                return reply(**data)
             keys={'supervised_request':common|{'id','action'},'supervised_list':common,
                   'supervised_get':common|{'id'},'supervised_cancel':common|{'id'}}
             require(type(op) is str and op in keys and set(msg)==keys[op],'INVALID_REQUEST')

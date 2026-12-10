@@ -1,0 +1,32 @@
+# Verificamos una sesión con la identidad de aplicación y sin capacidades Linux.
+[Unit]
+Description=NETLAB360 - Verificación de sesión RFC
+
+[Service]
+Type=exec
+User=netlab360-s08-api
+Group=netlab360-s08-api
+ExecStart=/usr/bin/python3 -I -S -B -c 'import sys,runpy;sys.path.insert(0,"/opt/netlab360-s08-rfc");runpy.run_module("api.rfc_trace_verifier",run_name="__main__")'
+StandardInput=socket
+StandardOutput=null
+StandardError=journal
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectSystem=strict
+ProtectHome=yes
+ReadOnlyPaths=/var/lib/netlab360-s08-console/estado
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+RuntimeMaxSec=15s
+TimeoutStopSec=5s
+MemoryMax=96M
+TasksMax=8

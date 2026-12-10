@@ -13,6 +13,7 @@ from fastapi import FastAPI, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from . import sessions, rca_reader
+from . import identity_access
 from .auth_http import COOKIE, require_origin
 
 rag = importlib.import_module(
@@ -292,32 +293,8 @@ def register_rag(app: FastAPI, directory):
 
     # Comprobamos la sesión, el rol, el origen y la autorización antes de consultar el proveedor.
     async def authorize(request):
-        token = request.cookies.get(COOKIE)
-
-        identity = await run_in_threadpool(
-            sessions.resolve, directory, token
-        )
-
-        if identity is None:
-            raise HTTPException(401)
-
-        if identity["role"] not in ("VIEWER", "OPERATOR"):
-            raise HTTPException(403)
-
-        require_origin(request)
-
-        checked = await run_in_threadpool(
-            sessions.resolve,
-            directory,
-            token,
-            csrf=request.headers.get("x-csrf-token"),
-            require_csrf=True,
-        )
-
-        if checked != identity:
-            raise HTTPException(403)
-
-        return identity
+        return await run_in_threadpool(identity_access.authorize, request, directory,
+                                       'rag:query', legacy_roles=('VIEWER','OPERATOR'), write=True)
 
     @app.post(
         "/api/v1/rag/last",
@@ -331,7 +308,7 @@ def register_rag(app: FastAPI, directory):
 
         records = [
             {"question": item["question"], "result": item["result"]}
-            for item in history(request.cookies.get(COOKIE), actor)
+            for item in history(identity_access.session_cookie(request), actor)
         ]
         return {"exchange": records[-1] if records else None, "history": records}
 
@@ -348,7 +325,7 @@ def register_rag(app: FastAPI, directory):
         if gate.locked():
             raise HTTPException(429)
 
-        discard(request.cookies.get(COOKIE))
+        discard(identity_access.session_cookie(request))
         return {"cleared": True}
 
     # Limitamos consultas simultáneas y frecuencia; la autenticación precede a cualquier trabajo del copiloto.
@@ -379,7 +356,7 @@ def register_rag(app: FastAPI, directory):
         attempts.append(now)
 
         async with gate:
-            token = request.cookies.get(COOKIE)
+            token = identity_access.session_cookie(request)
             effective = resolve_followup(question, token, actor)
 
             try:

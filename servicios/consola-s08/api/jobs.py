@@ -26,7 +26,7 @@ def transaction(directory):
         db.execute("BEGIN IMMEDIATE")
         try:
             if (db.execute("PRAGMA application_id").fetchone()[0] != storage.APPLICATION_ID
-                    or db.execute("PRAGMA user_version").fetchone()[0] != storage.LATEST_SCHEMA_VERSION):
+                    or db.execute("PRAGMA user_version").fetchone()[0] not in (3, 4)):
                 raise ValueError("UNSUPPORTED_STORAGE_SCHEMA")
             yield db
             db.execute("COMMIT")
@@ -35,11 +35,32 @@ def transaction(directory):
             raise
 
 
-def operator(db, actor):
+def limited_selection(selection):
+    """Limitar SUPPORT a sondas cortas; los destinos y perfiles siguen en el catálogo cerrado."""
+    return (type(selection) is dict and selection.get('profile') == 'default'
+            and selection.get('action') in ('test.ping.short', 'test.http'))
+
+
+def operator(db, actor, *, auth=None, selection=None, write=False):
+    """V3 conserva OPERATOR; v4 exige una sesión completa y un permiso de selección."""
     if type(actor) is not str or not actor or len(actor) > 128:
-        raise ValueError("OPERATOR_REQUIRED")
-    if db.execute("SELECT role,enabled FROM users WHERE username=?", (actor,)).fetchone() != ("OPERATOR", 1):
-        raise ValueError("OPERATOR_REQUIRED")
+        raise ValueError('OPERATOR_REQUIRED')
+    version = db.execute('PRAGMA user_version').fetchone()[0]
+    if version == 3:
+        if db.execute('SELECT role,enabled FROM users WHERE username=?', (actor,)).fetchone() != ('OPERATOR', 1):
+            raise ValueError('OPERATOR_REQUIRED')
+        return 'OPERATOR'
+    if version != 4 or type(auth) is not tuple or len(auth) != 2:
+        raise ValueError('OPERATOR_REQUIRED')
+    from . import identity_sessions
+    token, csrf = auth
+    # Los comprobantes se reciben en memoria; jamás se escriben en jobs ni en auditoría.
+    grant = identity_sessions.authorized(db, token, 'probes:execute', csrf=csrf, require_csrf=write)
+    if grant is None and (selection is None or limited_selection(selection)):
+        grant = identity_sessions.authorized(db, token, 'probes:limited', csrf=csrf, require_csrf=write)
+    if grant is None or grant['username'] != actor:
+        raise ValueError('OPERATOR_REQUIRED')
+    return grant['role']
 
 
 def audit(db, event, job_id, actor, timestamp):
@@ -63,7 +84,7 @@ def record(db, job_id):
     return result
 
 
-def enqueue(directory, actor, payload, *, stream_enabled=False):
+def enqueue(directory, actor, payload, *, stream_enabled=False, auth=None):
     """Reservar una única plaza global para trabajos activos de esta base."""
     from .stream_protocol import STREAM_ACTIONS
     selection = select(payload)
@@ -73,7 +94,7 @@ def enqueue(directory, actor, payload, *, stream_enabled=False):
             "stream_enabled": stream_enabled is True and selection.action in STREAM_ACTIONS,
             "cancel_requested": False, "progress": []}
     with transaction(directory) as db:
-        operator(db, actor)
+        operator(db, actor, auth=auth, selection=selection.parameters(), write=True)
         if db.execute("SELECT 1 FROM jobs WHERE status IN ('QUEUED','RUNNING') LIMIT 1").fetchone():
             raise ValueError("JOB_BUSY")
         db.execute("INSERT INTO jobs(job_id,action_id,actor_id,created_at_utc,status,result_json) "
@@ -82,25 +103,36 @@ def enqueue(directory, actor, payload, *, stream_enabled=False):
         return record(db, job_id)
 
 
-def get(directory, actor, job_id):
+def get(directory, actor, job_id, *, auth=None):
     """Consultar exclusivamente trabajos propios de un operador habilitado."""
     path = storage._directory(directory, create=False)
     with closing(storage._connect(path, readonly=True)) as db:
         db.execute("BEGIN")
-        operator(db, actor)
+        operator(db, actor, auth=auth)
         result = record(db, job_id)
         if result["actor_id"] != actor:
             raise ValueError("JOB_NOT_FOUND")
+        operator(db, actor, auth=auth, selection=result["data"]["selection"])
         return result
 
 
-def claim(directory, job_id):
+def claim(directory, job_id, *, auth=None):
     """Transición interna; no se expone al navegador ni inicia tráfico."""
     with transaction(directory) as db:
         job = record(db, job_id)
         if job["status"] != "QUEUED":
             raise ValueError("INVALID_JOB_TRANSITION")
-        operator(db, job["actor_id"])
+        try:
+            operator(db, job["actor_id"], auth=auth, selection=job["data"]["selection"], write=True)
+        except ValueError:
+            # Si la autorización v4 caduca antes de reclamar, cerramos solo la reserva QUEUED.
+            # No se ha llamado al broker; no atribuimos limpieza ni resultado de ejecución.
+            if db.execute("PRAGMA user_version").fetchone()[0] != 4:
+                raise
+            now = stamp()
+            db.execute("UPDATE jobs SET status='CANCELLED',finished_at_utc=? WHERE job_id=?", (now, job_id))
+            audit(db, 'JOB_QUEUE_AUTH_REVOKED', job_id, job['actor_id'], now)
+            return None
         now = stamp()
         job["data"]["started_at_utc"] = now
         db.execute("UPDATE jobs SET status='RUNNING',result_json=? WHERE job_id=?",
@@ -109,13 +141,14 @@ def claim(directory, job_id):
         return record(db, job_id)
 
 
-def cancel_queued(directory, actor, job_id):
+def cancel_queued(directory, actor, job_id, *, auth=None):
     """Cancelar solo trabajos no iniciados; los activos requieren limpieza del broker."""
     with transaction(directory) as db:
-        operator(db, actor)
+        operator(db, actor, auth=auth, write=True)
         job = record(db, job_id)
         if job["actor_id"] != actor:
             raise ValueError("JOB_NOT_FOUND")
+        operator(db, actor, auth=auth, selection=job["data"]["selection"], write=True)
         if job["status"] != "QUEUED":
             raise ValueError("INVALID_JOB_TRANSITION")
         now = stamp()
@@ -178,18 +211,20 @@ def note_uncertain(directory, job_id, reason):
 
 
 
-def history(directory, actor):
+def history(directory, actor, *, auth=None):
     """Consultar metadatos propios acotados; priorizar trabajos activos."""
     path = storage._directory(directory, create=False)
     with closing(storage._connect(path, readonly=True)) as db:
         db.execute("BEGIN")
-        operator(db, actor)
+        role = operator(db, actor, auth=auth)
         rows = db.execute("SELECT job_id FROM jobs WHERE actor_id=? "
                           "ORDER BY CASE WHEN status IN ('QUEUED','RUNNING') THEN 0 ELSE 1 END, "
                           "created_at_utc DESC, job_id DESC LIMIT 50", (actor,)).fetchall()
         result = []
         for (identifier,) in rows:
             job = record(db, identifier)
+            if role == "SUPPORT" and not limited_selection(job["data"]["selection"]):
+                continue
             result.append({key: job[key] for key in ("job_id", "created_at_utc", "status", "finished_at_utc")}
                           | {"selection": job["data"]["selection"],
                              "execution_quality": job["data"].get("execution_quality"),
@@ -222,13 +257,14 @@ def cancellation_requested(directory, job_id):
         return job["status"] == "RUNNING" and job["data"].get("cancel_requested") is True
 
 
-def request_cancel(directory, actor, job_id):
+def request_cancel(directory, actor, job_id, *, auth=None):
     """Cancelar en cola o registrar una petición activa de transferencia, no su éxito."""
     with transaction(directory) as db:
-        operator(db, actor)
+        operator(db, actor, auth=auth, write=True)
         job = record(db, job_id)
         if job["actor_id"] != actor:
             raise ValueError("JOB_NOT_FOUND")
+        operator(db, actor, auth=auth, selection=job["data"]["selection"], write=True)
         data = job["data"]
         now = stamp()
         if job["status"] == "QUEUED":

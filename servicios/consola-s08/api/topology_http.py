@@ -6,6 +6,7 @@ from fastapi import HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from . import sessions, topology_reader
+from . import identity_access
 from .auth_http import COOKIE
 
 
@@ -15,10 +16,7 @@ def register_topology(app, directory):
     last = float("-inf")
 
     async def actor(request):
-        identity = await run_in_threadpool(sessions.resolve, directory, request.cookies.get(COOKIE))
-        if identity is None:
-            raise HTTPException(401)
-        return identity
+        return await run_in_threadpool(identity_access.authorize, request, directory, 'network:read')
 
     @app.get("/api/v1/topology")
     async def topology(request: Request):

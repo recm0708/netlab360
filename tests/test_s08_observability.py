@@ -281,7 +281,9 @@ assert.equal(M.validateNotifications({...empty,transport:"UNAVAILABLE",total:nul
             self.assertNotIn(forbidden, js)
         self.assertIn('read("/api/v1/observability/probes",1048576)', js)
         self.assertIn('read("/api/v1/alerts/notifications/"+selected,2097152)', js)
-        self.assertIn('context().role!=="OPERATOR"', js)
+        # Conservamos la restricción de notificaciones de validación a los dos roles autorizados.
+        self.assertIn('option.hidden=!["OPERATOR","MASTER"].includes(context()?.role);', js)
+        self.assertIn('selected==="validation"&&!["OPERATOR","MASTER"].includes(context().role)', js)
         self.assertIn("observationView.clear();", (ui / "static/app.js").read_text())
         self.assertIn('rel="noopener noreferrer">Abrir Grafana', (ui / "index.html").read_text())
 

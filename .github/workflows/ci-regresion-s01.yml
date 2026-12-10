@@ -10,6 +10,7 @@ on:
       - 'scripts/**'
       - 'operacion/**'
       - 'requirements-cientifico.txt'
+      - 'requirements-identidad.txt'
       - 'servicios/**'
       - 'inventario/**'
       - 'ansible/**'
@@ -24,6 +25,7 @@ on:
       - 'scripts/**'
       - 'operacion/**'
       - 'requirements-cientifico.txt'
+      - 'requirements-identidad.txt'
       - 'servicios/**'
       - 'inventario/**'
       - 'ansible/**'
@@ -59,8 +61,22 @@ jobs:
       - name: Validar IPAM declarativo
         run: python scripts/validacion/validar_ipam.py inventario/ipam/topologia-b1.yaml
 
-      - name: Ejecutar regresiones offline
-        run: python -m unittest discover -s tests -p 'test_*.py' -v
+      # Las pruebas de identidad requieren criptografía, API y QR; se ejecutan en s08-api.
+      - name: Ejecutar regresiones offline de base
+        run: |
+          python - <<'PYTHON'
+          import pathlib, unittest
+          loader = unittest.defaultTestLoader
+          suite = unittest.TestSuite()
+          excluded = sorted(pathlib.Path('tests').glob('test_s08_identity_*.py'))
+          assert excluded, 'Faltan las suites de identidad que corresponden a s08-api'
+          for path in sorted(pathlib.Path('tests').glob('test_*.py')):
+              if path not in excluded:
+                  suite.addTests(loader.discover('tests', pattern=path.name))
+          print('SUITES_IDENTIDAD_EN_JOB_S08_API=' + str(len(excluded)))
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          raise SystemExit(0 if result.wasSuccessful() else 1)
+          PYTHON
 
       - name: Auditar comentarios y estructura editorial
         run: python scripts/validacion/auditar_estilo_repositorio.py
@@ -79,9 +95,9 @@ jobs:
           echo "AVISO: sin Docker/FRRouting real, sin VMware, sin validacion de entregables APA u OVA."
 
   s08-api:
-    # Validar el backend con el intérprete de referencia sin alterar el job mínimo.
+    # Validar el backend y la identidad con el intérprete de referencia.
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Obtener codigo
         uses: actions/checkout@v5
@@ -94,9 +110,29 @@ jobs:
       - name: Instalar dependencias API segun inventario
         run: |
           python --version
-          python -m pip install --disable-pip-version-check -c requirements-cientifico.txt fastapi uvicorn pydantic httpx plotly
+          python -m pip install --disable-pip-version-check -c requirements-cientifico.txt fastapi uvicorn pydantic httpx plotly pillow cryptography==46.0.5
+          # La rueda QR se instala sin dependencias implícitas y con identidad verificada.
+          python -m pip install --disable-pip-version-check --no-deps --require-hashes -r requirements-identidad.txt
           python -m pip check
-          python -c "import fastapi, uvicorn, pydantic, httpx"
+          python -c "import fastapi, uvicorn, pydantic, httpx, cryptography, PIL, qrcode; from qrcode.image.pil import PilImage"
 
+      # No aceptamos que la integración de identidad desaparezca por omisiones o por falta de dependencias.
       - name: Validar contrato y rutas S08
-        run: python -m unittest discover -s tests -p 'test_s08_*.py' -v
+        run: |
+          python - <<'PYTHON'
+          import unittest
+          suite = unittest.defaultTestLoader.discover('tests', pattern='test_s08_*.py')
+          def cases(node):
+              if isinstance(node, unittest.TestSuite):
+                  for item in node:
+                      yield from cases(item)
+              else:
+                  yield node
+          identity = {case.id() for case in cases(suite) if case.id().startswith('test_s08_identity_')}
+          assert len(identity) == 145, 'Inventario de pruebas de identidad inesperado'
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          omitted = [case.id() for case, reason in result.skipped if case.id() in identity]
+          print('IDENTIDAD_CASOS=' + str(len(identity)))
+          print('IDENTIDAD_OMISIONES=' + str(len(omitted)))
+          raise SystemExit(0 if result.wasSuccessful() and not omitted else 1)
+          PYTHON

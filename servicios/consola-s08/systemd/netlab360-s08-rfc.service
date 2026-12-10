@@ -1,7 +1,8 @@
 # Broker persistente de propuestas: sin autoridad de intervención.
 [Unit]
 Description=NETLAB360 - Broker de solicitudes supervisadas
-After=local-fs.target
+Requires=netlab360-s08-rfc-verify.socket
+After=local-fs.target netlab360-s08-rfc-verify.socket
 
 [Service]
 Type=exec
@@ -35,5 +36,6 @@ TimeoutStopSec=10
 Restart=on-failure
 RestartSec=2
 
+# Habilitamos el broker persistente en el arranque multiusuario.
 [Install]
 WantedBy=multi-user.target

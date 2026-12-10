@@ -10,6 +10,7 @@ from pydantic import Field
 from starlette.concurrency import run_in_threadpool
 
 from . import aiops_reader, sessions
+from . import identity_access
 from .auth_http import COOKIE
 from .models import PublicModel
 
@@ -62,24 +63,8 @@ def register_aiops(app: FastAPI, directory):
 
     # Resolvemos la sesión antes de consultar AIOps y limitamos la lectura a los roles admitidos.
     async def authorize(request):
-
-        identity = await run_in_threadpool(
-            sessions.resolve,
-            directory,
-            request.cookies.get(COOKIE),
-        )
-
-        if identity is None:
-
-            raise HTTPException(401)
-
-        if identity["role"] not in (
-            "VIEWER", "OPERATOR"
-        ):
-
-            raise HTTPException(403)
-
-        return identity
+        return await run_in_threadpool(identity_access.authorize, request, directory,
+                                       'rca:read', legacy_roles=('VIEWER','OPERATOR'))
 
     # Rechazamos parámetros libres y consultas simultáneas; comprobamos de nuevo la identidad al terminar la adquisición.
     @app.get(

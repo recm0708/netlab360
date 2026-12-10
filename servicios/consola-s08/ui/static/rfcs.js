@@ -7,9 +7,11 @@ function createRfcView(identity, request) {
   const detail = document.getElementById("rfc-selection");
   const rows = document.getElementById("rfc-rows");
   let catalog = [], current = [], busy = false, epoch = 0, enabled = false, pending = null, lastRead = -Infinity;
+  const auditPanel=document.getElementById('rfc-audit-panel'),auditRows=document.getElementById('rfc-audit-rows'),auditHead=document.getElementById('rfc-audit-head'),auditStatus=document.getElementById('rfc-audit-status'),auditPrev=document.getElementById('rfc-audit-prev'),auditNext=document.getElementById('rfc-audit-next');
+  let auditOffset=0,auditMore=null,auditBusy=false;
   const labels = {PENDING:"Pendiente de autorización", CLAIMED:"Autorización consumida", LINKED:"Vinculada al ejecutor", VERIFIED:"Restauración verificada", CANCELLED:"Cancelada", EXPIRED:"Expirada", FAILED_NO_STIMULUS:"Fallida sin estímulo", FAILED_BASELINE_VERIFIED:"Fallida; línea base verificada", REVIEW_REQUIRED:"Revisión requerida"};
   const canRead = () => location.pathname === "/rfcs" && identity() !== null;
-  const canWrite = () => canRead() && identity().role === "OPERATOR" && identity().active;
+  const canWrite = () => canRead() && ["OPERATOR", "MASTER"].includes(identity().role) && identity().active;
   // Los controles reflejan el rol, la vigencia y el estado de la solicitud; no conceden autoridad.
   function controls() {
     reload.disabled = busy || !canRead();
@@ -25,7 +27,8 @@ function createRfcView(identity, request) {
   // Invalidamos respuestas en vuelo y eliminamos la información de la sesión anterior.
   function reset() {
     epoch++; busy=false; catalog=[]; current=[]; pending=null; enabled=false;lastRead=-Infinity;
-    select.replaceChildren(); rows.replaceChildren(); detail.textContent=""; notice.textContent="Sin solicitudes cargadas."; controls();
+    select.replaceChildren(); rows.replaceChildren(); detail.textContent=""; notice.textContent="Sin solicitudes cargadas.";
+    auditOffset=0;auditMore=null;auditBusy=false;auditPanel.hidden=true;auditRows.replaceChildren();auditHead.replaceChildren();auditStatus.textContent='';auditPrev.disabled=true;auditNext.disabled=true;controls();
   }
   function cell(row, value) { const c=document.createElement("td"); c.textContent=value; row.append(c); return c; }
   // Proyectamos únicamente identificadores y estados reconocidos; usamos texto, no HTML recibido.
@@ -45,6 +48,30 @@ function createRfcView(identity, request) {
     if(!current.length){const tr=document.createElement("tr");const td=cell(tr,"No hay solicitudes de esta sesión.");td.colSpan=5;rows.append(tr);}
     controls();
   }
+  // La tabla de auditoría se vuelve a validar al recibir datos y nunca habilita acciones.
+  async function readAudit(offset=auditOffset){
+    const owner=identity(), token=epoch;
+    const allowed=document.documentElement.dataset.identityMode==='v4'&&owner&&['MASTER','AUDITOR','SUPPORT'].includes(owner.role)&&canRead();
+    auditPanel.hidden=!allowed;
+    if(!allowed||auditBusy)return;
+    auditBusy=true;auditPrev.disabled=true;auditNext.disabled=true;
+    try{
+      const response=await request('/api/v1/rfcs/audit?offset='+offset);
+      if(!response.ok)throw Error('TRACE_UNAVAILABLE');
+      const data=await response.json();
+      if(token!==epoch||!canRead()||identity()?.csrf!==owner.csrf)return;
+      const summary=owner.role==='SUPPORT';
+      if(data.scope!==(summary?'summary':'full')||!Array.isArray(data.records)||data.network_mutations_authorized!==false)throw Error('TRACE_INVALID');
+      const columns=summary?[['action','Escenario'],['state','Estado'],['count','Cantidad']]:[['id','Identificador'],['actor','Usuario'],['action','Escenario'],['state','Estado'],['admin_id','Referencia'],['reason','Resultado']];
+      auditHead.replaceChildren();auditRows.replaceChildren();
+      for(const [key,title] of columns){const th=document.createElement('th');th.textContent=title;auditHead.append(th);}
+      for(const record of data.records){const tr=document.createElement('tr');for(const [key] of columns)cell(tr,key==='state'?(labels[record[key]]||record[key]):String(record[key]??'—'));auditRows.append(tr);}
+      auditOffset=data.offset;auditMore=data.next_offset;auditStatus.textContent=data.records.length?'Consulta de solo lectura · Página '+(auditOffset/20+1):'No hay registros disponibles.';
+    }catch{if(token===epoch){auditRows.replaceChildren();auditHead.replaceChildren();auditMore=null;auditStatus.textContent='No se pudo confirmar la trazabilidad.';}}
+    finally{if(token===epoch){auditBusy=false;auditPrev.disabled=auditOffset===0;auditNext.disabled=auditMore===null;}}
+  }
+  auditPrev.addEventListener('click',()=>void readAudit(Math.max(0,auditOffset-20)));
+  auditNext.addEventListener('click',()=>{if(auditMore!==null)void readAudit(auditMore);});
   // Contrastamos la sesión después de cada consulta para descartar respuestas de otra identidad.
   async function read() {
     if(!canRead())return;
@@ -57,7 +84,9 @@ function createRfcView(identity, request) {
     const prior=select.value;select.replaceChildren();
     for(const s of catalog){const op=document.createElement("option");op.value=s.action;op.textContent=s.family+" · "+s.stimulus;select.append(op);}
     if(catalog.some(s=>s.action===prior))select.value=prior;describe();
-    if(owner.role!=="OPERATOR"||!enabled){current=[];render();notice.textContent=owner.role!=="OPERATOR"?"Consulta de catálogo. Se requiere operador para solicitar.":"Solicitudes persistentes no habilitadas en esta instancia.";return;}
+    await readAudit();
+    if(!still())return;
+    if(!["OPERATOR","MASTER"].includes(owner.role)||!enabled){current=[];render();notice.textContent=!["OPERATOR","MASTER"].includes(owner.role)?"Consulta de catálogo. Se requiere permiso de solicitud.":"Solicitudes persistentes no habilitadas en esta instancia.";return;}
     const rr=await request("/api/v1/rfcs/requests");if(!rr.ok)throw Error("REQUESTS_UNAVAILABLE");
     const body=await rr.json();if(!still())return;
     if(body.ok!==true||!Array.isArray(body.requests)||body.network_mutations_authorized!==false)throw Error("REQUESTS_INVALID");

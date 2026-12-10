@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from . import advisory_reader, inference_reader, prometheus_reader, readers, sessions
+from . import identity_access
 from .auth_http import COOKIE
 
 CATALOG = (
@@ -56,22 +57,20 @@ def register_debug(app: FastAPI, directory, acquire, health, capabilities):
     last = float("-inf")
 
     async def authorize(request):
-        actor = await run_in_threadpool(sessions.resolve, directory, request.cookies.get(COOKIE))
-        if actor is None:
-            raise HTTPException(401)
-        if actor["role"] != "OPERATOR":
-            raise HTTPException(403)
+        # El diagnóstico técnico no equivale a ejecutar pruebas ni autorizar RFC.
+        actor = await run_in_threadpool(identity_access.authorize, request, directory,
+                                        'debug:read', legacy_roles=('OPERATOR',))
         if request.query_params:
             raise HTTPException(400)
         return actor
 
     @app.get("/api/v1/debug/catalog")
     async def list_catalog(request: Request):
-        await authorize(request)
+        actor = await authorize(request)
         return {"endpoints": [
             {"id": key, "method": "GET", "path": path, "description": description,
              "schema": schema, "probe": "/api/v1/debug/probe/" + key,
-             "role": "OPERATOR"} for key, path, description, schema in CATALOG
+             "role": actor["role"] if identity_access.v4_enabled(request) else "OPERATOR"} for key, path, description, schema in CATALOG
         ], "network_mutations_authorized": False}
 
     @app.get("/api/v1/debug/probe/{key}")

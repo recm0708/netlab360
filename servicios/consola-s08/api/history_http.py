@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from . import history_reader, sessions
+from . import identity_access
 from .auth_http import COOKIE
 
 
@@ -15,10 +16,7 @@ def register_history(app: FastAPI, directory):
     last = float("-inf")
 
     async def identity(request):
-        actor = await run_in_threadpool(sessions.resolve, directory, request.cookies.get(COOKIE))
-        if actor is None:
-            raise HTTPException(401)
-        return actor
+        return await run_in_threadpool(identity_access.authorize, request, directory, 'history:read')
 
     # Comprobamos la identidad y limitamos la consulta histórica a grupos y ventanas del catálogo.
     @app.get("/api/v1/history/{group}/{window}")

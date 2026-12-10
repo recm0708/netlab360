@@ -3,7 +3,7 @@ import json
 import re
 from fastapi import FastAPI, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
-from . import sessions
+from . import sessions, identity_access, rfc_trace
 from .auth_http import COOKIE, MAX_BODY, require_origin
 from .rfc_contract import catalog, preview
 
@@ -21,27 +21,19 @@ def unique_object(pairs):
 def register_rfc(app: FastAPI, directory, transport=None):
     """Registrar solicitudes solo con transporte explícito; nunca ejecutar por HTTP."""
     async def identity(request, *, operator=False, csrf=False):
-        token = request.cookies.get(COOKIE)
-        actor = await run_in_threadpool(sessions.resolve, directory, token)
-        if actor is None:
-            raise HTTPException(401)
-        if actor["role"] not in ("VIEWER", "OPERATOR") or (operator and actor["role"] != "OPERATOR"):
-            raise HTTPException(403)
-        if csrf:
-            require_origin(request)
-            verified = await run_in_threadpool(sessions.resolve, directory, token,
-                csrf=request.headers.get("x-csrf-token"), require_csrf=True)
-            if verified != actor:
-                raise HTTPException(403)
-        return actor
+        # Conservamos catálogo de lectura y solicitudes propias, sin proyectar roles efectivos.
+        permission = "rfcs:create" if operator else "network:read"
+        legacy = ("OPERATOR",) if operator else ("VIEWER", "OPERATOR")
+        return await run_in_threadpool(identity_access.authorize, request, directory, permission,
+                                       legacy_roles=legacy, write=csrf)
 
     @app.get("/api/v1/rfcs/catalog", summary="Consultar catálogo de intervenciones supervisadas")
     async def read_catalog(request: Request):
-        await identity(request)
+        actor = await identity(request)
         if request.query_params:
             raise HTTPException(400)
         return {"schema": "NETLAB360_S08_RFC_CATALOG_V1", "mode": "PREVIEW_ONLY",
-                "scenarios": catalog(), "supervised_requests_enabled": transport is not None, "approval_granted": False,
+                "scenarios": catalog(), "supervised_requests_enabled": transport is not None and (not identity_access.v4_enabled(request) or actor["role"] in ("OPERATOR", "MASTER")), "approval_granted": False,
                 "network_mutations_authorized": False}
 
     # Exigimos operador, CSRF y una solicitud JSON válida para la vista previa sin ejecución.
@@ -68,11 +60,46 @@ def register_rfc(app: FastAPI, directory, transport=None):
     if transport is None:
         return
 
+    @app.get('/api/v1/rfcs/audit',summary='Consultar trazabilidad autorizada de intervenciones')
+    async def audit_trace(request: Request):
+        """Solo lectura v4; el broker vuelve a verificar sesión y alcance de datos."""
+        if not identity_access.v4_enabled(request):
+            raise HTTPException(404)
+        actor=await identity(request)
+        role=actor['role']
+        if role not in ('MASTER','AUDITOR','SUPPORT'):
+            raise HTTPException(403)
+        scope='summary' if role=='SUPPORT' else 'full'
+        permission='rfcs:read:limited' if scope=='summary' else 'rfcs:audit'
+        async def authorized():
+            return await run_in_threadpool(identity_access.authorize,request,directory,permission)
+        if await authorized()!=actor:
+            raise HTTPException(403)
+        params=list(request.query_params.multi_items())
+        if params and (len(params)!=1 or params[0][0]!='offset' or not re.fullmatch(r'[0-9]{1,5}',params[0][1])):
+            raise HTTPException(400)
+        offset=int(params[0][1]) if params else 0
+        if not rfc_trace.valid_page(offset):
+            raise HTTPException(400)
+        key=sessions.digest(identity_access.session_cookie(request))
+        if key is None:
+            raise HTTPException(401)
+        try:
+            result=await run_in_threadpool(transport,{'op':'supervised_audit','actor':actor['username'],'session':key.hex(),'scope':scope,'offset':offset})
+            if type(result) is not dict or result.get('schema')!='NETLAB360_S08_RFC_SUPERVISED_V1' or result.get('ok') is not True or any(result.get(k) is not False for k in ('approval_granted','execution_enabled','network_mutations_authorized')):
+                raise ValueError('TRACE_UNAVAILABLE')
+            data=rfc_trace.projection(result,scope,offset)
+        except (OSError,ValueError,TypeError,KeyError):
+            raise HTTPException(503) from None
+        if await authorized()!=actor:
+            raise HTTPException(403)
+        return data
+
     async def own(request, *, write=False):
         actor=await identity(request,operator=True,csrf=write)
         if request.query_params:
             raise HTTPException(400)
-        key=sessions.digest(request.cookies.get(COOKIE))
+        key=sessions.digest(identity_access.session_cookie(request))
         if key is None:
             raise HTTPException(401)
         return {'actor':actor['username'],'session':key.hex()}

@@ -1,0 +1,17 @@
+# Activación local exclusiva para el broker root, sin acceso desde la aplicación web.
+[Unit]
+Description=NETLAB360 - Socket privado de verificación RFC
+After=local-fs.target
+
+[Socket]
+ListenStream=/run/netlab360-s08-rfc-verify.sock
+SocketUser=root
+SocketGroup=root
+SocketMode=0600
+Accept=yes
+MaxConnections=8
+RemoveOnStop=yes
+
+# Activamos el socket mediante el objetivo de sockets del sistema.
+[Install]
+WantedBy=sockets.target

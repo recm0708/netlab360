@@ -1,0 +1,33 @@
+/* Reutilizamos la paleta semántica de la consola sin introducir estilos externos. */
+.identity-header { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 2rem; border-bottom:1px solid var(--line); }
+.identity-header .brand { padding:0; color:var(--text); text-decoration:none; }
+.identity-layout { display:grid; grid-template-columns:minmax(230px, .7fr) minmax(0, 1.3fr); align-items:start; gap:2rem; max-width:1160px; }
+.identity-intro { min-width:0; padding-top:1.5rem; }
+.identity-content { min-width:0; }
+.identity-content .panel { padding:1rem 1.25rem; }
+.identity-content form { display:grid; gap:.7rem; margin:.65rem 0; }
+.identity-content label { display:grid; gap:.25rem; font-size:.9rem; }
+.identity-page input:not([type=checkbox]), .identity-page select { width:100%; min-width:0; color:var(--text); background:var(--bg); border:1px solid var(--control-line); border-radius:6px; padding:.55rem; font:inherit; }
+.identity-header select { width:auto; }
+.identity-content .identity-check { display:flex; align-items:center; gap:.5rem; }
+.identity-page button { width:fit-content; max-width:100%; }
+.identity-page .identity-secondary { color:var(--text); background:var(--surface); border:1px solid var(--control-line); }
+/* La seguridad requiere que la navegación con teclado distinga el control activo. */
+.identity-page :is(button,input,select,a):focus-visible { outline:2px solid var(--accent) !important; outline-offset:2px !important; }
+.identity-actions, .identity-photo-row { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; }
+.identity-qr { width:min(100%, 260px); height:auto; background:#fff; margin:.4rem 0; }
+.identity-photo,.identity-avatar { width:64px; height:64px; border-radius:50%; object-fit:cover; }
+.identity-avatar { display:grid; place-items:center; background:var(--table-head); font-weight:700; font-size:1.5rem; }
+.identity-table { overflow-x:auto; margin:.7rem 0; }
+.identity-table table { width:100%; border-collapse:collapse; font-size:.84rem; }
+.identity-table th,.identity-table td { padding:.45rem; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+#recovery-codes { white-space:pre-wrap; overflow-wrap:anywhere; user-select:all; background:var(--bg); padding:.8rem; }
+#notice[data-error="true"] { color:var(--fault); }
+/* En pantallas pequeñas reunimos las columnas sin ocultar controles. */
+@media(max-width:760px) { .identity-layout { grid-template-columns:1fr; gap:.6rem; } .identity-intro { padding-top:0; } .identity-header { padding:1rem; flex-wrap:wrap; } }
+
+/* Distinguimos las operaciones administrativas y la entrega temporal sin depender solo del color. */
+.identity-content #account-form { border-top:1px solid var(--line); padding-top:.9rem; }
+.identity-content #account-password-fields { display:grid; gap:.7rem; }
+.identity-secret { border:1px solid var(--control-line); border-radius:6px; padding:.8rem; background:var(--warn-bg); color:var(--warn); }
+#account-secret-value { white-space:pre-wrap; overflow-wrap:anywhere; user-select:all; color:var(--text); }

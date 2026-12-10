@@ -6,6 +6,7 @@ from fastapi import HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
 from . import observability_reader, sessions
+from . import identity_access
 from .auth_http import COOKIE
 
 
@@ -15,10 +16,7 @@ def register_observability(app, directory):
     last = float("-inf")
 
     async def identity(request):
-        actor = await run_in_threadpool(sessions.resolve, directory, request.cookies.get(COOKIE))
-        if actor is None:
-            raise HTTPException(401)
-        return actor
+        return await run_in_threadpool(identity_access.authorize, request, directory, 'network:read')
 
     # Limitamos frecuencia y concurrencia, sin aceptar parámetros ni entregar datos a una identidad modificada.
     @app.get("/api/v1/observability/probes")
