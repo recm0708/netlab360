@@ -63,6 +63,9 @@ class VerifierTests(unittest.TestCase):
         # El verificador se ejecuta sin capacidades; el mecanismo root de ejecución permanece separado.
         unit=(ROOT/'netlab360-s08-rfc-verify@.service').read_text()
         sock=(ROOT/'netlab360-s08-rfc-verify.socket').read_text()
+        # La identidad dedicada importa desde la copia web; el árbol RFC conserva su acceso root exclusivo.
+        self.assertIn('sys.path.insert(0,"/opt/netlab360-s08-console/repo/servicios/consola-s08")',unit)
+        self.assertNotIn('sys.path.insert(0,"/opt/netlab360-s08-rfc")',unit)
         broker=(ROOT/'netlab360-s08-rfc.service').read_text()
         for line in ('User=netlab360-s08-api','CapabilityBoundingSet=','NoNewPrivileges=yes','StandardInput=socket','ProtectSystem=strict'):
             self.assertIn(line+'\n',unit)

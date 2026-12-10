@@ -116,3 +116,7 @@ El ensamblador dedicado admite una selección explícita de identidad v4. Bajo e
 ## Verificación aislada de la trazabilidad
 
 Separamos la comprobación de sesión de lectura del broker RFC mediante un socket Unix privado, activado por systemd y reservado a root. El verificador se ejecuta con la identidad de aplicación, sin capacidades Linux, sin acceso de escritura al directorio de estado y sin red IP. Validamos la credencial del par, una trama acotada y la política SQL de lectura. Ante indisponibilidad o respuesta inválida, denegamos la consulta. Conservamos el mecanismo de autorización local de ejecución sin modificaciones.
+
+## Importación del verificador en la instalación protegida
+
+Conservamos el árbol del broker bajo propiedad exclusiva de root. El servicio de verificación utiliza la copia de fuentes de la consola protegida, accesible a la identidad dedicada y no modificable por ella. Mantenemos el socket privado, las capacidades nulas y la consulta SQLite de solo lectura. Comprobamos el contrato de importación antes de activar la persistencia de identidades.
