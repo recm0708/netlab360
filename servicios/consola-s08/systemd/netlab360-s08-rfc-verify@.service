@@ -6,7 +6,7 @@ Description=NETLAB360 - Verificación de sesión RFC
 Type=exec
 User=netlab360-s08-api
 Group=netlab360-s08-api
-ExecStart=/usr/bin/python3 -I -S -B -c 'import sys,runpy;sys.path.insert(0,"/opt/netlab360-s08-rfc");runpy.run_module("api.rfc_trace_verifier",run_name="__main__")'
+ExecStart=/usr/bin/python3 -I -S -B -c 'import sys,runpy;sys.path.insert(0,"/opt/netlab360-s08-console/repo/servicios/consola-s08");runpy.run_module("api.rfc_trace_verifier",run_name="__main__")'
 StandardInput=socket
 StandardOutput=null
 StandardError=journal
