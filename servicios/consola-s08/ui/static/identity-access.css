@@ -25,3 +25,9 @@
 #notice[data-error="true"] { color:var(--fault); }
 /* En pantallas pequeñas reunimos las columnas sin ocultar controles. */
 @media(max-width:760px) { .identity-layout { grid-template-columns:1fr; gap:.6rem; } .identity-intro { padding-top:0; } .identity-header { padding:1rem; flex-wrap:wrap; } }
+
+/* Distinguimos las operaciones administrativas y la entrega temporal sin depender solo del color. */
+.identity-content #account-form { border-top:1px solid var(--line); padding-top:.9rem; }
+.identity-content #account-password-fields { display:grid; gap:.7rem; }
+.identity-secret { border:1px solid var(--control-line); border-radius:6px; padding:.8rem; background:var(--warn-bg); color:var(--warn); }
+#account-secret-value { white-space:pre-wrap; overflow-wrap:anywhere; user-select:all; color:var(--text); }

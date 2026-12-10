@@ -42,6 +42,16 @@ def register_identity_ui(app, directory):
             return RedirectResponse('/login', status_code=303)
         return page()
 
+    @app.get('/administration', include_in_schema=False)
+    async def administration(request: Request):
+        # La sección no concede una sesión completa a cuentas temporales o de recuperación.
+        grant = await active(request)
+        if not grant:
+            return RedirectResponse('/login', status_code=303)
+        if grant['scope'] != 'FULL':
+            return RedirectResponse('/identity-access', status_code=303)
+        return page()
+
     @app.get('/ui/static/styles.css', include_in_schema=False)
     def base_styles():
         return Response((UI / 'static/styles.css').read_text(encoding='utf-8'), media_type='text/css')

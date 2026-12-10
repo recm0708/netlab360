@@ -1,0 +1,61 @@
+"""Verificamos la sección administrativa candidata y sus fronteras HTTP sin navegador real."""
+import re
+import unittest
+
+import test_s08_identity_ui as fixture
+from netlab360_accounts_candidate import identity_http as http, identity_sessions as sessions
+
+
+class AdminUiTests(unittest.TestCase):
+    """Reutilizamos una base migrada temporal y credenciales sintéticas."""
+    P,Q,M=fixture.IdentityUiTests.P,fixture.IdentityUiTests.Q,fixture.IdentityUiTests.M
+    rows=fixture.IdentityUiTests.rows
+    fresh=fixture.IdentityUiTests.fresh
+    ordinary=fixture.IdentityUiTests.ordinary
+    admin_call=fixture.IdentityUiTests.admin_call
+    create=fixture.IdentityUiTests.create
+    setUp=fixture.IdentityUiTests.setUp
+    grant=fixture.IdentityUiTests.grant
+    headers=fixture.IdentityUiTests.headers
+
+    def master(self):
+        grant=sessions.login(self.directory,self.M,self.P,self.fresh(),self.key)
+        self.client.cookies.set(http.COOKIE,grant['token'])
+        return grant
+
+    def test_administration_route(self):
+        self.assertEqual(self.client.get('/administration',follow_redirects=False).headers['location'],'/login')
+        self.grant(force=True)
+        self.assertEqual(self.client.get('/administration',follow_redirects=False).headers['location'],'/identity-access')
+
+    def test_viewer_denied_administration_data(self):
+        self.grant()
+        self.assertEqual(self.client.get('/administration').status_code,200)
+        self.assertEqual(self.client.get(fixture.API+'/accounts').status_code,403)
+        self.assertEqual(self.client.get(fixture.API+'/audit?global_view=true').status_code,403)
+
+    def test_master_inventory_and_audit(self):
+        self.master()
+        page=self.client.get('/administration')
+        self.assertEqual(page.status_code,200)
+        self.assertIn('accounts-panel',page.text)
+        self.assertEqual(self.client.get(fixture.API+'/accounts?limit=25&after=').status_code,200)
+        self.assertEqual(self.client.get(fixture.API+'/audit?global_view=true&limit=50').status_code,200)
+
+    def test_auditor_only_general_audit(self):
+        self.grant(role='AUDITOR')
+        self.assertEqual(self.client.get(fixture.API+'/audit?global_view=true').status_code,200)
+        self.assertEqual(self.client.get(fixture.API+'/accounts').status_code,403)
+
+    def test_markup_and_secret_lifecycle(self):
+        # Comprobamos el contrato estático sin declarar aprobadas las interacciones del navegador.
+        html=(fixture.UI/'identity-access.html').read_text()
+        js=(fixture.UI/'static/identity-access.js').read_text()
+        ids=re.findall(r'\bid="([^"\n]+)"',html)
+        self.assertEqual(len(ids),len(set(ids)))
+        for name in ('accounts-panel','global-audit-panel','account-secret','account-form'):
+            self.assertRegex(html,rf'id="{name}"[^>]*\bhidden\b')
+        for name in ('clearAccountSecret','accountResult','loadGlobalAudit','loadAccounts','acknowledge_exception','confirm_operation'):
+            self.assertIn(name,js)
+        for value in ('localStorage','sessionStorage','document.cookie','innerHTML'):
+            self.assertNotIn(value,js)

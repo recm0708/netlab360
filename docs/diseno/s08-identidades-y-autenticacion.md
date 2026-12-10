@@ -89,3 +89,7 @@ El ensamblador admite una clave explícita para el modo v4; no registra rutas de
 ## Acceso gráfico y perfil personal
 
 Separamos las páginas de identidad de la navegación operacional durante la integración. Presentamos el inicio de sesión, el cambio obligatorio de contraseña, el alcance de recuperación restringida, el enrolamiento mediante QR y el perfil propio. La confirmación inicial de MASTER utiliza el factor preparado por el bootstrap local. Las operaciones de perfil, fotografía, contraseña y renovación MFA conservan las comprobaciones HTTP y transaccionales del servidor. Entregamos los códigos de recuperación una sola vez y no persistimos credenciales ni tokens en el navegador. Las pruebas de rutas y recursos no sustituyen la aceptación visual con el navegador ni el escaneo físico del QR.
+
+## Administración gráfica de cuentas y auditoría
+
+Presentamos el inventario paginado de cuentas y las acciones delegadas exclusivamente a MASTER y ADMIN con MFA verificado. Reutilizamos las fronteras HTTP para crear cuentas, cambiar roles y estado, restablecer contraseñas y revocar sesiones. Entregamos las contraseñas aleatorias una sola vez en memoria y exigimos confirmación de las excepciones manuales. La vista global de auditoría está disponible para MASTER, ADMIN y AUDITOR; filtramos solamente la página consultada. La ruta /administration redirige las sesiones restringidas al flujo de identidad. Conservamos la navegación operacional separada hasta adaptar sus contratos.

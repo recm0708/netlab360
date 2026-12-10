@@ -1,7 +1,7 @@
 /* Interfaz de identidad: solicitudes locales, estado efímero y contenido sin HTML dinámico. */
 "use strict";
 const byId = id => document.getElementById(id);
-const panels = ["login", "enroll", "password", "recovery", "profile", "mfa", "history", "codes"];
+const panels = ["login", "enroll", "password", "recovery", "profile", "mfa", "history", "codes", "accounts", "global-audit"];
 const prefix = "/api/v1/identity";
 let session = null;
 let busy = false;
@@ -35,6 +35,7 @@ function clearSecrets() {
   for (const id of ["enroll-qr", "rotate-qr"]) { byId(id).removeAttribute("src"); byId(id).hidden = true; }
   byId("recovery-codes").textContent = "";
   recoveryCodes = [];
+  clearAccountSecret();
 }
 // Aceptamos solo la representación Base64 acotada del PNG local.
 function qr(id, data) {
@@ -172,8 +173,14 @@ async function render(grant) {
   } else if (grant.scope === "FULL") {
     byId("password-heading").textContent = "Cambiar contraseña";
     byId("mfa-state").textContent = grant.mfa_verified ? "Autenticador verificado · Renovación disponible" : "Puede configurar un autenticador personal";
-    show("profile", "password", "mfa", "history");
-    await profile(); await audit(); notice("Sesión autenticada.");
+    const sections = ["profile", "password", "mfa", "history"];
+    if (grant.mfa_verified && ["MASTER", "ADMIN"].includes(grant.role)) sections.push("accounts");
+    if (["MASTER", "ADMIN", "AUDITOR"].includes(grant.role)) sections.push("global-audit");
+    show(...sections);
+    await profile(); await audit();
+    if (sections.includes("accounts")) await loadAccounts();
+    if (sections.includes("global-audit")) await loadGlobalAudit();
+    notice("Sesión autenticada.");
   } else { loginAgain("Alcance de sesión no reconocido."); return; }
   for (const [id,label] of [["change-password","password-code-label"],["rotate-start","rotate-code-label"]]) {
     byId(label).hidden = !grant.mfa_verified; byId(id).elements.code.required = grant.mfa_verified;
@@ -239,6 +246,118 @@ async function recordActivity(event) {
 for (const name of ["pointerdown", "keydown"]) document.addEventListener(name, recordActivity);
 window.addEventListener("pagehide", clearSecrets);
 window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
+// La administración presenta únicamente las cuentas autorizadas y usa reautenticación por operación.
+let accountTarget = null;
+let accountNext = null;
+let auditNext = null;
+let globalEvents = [];
+const accountForm = byId("account-form");
+// Eliminamos la entrega efímera cuando el titular termina o abandona la sesión.
+function clearAccountSecret() {
+  byId("account-secret-value").textContent = "";
+  byId("account-secret").hidden = true;
+}
+// Construimos celdas de texto sin insertar marcado procedente de la API.
+function appendCells(row, cells) {
+  for (const value of cells) { const cell = row.insertCell(); cell.textContent = String(value); }
+}
+// Restringimos los roles elegibles también en la presentación; el servidor vuelve a verificarlos.
+function configureRoles() {
+  const roles = ["VIEWER", "OPERATOR", "SUPPORT", "AUDITOR"];
+  if (session?.role === "MASTER") roles.push("ADMIN");
+  accountForm.elements.role.replaceChildren(...roles.map(role => new Option(role, role)));
+}
+// Alternamos campos y obligatoriedad según la operación, sin enviar campos ajenos al contrato.
+function accountFields() {
+  const e = accountForm.elements;
+  const create = accountTarget === null;
+  const op = create ? "create" : e.operation.value;
+  const password = create || op === "password";
+  byId("account-name-label").hidden = !create; e.username.disabled = !create;
+  byId("account-operation-label").hidden = create; e.operation.disabled = create;
+  byId("account-role-label").hidden = !(create || op === "role"); e.role.disabled = !(create || op === "role");
+  byId("account-enabled-label").hidden = op !== "enabled"; e.enabled.disabled = op !== "enabled";
+  byId("account-password-fields").hidden = !password;
+  const manual = password && e.mode.value === "manual";
+  byId("account-initial-label").hidden = !manual; e.initial_password.disabled = !manual; e.initial_password.required = manual;
+  byId("account-exception-label").hidden = !manual; e.acknowledge_exception.disabled = !manual;
+  e.force_change.disabled = !manual; if (!manual) { e.force_change.checked = true; e.acknowledge_exception.checked = false; e.initial_password.value = ""; }
+}
+// Abrimos un formulario limpio para crear o gestionar una cuenta concreta.
+function editAccount(item = null) {
+  clearAccountSecret(); accountTarget = item; accountForm.reset(); configureRoles();
+  byId("account-title").textContent = item ? "Gestionar " + item.username : "Crear cuenta";
+  if (item) { accountForm.elements.role.value = item.role; accountForm.elements.enabled.value = String(item.enabled); }
+  accountForm.hidden = false; accountFields();
+}
+// Cada página se solicita con un cursor devuelto por el inventario autorizado.
+async function loadAccounts(after = "") {
+  const data = await request("/accounts?limit=25&after=" + encodeURIComponent(after));
+  const rows = byId("account-rows"); rows.replaceChildren();
+  accountNext = data.next_after; byId("account-next").hidden = !accountNext;
+  for (const item of data.accounts) {
+    const row = rows.insertRow();
+    appendCells(row, [item.username,item.role,item.enabled?"Habilitada":item.enrollment_pending?"Enrolamiento pendiente":"Deshabilitada",item.mfa_confirmed?"Confirmado":item.mfa_required?"Obligatorio":"Opcional",item.must_change?"Cambio pendiente":"Vigente"]);
+    const cell = row.insertCell();
+    if (item.manageable === true) {
+      const button = document.createElement("button"); button.type = "button"; button.textContent = "Gestionar";
+      button.addEventListener("click", () => { if (!busy) editAccount(item); }); cell.append(button);
+    } else cell.textContent = "No delegable";
+  }
+  if (!data.accounts.length) { const cell=rows.insertRow().insertCell(); cell.colSpan=6; cell.textContent="No hay cuentas en esta página."; }
+}
+// La contraseña devuelta nunca se persiste ni aparece en el historial de auditoría.
+function accountResult(result) {
+  clearAccountSecret(); accountForm.reset(); accountForm.hidden = true;
+  if (typeof result.generated_password === "string" && result.generated_password.length) {
+    byId("account-secret-value").textContent = result.generated_password;
+    byId("account-secret").hidden = false;
+  }
+  notice(result.must_change ? "Operación confirmada. Cambio de contraseña obligatorio." : "Operación confirmada.");
+}
+// Enviamos exclusivamente la operación elegida y las credenciales del administrador vigente.
+submit("account-form", async data => {
+  const create = accountTarget === null;
+  const op = create ? "create" : data.operation;
+  if (data.confirm_operation !== "on" || (!create && (!accountTarget.manageable || !/^[a-z][a-z0-9_-]{2,31}$/.test(accountTarget.username)))) return;
+  const body = {password:data.password,code:data.code};
+  if (create || op === "password") {
+    Object.assign(body,{mode:data.mode,initial_password:data.mode==="manual"?data.initial_password:null,force_change:data.mode==="random"||data.force_change==="on",acknowledge_exception:data.acknowledge_exception==="on"});
+  }
+  if (create) Object.assign(body,{username:data.username,role:data.role});
+  else if (op === "role") body.role=data.role;
+  else if (op === "enabled") body.enabled=data.enabled==="true";
+  else if (!["password","sessions/revoke"].includes(op)) return;
+  const path = create ? "/accounts" : "/accounts/"+encodeURIComponent(accountTarget.username)+"/"+op;
+  accountResult(await request(path,"POST",body));
+  try { await loadAccounts(); } catch { notice("Operación confirmada; no se pudo actualizar el inventario.",true); }
+});
+for (const name of ["operation","mode"]) accountForm.elements[name].addEventListener("change",accountFields);
+action("account-new",async()=>editAccount());
+action("account-refresh",async()=>{await loadAccounts();});
+action("account-next",async()=>{if(accountNext)await loadAccounts(accountNext);});
+action("account-cancel",async()=>{accountForm.reset();accountForm.hidden=true;accountTarget=null;});
+action("account-copy",async()=>{const value=byId("account-secret-value").textContent;if(value&&navigator.clipboard)await navigator.clipboard.writeText(value);else notice("Seleccione y copie la contraseña manualmente.");});
+action("account-dismiss",async()=>clearAccountSecret());
+// Los filtros de auditoría se aplican a la página actual, no a eventos que aún no se consultaron.
+function renderGlobalAudit() {
+  const term=byId("global-filter").value.toLocaleLowerCase("es-PA");
+  const rows=byId("global-rows"); rows.replaceChildren();
+  for (const item of globalEvents) {
+    const cells=[dateText(item.observed_at_utc),eventLabels[item.event]||"Evento de seguridad",item.actor,item.target];
+    if(cells.join(" ").toLocaleLowerCase("es-PA").includes(term))appendCells(rows.insertRow(),cells);
+  }
+  if(!rows.rows.length){const cell=rows.insertRow().insertCell();cell.colSpan=4;cell.textContent="Sin eventos para esta página o filtro.";}
+}
+// La auditoría general conserva el orden del servidor y usa un cursor numérico.
+async function loadGlobalAudit(before=null) {
+  globalEvents=await request("/audit?global_view=true&limit=50"+(before===null?"":"&before="+encodeURIComponent(before)));
+  auditNext=globalEvents.length===50?globalEvents[globalEvents.length-1].id:null;
+  byId("global-next").hidden=auditNext===null; renderGlobalAudit();
+}
+action("global-refresh",async()=>loadGlobalAudit());
+action("global-next",async()=>{if(auditNext!==null)await loadGlobalAudit(auditNext);});
+byId("global-filter").addEventListener("input",renderGlobalAudit);
 // La reanudación obtiene CSRF desde el servidor sin guardar credenciales en el navegador.
 if (location.pathname === "/login") { show("login"); notice("Ingrese su cuenta local."); }
 else void perform(async () => {

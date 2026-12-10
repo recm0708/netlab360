@@ -120,6 +120,42 @@
         <div class="identity-table"><table><thead><tr><th>Fecha y hora</th><th>Evento</th><th>Actor</th><th>Cuenta</th></tr></thead><tbody id="audit-rows"></tbody></table></div>
         <h2>Sesión actual</h2><p id="session-detail" class="muted"></p>
       </section>
+      <!-- El inventario limita las acciones al alcance delegado por el servidor. -->
+      <section id="accounts-panel" class="panel" hidden>
+        <h2>Administración de cuentas</h2>
+        <div class="identity-actions"><button id="account-new" type="button">Crear cuenta</button><button id="account-refresh" type="button" class="identity-secondary">Actualizar</button><button id="account-next" type="button" hidden>Siguiente página</button></div>
+        <div class="identity-table"><table><thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th>MFA</th><th>Contraseña</th><th>Acción</th></tr></thead><tbody id="account-rows"></tbody></table></div>
+        <!-- La edición se restringe a una cuenta seleccionada; nunca se solicita su contraseña actual. -->
+        <form id="account-form" method="post" hidden>
+          <h3 id="account-title">Crear cuenta</h3>
+          <label id="account-name-label">Usuario<input name="username" maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}" autocomplete="off" required></label>
+          <label id="account-operation-label" hidden>Operación<select name="operation"><option value="password">Restablecer contraseña</option><option value="role">Cambiar rol</option><option value="enabled">Habilitar o deshabilitar</option><option value="sessions/revoke">Revocar sesiones</option></select></label>
+          <label id="account-role-label">Rol<select name="role" required></select></label>
+          <label id="account-enabled-label" hidden>Estado<select name="enabled"><option value="true">Habilitada</option><option value="false">Deshabilitada</option></select></label>
+          <div id="account-password-fields">
+            <label>Modalidad<select name="mode"><option value="random">Generar automáticamente</option><option value="manual">Establecer manualmente</option></select></label>
+            <label id="account-initial-label" hidden>Contraseña inicial<input name="initial_password" type="password" autocomplete="new-password" maxlength="128"></label>
+            <label class="identity-check"><input name="force_change" type="checkbox" checked> Exigir cambio al iniciar sesión</label>
+            <label id="account-exception-label" class="identity-check" hidden><input name="acknowledge_exception" type="checkbox"> Autorizo una excepción de política; una contraseña débil deberá sustituirse.</label>
+          </div>
+          <p class="muted">Confirme la operación con sus propias credenciales y un código MFA fresco.</p>
+          <label>Su contraseña<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+          <label>Su código MFA<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+          <label class="identity-check"><input name="confirm_operation" type="checkbox" required> Confirmo la operación seleccionada.</label>
+          <div class="identity-actions"><button type="submit">Confirmar operación</button><button id="account-cancel" type="button" class="identity-secondary">Cancelar</button></div>
+        </form>
+        <div id="account-secret" class="identity-secret" hidden>
+          <strong>Contraseña temporal generada</strong><p>Se muestra una sola vez. Entregue la contraseña por un canal privado.</p>
+          <pre id="account-secret-value" tabindex="0"></pre><div class="identity-actions"><button id="account-copy" type="button">Copiar contraseña</button><button id="account-dismiss" type="button" class="identity-secondary">Ya la guardé</button></div>
+        </div>
+      </section>
+      <!-- La auditoría general solicita solamente la proyección sanitizada y paginada. -->
+      <section id="global-audit-panel" class="panel" hidden>
+        <h2>Auditoría general de seguridad</h2>
+        <div class="identity-actions"><button id="global-refresh" type="button">Actualizar</button><button id="global-next" type="button" hidden>Eventos anteriores</button></div>
+        <label>Filtrar esta página<input id="global-filter" type="search" maxlength="100" placeholder="Usuario o evento"></label>
+        <div class="identity-table"><table><thead><tr><th>Fecha y hora</th><th>Evento</th><th>Actor</th><th>Cuenta</th></tr></thead><tbody id="global-rows"></tbody></table></div>
+      </section>
       <!-- La entrega de códigos es efímera; el usuario controla su resguardo. -->
       <section id="codes-panel" class="panel" hidden>
         <h2>Códigos de recuperación</h2>
