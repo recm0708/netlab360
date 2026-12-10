@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from . import identity_accounts as accounts, identity_audit as audit
 from . import identity_mfa as mfa, identity_profiles as profiles, identity_rotation as rotation
 from . import identity_sessions as sessions, identity_storage as persistence
-from . import security
+from . import security, identity_admin as admin, identity_qr as qr, identity_passwords as passwords
 from .auth_http import require_origin
 
 COOKIE = 'netlab360_identity'
@@ -53,6 +53,30 @@ class Change(Reauth):
 class RotationConfirm(Input):
     password: str
     new_code: str
+
+
+class Provision(Reauth):
+    username: str
+    role: str
+    mode: str
+    initial_password: str | None = None
+    force_change: bool = False
+    acknowledge_exception: bool = False
+
+
+class Reset(Reauth):
+    mode: str
+    initial_password: str | None = None
+    force_change: bool = True
+    acknowledge_exception: bool = False
+
+
+class Enabled(Reauth):
+    enabled: bool
+
+
+class Assign(Reauth):
+    role: str
 
 
 class Profile(Input):
@@ -246,7 +270,7 @@ def register_identity(app, directory, key):
         data = await payload(request, Reauth)
         pending = result_or_deny(await invoke(rotation.start, directory, cookie(request), csrf(request),
                                 data.password, data.code, key, expensive=True))
-        return {'uri': pending.uri, 'expires_at': pending.expires_at}
+        return {'uri': pending.uri, 'qr_png_base64': qr.png_base64(pending.uri), 'expires_at': pending.expires_at}
 
     @app.post('/api/v1/identity/mfa/rotation/confirm')
     async def confirm_rotation(request: Request, response: Response):
@@ -270,7 +294,8 @@ def register_identity(app, directory, key):
         seed = await invoke(accounts.start_enrollment, directory, data.username, data.password, key, expensive=True)
         if seed is None:
             raise HTTPException(401)
-        return {'uri': rotation.provisioning_uri(data.username, seed), 'expires_in': mfa.ENROLL_TTL}
+        uri = rotation.provisioning_uri(data.username, seed)
+        return {'uri': uri, 'qr_png_base64': qr.png_base64(uri), 'expires_in': mfa.ENROLL_TTL}
 
     @app.post('/api/v1/identity/mfa/enrollment/confirm')
     async def enrollment_confirm(request: Request):
@@ -287,6 +312,64 @@ def register_identity(app, directory, key):
         if codes is None:
             raise HTTPException(401)
         return {'recovery_codes': codes, 'reauthentication_required': True}
+
+
+    def provision_result(result):
+        """Entregar el secreto generado solamente en la respuesta inmediata de alta o reset."""
+        result_or_deny(result)
+        return {'username': result.username, 'role': result.role, 'must_change': result.must_change,
+                'generated_password': result.generated_password}
+
+    async def delegated(request, permission, model):
+        """Limitar las operaciones costosas y enlazar la sesión a la transacción del dominio."""
+        actor = await authorize(request, permission, write=True)
+        data = await payload(request, model)
+        return actor, data
+
+    @app.get('/api/v1/identity/accounts')
+    async def account_list(request: Request, after: str = '', limit: int = 50):
+        await authorize(request, 'accounts:read')
+        return result_or_deny(await invoke(admin.list_accounts, directory, cookie(request), after=after, limit=limit))
+
+    @app.post('/api/v1/identity/accounts', status_code=201)
+    async def account_create(request: Request):
+        actor, data = await delegated(request, 'accounts:create', Provision)
+        if data.mode == 'manual' and not await invoke(passwords.meets_policy, data.username, data.initial_password) and not data.acknowledge_exception:
+            raise HTTPException(400)
+        result = await invoke(accounts.provision_account, directory, actor['username'], data.password, data.code,
+                              key, data.username, data.role, mode=data.mode, initial_password=data.initial_password,
+                              force_change=data.force_change, _binding=(cookie(request), csrf(request)), expensive=True)
+        return provision_result(result)
+
+    @app.post('/api/v1/identity/accounts/{target}/password')
+    async def account_reset(request: Request, target: str):
+        actor, data = await delegated(request, 'accounts:recover', Reset)
+        result = await invoke(accounts.reset_with_mode, directory, actor['username'], data.password, data.code,
+                              key, target, mode=data.mode, initial_password=data.initial_password,
+                              force_change=data.force_change, acknowledge_exception=data.acknowledge_exception,
+                              _binding=(cookie(request), csrf(request)), expensive=True)
+        return provision_result(result)
+
+    @app.post('/api/v1/identity/accounts/{target}/enabled')
+    async def account_enabled(request: Request, target: str):
+        actor, data = await delegated(request, 'accounts:enable', Enabled)
+        result_or_deny(await invoke(accounts.set_account_enabled, directory, actor['username'], data.password,
+                       data.code, key, target, data.enabled, _binding=(cookie(request), csrf(request)), expensive=True))
+        return {'updated': True}
+
+    @app.post('/api/v1/identity/accounts/{target}/role')
+    async def account_role(request: Request, target: str):
+        actor, data = await delegated(request, 'accounts:assign', Assign)
+        result_or_deny(await invoke(accounts.assign_role, directory, actor['username'], data.password,
+                       data.code, key, target, data.role, _binding=(cookie(request), csrf(request)), expensive=True))
+        return {'updated': True}
+
+    @app.post('/api/v1/identity/accounts/{target}/sessions/revoke')
+    async def account_revoke(request: Request, target: str):
+        actor, data = await delegated(request, 'sessions:revoke:others', Reauth)
+        result_or_deny(await invoke(accounts.revoke_sessions, directory, actor['username'], data.password,
+                       data.code, key, target, _binding=(cookie(request), csrf(request)), expensive=True))
+        return {'revoked': True}
 
 
 def create_identity_app(directory, key, *, port=9140):

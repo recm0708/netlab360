@@ -82,8 +82,18 @@ class ProvisionResult:
     generated_password: str | None = field(default=None, repr=False)
 
 
+def _session_bound(db, actor, permission, binding):
+    """Revalidar sesión y CSRF dentro de la escritura; el CLI conserva su contrato local."""
+    if binding is None:
+        return True
+    from . import identity_sessions as sessions
+    token, csrf = binding
+    identity = sessions.authorized(db, token, permission, csrf=csrf, require_csrf=True)
+    return identity is not None and identity['username'] == actor
+
+
 def provision_account(directory, actor, password, code, key, username, role, *,
-                      mode, initial_password=None, force_change=False):
+                      mode, initial_password=None, force_change=False, _binding=None):
     """Alta delegada: aleatoria temporal o manual; los privilegios exigen MFA."""
     security.validate_username(username)
     if type(role) is not str or role not in policy.ROLES or role == 'MASTER':
@@ -98,6 +108,8 @@ def provision_account(directory, actor, password, code, key, username, role, *,
         if role in policy.PRIVILEGED:
             passwords.require_permanent(username, initial_password)
     with mfa.transaction(directory) as db:
+        if not _session_bound(db, actor, 'accounts:create', _binding):
+            return None
         actor_role = _reauth(db, actor, password, code, key, 'accounts:create')
         if not _allowed_target(actor_role, role) or _account(db, username) is not None:
             return None
@@ -133,11 +145,13 @@ def create_account(directory, actor, password, code, key, username, role, tempor
                              force_change=True) is not None
 
 
-def set_account_enabled(directory, actor, password, code, key, target, enabled):
+def set_account_enabled(directory, actor, password, code, key, target, enabled, *, _binding=None):
     """No eliminar identidades ni bloquear MASTER; exigir MFA confirmado al habilitar ADMIN."""
     if type(enabled) is not bool:
         raise ValueError('INVALID_ENABLED')
     with mfa.transaction(directory) as db:
+        if not _session_bound(db, actor, 'accounts:enable', _binding):
+            return False
         role = _reauth(db, actor, password, code, key, 'accounts:enable')
         row = _account(db, target)
         if row is None or actor == target or not _allowed_target(role, row[3]):
@@ -163,11 +177,13 @@ def _another_admin(db, target):
                       "AND NOT EXISTS (SELECT 1 FROM identity_password_changes p WHERE p.username=u.username) LIMIT 1", (target,)).fetchone() is not None
 
 
-def assign_role(directory, actor, password, code, key, target, new_role):
+def assign_role(directory, actor, password, code, key, target, new_role, *, _binding=None):
     """Revisar origen y destino; rechazar promoción a ADMIN sin MFA confirmado."""
     if type(new_role) is not str or new_role not in policy.ROLES:
         raise ValueError('INVALID_ROLE')
     with mfa.transaction(directory) as db:
+        if not _session_bound(db, actor, 'accounts:assign', _binding):
+            return False
         role = _reauth(db, actor, password, code, key, 'accounts:assign')
         row = _account(db, target)
         if row is None or actor == target or not policy.may_transition(
@@ -220,7 +236,7 @@ def change_session_password(directory, token, csrf, password, code, key, new_pas
 
 
 def reset_with_mode(directory, actor, password, code, key, target, *, mode,
-                    initial_password=None, acknowledge_exception=False, force_change=True):
+                    initial_password=None, acknowledge_exception=False, force_change=True, _binding=None):
     """Restablecer credenciales delegables con advertencia explícita y entrega única.
 
     La excepción de MASTER sobre ADMIN no cambia su factor confirmado. Las
@@ -235,6 +251,8 @@ def reset_with_mode(directory, actor, password, code, key, target, *, mode,
     else:
         passwords.validate_input(initial_password)
     with mfa.transaction(directory) as db:
+        if not _session_bound(db, actor, 'accounts:recover', _binding):
+            return None
         role = _reauth(db, actor, password, code, key, 'accounts:recover')
         row = _account(db, target)
         if row is None or actor == target or not _allowed_target(role, row[3]):
@@ -325,9 +343,11 @@ def confirm_enrollment(directory, username, password, code, key):
         return codes
 
 
-def revoke_sessions(directory, actor, password, code, key, target):
+def revoke_sessions(directory, actor, password, code, key, target, *, _binding=None):
     """Revocar todas las sesiones propias o de una cuenta expresamente delegable."""
     with mfa.transaction(directory) as db:
+        if not _session_bound(db, actor, 'sessions:revoke:others', _binding):
+            return False
         own = actor == target
         role = _reauth(db, actor, password, code, key, 'sessions:manage:self' if own else 'sessions:revoke:others')
         row = _account(db, target)
