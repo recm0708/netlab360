@@ -136,7 +136,8 @@ class IdentityUiTests(unittest.TestCase):
         self.assertGreaterEqual(identity.count('window.NETLAB360Forms.concealPasswords();'),3)
         html=self.client.get('/login').text
         self.assertLess(html.index('/ui/static/ui-polish.js'),html.index('/ui/static/identity-access.js'))
-        self.assertIn('Licencia MIT',html)
+        self.assertIn('© 2026 Rubén Enrique Cañizares Miranda · NETLAB360',html)
+        self.assertNotIn('Licencia MIT',html)
         self.assertIn('prefers-reduced-motion:reduce',(UI/'static/identity-access.css').read_text())
 
     def test_split_layout_and_logout_confirmation(self):
@@ -156,3 +157,22 @@ class IdentityUiTests(unittest.TestCase):
         self.assertIn('pendingLogout = null',shared)
         self.assertIn('if (callback) callback()',shared)
         self.assertNotIn('fetch(',shared)
+
+    def test_full_width_and_press_to_reveal_contract(self):
+        """Verificamos el contrato estático; el navegador acreditará la interacción real."""
+        html=self.client.get('/login').text
+        self.assertIn('id="identity-menu-toggle"',html)
+        self.assertIn('id="identity-console-template"',html)
+        self.assertIn('id="identity-sections-template"',html)
+        css=(UI/'static/identity-access.css').read_text()
+        self.assertIn('max-width:none; padding:0',css)
+        self.assertIn('identity-menu-collapsed',css)
+        js=(UI/'static/ui-polish.js').read_text()
+        for event in ('pointerdown','pointerup','pointercancel','lostpointercapture','pointermove','keydown','keyup','blur','visibilitychange'):
+            self.assertIn('"'+event+'"',js)
+        self.assertIn('createElementNS',js)
+        self.assertNotIn('button.textContent = "Ver"',js)
+        nav=(UI/'static/identity-access.js').read_text()
+        self.assertIn('allowed.has(item.getAttribute("href"))',nav)
+        self.assertIn('names.includes(item.dataset.panel)',nav)
+        self.assertNotIn('sessionStorage',nav)

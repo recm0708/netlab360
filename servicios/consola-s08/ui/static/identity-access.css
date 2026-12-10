@@ -110,3 +110,50 @@
 }
 /* Conservamos el acceso visible con zoom elevado y reducimos el movimiento a petición del sistema. */
 @media(prefers-reduced-motion:reduce) { .identity-page .identity-layout { animation:none; } }
+
+/* Ocupamos todo el ancho y alto disponibles: el acceso no es una tarjeta flotante. */
+.identity-page { background:var(--bg); }
+.identity-page .identity-layout { width:100%; max-width:none; margin:0; padding:0; gap:0; }
+.identity-page:not([data-access-layout="full"]) .identity-layout { max-width:none; padding:0; grid-template-columns:minmax(0,1.04fr) minmax(0,1fr); }
+.identity-page:not([data-access-layout="full"]) .identity-intro { min-height:0; border-radius:0; padding:clamp(2rem,5vw,6rem); }
+.identity-page:not([data-access-layout="full"]) .identity-content { border:0; border-radius:0; padding:clamp(1.5rem,5vw,5rem); }
+.identity-page:not([data-access-layout="full"]) .identity-content > * { max-width:480px; margin-inline:auto; }
+.identity-page:not([data-access-layout="full"]) .identity-content #notice { width:100%; margin-inline:auto; }
+.identity-page:not([data-access-layout="full"]) .identity-content .panel { width:100%; margin-inline:auto; }
+.identity-page:not([data-access-layout="full"]) .identity-layout { animation:identity-enter .25s ease-out; }
+/* Integramos el área de usuarios en un shell de ancho completo con menú y contenido independientes. */
+.identity-page[data-access-layout="full"] { height:100dvh; min-height:0; overflow:hidden; }
+.identity-page[data-access-layout="full"] .identity-header { flex:0 0 auto; padding:.65rem 1.25rem; }
+.identity-header .identity-header-brand { display:flex; align-items:center; gap:.8rem; }
+.identity-header #identity-menu-toggle { padding:.55rem; color:var(--text); border:1px solid var(--line); background:transparent; }
+.identity-page[data-access-layout="full"] .identity-layout { flex:1 1 auto; min-height:0; max-width:none; margin:0; padding:0; gap:0; grid-template-columns:270px minmax(0,1fr); align-items:stretch; animation:none; }
+.identity-page[data-access-layout="full"] .identity-intro { position:static; max-height:none; min-height:0; align-self:stretch; padding:12px 8px; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; background:var(--sidebar); border:0; border-right:1px solid var(--line); border-radius:0; }
+.identity-page[data-access-layout="full"] .identity-intro > :is(.eyebrow,.identity-brand-name,.muted,.login-scope) { display:none; }
+.identity-page[data-access-layout="full"] .identity-content { min-height:0; overflow:auto; overscroll-behavior:contain; padding:18px 20px; scrollbar-gutter:stable; }
+.identity-page[data-access-layout="full"] #session-summary { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem .9rem; margin-bottom:1rem; padding:.65rem .9rem; background:var(--surface); border:1px solid var(--line); border-radius:8px; }
+.identity-page[data-access-layout="full"] #session-summary p { margin:0; }
+.identity-page[data-access-layout="full"] #session-summary #logout { margin-left:auto; }
+.identity-page[data-access-layout="full"] #session-summary > p:has(#return-console[hidden]) { display:none; }
+.identity-page[data-access-layout="full"] #identity-nav { display:block; margin:0; }
+.identity-page[data-access-layout="full"] #identity-nav > div { display:block; }
+.identity-page #identity-nav :is(h2,.nav-label) { margin:1rem .6rem .35rem; font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+.identity-page #identity-nav a { display:flex; align-items:center; gap:11px; min-height:42px; padding:8px 10px; margin:2px 0; color:var(--muted); border:0; border-radius:8px; position:relative; }
+.identity-page #identity-nav a.current { background:var(--accent); color:var(--button-text); }
+.identity-page #identity-nav a:hover:not(.current) { background:var(--surface); color:var(--accent); }
+.identity-page[data-access-layout="full"].identity-menu-collapsed .identity-layout { grid-template-columns:88px minmax(0,1fr); }
+.identity-page.identity-menu-collapsed #identity-nav :is(h2,.nav-label) { display:none; }
+.identity-page.identity-menu-collapsed #identity-nav .nav-text { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.identity-page.identity-menu-collapsed #identity-nav a { width:42px; height:42px; min-height:42px; justify-content:center; padding:8px 2px; margin:3px auto; }
+.identity-page[data-access-layout="full"] footer { flex:0 0 auto; padding:.55rem 1rem; }
+/* En pantallas pequeñas el menú expandido dispone de una región propia y el contraído mantiene los iconos. */
+@media(max-width:800px) {
+  .identity-page:not([data-access-layout="full"]) .identity-layout { grid-template-columns:minmax(0,1fr); }
+  .identity-page:not([data-access-layout="full"]) .identity-intro { padding:1.4rem; border-radius:0; }
+  .identity-page:not([data-access-layout="full"]) .identity-content { padding:1.4rem; border-radius:0; }
+  .identity-page[data-access-layout="full"] .identity-layout { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,32dvh) minmax(0,1fr); }
+  .identity-page[data-access-layout="full"].identity-menu-collapsed .identity-layout { grid-template-columns:64px minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+  .identity-page[data-access-layout="full"] .identity-content { padding:12px; }
+  .identity-page[data-access-layout="full"] #session-summary #logout { margin-left:0; }
+}
+/* Respetamos la preferencia del sistema también en la composición de ancho completo. */
+@media(prefers-reduced-motion:reduce) { .identity-page .identity-layout { animation:none !important; } }

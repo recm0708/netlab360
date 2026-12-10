@@ -1451,3 +1451,24 @@ button.secondary, .topology-action {
 @keyframes nl-dialog-enter { from { opacity:0; transform:translateY(5px) scale(.98); } to { opacity:1; transform:none; } }
 /* El usuario puede desactivar las transiciones mediante su preferencia del sistema. */
 @media(prefers-reduced-motion:reduce) { .nl-logout-dialog[open] { animation:none; } }
+
+/* El ojo se integra en el campo; no usamos texto visible ni recursos gráficos externos. */
+.nl-password-wrap { position:relative; display:block; width:100%; }
+.nl-password-wrap input { width:100%; padding-inline-end:3rem !important; }
+.nl-password-wrap button.nl-password-toggle { position:absolute; top:50%; right:.3rem; transform:translateY(-50%); display:grid; place-items:center; min-width:36px; width:36px; height:34px; padding:0; border:0; color:var(--muted); background:transparent; touch-action:none; user-select:none; }
+.nl-password-wrap button.nl-password-toggle:hover,.nl-password-wrap button.nl-password-toggle[aria-pressed="true"] { color:var(--accent); background:var(--table-head); }
+/* Un único pie tipográfico utiliza los colores comunes, sin repetir marca ni licencia. */
+.nl-copyright { color:var(--muted); text-align:center; font-size:.8rem; letter-spacing:.01em; }
+/* Refinamos el diálogo de cierre con la paleta de la aplicación y acciones diferenciadas. */
+.nl-logout-dialog { max-width:440px; border-radius:16px; box-shadow:0 20px 70px #0006; }
+.nl-logout-dialog::backdrop { background:#07111bc0; backdrop-filter:blur(4px); }
+.nl-dialog-heading { background:var(--sidebar); color:var(--text); padding:1rem 1.25rem; }
+.nl-dialog-heading h2 { display:flex; align-items:center; gap:.6rem; }
+.nl-dialog-content { padding:1.5rem; }
+.nl-logout-symbol { width:58px; height:58px; border:1px solid var(--fault); }
+.nl-logout-symbol svg { width:27px; height:27px; }
+.nl-dialog-question { font-size:1.12rem; }
+.nl-logout-dialog .dialog-actions { display:grid; grid-template-columns:1fr 1fr; gap:.75rem; }
+.nl-logout-dialog .dialog-actions button { width:100%; min-height:42px; }
+.nl-logout-dialog .nl-danger-button { color:var(--bg); background:var(--fault); }
+.nl-logout-dialog .nl-dialog-close:hover { background:var(--table-head); }

@@ -16,30 +16,51 @@ const notice = (message, error = false) => {
   byId("notice").dataset.error = String(error);
 };
 
-// Seleccionamos exclusivamente paneles del alcance vigente.
-// Presentamos solo las secciones del estado vigente y las rutas entregadas por el servidor.
+// Presentamos únicamente las secciones y rutas autorizadas por el servidor.
 function identityNavigation(names) {
   const full = names.includes("profile");
   document.body.dataset.accessLayout = full ? "full" : "restricted";
-  const nav = byId("identity-nav"); nav.hidden = !full;
+  const nav = byId("identity-nav"), toggle = byId("identity-menu-toggle");
   const local = byId("identity-section-links"), consoleLinks = byId("identity-console-links");
+  const summary = byId("session-summary"), intro = document.querySelector(".identity-intro");
+  nav.hidden = !full; toggle.hidden = !full;
   local.replaceChildren(); consoleLinks.replaceChildren();
-  if (!full) return;
-  // Los enlaces internos se corresponden con paneles que la autorización ya hizo visibles.
-  const sections = {profile:"Mi perfil",password:"Contraseña",mfa:"Autenticación multifactor",history:"Actividad y sesión",accounts:"Administración de cuentas","global-audit":"Auditoría general"};
-  for (const [name,label] of Object.entries(sections)) {
-    if (!names.includes(name)) continue;
-    const link = document.createElement("a"); link.href = "#"+name+"-panel"; link.textContent = label; local.append(link);
-  }
-  // El catálogo fijo evita que una ruta no autorizada o externa aparezca en el menú.
-  const routes = {"/home":"Inicio","/topology":"Topología","/wan":"WAN / OSPF","/lan":"LAN / VLAN","/services":"Servicios HTTP / HA","/lacp":"Agregación LACP","/sdn":"SDN / OVS / Faucet","/diagnostics":"Pruebas de red","/rfcs":"Intervenciones supervisadas","/observability":"Históricos","/intelligence":"Diagnóstico inteligente","/incidents":"Alertas e incidentes","/copilot":"Copilot RAG (IA)","/system":"Sistema","/debug":"Diagnóstico técnico"};
+  if (!full) { intro.insertBefore(summary,nav); return; }
+  document.querySelector(".identity-content").prepend(summary);
+  // Reutilizamos el catálogo vectorial original sin conceder permisos desde el cliente.
   const allowed = new Set((document.documentElement.dataset.allowedPages || "").split(" "));
-  for (const [path,label] of Object.entries(routes)) {
-    if (!allowed.has(path)) continue;
-    const link = document.createElement("a"); link.href = path; link.textContent = label; consoleLinks.append(link);
+  let group = null;
+  for (const item of byId("identity-console-template").content.children) {
+    if (item.classList.contains("nav-label")) { group=item; continue; }
+    if (!allowed.has(item.getAttribute("href"))) continue;
+    if (group) { const heading=group.cloneNode(true); heading.hidden=false; consoleLinks.append(heading); group=null; }
+    const link=item.cloneNode(true); link.hidden=false;
+    if (link.getAttribute("href")==="/administration") { link.classList.add("current"); link.setAttribute("aria-current","page"); }
+    consoleLinks.append(link);
+  }
+  // Las secciones propias usan los mismos iconos y solo se ofrecen cuando su panel está autorizado.
+  for (const item of byId("identity-sections-template").content.children) {
+    if (!names.includes(item.dataset.panel)) continue;
+    const link=item.cloneNode(true);
+    link.addEventListener("click",()=>{
+      local.querySelectorAll("a").forEach(a=>{a.classList.remove("current");a.removeAttribute("aria-current");});
+      link.classList.add("current"); link.setAttribute("aria-current","location");
+    });
+    local.append(link);
   }
   byId("identity-console-heading").hidden = !consoleLinks.children.length;
+  updateIdentityMenu();
 }
+// Conservamos el estado visual durante la página; ningún dato de identidad se guarda en el navegador.
+let identityCollapsed = matchMedia("(max-width: 800px)").matches;
+function updateIdentityMenu() {
+  document.body.classList.toggle("identity-menu-collapsed",identityCollapsed);
+  const toggle=byId("identity-menu-toggle");
+  toggle.setAttribute("aria-expanded",String(!identityCollapsed));
+  toggle.setAttribute("aria-label",identityCollapsed ? "Expandir menú" : "Contraer menú");
+  toggle.title=identityCollapsed ? "Expandir menú" : "Contraer menú";
+}
+byId("identity-menu-toggle").addEventListener("click",()=>{identityCollapsed=!identityCollapsed;updateIdentityMenu();});
 
 // Sincronizamos la navegación con los paneles autorizados.
 function show(...names) {
