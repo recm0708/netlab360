@@ -182,3 +182,17 @@ class IdentityUiTests(unittest.TestCase):
         self.assertIn('Deberá iniciar sesión nuevamente para acceder a NETLAB360.',html)
         self.assertIn('names.includes(item.dataset.panel)',nav)
         self.assertNotIn('sessionStorage',nav)
+
+    def test_two_step_markup(self):
+        """El login inicial no contiene el código; la segunda vista está oculta por defecto."""
+        html=(UI/'identity-access.html').read_text()
+        first=html.split('id="signin"',1)[1].split('</form>',1)[0]
+        self.assertNotIn('name="code"',first)
+        self.assertNotIn('name="recovery"',first)
+        self.assertIn('id="verify-panel" class="panel" hidden',html)
+        self.assertIn('id="verify-login"',html)
+        js=(UI/'static/identity-access.js').read_text()
+        for path in ('/login/start','/login/verify','/login/cancel'):
+            self.assertIn('"'+path+'"',js)
+        self.assertIn('grant.mfa_required === false',js)
+        self.assertNotIn('localStorage',js)

@@ -43,12 +43,24 @@
         <form id="signin" method="post">
           <label>Usuario<input name="username" autocomplete="username" required maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}"></label>
           <label>Contraseña<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
-          <label>Código de autenticación <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label>
-          <p class="muted">Deje el código vacío si su cuenta no tiene MFA configurado.</p>
-          <label class="identity-check"><input name="recovery" type="checkbox"> Utilizar un código de recuperación</label>
           <button type="submit">Iniciar sesión</button>
         </form>
         <button id="open-enroll" type="button" class="identity-secondary">Configurar autenticador por primera vez</button>
+      </section>
+      <!-- El segundo factor aparece solo tras comprobar las credenciales en el servidor. -->
+      <section id="verify-panel" class="panel" hidden>
+        <h2>Verificación en dos pasos</h2>
+        <div class="identity-verify-info">
+          <p>Abra su aplicación autenticadora e ingrese el código que muestra.</p>
+          <p id="verify-totp-clock" class="muted"></p>
+          <p id="verify-deadline" class="muted"></p>
+        </div>
+        <!-- El comprobante preliminar reside en una cookie HttpOnly, nunca en el formulario. -->
+        <form id="verify-login" method="post">
+          <label id="verify-code-label">Código de autenticación<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+          <label class="identity-check"><input name="recovery" type="checkbox"> Utilizar un código de recuperación</label>
+          <div class="identity-actions identity-verify-actions"><button id="cancel-verify" type="button" class="identity-secondary">Cancelar</button><button type="submit">Verificar código</button></div>
+        </form>
       </section>
       <!-- El enrolamiento utiliza el PNG recibido del servidor y pide confirmación del código nuevo. -->
       <section id="enroll-panel" class="panel" hidden>

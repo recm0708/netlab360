@@ -189,3 +189,14 @@
   .identity-page[data-access-layout="full"] .identity-content { padding:12px; }
   .identity-page[data-access-layout="full"] .identity-content > .panel { padding:.9rem; }
 }
+
+/* Conservamos el acceso aceptado y presentamos el segundo paso en la misma columna. */
+.identity-page:not([data-access-layout="full"]) .identity-verify-info {
+  background:var(--bg); border:1px solid var(--line); border-radius:8px;
+  padding:1rem; margin:0 0 1rem; text-align:center;
+}
+.identity-verify-info p { margin:.35rem 0; }
+#verify-login input[name="code"] { text-align:center; letter-spacing:.14em; }
+.identity-verify-actions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); gap:.7rem; }
+.identity-verify-actions button { min-height:42px; }
+@media(max-width:430px) { .identity-verify-actions { grid-template-columns:1fr; } }

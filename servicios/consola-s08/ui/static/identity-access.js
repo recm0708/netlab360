@@ -1,11 +1,12 @@
 /* Interfaz de identidad: solicitudes locales, estado efímero y contenido sin HTML dinámico. */
 "use strict";
 const byId = id => document.getElementById(id);
-const panels = ["login", "enroll", "password", "recovery", "profile", "mfa", "history", "codes", "accounts", "global-audit"];
+const panels = ["login", "verify", "enroll", "password", "recovery", "profile", "mfa", "history", "codes", "accounts", "global-audit"];
 const prefix = "/api/v1/identity";
 let session = null;
 let busy = false;
 let expiryTimer = null;
+let verifyTimer = null;
 let recoveryCodes = [];
 let serverAnchor = 0;
 let monotonicAnchor = 0;
@@ -74,6 +75,7 @@ function theme(value) {
 }
 // Eliminamos los valores sensibles al abandonar el documento.
 function clearSecrets() {
+  stopVerification();
   window.NETLAB360Forms.concealPasswords();
   // No conservamos contraseñas, TOTP ni códigos de recuperación al abandonar la vista.
   document.querySelectorAll('input[type="password"],input[autocomplete="one-time-code"]').forEach(input => { input.value = ""; });
@@ -233,17 +235,65 @@ async function render(grant) {
     byId(label).hidden = !grant.mfa_verified; byId(id).elements.code.required = grant.mfa_verified;
   }
 }
-// Los formularios de acceso y enrolamiento no revelan si un identificador existe.
-submit("signin", async data => {
-  const grant = await request("/login", "POST", {username:data.username,password:data.password,code:data.code || null,recovery:data.recovery === "on"});
-  // La página de destino vuelve a comprobar el alcance en el servidor.
+// Dirigimos la sesión ya emitida a la página autorizada por el servidor.
+function enterConsole(grant) {
   location.replace(grant.scope === "FULL" ? (grant.role === "ADMIN" ? "/administration" : "/home") : "/identity-access");
+}
+// El desafío dura dos minutos; el contador TOTP informa del siguiente intervalo de 30 s.
+function stopVerification() {
+  if (verifyTimer !== null) clearInterval(verifyTimer);
+  verifyTimer = null;
+}
+function verificationClock(grant) {
+  stopVerification();
+  const anchor = performance.now();
+  const tick = () => {
+    const now = grant.server_now + Math.floor((performance.now()-anchor)/1000);
+    const remaining = Math.max(0, grant.expires_at-now);
+    byId("verify-totp-clock").textContent = "El código cambia en " + (30-now%30) + " s";
+    byId("verify-deadline").textContent = "Tiempo para verificar: " + Math.floor(remaining/60) + " min " + remaining%60 + " s";
+    if (!remaining && !busy) { stopVerification(); void perform(async () => {
+      try { await request("/login/cancel", "POST"); }
+      finally { loginAgain("El acceso preliminar venció. Inicie sesión nuevamente."); }
+    }); }
+  };
+  verifyTimer = setInterval(tick, 1000); tick();
+}
+// El primer formulario no solicita ni almacena el segundo factor.
+submit("signin", async data => {
+  const grant = await request("/login/start", "POST", {username:data.username,password:data.password});
+  byId("signin").elements.password.value = "";
+  if (grant.mfa_required === false) { enterConsole(grant); return; }
+  if (grant.mfa_required !== true || !Number.isInteger(grant.server_now) || !Number.isInteger(grant.expires_at) || grant.expires_at <= grant.server_now) throw new Error("DESAFIO_INVALIDO");
+  byId("verify-login").reset();
+  byId("verify-login").elements.recovery.dispatchEvent(new Event("change"));
+  show("verify"); notice("Credenciales verificadas. Complete el segundo paso.");
+  verificationClock(grant); byId("verify-login").elements.code.focus();
 });
-byId("signin").elements.recovery.addEventListener("change", event => {
-  const input = byId("signin").elements.code;
+// Una recuperación alternativa conserva el alcance restringido de la sesión existente.
+byId("verify-login").elements.recovery.addEventListener("change", event => {
+  const input = byId("verify-login").elements.code;
   input.value = ""; input.maxLength = event.target.checked ? 32 : 6;
   input.pattern = event.target.checked ? "[0-9a-f]{32}" : "[0-9]{6}";
-  input.inputMode = event.target.checked ? "text" : "numeric"; input.required = event.target.checked;
+  input.inputMode = event.target.checked ? "text" : "numeric"; input.required = true;
+  const label = byId("verify-code-label");
+  label.firstChild.nodeValue = event.target.checked ? "Código de recuperación" : "Código de autenticación";
+  byId("verify-totp-clock").hidden = event.target.checked;
+});
+// El servidor consume el desafío una sola vez, incluso si el código es incorrecto.
+submit("verify-login", async data => {
+  try {
+    const grant = await request("/login/verify", "POST", {code:data.code,recovery:data.recovery === "on"});
+    stopVerification(); enterConsole(grant);
+  } catch (error) {
+    try { await request("/login/cancel", "POST"); } catch { /* El vencimiento limita el comprobante si no hay conexión. */ }
+    loginAgain("No se pudo verificar el código. Inicie sesión nuevamente.");
+    throw error;
+  }
+});
+action("cancel-verify", async () => {
+  try { await request("/login/cancel", "POST"); }
+  finally { loginAgain("Verificación cancelada. Ingrese sus credenciales."); }
 });
 action("open-enroll", async () => { clearSecrets(); byId("enroll").elements.username.value = byId("signin").elements.username.value; show("enroll"); notice("Prepare o confirme el autenticador inicial."); });
 action("back-login", async () => { clearSecrets(); show("login"); notice("Ingrese sus credenciales."); });

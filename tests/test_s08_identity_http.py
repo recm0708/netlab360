@@ -149,3 +149,96 @@ class IdentityHttpTests(unittest.TestCase):
         grant = self.login('test-admin',code=self.fresh(seed))
         self.assertEqual(grant['scope'],'PASSWORD_CHANGE_REQUIRED')
         self.assertEqual(self.client.get(PREFIX+'/profile').status_code,403)
+
+    def test_two_step_requires_factor_before_session(self):
+        """La cookie preliminar no autoriza API ni consume el TOTP hasta verificar."""
+        start = self.post('/login/start', {'username':self.M,'password':self.P})
+        self.assertEqual(start.status_code,200)
+        self.assertTrue(start.json()['mfa_required'])
+        self.assertNotIn('token',start.json())
+        self.assertNotIn('challenge_token',start.json())
+        self.assertIn(http.CHALLENGE_COOKIE,start.cookies)
+        self.assertNotIn(http.COOKIE,start.cookies)
+        self.assertIn('HttpOnly',start.headers['set-cookie'])
+        self.assertIn('SameSite=strict',start.headers['set-cookie'])
+        self.assertEqual(self.rows('SELECT count(*) FROM sessions'),[(0,)])
+        self.assertEqual(self.client.get(PREFIX+'/me').status_code,401)
+        code = self.fresh()
+        finish = self.post('/login/verify', {'code':code})
+        self.assertEqual(finish.status_code,200)
+        self.assertTrue(finish.json()['mfa_verified'])
+        self.assertEqual(finish.json()['scope'],'FULL')
+        self.assertIn(http.COOKIE,finish.cookies)
+        self.assertEqual(self.post('/login/verify',{'code':code}).status_code,401)
+        self.assertEqual(self.client.get(PREFIX+'/me').status_code,200)
+
+    def test_two_step_ordinary_and_temporary_scope(self):
+        """La ausencia de MFA permitido conserva el cambio de contraseña obligatorio."""
+        self.ordinary(force=True)
+        start = self.post('/login/start', {'username':'test-view','password':self.P})
+        self.assertEqual(start.status_code,200)
+        self.assertFalse(start.json()['mfa_required'])
+        self.assertEqual(start.json()['scope'],'PASSWORD_CHANGE_REQUIRED')
+        self.assertNotIn(http.CHALLENGE_COOKIE,start.cookies)
+        self.assertEqual(self.client.get(PREFIX+'/profile').status_code,403)
+
+    def test_two_step_wrong_credentials_and_wrong_code(self):
+        """No revelamos factor a quien no acreditó la contraseña; el fallo consume desafío."""
+        self.assertEqual(self.post('/login/start',{'username':self.M,'password':'incorrect'}).status_code,401)
+        start = self.post('/login/start',{'username':self.M,'password':self.P})
+        self.assertEqual(start.status_code,200)
+        self.assertEqual(self.post('/login/verify',{'code':'invalid'}).status_code,401)
+        self.assertEqual(self.post('/login/verify',{'code':self.fresh()}).status_code,401)
+        self.assertEqual(self.rows('SELECT count(*) FROM sessions'),[(0,)])
+
+    def test_two_step_expiry(self):
+        """La caducidad es del servidor, no del contador de pantalla."""
+        self.assertEqual(self.post('/login/start',{'username':self.M,'password':self.P}).status_code,200)
+        self.clock.return_value += sessions.LoginChallenges.TTL
+        self.assertEqual(self.post('/login/verify',{'code':self.fresh()}).status_code,401)
+        self.assertEqual(self.rows('SELECT count(*) FROM sessions'),[(0,)])
+
+    def test_two_step_cancel_and_origin(self):
+        """La cancelación exige origen; una copia del comprobante cancelado tampoco sirve."""
+        start = self.post('/login/start',{'username':self.M,'password':self.P})
+        token = start.cookies[http.CHALLENGE_COOKIE]
+        self.assertEqual(self.client.post(PREFIX+'/login/cancel').status_code,403)
+        self.assertEqual(self.post('/login/cancel').status_code,200)
+        self.client.cookies.set(http.CHALLENGE_COOKIE,token,path=http.CHALLENGE_PATH)
+        self.assertEqual(self.post('/login/verify',{'code':self.fresh()}).status_code,401)
+        self.assertEqual(self.rows('SELECT count(*) FROM sessions'),[(0,)])
+
+    def test_two_step_replacement(self):
+        """Un desafío nuevo sustituye al anterior incluso en otro contexto de navegador."""
+        first = self.post('/login/start',{'username':self.M,'password':self.P})
+        old = first.cookies[http.CHALLENGE_COOKIE]
+        self.client.cookies.clear()
+        second = self.post('/login/start',{'username':self.M,'password':self.P})
+        new = second.cookies[http.CHALLENGE_COOKIE]
+        self.assertNotEqual(old,new)
+        self.client.cookies.clear()
+        self.client.cookies.set(http.CHALLENGE_COOKIE,old,path=http.CHALLENGE_PATH)
+        self.assertEqual(self.post('/login/verify',{'code':self.fresh()}).status_code,401)
+        self.assertEqual(self.rows('SELECT count(*) FROM sessions'),[(0,)])
+
+    def test_two_step_recovery_restricted(self):
+        """La recuperación consume el código y nunca concede administración completa."""
+        code = 'ab'*16
+        with mfa.transaction(self.directory) as db:
+            db.execute('INSERT INTO identity_recovery VALUES (?,?)',(self.M,mfa._recovery_digest(code)))
+        self.assertEqual(self.post('/login/start',{'username':self.M,'password':self.P}).status_code,200)
+        result = self.post('/login/verify',{'code':code,'recovery':True})
+        self.assertEqual(result.status_code,200)
+        self.assertEqual(result.json()['scope'],'RECOVERY_REQUIRED')
+        self.assertFalse(result.json()['mfa_verified'])
+        self.assertEqual(self.client.get(PREFIX+'/profile').status_code,403)
+        self.assertEqual(self.rows('SELECT count(*) FROM identity_recovery WHERE digest IS NULL'),[(0,)])
+        with mfa.transaction(self.directory) as db:
+            self.assertIsNone(db.execute('SELECT 1 FROM identity_recovery WHERE username=? AND digest=?',(self.M,mfa._recovery_digest(code))).fetchone())
+
+    def test_two_step_changed_credentials(self):
+        """Un cambio de contraseña entre etapas invalida el primer factor anterior."""
+        self.assertEqual(self.post('/login/start',{'username':self.M,'password':self.P}).status_code,200)
+        self.assertTrue(accounts.change_password(self.directory,self.M,self.P,self.fresh(),self.key,self.Q))
+        self.assertEqual(self.post('/login/verify',{'code':self.fresh()}).status_code,401)
+        self.assertEqual(self.rows('SELECT count(*) FROM sessions'),[(0,)])

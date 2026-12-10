@@ -19,6 +19,8 @@ from . import security, identity_admin as admin, identity_qr as qr, identity_pas
 from .auth_http import require_origin
 
 COOKIE = 'netlab360_identity'
+CHALLENGE_COOKIE = 'netlab360_login_challenge'
+CHALLENGE_PATH = '/api/v1/identity/login'
 MAX_BODY = 4096
 
 
@@ -34,6 +36,11 @@ class Credentials(Input):
 
 class Login(Credentials):
     code: str | None = None
+    recovery: bool = False
+
+
+class VerifyLogin(Input):
+    code: str
     recovery: bool = False
 
 
@@ -120,6 +127,7 @@ def register_identity(app, directory, key):
     mfa._cipher(key)
     attempts = deque()
     gate = asyncio.Lock()
+    challenges = sessions.LoginChallenges()
 
     async def invoke(function, *args, expensive=False, **kwargs):
         """Serializar scrypt y limitar admisiones por proceso; no acumular una cola de derivaciones."""
@@ -169,10 +177,61 @@ def register_identity(app, directory, key):
     def clear(response):
         response.delete_cookie(COOKIE, path='/', httponly=True, samesite='strict')
 
+    def clear_challenge(response):
+        """Eliminar la cookie de acceso preliminar, distinta de una sesión autenticada."""
+        response.delete_cookie(CHALLENGE_COOKIE, path=CHALLENGE_PATH, httponly=True, samesite='strict')
+
+    def challenge_denied():
+        response = JSONResponse({'error': 'UNAUTHENTICATED'}, status_code=401)
+        clear_challenge(response)
+        return response
+
+    def grant_cookie(response, result):
+        """Emitir la cookie de sesión únicamente para un resultado autorizado por el dominio."""
+        token = result.pop('token')
+        response.set_cookie(COOKIE, token, max_age=result['absolute_expires_at']-result['server_now'],
+                            httponly=True, samesite='strict', secure=False, path='/')
+        clear_challenge(response)
+        return {'mfa_required': False, **result}
+
+    @app.post('/api/v1/identity/login/start')
+    async def login_start(request: Request, response: Response):
+        require_origin(request)
+        data = await payload(request, Credentials)
+        result = await invoke(challenges.begin, directory, data.username, data.password,
+                              request.cookies.get(CHALLENGE_COOKIE), expensive=True)
+        if result is None:
+            return challenge_denied()
+        if 'challenge_token' not in result:
+            return grant_cookie(response, result)
+        token = result.pop('challenge_token')
+        # Cookie opaca, HttpOnly, acotada a las rutas preliminares. No es una sesión.
+        response.set_cookie(CHALLENGE_COOKIE, token, max_age=challenges.TTL, httponly=True,
+                            samesite='strict', secure=False, path=CHALLENGE_PATH)
+        return {'mfa_required': True, **result}
+
+    @app.post('/api/v1/identity/login/verify')
+    async def login_verify(request: Request, response: Response):
+        require_origin(request)
+        data = await payload(request, VerifyLogin)
+        result = await invoke(challenges.finish, directory, request.cookies.get(CHALLENGE_COOKIE),
+                              data.code, key, recovery=data.recovery, expensive=True)
+        if result is None:
+            return challenge_denied()
+        return grant_cookie(response, result)
+
+    @app.post('/api/v1/identity/login/cancel')
+    async def login_cancel(request: Request, response: Response):
+        require_origin(request)
+        await invoke(challenges.cancel, request.cookies.get(CHALLENGE_COOKIE))
+        clear_challenge(response)
+        return {'cancelled': True}
+
     @app.post('/api/v1/identity/login')
     async def login(request: Request, response: Response):
         require_origin(request)
         data = await payload(request, Login)
+        await invoke(challenges.cancel, request.cookies.get(CHALLENGE_COOKIE))
         result = await invoke(sessions.login, directory, data.username, data.password,
                               data.code, key, recovery=data.recovery, expensive=True)
         if result is None:
