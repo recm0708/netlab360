@@ -106,6 +106,7 @@ class S04Tests(unittest.TestCase):
         with self.assertRaises(mod.ObserveError):
             mod.inspect_router(cname, runner)
 
+    # Simulamos consultas de gestión y de routers para validar la proyección de VLAN y WAN.
     def test_running_routers_and_vlan_wan_status(self):
         def runner(argv):
             if argv[-2:] == ["show", "ens33"]:

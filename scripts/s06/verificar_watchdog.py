@@ -62,6 +62,7 @@ def classify_qdisc(data: object) -> str:
     return "CANDIDATE_NOQUEUE"
 
 
+# Exigimos un operador no root y una copia limpia del repositorio antes de comprobar la protección.
 def check_read_only() -> dict:
     if os.geteuid() == 0:
         raise RuntimeError("Ejecutar como usuario normal, no como root")

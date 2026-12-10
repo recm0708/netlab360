@@ -29,6 +29,7 @@ class TopologyGraphTests(unittest.TestCase):
             self.inventory, snapshot, ns, self.extensions if ext is None else ext
         )
 
+    # Construimos una observación activa reproducible con fecha fija para las pruebas del grafo.
     @staticmethod
     def active_snapshot():
         return {
@@ -132,6 +133,7 @@ class TopologyGraphTests(unittest.TestCase):
             self.assertEqual(wan[f"WAN-RESPALDO-HQ-{site}"]["route_selection"],
                              "standby")
 
+    # Simulamos una caída administrativa de la primaria y contrastamos la ruta de respaldo seleccionada.
     def test_fib_selected_backup_when_primary_down(self):
         snap = self.active_snapshot()
         snap["sites"]["HQ"]["wan"]["s1p"]["admin_up"] = 0
@@ -165,6 +167,7 @@ class TopologyGraphTests(unittest.TestCase):
         self.assertEqual(links["WAN-PRIMARIA-HQ-S2"]["route_selection"],
                          "unknown")
 
+    # Contrastamos la identidad del estado WAN y el carácter de solo lectura del observador FIB.
     def test_fib_observer_checks_identity_and_reads_only(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "wan-state.json"

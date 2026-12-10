@@ -29,6 +29,7 @@ class FakeEstimator:
         return [1 if is_degraded else 0]
 
 
+# Construimos el contrato de informe de evaluación utilizado por las pruebas de inferencia.
 def report():
     return {
         "schema": m.EVAL_SCHEMA,
@@ -135,6 +136,7 @@ class S06045Tests(unittest.TestCase):
             got = m.infer("HQ_A_S1", "NORMAL", 1)
         self.assertEqual(got["reason"], "UNVERIFIED_DATA_OR_MODEL")
 
+    # Usamos archivos temporales para contrastar el informe y la identidad de los artefactos.
     def test_verified_report_and_hash(self):
         with tempfile.TemporaryDirectory() as name:
             d = Path(name)
@@ -155,6 +157,7 @@ class S06045Tests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "digest"):
                     m.verified_report()
 
+    # Comprobamos el rechazo de un modelo presentado mediante enlace simbólico.
     def test_symlink_model_rejected(self):
         with tempfile.TemporaryDirectory() as name:
             d = Path(name)

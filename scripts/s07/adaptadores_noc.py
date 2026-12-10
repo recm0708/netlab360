@@ -153,6 +153,7 @@ def graph_events(payload, received):
     return events
 
 
+# Aceptamos únicamente el contrato exploratorio de solo lectura, sin autoridad de mutación.
 def ia_events(payload, received):
     root = obj(payload)
     if (root.get("schema") != "NETLAB360_S06_047_NOC_AI_ADAPTER_V1"
@@ -248,6 +249,7 @@ def collect():
     return batch
 
 
+# Recopilamos los eventos normalizados y ofrecemos una salida resumida para su inspección.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--summary", action="store_true")

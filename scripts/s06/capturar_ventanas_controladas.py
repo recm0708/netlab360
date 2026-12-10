@@ -139,6 +139,7 @@ def classify(expected: str, before: dict, after: dict,
     }
 
 
+# Acotamos las clases, las rondas y los paquetes antes de capturar ventanas experimentales.
 def capture(expected: str, rounds: int, packets: int) -> dict:
     if expected not in ("DEGRADED", "RECOVERY"):
         raise ValueError("unsupported_expected_class")

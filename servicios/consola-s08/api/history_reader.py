@@ -42,6 +42,7 @@ def query_path(group, window, end):
     return "/api/v1/query?" + urlencode({"query": query, "time": str(end)})
 
 
+# Validamos la respuesta matricial de Prometheus y rechazamos datos parciales o fuera del contrato.
 def _parse(payload, allowed, start, end):
     root = readers.obj(payload)
     data = readers.obj(root.get("data"))

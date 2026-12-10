@@ -43,6 +43,7 @@ def sample_baseline(i):
     }
 
 
+# Alternamos sondas ICMP y HTTP para generar mediciones sintéticas acordes con cada protocolo.
 def sample_perf(i):
     probe = SOURCES[i % 4]
     icmp = probe != "S2_A_FRONTAL_HQ_HTTP"
@@ -72,6 +73,7 @@ def sample_perf(i):
     }
 
 
+# Construimos registros y metadatos de prueba en un directorio aislado.
 def create_data(root):
     data = [(BASE_ID, "observaciones.jsonl", "observations_sha256",
              [sample_baseline(i) for i in range(12)],

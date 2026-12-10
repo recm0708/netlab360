@@ -83,6 +83,7 @@ class NocOfflineTests(unittest.TestCase):
         p = mod.normalize_prometheus(targets(), alerts([event]))
         self.assertEqual(p["alerts"][0]["activeAt"], event["activeAt"])
 
+    # Registramos las URL consultadas para comprobar que el NOC se limita a las dos fuentes locales.
     def test_aggregated_overview_uses_two_local_sources_only(self):
         urls = []
         def reader(url):

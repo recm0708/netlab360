@@ -519,6 +519,7 @@ class RcaHttpTests(unittest.TestCase):
     ROUTE = "/api/v1/rca"
     PASSWORD = "synthetic test phrase only"
 
+    # Preparamos recursos temporales compartidos para las pruebas de la API RCA.
     @classmethod
     def setUpClass(cls):
 

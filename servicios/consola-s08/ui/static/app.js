@@ -1663,11 +1663,13 @@ function initializeConsole() {
       const head=document.createElement("thead");
       const body=document.createElement("tbody");
 
+      // Descomponemos una fila Markdown en celdas sin interpretar su contenido como HTML.
       function cells(line){
         return line.trim().replace(/^\||\|$/g,"")
           .split("|").map(text=>text.trim());
       }
 
+      // Creamos las celdas de cabecera o datos con nodos del DOM y contenido de texto.
       function row(values,heading){
         const element=document.createElement("tr");
         for(const value of values){

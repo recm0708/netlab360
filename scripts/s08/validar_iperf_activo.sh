@@ -19,6 +19,7 @@ OLD_FILES=(__init__.py probe_catalog.py probe_executor.py transfer_executor.py c
 CHANGED=(entry.py api/probe_broker.py api/broker_stream.py api/stream_protocol.py)
 NEW=api/iperf_native.py
 
+# Contrastamos los históricos SQLite y JSON en modo de solo lectura antes del piloto.
 protected_state() {
     "$PY" -B - <<'PY'
 from pathlib import Path
@@ -47,6 +48,7 @@ print(json.dumps(result,sort_keys=True))
 PY
 }
 
+# Registramos los PID y la identidad de las fuentes de observabilidad que deben conservarse.
 observability_state() {
     local u pid
     for u in netlab360-s04-prometheus netlab360-s08-observe-bb-hq netlab360-s08-observe-bb-s2 netlab360-s08-observe-relay-hq netlab360-s08-observe-relay-s2 netlab360-s08-observe-gateway netlab360-s08-alert-am netlab360-s08-alert-receiver; do
@@ -66,10 +68,12 @@ observability_state() {
         --database /var/lib/netlab360/s08-alertas/notificaciones.sqlite3
 }
 
+# Identificamos los procesos que escuchan en el puerto observado.
 pid_for() {
     ss -H -ltnp "sport = :$1" | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u
 }
 
+# Comprobamos ausencia de trabajos, procesos, puertos ocupados y bloqueo activo.
 idle_broker() {
     local running ns port
     for _ in $(seq 1 50); do
@@ -89,6 +93,7 @@ idle_broker() {
     echo "BROKER_LIBRE=OK PUERTOS_LIBRES=6/6 PROCESOS_RESIDUALES=0"
 }
 
+# Restauramos únicamente las copias originales de los archivos modificados por el piloto.
 restore_files() {
     local f
     for f in "${CHANGED[@]}"; do
@@ -99,6 +104,7 @@ restore_files() {
     test ! -e "$INSTALL/$NEW"
 }
 
+# Aplicamos la contención y reversión si la actualización del broker no fue aceptada.
 restore() {
     local rc=$?
     trap - EXIT

@@ -21,6 +21,7 @@ OLDIP="$(ip -4 -o addr show dev ens33)"
 OLDROUTES="$(ip -4 route show table main)"
 OWNED=""
 exec > >(tee "$LOG") 2>&1
+# Conservamos el código de salida y liberamos los recursos temporales del ensayo.
 cleanup() {
  rc=$?
  trap - EXIT INT TERM
@@ -59,6 +60,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# Contrastamos el miembro esperado con el estado observado del bond.
 bond_info() {
  local n="$1" expected="$2" output
  output="$(sudo ip netns exec "$n" cat /proc/net/bonding/bond0)"
@@ -78,6 +80,7 @@ bond_info() {
  echo "DUAL_NIC_${n}_ACTIVA=$expected"
  echo "DUAL_NIC_${n}_MIEMBROS=$num"
 }
+# Reintentamos la consulta HTTP dentro de una ventana acotada de conmutación.
 http_test() {
  local phase="$1" n result
  for n in $(seq 1 15); do

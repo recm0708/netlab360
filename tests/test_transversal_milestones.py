@@ -138,6 +138,7 @@ class MilestoneTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "inventory_changed"):
                 m.inventory(7)
 
+    # Contrastamos el inventario global con los elementos realmente asignados a cada hito.
     def test_global_inventory_filters_other_phases(self):
         rows = entries7() + [{
             "number": 204,
@@ -192,6 +193,7 @@ class MilestoneTests(unittest.TestCase):
             m.run(False)
             api.assert_not_called()
 
+    # Comprobamos que la actualización de hitos conserva estados y asignaciones.
     def test_apply_only_updates_metadata(self):
         observed = {"open": 0, "closed": 10, "items": {}}
 

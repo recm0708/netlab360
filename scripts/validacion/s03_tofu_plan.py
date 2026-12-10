@@ -12,6 +12,7 @@ from pathlib import Path
 import sys
 
 
+# Comprobamos el número de recursos declarados y su pertenencia a los grupos permitidos.
 def verify_plan(plan: dict) -> dict:
     changes = plan.get("resource_changes", [])
     if len(changes) != 17:

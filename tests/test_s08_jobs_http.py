@@ -150,6 +150,7 @@ class JobHttpTests(unittest.TestCase):
         self.login("other")
         self.assertEqual(self.client.get(BASE).json()["jobs"], [])
 
+    # Inyectamos el transporte de una transferencia para contrastar muestras de progreso y resultado final.
     def test_stream_samples_and_final(self):
         selection = {"action":"test.content.tcp","route":"HQ_A_S1","profile":"content-100mb"}
         def transport(payload, emit, cancelled):

@@ -161,6 +161,7 @@ class ScrollVisualTests(unittest.TestCase):
             result.stdout
         )
 
+    # Verificamos el uso de los renderizadores comunes y las reglas de desplazamiento de las vistas.
     def test_shared_renderers(self):
         app = (STATIC / "app.js").read_text()
         jobs = (STATIC / "jobs.js").read_text()

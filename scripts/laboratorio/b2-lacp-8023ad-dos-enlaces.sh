@@ -33,6 +33,7 @@ OLD_ROUTES="$(ip -4 route show table main)"
 OWNED=""
 exec > >(tee "$LOG") 2>&1
 
+# Conservamos el resultado del ensayo y liberamos los recursos temporales LACP.
 cleanup() {
   rc=$?
   trap - EXIT INT TERM
@@ -73,6 +74,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# Consultamos el informe de bonding para comprobar la agregación observada.
 check_bond() {
   local ns="$1" report
   report="$(sudo ip netns exec "$ns" cat /proc/net/bonding/bond0)"
@@ -100,6 +102,7 @@ wait_active_ports() {
   echo "$report" | grep -E 'Bonding Mode:|Aggregator ID:|Number of ports:|Slave Interface:|MII Status:' || true
   return 5
 }
+# Reintentamos de forma acotada la comprobación HTTP a través de la agregación.
 http_check() {
   local label="$1" i response
   for i in $(seq 1 20); do

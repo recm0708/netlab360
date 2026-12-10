@@ -131,6 +131,7 @@ class HQGuardTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,"previous_experiment"):
             g.start(g.APPROVAL)
 
+    # Registramos las llamadas para demostrar que el watchdog precede a la modificación de la disciplina de cola.
     def test_start_arma_watchdog_antes_de_qdisc(self):
         calls=[]
         def fake(*args):

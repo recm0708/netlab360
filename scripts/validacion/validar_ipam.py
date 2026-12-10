@@ -40,6 +40,7 @@ def host_inside(value: str, n: ipaddress.IPv4Network, context: str) -> None:
     check(a not in (n.network_address, n.broadcast_address),
           f"{context}: {a} es dirección reservada de {n}")
 
+# Leemos el inventario indicado y validamos sus datos declarativos antes de evaluar las direcciones.
 def main() -> None:
     if len(sys.argv) != 2:
         sys.exit("Uso: python3 scripts/validacion/validar_ipam.py inventario/ipam/topologia-b1.yaml")

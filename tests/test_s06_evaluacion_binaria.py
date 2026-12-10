@@ -32,6 +32,7 @@ class BinaryEvaluationTests(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
+    # Generamos sesiones de degradación o recuperación con identificadores y ventanas reproducibles.
     def session(self, kind="DEGRADED", session=None, token="0123456789abcdef",
                 corrupt=None, windows=4):
         if session is None:

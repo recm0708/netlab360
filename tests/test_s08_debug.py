@@ -68,6 +68,7 @@ class DebugTests(unittest.TestCase):
             self.assertEqual(self.client.post(BASE+"/probe/sources").status_code,405)
             collector.assert_not_called()
 
+    # Comprobamos la proyección de observaciones autorizadas y el límite de consultas de diagnóstico.
     def test_projection_and_rate_limit(self):
         self.login()
         stamp = readers.now_utc()

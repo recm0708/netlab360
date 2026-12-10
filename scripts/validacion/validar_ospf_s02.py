@@ -72,6 +72,7 @@ def check_fib(pids: dict[str, str]) -> tuple[bool, list[str]]:
     return result, rows
 
 
+# Esperamos la convergencia con intentos acotados y contrastamos adyacencias y rutas antes de aceptar el estado.
 def wait_and_validate(pids: dict[str, str]) -> None:
     print("========== ADYACENCIAS OSPF S02 ==========")
     status = {}

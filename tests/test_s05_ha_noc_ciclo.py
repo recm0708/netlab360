@@ -60,6 +60,7 @@ class NOCFailoverContractTests(unittest.TestCase):
             result = m.sample()
         self.assertTrue(m.is_phase(result, "BACKEND_HQ"))
 
+    # Simulamos un respaldo fallido y verificamos el retorno del servicio HQ.
     def test_backup_failure_always_starts_hq_again(self):
         cmds = []
         def fake_cmd(*args):

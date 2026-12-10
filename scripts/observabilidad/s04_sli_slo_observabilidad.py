@@ -23,6 +23,7 @@ METRICS = {
 INTERVAL_SECONDS = 2
 
 
+# Consultamos Prometheus con un plazo acotado y rechazamos respuestas que no acreditan una consulta correcta.
 def query_scalar(expr: str, reader=urlopen) -> float:
     query = urlencode({"query": expr})
     with reader(BASE + "/api/v1/query?" + query, timeout=10) as r:
@@ -83,6 +84,7 @@ def measure(minutes: int = 15, target: float = 99.0, scalar=query_scalar) -> dic
                       "ninguno es disponibilidad de red extremo a extremo")}
 
 
+# Seleccionamos una ventana admitida y un objetivo experimental; el informe se guarda de forma opcional.
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--minutes", type=int, default=15, choices=(15, 30, 60))

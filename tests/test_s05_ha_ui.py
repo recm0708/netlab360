@@ -21,6 +21,7 @@ class HAUserInterfaceTests(unittest.TestCase):
         self.assertNotIn('+(ha.observed_at_utc||"sin hora")', self.html)
         self.assertIn("Observado desde S2 · ", self.html)
 
+    # Ejecutamos las funciones de presentación temporal y comprobamos la hora de Panamá.
     def test_real_js_date_in_panama_and_no_raw_iso(self):
         snippet = re.search(
             r"function formatPanamaStamp\(value\)\{[\s\S]*?\n\}\n"
@@ -53,6 +54,7 @@ console.log("S05_HA_FORMATO_HORA_PANAMA=OK");
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("S05_HA_FORMATO_HORA_PANAMA=OK", r.stdout)
 
+    # Contrastamos la geometría del enlace HTTP para preservar la legibilidad de las direcciones IP.
     def test_main_http_rail_does_not_cover_ip_labels(self):
         self.assertIn('a.x-172', self.html)
         self.assertIn('b.x-84', self.html)

@@ -59,6 +59,7 @@ def check_values(wan: list, firing: list) -> None:
         raise RuntimeError("Timestamps de WAN no monotónicos")
 
 
+# Registramos la identidad temporal de Prometheus y sus datos observados para contrastar la persistencia.
 def snapshot(reader=get_json) -> dict:
     status = reader(PROM + "/api/v1/status/runtimeinfo")
     if status.get("status") != "success":
@@ -100,6 +101,7 @@ def write_exclusive(path: Path, data: dict) -> None:
         stream.write("\n")
 
 
+# Diferenciamos las observaciones anterior y posterior a la intervención sobre la TSDB.
 def main():
     parser = argparse.ArgumentParser(description="S04 G4 persistencia historica")
     choices = parser.add_mutually_exclusive_group(required=True)

@@ -34,6 +34,7 @@ class RagProvisionTests(unittest.TestCase):
                                     root / 'models', root / 'destination')
             self.assertEqual(existing.read_text(), 'conservar')
 
+    # Construimos una estructura temporal del repositorio, motor y modelos para validar su aprovisionamiento.
     def test_prepare_synthetic_tree(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

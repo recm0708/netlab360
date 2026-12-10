@@ -33,6 +33,7 @@ IDS = {
 }
 
 
+# Construimos observaciones de inferencia con la procedencia exigida por el contrato RCA.
 def observations():
     payload = ia()
     payload["source"] = contract.INFERENCE_SOURCE

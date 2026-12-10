@@ -91,6 +91,7 @@ class TestS05LacpHQ(unittest.TestCase):
                 lab.cleanup(record)
             netcmd.assert_not_called()
 
+    # Comprobamos que la limpieza solo admite la variación esperada de MAC del bridge.
     def test_cleanup_allows_only_bridge_mac_drift(self):
         expected = {"ports": {
             "br0": {"ifindex": 1, "mac": "06:01", "master": None},

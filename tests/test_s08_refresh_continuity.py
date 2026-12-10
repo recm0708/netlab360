@@ -247,6 +247,7 @@ class RefreshContinuityTests(unittest.TestCase):
         self.assertIn("aiopsView.clear();", app)
         self.assertIn("observationView.clear();", app)
 
+    # Contrastamos el controlador AIOps y sus estilos con el contrato de presentación.
     def test_aiops_presentation_contract(self):
 
         source = (STATIC / "aiops.js").read_text()

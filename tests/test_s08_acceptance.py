@@ -67,6 +67,7 @@ class AcceptanceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await self.client.get(path+"?url=other")).status_code,400)
             self.assertEqual((await self.client.post(path)).status_code,405)
 
+    # Coordinamos adquisiciones mediante eventos para comprobar la independencia de sus límites.
     async def test_independent_acquisition_limits(self):
         self.client.cookies.set("netlab360_session",self.token)
         entered, release = Event(), Event()

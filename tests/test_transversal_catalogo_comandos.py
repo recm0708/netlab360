@@ -26,6 +26,7 @@ class CommandCatalogTests(unittest.TestCase):
         for path in CATALOG.glob("s*.md"):
             self.assertIn(f"]({path.name})", text)
 
+    # Comprobamos las referencias relativas de los documentos del catálogo.
     def test_relative_links_exist(self):
         for path in CATALOG.glob("*.md"):
             text = path.read_text()
@@ -43,6 +44,7 @@ class CommandCatalogTests(unittest.TestCase):
                         f"{path.name}: {target}",
                     )
 
+    # Verificamos que los comandos documentados correspondan a fuentes existentes.
     def test_referenced_source_commands_exist(self):
         for path in CATALOG.glob("*.md"):
             text = path.read_text()

@@ -16,6 +16,7 @@ m=importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(m)
 
 
+# Generamos metadatos y muestras sintéticas de una sesión experimental delimitada.
 def meta_session(folder: Path, token="0123456789abcdef",
                  label="DEGRADED", windows=4):
     folder.mkdir(parents=True)
@@ -157,6 +158,7 @@ class MultiSessionTests(unittest.TestCase):
         v=m.validated_session(log,"RECOVERY","0123456789abcdef",6)
         self.assertEqual(v["measurement_count"],12)
 
+    # Contrastamos el número de paquetes de las mediciones, no solo la declaración de la sesión.
     def test_tres_paquetes_validacion_real_de_cada_medicion(self):
         folder = m.BASE / "datasets/raw" / "S06_WINDOW_DEGRADED_20261123T090000Z_abcdef"
         log = meta_session(folder)

@@ -6,6 +6,7 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts/s07"))
 from comparar_ciclos_ospf import compare,evaluate,PROFILE,PREFIX,SUFFIX
 
+# Generamos una línea base sintética con costos, identidades, adyacencias, rutas y servicio HTTP.
 def record(source):
     b={"costs":dict(PROFILE),"identity":dict.fromkeys(("HQ","S1","S2"),"fixture"),
        "neighbors":list(range(8)),"routes":list(range(6)),"icmp":list(range(6)),

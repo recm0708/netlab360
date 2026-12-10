@@ -59,6 +59,7 @@ def command(argv: list[str]) -> str:
     return p.stdout
 
 
+# Exigimos una sola ruta y el destino exacto del catálogo antes de aceptar la observación IPAM.
 def confirm_route(value: object, target: str) -> dict:
     if not isinstance(value, list) or len(value) != 1:
         raise RuntimeError("Ruta IPAM ambigua")
@@ -186,6 +187,7 @@ def save(report: dict) -> Path:
     return target
 
 
+# Generamos la inspección privada y solo guardamos el informe cuando se solicita.
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--save-report", action="store_true")

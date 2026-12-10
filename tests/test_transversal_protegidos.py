@@ -100,6 +100,7 @@ class ProtectedInstallationTests(unittest.TestCase):
             ):
                 installer.source_path(ROOT, source)
 
+    # Modificamos un destino del inventario protegido para verificar su rechazo antes de instalar.
     def test_manifest_rejects_wrong_destination(self):
         rows = installer.read_manifest(ROOT)
 

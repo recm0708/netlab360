@@ -72,6 +72,7 @@ def validate_counts(counts: dict) -> None:
             raise ValueError("class_window_count_mismatch_" + name)
 
 
+# Contamos las ventanas normales y los pares degradación/recuperación del conjunto original autorizado.
 def count_originals() -> dict:
     normal = [read_normal(session_id) for session_id in NORMAL_IDS]
     for rows in normal:
@@ -183,6 +184,7 @@ def save(result: dict) -> Path:
     return target
 
 
+# La auditoría de preparación puede guardar un informe privado sin reentrenar los modelos.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--save", action="store_true",

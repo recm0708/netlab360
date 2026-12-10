@@ -24,6 +24,7 @@ NOW = "2026-01-01T00:00:10+00:00"
 STAMP = "2026-01-01T00:00:05+00:00"
 
 
+# Generamos un incidente candidato sin causa confirmada ni autorización de mutación.
 def fixture(section):
     candidate = {"schema":"NETLAB360_S07_INCIDENT_V1","status":"CANDIDATE",
                  "confirmed":False,"root_cause":None,"ground_truth":"UNKNOWN",

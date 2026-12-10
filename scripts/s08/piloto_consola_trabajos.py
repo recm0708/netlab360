@@ -46,6 +46,7 @@ def login(user, password):
     return {"cookie": cookie.split(";", 1)[0], "csrf": data["csrf_token"]}
 
 
+# Levantamos la aplicación de prueba en el puerto dedicado de loopback dentro de su contexto de ciclo de vida.
 @contextmanager
 def server_context(directory):
     import uvicorn
@@ -69,6 +70,7 @@ def server_context(directory):
             assert not thread.is_alive(), "SERVER_NOT_STOPPED"
 
 
+# Solicitamos un trabajo con la identidad operadora y conservamos su identificador para consultar el ciclo.
 def execute(selection, operator, other, *, cancel=False):
     status, initial, _ = request("POST", JOBS, auth=operator, body=selection)
     assert status == 202 and initial["status"] == "QUEUED", status

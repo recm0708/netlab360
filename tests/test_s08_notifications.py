@@ -77,6 +77,7 @@ class ReaderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             N.project(json.dumps(data).encode(), "operational")
 
+    # Comprobamos el catálogo de solicitudes Unix y la identidad admitida del proceso remoto.
     @unittest.skipIf(os.getuid() == 0, "El servidor exige cliente no root")
     def test_socket_scope_and_peer(self):
         for request, uid, accepted in (

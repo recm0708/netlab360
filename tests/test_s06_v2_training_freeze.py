@@ -29,6 +29,7 @@ def fake_ids():
 
 
 class V2FreezeTests(unittest.TestCase):
+    # Creamos un directorio temporal por prueba y registramos su limpieza automática.
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -114,6 +115,7 @@ class V2FreezeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "source_manifest"):
             m.validate_train_map(doc)
 
+    # Permitimos alterar el registro de watchdog para comprobar el rechazo de una fuente experimental inválida.
     def _read_sources(self, *, broken_watchdog=False):
         if broken_watchdog:
             p = self.folder / "ciclo_02_watchdog.json"
@@ -181,6 +183,7 @@ class V2FreezeTests(unittest.TestCase):
             self.assertEqual(sum(len(v[route]) for v in vectors["DEGRADED"].values()), 8)
             self.assertEqual(sum(len(v[route]) for v in vectors["RECOVERY"].values()), 12)
 
+    # Preparamos los artefactos e informe congelados de ambas rutas dentro del entorno temporal.
     def _frozen_report(self):
         self.dest.mkdir(mode=0o700, exist_ok=True)
         files = {}

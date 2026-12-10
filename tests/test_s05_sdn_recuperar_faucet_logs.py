@@ -45,6 +45,7 @@ class TestFaucetLogRecovery(unittest.TestCase):
                 module.preflight()
         root.assert_not_called()
 
+    # Comprobamos que la recuperación se restringe a permisos y arranque del contenedor existente.
     def test_recover_solo_chown_chmod_docker_start_sobre_contenedor_existente(self):
         state = {"owner": module.lab.OWNER, "bridge": module.lab.BRIDGE,
                  "status": "needs_inspection", "error": "old"}

@@ -20,6 +20,7 @@ from netlab360_s08_topology import topology_reader as reader
 NOW = "2026-11-24T23:00:00+00:00"
 
 
+# Construimos los nodos del inventario topológico con identificadores conocidos.
 def fixture():
     nodes = []
     for key, (site, kind) in reader.NODES.items():

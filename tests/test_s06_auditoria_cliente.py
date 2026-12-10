@@ -122,6 +122,7 @@ class ProductionReadonlyAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Servicio"):
             m.confirm_services(services)
 
+    # Comprobamos que una auditoría satisfactoria no concede autorización para intervenir.
     def test_muestra_que_no_es_una_aprobacion(self):
         with mock.patch.object(m.os, "geteuid", return_value=1000), \
              mock.patch.object(m, "inspect_035", return_value={
@@ -131,6 +132,7 @@ class ProductionReadonlyAuditTests(unittest.TestCase):
              mock.patch.object(m, "command") as cmd, \
              mock.patch.object(m, "subprocess") as sp, \
              mock.patch.object(m, "read_json") as api:
+            # Devolvemos respuestas sintéticas únicamente para las consultas del inventario y del enlace previstas.
             def respond(argv):
                 if argv == m.NS_CMD:
                     return "\n".join([m.NS] + [f"ns{i}" for i in range(20)])

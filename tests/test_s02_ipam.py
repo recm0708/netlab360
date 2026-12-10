@@ -31,6 +31,7 @@ class S02IpamValidationTests(unittest.TestCase):
         self.assertIn("10.78.0.8/30", [str(n) for _, n in networks])
         self.assertIn("10.78.0.12/30", [str(n) for _, n in networks])
 
+    # Simulamos configuraciones Docker nulas para comprobar que el inventario no las trata como listas.
     def test_null_docker_configs_not_interpreted_as_iterables(self):
         def fake_command(args):
             if args[:2] == ["ip", "-j"]:

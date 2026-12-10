@@ -9,6 +9,7 @@ from . import alerts_reader, notification_reader, sessions
 from .auth_http import COOKIE
 
 
+# Compartimos una guarda de adquisición y resolvemos la sesión antes de consultar las alertas.
 def register_alerts(app, directory):
     gate = asyncio.Lock()
     last = float("-inf")

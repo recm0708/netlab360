@@ -87,6 +87,7 @@ def read_bridge_vlans(ns: str, *, attempts: int = 2, timeout: int = 30) -> str:
     raise RuntimeError(f"Consulta VLAN no validada para {ns} tras {attempts} intentos") from last
 
 
+# Validamos las sedes seleccionadas y el esquema IPAM antes de comprobar sus recursos de agregación.
 def inventory(selected: list[str] | None = None) -> None:
     selected = selected or list(SITES)
     if len(set(selected)) != len(selected) or any(site not in SITES for site in selected):

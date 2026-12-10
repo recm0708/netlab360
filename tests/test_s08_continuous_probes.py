@@ -13,6 +13,7 @@ class ContinuousTests(unittest.TestCase):
         subprocess.run([sys.executable, "-I", "-B", "-c", code,
                         str(ROOT / "scripts/s08" / name)], check=True, timeout=10)
 
+    # Validamos el catálogo fijo de rutas de las sondas continuas sin ejecutar la red real.
     def test_fixed_routes(self):
         self.run_code("sondas_continuas.py", """
 import runpy, sys
@@ -47,6 +48,7 @@ for bad in (b"", b"probe_success 1\\nprobe_duration_seconds 1\\nprobe_http_statu
     raise AssertionError("Invalid data accepted")
 """)
 
+    # Contrastamos la preservación de la configuración Prometheus durante la preparación de sondas.
     def test_prometheus_preservation(self):
         self.run_code("desplegar_sondas_continuas.py", """
 import runpy, sys

@@ -17,6 +17,7 @@ NEW_SHA=ba2a87081cf8537dcd388bb86a8e2437679aea4a079411094948695b252ef54f
 OLD_SHA=8c4480989b675f50b3b561b8a1fb0887c48f1352fba06ee611317808b3b04bad
 RESTARTED=0
 ACCEPTED=0
+# Restauramos el servicio NOC anterior solo si se reinició sin aceptación.
 rollback() {
  if [ "$RESTARTED" = 1 ] && [ "$ACCEPTED" = 0 ]; then
   echo "========== ROLLBACK_NOC_SOLO_SERVICIO =========="

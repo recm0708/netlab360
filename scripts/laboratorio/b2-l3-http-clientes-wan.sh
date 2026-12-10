@@ -31,11 +31,13 @@ OLDIP="$(ip -4 -o addr show dev ens33)"
 OLDROUTE="$(ip -4 route show table main)"
 UP=0
 exec > >(tee "$LOG") 2>&1
+# Resolvemos el espacio de red del router para ejecutar los comandos del ensayo.
 rp() {
   local router="$1"
   shift
   sudo nsenter -t "$(sudo docker inspect -f '{{.State.Pid}}' "$router")" -n "$@"
 }
+# Cerramos el entorno de clientes y WAN del piloto, preservando el código de retorno.
 cleanup() {
   rc=$?
   trap - EXIT INT TERM
@@ -65,6 +67,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+# Esperamos la selección de ruta esperada con intentos acotados.
 check_route() {
   local dev="$1" a b n
   for n in $(seq 1 65); do
@@ -77,6 +80,7 @@ check_route() {
   done
   echo "ERROR_RUTAS_$dev"; echo "FIB_HQ=$a"; echo "FIB_S1=$b"; return 6
 }
+# Consultamos el servicio HTTP desde el cliente del ensayo sin utilizar proxies externos.
 check_http() {
   local phase="$1" body
   body="$(sudo ip netns exec "$HC" curl --noproxy '*' -fsS --max-time 8 http://10.71.10.20:8080/)"

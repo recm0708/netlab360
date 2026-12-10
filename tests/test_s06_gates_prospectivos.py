@@ -80,6 +80,7 @@ class ProspectiveAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "legacy_report"):
             m.findings(old, m.EXPECTED_COUNTS.copy())
 
+    # Comprobamos que el recuento científico se limita a las sesiones originales autorizadas.
     def test_count_originals_uses_only_permitted_original_sessions(self):
         def normal(_id):
             return {r: [(0.1, 0.2, 0.03, 0.0)] * 20 for r in m.PROBES}

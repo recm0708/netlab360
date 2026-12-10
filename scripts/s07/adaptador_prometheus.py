@@ -95,6 +95,7 @@ def parse_matrix(payload):
     return {k: v for k, v in result.items() if k not in repeated}
 
 
+# Proyectamos las series de disponibilidad y de adquisición como eventos diferenciados.
 def project(payload, received):
     values = parse_matrix(payload)
     up = values.get(labels_for("up"))

@@ -32,6 +32,7 @@ TMP="$(mktemp -d /tmp/nl360-smoke-v5.XXXXXXXX)"
 IP_BEFORE="$(ip -4 -o address show dev ens33)"
 ROUTES_BEFORE="$(ip -4 route show table main)"
 
+# Cerramos el piloto FRR y conservamos el resultado de la comprobación de demonios.
 cleanup() {
   local rc=$?
   trap - EXIT

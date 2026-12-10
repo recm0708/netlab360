@@ -26,6 +26,7 @@ class BaselineMLTests(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
+    # Generamos una sesión normal sintética con posibilidad de modificar sus registros para las pruebas negativas.
     def session(self, n=12, session="S06_WINDOW_NORMAL_20261123T070000Z_abc123",
                 mutate=None):
         folder=m.RAW/session

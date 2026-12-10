@@ -38,6 +38,7 @@ class AssetTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             swagger_assets.extract(raw, "sha512-invalid")
 
+    # Contrastamos las reglas de tema y contraste del explorador sin extender sus estilos a otras vistas.
     def test_theme_scoped_and_contrast(self):
         import re
 
@@ -114,6 +115,7 @@ class AssetTests(unittest.TestCase):
         self.assertIn('doc?.getElementById("swagger-ui")', js)
         self.assertIn('frame.src = "/docs?embedded=1"', js)
 
+    # Verificamos los contratos de presentación compacta de Inicio y Swagger.
     def test_compact_home_and_swagger_presentation(self):
         static = ROOT / "servicios/consola-s08/ui/static"
         shared = (static / "styles.css").read_text()

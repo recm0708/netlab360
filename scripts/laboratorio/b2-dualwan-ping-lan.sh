@@ -26,6 +26,7 @@ for c in "$HQ" "$S1"; do
     echo "ERROR: router $c no activo"; exit 3
   }
 done
+# Resolvemos el PID Docker para ejecutar la consulta en el espacio de red del router.
 ns() {
   local pid
   pid="$(sudo docker inspect -f '{{.State.Pid}}' "$1")"

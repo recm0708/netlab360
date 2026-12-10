@@ -15,6 +15,7 @@ m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 
 
+# Construimos conjuntos normales, degradados y de recuperación con tamaños de ventana configurables.
 def inventory(normal=(2, 2, 2), degraded=(3, 3, 3, 3),
               recovery=(3, 3, 3, 3)):
     rows = []
@@ -80,6 +81,7 @@ class S06051AuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "frozen_packet_protocol"):
             m.summarize(inventory(normal=(3,3,3)))
 
+    # Contrastamos las once sesiones y la separación de sus funciones experimentales.
     def test_catalog_11_sessions_and_roles(self):
         report = {
             "train_normal_sessions": [m.NORMAL_A, m.NORMAL_B],
@@ -121,6 +123,7 @@ class S06051AuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "frozen_gate"):
                 m.verified_freeze()
 
+    # Creamos una sesión temporal con metadatos de paquetes solicitados y enviados para validar el muestreo.
     def _write_session(self, folder, requested=2, sent=2):
         folder.mkdir()
         name = folder.name

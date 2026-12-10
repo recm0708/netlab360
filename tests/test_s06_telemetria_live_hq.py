@@ -46,6 +46,7 @@ def fake_report():
     }
 
 
+# Preparamos una observación temporal con los campos de la frontera de seguridad.
 def sample(*, timestamp=None):
     now = timestamp or datetime.now(timezone.utc)
     t = now.isoformat()

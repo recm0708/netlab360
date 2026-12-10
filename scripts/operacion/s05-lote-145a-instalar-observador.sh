@@ -17,6 +17,7 @@ BACKUP=/var/backups/netlab360/s05-observer-legacy-20261115
 STAGE=/usr/local/libexec/.netlab360-observer-stage-145
 MUTATED=0
 ACCEPTED=0
+# Revertimos el observador anterior si hubo cambios y no se completó la aceptación.
 rollback() {
  if [ "$MUTATED" = 1 ] && [ "$ACCEPTED" = 0 ]; then
   echo "========== ROLLBACK_HELPER_LEGACY =========="

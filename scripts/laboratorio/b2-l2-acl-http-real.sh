@@ -41,6 +41,7 @@ ORIG_ROUTE="$(ip -4 route show table main)"
 OWNED=""
 exec > >(tee "$LOG") 2>&1
 
+# Cerramos el ensayo ACL/HTTP y preservamos su código de salida.
 cleanup() {
   rc=$?
   trap - EXIT
@@ -102,6 +103,7 @@ for sw in "$A" "$B"; do
   sudo ip -n "$sw" link set br0 up
 done
 
+# Creamos el par veth y asignamos el extremo de acceso a la VLAN indicada.
 access() {
   local sw="$1" port="$2" peer="$3" dest="$4" vlan="$5" ipaddr="$6"
   sudo ip -n "$sw" link add "$port" type veth peer name "$peer"
@@ -118,6 +120,7 @@ access() {
 access "$A" a110 c-peer "$C" 110 10.70.10.10/24
 access "$B" b120 s-peer "$S" 120 10.70.20.20/24
 
+# Vinculamos el puerto al bridge antes de configurar el enlace troncal.
 trunk_port() {
   local sw="$1" port="$2"
   sudo ip -n "$sw" link set "$port" master br0

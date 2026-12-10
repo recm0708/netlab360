@@ -53,6 +53,7 @@ class Progress:
         self.previous = None
         self.count = 0
 
+    # Conservamos la última línea incompleta y emitimos solo muestras válidas del worker esperado.
     def poll(self, handle):
         chunk = os.pread(handle.fileno(), 65536, self.offset)
         self.offset += len(chunk)
@@ -80,6 +81,7 @@ class NativeProgress:
         self.profile, self.emit = selection.profile, emit
         self.offset, self.pending, self.previous, self.count = 0, b"", None, 0
 
+    # Alimentamos el parser NDJSON por bloques y rechazamos una trama final incompleta.
     def poll(self, handle, complete=False):
         while True:
             chunk = os.pread(handle.fileno(), 65536, self.offset)

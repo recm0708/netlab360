@@ -67,6 +67,7 @@ def host() -> dict:
     return {"address":addr, "routes":run("ip","-4","route","show","table","main")}
 
 
+# Comprobamos que el SoT y los estados WAN/LAN sean archivos reales antes de contrastar la configuración.
 def read_sources() -> tuple[dict, dict, dict]:
     if any(p.is_symlink() or not p.is_file() for p in (SOT,WAN_STATE,LAN_STATE)):
         raise RuntimeError("Faltan SoT, WAN state o LAN state de la red activa")
@@ -185,6 +186,7 @@ def verify(current:dict,desired:dict,target:int,before:dict) -> None:
     print("S03_HOST_GESTION_INTACTO=SI")
 
 
+# Exigimos la identidad administrativa y el HOME del laboratorio antes de resolver la actuación sobre S1.
 def perform(action:str,snapshot:bool)->None:
     if os.geteuid()!=0:
         raise RuntimeError("Se requiere become sudo.ws solo dentro de Ansible")

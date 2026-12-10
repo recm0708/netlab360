@@ -12,6 +12,7 @@ NOW = "2026-11-24T03:00:00Z"
 STAMP = "2026-11-24T02:59:55Z"
 
 
+# Construimos un grafo con esquema y fecha fijos para comprobar el adaptador NOC.
 def graph():
     return {
         "project": "NETLAB360", "phase": "S05", "schema_version": 1,

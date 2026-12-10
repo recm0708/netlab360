@@ -119,6 +119,7 @@ def phases(rows:list[dict])->tuple[list[str],dict]:
         raise ValueError("missing_ground_truth_class")
     return changes,{"counts":counts,"labeled":labeled}
 
+# Leemos el registro original con un tamaño acotado y exigimos los marcadores del ensayo.
 def log_file(log:Path)->tuple[Path,str,bytes]:
     raw=regular(log,500000)
     text=raw.decode("utf-8")
@@ -176,6 +177,7 @@ def evaluate(log:Path)->dict:
         "gate":"FAULT_HTTP_HQ_OBSERVED_AND_RESTORED_NOT_ML_FAULT_PREDICTION",
     }
 
+# Separamos el cotejo de evidencias de la escritura del informe consolidado.
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     group=parser.add_mutually_exclusive_group(required=True)

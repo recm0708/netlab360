@@ -46,6 +46,7 @@ class IncidentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             incident.read_json("https://example.org/api/v1/alerts")
 
+    # Inyectamos un fallo durante el corte y comprobamos que se intenta restaurar la red.
     def test_restauracion_aun_si_falla_corte(self):
         calls = []
 

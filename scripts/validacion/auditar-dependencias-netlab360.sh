@@ -17,6 +17,7 @@ required() {
     FAIL=$((FAIL+1))
   fi
 }
+# Registramos la disponibilidad de una dependencia planificada sin instalarla.
 planned() {
   local label="$1" binary="$2"
   if command -v "$binary" >/dev/null 2>&1; then

@@ -47,6 +47,7 @@ class TestS05LACPHQFailover(unittest.TestCase):
         self.assertIn("signal.SIGHUP", source)
         self.assertIn("S05_LACP_HQ_ESTADOS_2_1_2=OK", source)
 
+    # Construimos un estado HQ sintético y permitimos inyectar un fallo durante la comprobación de disponibilidad.
     def _simulate(self, fail_during_availability: bool) -> tuple[list, list]:
         record = {
             "status": "active",

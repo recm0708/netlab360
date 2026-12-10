@@ -138,6 +138,7 @@ class TopologyVisualTests(unittest.TestCase):
             capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    # Contrastamos el controlador integrado y el modo de pantalla completa sin depender de una ruta externa.
     def test_controller_and_fullscreen(self):
         html = (UI / "index.html").read_text(encoding="utf-8")
         js = (UI / "static/app.js").read_text(encoding="utf-8")

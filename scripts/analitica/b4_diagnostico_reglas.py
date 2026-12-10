@@ -171,6 +171,7 @@ def write_safe(payload: dict, target: Path) -> None:
         temporary.unlink(missing_ok=True)
 
 
+# Cargamos el perfil estadístico y aplicamos el factor de diagnóstico elegido; la exportación es opcional.
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--save", action="store_true")

@@ -95,6 +95,7 @@ class IntegratedSnapshotTests(unittest.TestCase):
         self.assertEqual(snapshot["routers"]["R-HQ"]["links"]["s1p"]["flags"], ["UP"])
         self.assertEqual(invoked, [["sudo", "-n", s04.PRIV_HELPER, "snapshot"]])
 
+    # Creamos una fuente temporal de rutas para comprobar que el NOC no necesita entrar directamente a namespaces.
     def test_noc_trusted_fib_without_direct_nsenter(self):
         import tempfile
         with tempfile.TemporaryDirectory() as d:

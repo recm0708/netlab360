@@ -88,6 +88,7 @@ class WindowNormalTests(unittest.TestCase):
             with self.subTest(override=override):
                 self.assertFalse(m.route_check([q],"10.71.20.20"))
 
+    # Inyectamos consultas de estado para comprobar la aceptación de una observación de referencia.
     def test_evidence_snapshot_ok(self):
         def cmd(args):
             if args==("sudo","-n","ip","netns","exec",m.NS,
@@ -115,6 +116,7 @@ class WindowNormalTests(unittest.TestCase):
         self.assertTrue(snap["snapshot_valid"])
         self.assertEqual(snap["qdisc_state"],"CANDIDATE_NOQUEUE")
 
+    # Contrastamos el tratamiento de estados DOWN y UNKNOWN sin confundirlos con una línea base sana.
     def test_evidence_snapshot_si_hay_down_unknown(self):
         def cmd(args):
             if "qdisc" in args:

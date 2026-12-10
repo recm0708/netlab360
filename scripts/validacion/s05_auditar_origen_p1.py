@@ -64,6 +64,7 @@ def archives() -> list[Path]:
     return found
 
 
+# Comprobamos el origen histórico de los registros sin extraerlos ni regenerar su control de integridad.
 def run() -> int:
     print("========== NETLAB360 146B-A P1 AUDITORIA SOLO LECTURA ==========")
     print("BASE=", BASE)

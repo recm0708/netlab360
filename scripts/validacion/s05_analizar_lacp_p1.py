@@ -104,6 +104,7 @@ def show(label: str, data: dict, expected_flows: int) -> None:
                 )
 
 
+# Leemos los archivos esperados y comprobamos sus recuentos e integridad sin reescribir evidencias.
 def run(folder: Path) -> None:
     if not folder.is_dir():
         die("DIRECTORIO_INEXISTENTE")

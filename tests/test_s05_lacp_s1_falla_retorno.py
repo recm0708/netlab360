@@ -56,6 +56,7 @@ class TestS05LACPS1Failover(unittest.TestCase):
         self.assertIn("signal.SIGHUP", source)
         self.assertIn("S05_LACP_S1_ESTADOS_2_1_2=OK", source)
 
+    # Reproducimos el estado LACP de S1 y los fallos de disponibilidad mediante dobles de prueba.
     def _simulate(self, fail_during_availability: bool) -> tuple[list, list]:
         record = {
             "status": "active",

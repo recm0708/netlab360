@@ -47,6 +47,7 @@ def csv_summary(path):
     return {"rows": rows, "columns": names}
 
 
+# Recorremos el registro original y resumimos sus eventos y límites temporales sin reescribirlo.
 def jsonl_summary(path):
     counter = Counter()
     first = last = None
@@ -119,6 +120,7 @@ def inspect():
     return report
 
 
+# El informe de fuentes solo se guarda cuando solicitamos explícitamente su exportación.
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--save", action="store_true",

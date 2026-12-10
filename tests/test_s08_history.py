@@ -84,6 +84,7 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(data["series"][0]["points"][0],[END-4,0])
         self.assertEqual(data["series"][1]["points"][0],[END-4,None])
 
+    # Alteramos respuestas sintéticas de Prometheus para verificar el rechazo de advertencias y series inválidas.
     def test_invalid_envelopes(self):
         for change in (
             lambda p:p.update(warnings=["partial"]),

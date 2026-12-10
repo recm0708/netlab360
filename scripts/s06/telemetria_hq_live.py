@@ -181,6 +181,7 @@ def capture_once() -> dict:
     return result
 
 
+# Validamos el contrato antes de publicar la observación en un directorio privado no simbólico.
 def persist_snapshot(snapshot: dict) -> Path:
     validate_snapshot(snapshot)
     if ROOT.is_symlink():

@@ -157,6 +157,7 @@ class LanValidatorManagementTests(unittest.TestCase):
 
         spec.loader.exec_module(cls.validator)
 
+    # Inyectamos dos estados de gestión para comparar la línea base con la recuperación simulada.
     def run_validator(self, previous, current):
 
         v = self.validator
