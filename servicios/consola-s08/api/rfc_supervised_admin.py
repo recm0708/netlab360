@@ -47,6 +47,19 @@ with sqlite3.connect(p.as_uri()+'?mode=ro',uri=True,timeout=3) as db:
 """
 
 
+# El verificador de lectura usa una política separada; no amplía la autorización de ejecución.
+CHECK_TRACE='import json,sqlite3,sys,time,os,stat,re\nfrom pathlib import Path\np=Path(\'/var/lib/netlab360-s08-console/estado/consola.sqlite3\')\ns=p.lstat()\nif not (stat.S_ISREG(s.st_mode) and s.st_uid==os.geteuid() and stat.S_IMODE(s.st_mode)==0o600 and s.st_nlink==1 and p.resolve(strict=True)==p):\n    raise SystemExit(\'DENIED\')\nactor, session, scope = json.load(sys.stdin)\nif scope not in (\'full\',\'summary\'):\n    raise SystemExit(\'DENIED\')\nif type(actor) is not str or not re.fullmatch(r\'[a-z][a-z0-9_-]{2,31}\',actor) or type(session) is not str or not re.fullmatch(r\'[0-9a-f]{64}\',session):\n    raise SystemExit(\'DENIED\')\nwith sqlite3.connect(p.as_uri()+\'?mode=ro\',uri=True,timeout=3) as db:\n    db.execute(\'PRAGMA query_only=ON\')\n    db.execute(\'BEGIN\')\n    if db.execute(\'PRAGMA application_id\').fetchone()[0]!=0x4E4C5338:\n        raise SystemExit(\'DENIED\')\n    version=db.execute(\'PRAGMA user_version\').fetchone()[0]\n    now=int(time.time())\n    args=(bytes.fromhex(session),actor,now,now)\n    if version==4:\n        # El digest vincula la solicitud a una sesión concreta. No se concede permiso por el rol legado.\n        # Una sesión de recuperación, temporal, revocada o sin contexto v4 jamás autoriza la intervención.\n        row=db.execute("SELECT 1 FROM sessions s JOIN users u ON s.username=u.username JOIN identity_roles r ON r.username=u.username JOIN identity_session_context x ON x.token_digest=s.token_digest LEFT JOIN identity_mfa m ON m.username=u.username WHERE s.token_digest=? AND u.username=? AND u.enabled=1 AND s.created_at<=? AND s.expires_at>? AND s.expires_at<=s.created_at+28800 AND NOT EXISTS (SELECT 1 FROM identity_password_changes c WHERE c.username=u.username) AND ((?=\'full\' AND r.application_role=\'MASTER\' AND m.confirmed=1 AND x.factor=\'totp\') OR (r.application_role=? AND ((COALESCE(m.confirmed,0)=0 AND x.factor=\'password\') OR (m.confirmed=1 AND x.factor=\'totp\'))))",args+(scope, \'AUDITOR\' if scope==\'full\' else \'SUPPORT\')).fetchone()\n    else:\n        row=None\n    print(\'VALID\' if row else \'DENIED\')\n'
+
+def audit_session_valid(actor, session, scope):
+    """Verificar la sesión de lectura con identidad Unix sin privilegios."""
+    if scope not in ('full','summary'):
+        return False
+    u=pwd.getpwnam('netlab360-s08-api')
+    require(u.pw_uid>0 and u.pw_gid>0,'INVALID_WORKER')
+    p=subprocess.run(['/usr/bin/setpriv','--reuid',str(u.pw_uid),'--regid',str(u.pw_gid),'--clear-groups','--no-new-privs','--bounding-set=-all','--inh-caps=-all','--ambient-caps=-all','/usr/bin/python3','-I','-B','-c',CHECK_TRACE],input=json.dumps([actor,session,scope]),cwd='/',env=ENV,capture_output=True,text=True,timeout=10)
+    return p.returncode==0 and p.stdout.strip()=='VALID'
+
+
 def session_valid(actor, session):
     u=pwd.getpwnam('netlab360-s08-api')
     require(u.pw_uid>0 and u.pw_gid>0,'INVALID_WORKER')

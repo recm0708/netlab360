@@ -3,7 +3,7 @@ import json
 import re
 from fastapi import FastAPI, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
-from . import sessions, identity_access
+from . import sessions, identity_access, rfc_trace
 from .auth_http import COOKIE, MAX_BODY, require_origin
 from .rfc_contract import catalog, preview
 
@@ -59,6 +59,41 @@ def register_rfc(app: FastAPI, directory, transport=None):
 
     if transport is None:
         return
+
+    @app.get('/api/v1/rfcs/audit',summary='Consultar trazabilidad autorizada de intervenciones')
+    async def audit_trace(request: Request):
+        """Solo lectura v4; el broker vuelve a verificar sesión y alcance de datos."""
+        if not identity_access.v4_enabled(request):
+            raise HTTPException(404)
+        actor=await identity(request)
+        role=actor['role']
+        if role not in ('MASTER','AUDITOR','SUPPORT'):
+            raise HTTPException(403)
+        scope='summary' if role=='SUPPORT' else 'full'
+        permission='rfcs:read:limited' if scope=='summary' else 'rfcs:audit'
+        async def authorized():
+            return await run_in_threadpool(identity_access.authorize,request,directory,permission)
+        if await authorized()!=actor:
+            raise HTTPException(403)
+        params=list(request.query_params.multi_items())
+        if params and (len(params)!=1 or params[0][0]!='offset' or not re.fullmatch(r'[0-9]{1,5}',params[0][1])):
+            raise HTTPException(400)
+        offset=int(params[0][1]) if params else 0
+        if not rfc_trace.valid_page(offset):
+            raise HTTPException(400)
+        key=sessions.digest(identity_access.session_cookie(request))
+        if key is None:
+            raise HTTPException(401)
+        try:
+            result=await run_in_threadpool(transport,{'op':'supervised_audit','actor':actor['username'],'session':key.hex(),'scope':scope,'offset':offset})
+            if type(result) is not dict or result.get('schema')!='NETLAB360_S08_RFC_SUPERVISED_V1' or result.get('ok') is not True or any(result.get(k) is not False for k in ('approval_granted','execution_enabled','network_mutations_authorized')):
+                raise ValueError('TRACE_UNAVAILABLE')
+            data=rfc_trace.projection(result,scope,offset)
+        except (OSError,ValueError,TypeError,KeyError):
+            raise HTTPException(503) from None
+        if await authorized()!=actor:
+            raise HTTPException(403)
+        return data
 
     async def own(request, *, write=False):
         actor=await identity(request,operator=True,csrf=write)

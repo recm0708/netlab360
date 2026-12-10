@@ -105,3 +105,9 @@ Custodiamos la clave AES de 32 bytes en un archivo exclusivo de la identidad Uni
 Recuperamos MFA bajo supervisión local explícita, con contraseña vigente y confirmación del nuevo TOTP. La preparación reside en memoria y no cambia el factor anterior. Al confirmar, revocamos sesiones y sustituimos códigos de recuperación; conservamos la política de contraseña y el rol. No reactivamos cuentas deshabilitadas, salvo el alta privilegiada expresamente pendiente. La CLI exige identidad Unix dedicada y terminal interactiva; no acepta secretos como argumentos.
 
 Ensayamos el respaldo mediante SQLite Backup API en un directorio nuevo y privado, verificamos el esquema y los factores cifrados, y restauramos exclusivamente sobre otra copia. Invalidamos sesiones y códigos de recuperación de la copia restaurada. No realizamos una restauración operacional automática: antes de cualquier restauración real conciliamos cambios de contraseñas, factores, habilitaciones, contadores y autorizaciones posteriores al respaldo, además de la custodia externa de la clave.
+
+## Trazabilidad RFC y selección explícita de identidad en el servicio
+
+Separamos la consulta transversal del contrato de solicitud. MASTER y AUDITOR consultan una proyección paginada de solicitudes; SUPPORT consulta únicamente agregados de escenario y estado. El broker comprueba el UID de su cliente y vuelve a validar el rol efectivo, contexto de sesión y MFA mediante un proceso sin privilegios. No expone digests, comprobantes ni comandos. La lectura no modifica el estado persistido, incluso si una solicitud ha vencido y aún no se ha reconciliado.
+
+El ensamblador dedicado admite una selección explícita de identidad v4. Bajo el lock de instancia verificamos esquema y clave antes de recuperar trabajos. No activamos esta selección automáticamente ni modificamos el servicio instalado; la conciliación de dependencias, copias protegidas y respaldo operacional se realiza antes del despliegue.

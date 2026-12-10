@@ -194,6 +194,13 @@
             <h2>Solicitudes de la sesión</h2>
             <div class="dashboard-table-wrap"><table class="dashboard-table"><thead><tr><th>Escenario</th><th>Estado</th><th>Vigencia</th><th>Identificador</th><th>Acción / referencia</th></tr></thead><tbody id="rfc-rows"></tbody></table></div>
           </section>
+          <!-- La trazabilidad transversal no incluye acciones ni comprobantes de sesión. -->
+          <section id="rfc-audit-panel" class="panel" hidden>
+            <h2>Trazabilidad de intervenciones</h2>
+            <p id="rfc-audit-status" class="muted" role="status"></p>
+            <div class="dashboard-table-wrap"><table class="dashboard-table"><thead><tr id="rfc-audit-head"></tr></thead><tbody id="rfc-audit-rows"></tbody></table></div>
+            <div class="action-row"><button id="rfc-audit-prev" class="secondary" type="button" disabled>Anterior</button><button id="rfc-audit-next" class="secondary" type="button" disabled>Siguiente</button></div>
+          </section>
         </section>
         <!-- Contenedor de módulos que no requieren una vista operacional propia. -->
         <section id="module-view" hidden>
