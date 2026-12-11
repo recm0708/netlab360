@@ -232,4 +232,22 @@
 .identity-account-filter { display:flex; align-items:center; gap:.5rem; margin-left:auto; }
 .identity-table td[data-mfa-state="Activado"] { font-weight:600; }
 .identity-table td[data-mfa-state="Deshabilitado"] { color:var(--muted); }
-.identity-table .identity-retire { margin-left:.35rem; color:var(--fault); background:transparent; border:1px solid var(--fault); }
+/* Estados legibles y acciones compactas con la paleta semántica de ambos temas. */
+#accounts-panel td[data-account-state="enabled"], #accounts-panel td[data-mfa-state="Activado"] { color:var(--ok); font-weight:600; }
+#accounts-panel td[data-account-state="pending"], #accounts-panel td[data-mfa-state="Pendiente"] { color:var(--warn); }
+#accounts-panel td[data-account-state="disabled"] { color:var(--muted); }
+.identity-mfa-indicator, .identity-account-actions { display:inline-flex; align-items:center; gap:.4rem; white-space:nowrap; }
+#accounts-panel button.identity-account-icon {
+  display:inline-grid; place-items:center; width:34px; height:34px; min-height:0; padding:0;
+  border:1px solid transparent; border-radius:6px; background:transparent; color:var(--text);
+}
+#accounts-panel button.identity-account-trash { color:var(--fault); }
+#accounts-panel button.identity-account-icon:hover { background:var(--table-head); border-color:var(--line); }
+#accounts-panel button.identity-account-icon:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+#account-refresh { display:inline-flex; align-items:center; gap:.4rem; }
+#account-editor-dialog { width:min(480px,calc(100% - 28px)); max-height:calc(100dvh - 28px); overflow:auto; }
+#account-editor-dialog #account-form { margin:0; padding:0; border:0; }
+#account-editor-dialog #account-password-fields { display:grid; gap:.75rem; }
+#account-editor-dialog #account-form > .dialog-actions { margin-top:.5rem; }
+#account-editor-dialog [hidden], #account-confirm-dialog [hidden] { display:none !important; }
+

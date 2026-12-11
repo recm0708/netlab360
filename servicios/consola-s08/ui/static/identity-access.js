@@ -358,6 +358,7 @@ let accountNext = null;
 let auditNext = null;
 let globalEvents = [];
 const accountForm = byId("account-form");
+const accountEditor = byId("account-editor-dialog");
 const accountDialog = byId("account-confirm-dialog");
 const accountConfirmForm = byId("account-confirm-form");
 let accountFilterState = "active";
@@ -386,6 +387,7 @@ function accountFields() {
   byId("account-operation-label").hidden = create; e.operation.disabled = create;
   byId("account-role-label").hidden = !(create || op === "role"); e.role.disabled = !(create || op === "role");
   byId("account-enabled-label").hidden = op !== "enabled"; e.enabled.disabled = op !== "enabled";
+  byId("account-editor-warning").hidden = op !== "retire";
   byId("account-password-fields").hidden = !password;
   const manual = password && e.mode.value === "manual";
   byId("account-initial-label").hidden = !manual; e.initial_password.disabled = !manual; e.initial_password.required = manual;
@@ -394,11 +396,29 @@ function accountFields() {
 }
 // Abrimos un formulario limpio para crear o gestionar una cuenta concreta.
 function editAccount(item = null) {
+  if (session?.scope !== "FULL" || !["MASTER","ADMIN"].includes(session.role) ||
+      document.querySelector("dialog[open]") || (item && !item.manageable)) return false;
   clearAccountSecret(); accountTarget = item; accountForm.reset(); configureRoles();
+  accountForm.elements.operation.querySelector('option[value="retire"]').hidden = !item || !(item.enabled || item.enrollment_pending);
+  accountForm.elements.operation.querySelector('option[value="retire"]').disabled = !item || !(item.enabled || item.enrollment_pending);
   byId("account-title").textContent = item ? "Gestionar " + item.username : "Crear cuenta";
   if (item) { accountForm.elements.role.value = item.role; accountForm.elements.enabled.value = String(item.enabled); }
   accountForm.hidden = false; accountFields();
+  accountEditor.showModal();
+  return true;
 }
+// Clonamos exclusivamente iconos definidos en la plantilla local.
+function accountSymbol(name) {
+  return byId("account-symbols").content.querySelector(`[data-symbol="${name}"]`).cloneNode(true);
+}
+function accountIconButton(name, label, handler) {
+  const button = document.createElement("button"); button.type = "button";
+  button.className = "identity-account-icon identity-account-" + name;
+  button.title = label; button.setAttribute("aria-label", label);
+  button.append(accountSymbol(name)); button.addEventListener("click",handler);
+  return button;
+}
+byId("account-refresh").prepend(accountSymbol("refresh"));
 // Cada página se solicita con un cursor devuelto por el inventario autorizado.
 async function loadAccounts(after = "") {
   const data = await request("/accounts?limit=25&after=" + encodeURIComponent(after) + "&state=" + encodeURIComponent(accountFilterState));
@@ -409,22 +429,25 @@ async function loadAccounts(after = "") {
     // Mostramos el estado efectivo de MFA; la obligatoriedad se conserva como información adicional.
     const mfaState = item.enrollment_pending ? "Pendiente" : item.enabled && item.mfa_confirmed ? "Activado" : "Deshabilitado";
     appendCells(row, [item.username,item.role,item.enabled?"Habilitada":item.enrollment_pending?"Enrolamiento pendiente":"Deshabilitada",mfaState,item.must_change?"Cambio pendiente":"Vigente"]);
+    row.cells[2].dataset.accountState = item.enabled ? "enabled" : item.enrollment_pending ? "pending" : "disabled";
     row.cells[3].dataset.mfaState = mfaState;
+    if (mfaState === "Activado") {
+      const indicator = document.createElement("span"); indicator.className = "identity-mfa-indicator";
+      indicator.append(accountSymbol("shield"),document.createTextNode(mfaState)); row.cells[3].replaceChildren(indicator);
+    }
     row.cells[3].title = (!item.enabled && item.mfa_confirmed ? "Cuenta inactiva; factor confirmado conservado. " : "") + (item.mfa_required ? "MFA obligatorio." : "MFA opcional.");
     const cell = row.insertCell();
     if (item.manageable === true) {
-      const button = document.createElement("button"); button.type = "button"; button.textContent = "Gestionar";
-      button.addEventListener("click", () => { if (!busy) editAccount(item); }); cell.append(button);
-      // Retirar significa deshabilitar y revocar, sin borrar las referencias históricas.
+      const actions = document.createElement("div"); actions.className = "identity-account-actions";
+      actions.append(accountIconButton("gear","Gestionar " + item.username,()=>{if(!busy)editAccount(item);}));
+      // La papelera es un acceso directo a la misma retirada reversible; no existe borrado físico.
       if (item.enabled || item.enrollment_pending) {
-        const retire = document.createElement("button"); retire.type = "button"; retire.className = "identity-retire"; retire.textContent = "Retirar";
-        retire.title = "Retirar del inventario activo sin eliminar el historial";
-        retire.addEventListener("click", () => {
-          if (busy || document.querySelector("dialog[open]")) return;
-          editAccount(item); accountForm.elements.operation.value = "enabled"; accountForm.elements.enabled.value = "false";
-          accountFields(); openAccountConfirmation();
-        }); cell.append(retire);
+        actions.append(accountIconButton("trash","Eliminar del acceso activo: " + item.username,()=>{
+          if (busy || !editAccount(item)) return;
+          accountForm.elements.operation.value = "retire"; accountFields();
+        }));
       }
+      cell.append(actions);
     } else cell.textContent = "No delegable";
   }
   if (!data.accounts.length) { const cell=rows.insertRow().insertCell(); cell.colSpan=6; cell.textContent="No hay cuentas en esta página."; }
@@ -442,28 +465,34 @@ function accountResult(result) {
 function clearAccountConfirmation() {
   window.NETLAB360Forms.concealPasswords();
   accountConfirmForm.reset();
-  accountForm.elements.initial_password.value = "";
+  accountForm.reset(); accountForm.elements.initial_password.value = ""; accountForm.hidden = true;
+  accountTarget = null;
   byId("account-confirm-summary").textContent = "";
   if (accountDialog.open) accountDialog.close();
+  if (accountEditor.open) accountEditor.close();
 }
 function openAccountConfirmation() {
   if (busy || session?.scope !== "FULL" || !["MASTER","ADMIN"].includes(session.role) ||
-      document.querySelector("dialog[open]") || accountForm.hidden || !accountForm.reportValidity()) return;
+      !accountEditor.open || accountDialog.open || accountForm.hidden || !accountForm.reportValidity()) return;
   const data = values(accountForm), op = accountTarget === null ? "create" : data.operation;
-  const labels = {create:"Crear cuenta",password:"Restablecer contraseña",role:"Cambiar rol",enabled:data.enabled==="true"?"Habilitar cuenta":"Retirar del acceso activo","sessions/revoke":"Revocar sesiones"};
+  const labels = {create:"Crear cuenta",password:"Restablecer contraseña",role:"Cambiar rol",enabled:data.enabled==="true"?"Habilitar cuenta":"Deshabilitar cuenta",retire:"Eliminar del acceso activo","sessions/revoke":"Revocar sesiones"};
   if (!Object.hasOwn(labels,op)) return;
-  const retire = op === "enabled" && data.enabled !== "true";
+  const retire = op === "retire" || (op === "enabled" && data.enabled !== "true");
+  if (op === "retire" && !(accountTarget?.enabled || accountTarget?.enrollment_pending)) return;
   window.NETLAB360Forms.concealPasswords();
   accountConfirmForm.reset();
   byId("account-confirm-summary").textContent = labels[op] + ": " + (accountTarget?.username ?? data.username) + (op==="role"||op==="create"?" · "+data.role:"");
   byId("account-retire-warning").hidden = !retire;
   byId("account-confirm-accept").classList.toggle("nl-danger-button",retire);
+  accountEditor.close();
   accountDialog.showModal();
   byId("account-confirm-cancel").focus();
 }
 accountForm.addEventListener("submit",event=>{event.preventDefault();openAccountConfirmation();});
 for (const id of ["account-confirm-close","account-confirm-cancel"]) byId(id).addEventListener("click",()=>{if(!busy)clearAccountConfirmation();});
 accountDialog.addEventListener("cancel",event=>{event.preventDefault();if(!busy)clearAccountConfirmation();});
+accountEditor.addEventListener("cancel",event=>{event.preventDefault();if(!busy)clearAccountConfirmation();});
+byId("account-editor-close").addEventListener("click",()=>{if(!busy)clearAccountConfirmation();});
 // Releemos la operación inmovilizada por el diálogo y enviamos solo las credenciales propias.
 submit("account-confirm-form", async confirmation => {
   if (!accountDialog.open || accountForm.hidden) return;
@@ -477,9 +506,9 @@ submit("account-confirm-form", async confirmation => {
   }
   if (create) Object.assign(body,{username:data.username,role:data.role});
   else if (op === "role") body.role=data.role;
-  else if (op === "enabled") body.enabled=data.enabled==="true";
+  else if (op === "enabled" || op === "retire") body.enabled=op === "enabled" && data.enabled==="true";
   else if (!["password","sessions/revoke"].includes(op)) return;
-  const path = create ? "/accounts" : "/accounts/"+encodeURIComponent(accountTarget.username)+"/"+op;
+  const path = create ? "/accounts" : "/accounts/"+encodeURIComponent(accountTarget.username)+"/"+(op==="retire"?"enabled":op);
   clearAccountConfirmation();
   accountResult(await request(path,"POST",body));
   try { await loadAccounts(); } catch { notice("Operación confirmada; no se pudo actualizar el inventario.",true); }
@@ -493,7 +522,7 @@ byId("account-state-filter").addEventListener("change",event=>{
   void perform(()=>loadAccounts());
 });
 action("account-next",async()=>{if(accountNext)await loadAccounts(accountNext);});
-action("account-cancel",async()=>{accountForm.reset();accountForm.hidden=true;accountTarget=null;});
+byId("account-cancel").addEventListener("click",()=>{if(!busy)clearAccountConfirmation();});
 action("account-copy",async()=>{const value=byId("account-secret-value").textContent;if(value&&navigator.clipboard)await navigator.clipboard.writeText(value);else notice("Seleccione y copie la contraseña manualmente.");});
 action("account-dismiss",async()=>clearAccountSecret());
 // Los filtros de auditoría se aplican a la página actual, no a eventos que aún no se consultaron.

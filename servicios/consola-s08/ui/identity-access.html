@@ -145,22 +145,7 @@
       <section id="accounts-panel" class="panel" hidden>
         <h2>Administración de cuentas</h2>
         <div class="identity-actions"><button id="account-new" type="button">Crear cuenta</button><button id="account-refresh" type="button" class="identity-secondary">Actualizar</button><button id="account-next" type="button" hidden>Siguiente página</button><label class="identity-account-filter">Mostrar<select id="account-state-filter"><option value="active">Activas y pendientes</option><option value="disabled">Deshabilitadas</option><option value="all">Todas</option></select></label></div>
-        <div class="identity-table identity-table-scroll" role="region" aria-label="Inventario de cuentas" tabindex="0"><table><thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th>MFA</th><th>Contraseña</th><th>Acción</th></tr></thead><tbody id="account-rows"></tbody></table></div>
-        <!-- La edición se restringe a una cuenta seleccionada; nunca se solicita su contraseña actual. -->
-        <form id="account-form" method="post" hidden>
-          <h3 id="account-title">Crear cuenta</h3>
-          <label id="account-name-label">Usuario<input name="username" maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}" autocomplete="off" required></label>
-          <label id="account-operation-label" hidden>Operación<select name="operation"><option value="password">Restablecer contraseña</option><option value="role">Cambiar rol</option><option value="enabled">Habilitar o deshabilitar</option><option value="sessions/revoke">Revocar sesiones</option></select></label>
-          <label id="account-role-label">Rol<select name="role" required></select></label>
-          <label id="account-enabled-label" hidden>Estado<select name="enabled"><option value="true">Habilitada</option><option value="false">Deshabilitada</option></select></label>
-          <div id="account-password-fields">
-            <label>Modalidad<select name="mode"><option value="random">Generar automáticamente</option><option value="manual">Establecer manualmente</option></select></label>
-            <label id="account-initial-label" hidden>Contraseña inicial<input name="initial_password" type="password" autocomplete="new-password" maxlength="128"></label>
-            <label class="identity-check"><input name="force_change" type="checkbox" checked> Exigir cambio al iniciar sesión</label>
-            <label id="account-exception-label" class="identity-check" hidden><input name="acknowledge_exception" type="checkbox"> Autorizo una excepción de política; una contraseña débil deberá sustituirse.</label>
-          </div>
-          <div class="identity-actions"><button type="submit">Continuar</button><button id="account-cancel" type="button" class="identity-secondary">Cancelar</button></div>
-        </form>
+        <div class="identity-table identity-table-scroll" role="region" aria-label="Inventario de cuentas" tabindex="0"><table><thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th>MFA</th><th>Contraseña</th><th>Acciones</th></tr></thead><tbody id="account-rows"></tbody></table></div>
         <div id="account-secret" class="identity-secret" hidden>
           <strong>Contraseña temporal generada</strong><p>Se muestra una sola vez. Entregue la contraseña por un canal privado.</p>
           <pre id="account-secret-value" tabindex="0"></pre><div class="identity-actions"><button id="account-copy" type="button">Copiar contraseña</button><button id="account-dismiss" type="button" class="identity-secondary">Ya la guardé</button></div>
@@ -193,6 +178,34 @@
       <div class="dialog-actions"><button type="button" id="logout-confirm-cancel" class="secondary" autofocus>Cancelar</button><button type="button" id="logout-confirm-accept" class="nl-danger-button">Cerrar sesión</button></div>
     </div>
   </dialog>
+  <!-- Separamos la selección de operación de su confirmación con credenciales propias. -->
+  <dialog id="account-editor-dialog" class="nl-logout-dialog identity-account-confirm" aria-labelledby="account-title">
+    <div class="nl-dialog-heading"><h2 id="account-title">Crear cuenta</h2><button type="button" id="account-editor-close" class="nl-dialog-close" aria-label="Cerrar diálogo">×</button></div>
+    <div class="nl-dialog-content">
+        <!-- La edición se restringe a una cuenta seleccionada; nunca se solicita su contraseña actual. -->
+        <form id="account-form" method="post" hidden>
+          <label id="account-name-label">Usuario<input name="username" maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}" autocomplete="off" required></label>
+          <label id="account-operation-label" hidden>Operación<select name="operation"><option value="password">Restablecer contraseña</option><option value="role">Cambiar rol</option><option value="enabled">Habilitar o deshabilitar</option><option value="sessions/revoke">Revocar sesiones</option><option value="retire">Eliminar del acceso activo</option></select></label>
+          <label id="account-role-label">Rol<select name="role" required></select></label>
+          <label id="account-enabled-label" hidden>Estado<select name="enabled"><option value="true">Habilitada</option><option value="false">Deshabilitada</option></select></label>
+          <div id="account-password-fields">
+            <label>Modalidad<select name="mode"><option value="random">Generar automáticamente</option><option value="manual">Establecer manualmente</option></select></label>
+            <label id="account-initial-label" hidden>Contraseña inicial<input name="initial_password" type="password" autocomplete="new-password" maxlength="128"></label>
+            <label class="identity-check"><input name="force_change" type="checkbox" checked> Exigir cambio al iniciar sesión</label>
+            <label id="account-exception-label" class="identity-check" hidden><input name="acknowledge_exception" type="checkbox"> Autorizo una excepción de política; una contraseña débil deberá sustituirse.</label>
+          </div>
+          <p id="account-editor-warning" class="muted" hidden>Se deshabilitará el acceso y se conservará el historial.</p>
+          <div class="dialog-actions"><button id="account-cancel" type="button" class="secondary">Cancelar</button><button type="submit">Continuar</button></div>
+        </form>
+    </div>
+  </dialog>
+  <!-- Iconos locales sin datos externos; los botones conservan nombres accesibles. -->
+  <template id="account-symbols">
+    <svg data-symbol="gear" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2.5h2l.7 2.6 2 .8 2.4-1.3 2 2-1.3 2.4.8 2 2.6.7v2.6l-2.6.7-.8 2 1.3 2.4-2 2-2.4-1.3-2 .8-.7 2.6h-2.6l-.7-2.6-2-.8-2.4 1.3-2-2 1.3-2.4-.8-2-2.6-.7v-2.6l2.6-.7.8-2L3.5 6.6l2-2 2.4 1.3 2-.8.7-2.6z" transform="translate(.1 -.3) scale(.96)"/><circle cx="12" cy="12" r="3"/></svg>
+    <svg data-symbol="trash" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>
+    <svg data-symbol="shield" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 4 6v6c0 4 3.5 7 8 9 4.5-2 8-5 8-9V6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-4.5"/></svg>
+    <svg data-symbol="refresh" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 7v5h-5M4 17v-5h5M5 8a8 8 0 0 1 14-2l1 6M19 16a8 8 0 0 1-14 2l-1-6"/></svg>
+  </template>
   <!-- Confirmamos una única operación con la identidad del administrador, nunca con la de la cuenta objetivo. -->
   <dialog id="account-confirm-dialog" class="nl-logout-dialog identity-account-confirm" aria-labelledby="account-confirm-title" aria-describedby="account-confirm-summary">
     <div class="nl-dialog-heading"><h2 id="account-confirm-title">Confirmar operación</h2><button type="button" id="account-confirm-close" class="nl-dialog-close" aria-label="Cerrar diálogo">×</button></div>
