@@ -10,6 +10,8 @@ from . import identity_totp as totp, identity_passwords as passwords, security
 def _account(db, username):
     """Leer el rol efectivo y el estado MFA; el rol legado nunca autoriza esta capa."""
     security.validate_username(username)
+    if persistence.is_archived(db, username):
+        return None
     return db.execute('SELECT u.password_salt,u.password_digest,u.enabled,r.application_role,'
                       'm.encrypted_seed,m.confirmed,m.last_counter,m.pending_until '
                       'FROM users u JOIN identity_roles r USING(username) '
@@ -111,7 +113,7 @@ def provision_account(directory, actor, password, code, key, username, role, *,
         if not _session_bound(db, actor, 'accounts:create', _binding):
             return None
         actor_role = _reauth(db, actor, password, code, key, 'accounts:create')
-        if not _allowed_target(actor_role, role) or _account(db, username) is not None:
+        if not _allowed_target(actor_role, role) or db.execute('SELECT 1 FROM users WHERE username=?', (username,)).fetchone():
             return None
         # Generamos solo tras autorizar. Una excepción manual débil siempre caduca al primer acceso.
         generated = passwords.generate() if mode == 'random' else None

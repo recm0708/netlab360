@@ -50,8 +50,7 @@ def _scope(db, row):
 
 def _lookup(db, token, now):
     """Exigir una sesión v4, cuenta habilitada, MFA vigente y plazos coherentes."""
-    if db.execute('PRAGMA user_version').fetchone()[0] != persistence.VERSION or db.execute('PRAGMA application_id').fetchone()[0] != storage.APPLICATION_ID:
-        raise ValueError('IDENTITY_SCHEMA_REQUIRED')
+    persistence.current_version(db)
     key = digest(token)
     if key is None:
         return None

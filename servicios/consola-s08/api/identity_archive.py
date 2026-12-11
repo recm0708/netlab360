@@ -145,13 +145,16 @@ def _archive(db, actor, actor_role, target):
     return True
 
 
-def archive_account(directory, actor, password, code, key, target):
-    """Contrato del núcleo aislado; todavía no es un endpoint ni una herramienta CLI."""
+def archive_account(directory, actor, password, code, key, target, *, _binding=None):
+    """Retirar de forma irreversible con revalidación de sesión y MFA en la escritura."""
     path = storage._directory(directory, create=False)
     with closing(storage._connect(path, readonly=False)) as db:
         db.execute('PRAGMA secure_delete=ON')
         db.execute('BEGIN IMMEDIATE')
         try:
+            if previous.current_version(db) != VERSION or not accounts._session_bound(db, actor, 'accounts:enable', _binding):
+                db.execute('ROLLBACK')
+                return False
             validate(db)
             role = accounts._reauth(db, actor, password, code, key, 'accounts:enable')
             result = _archive(db, actor, role, target)

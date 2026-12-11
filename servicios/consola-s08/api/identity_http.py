@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from . import identity_accounts as accounts, identity_audit as audit
+from . import identity_accounts as accounts, identity_audit as audit, identity_archive as archive
 from . import identity_mfa as mfa, identity_profiles as profiles, identity_rotation as rotation
 from . import identity_sessions as sessions, identity_storage as persistence
 from . import security, identity_admin as admin, identity_qr as qr, identity_passwords as passwords
@@ -421,6 +421,13 @@ def register_identity(app, directory, key):
         result_or_deny(await invoke(accounts.set_account_enabled, directory, actor['username'], data.password,
                        data.code, key, target, data.enabled, _binding=(cookie(request), csrf(request)), expensive=True))
         return {'updated': True}
+
+    @app.post('/api/v1/identity/accounts/{target}/archive')
+    async def account_archive(request: Request, target: str):
+        actor, data = await delegated(request, 'accounts:enable', Reauth)
+        result_or_deny(await invoke(archive.archive_account, directory, actor['username'], data.password,
+                       data.code, key, target, _binding=(cookie(request), csrf(request)), expensive=True))
+        return {'archived': True}
 
     @app.post('/api/v1/identity/accounts/{target}/role')
     async def account_role(request: Request, target: str):

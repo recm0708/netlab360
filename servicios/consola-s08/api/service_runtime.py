@@ -34,7 +34,7 @@ def dedicated_app(directory, port=9145, *, identity_v4=False):
             key=custody.load_key(directory)
             with closing(storage._connect(storage._directory(directory,create=False),readonly=True)) as db:
                 db.execute('BEGIN')
-                persistence._validate(db,persistence.VERSION)
+                persistence.validate_current(db)
                 custody.verify_material(db,key)
             flag=os.environ.get('NETLAB360_S08_SUPERVISED_RFC','0')
             if flag not in ('0','1'):
