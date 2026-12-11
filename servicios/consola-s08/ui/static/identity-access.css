@@ -250,4 +250,3 @@
 #account-editor-dialog #account-password-fields { display:grid; gap:.75rem; }
 #account-editor-dialog #account-form > .dialog-actions { margin-top:.5rem; }
 #account-editor-dialog [hidden], #account-confirm-dialog [hidden] { display:none !important; }
-
