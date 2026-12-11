@@ -129,7 +129,8 @@ jobs:
               else:
                   yield node
           identity = {case.id() for case in cases(suite) if case.id().startswith('test_s08_identity_')}
-          assert len(identity) == 165, 'Inventario de pruebas de identidad inesperado'
+          assert len(identity) == 168, f'Inventario de pruebas de identidad inesperado: {len(identity)} != 168'
+          assert sum(case.startswith('test_s08_identity_archive.ArchiveTests.') for case in identity) == 3, 'Faltan casos de archivado'
           result = unittest.TextTestRunner(verbosity=2).run(suite)
           omitted = [case.id() for case, reason in result.skipped if case.id() in identity]
           print('IDENTIDAD_CASOS=' + str(len(identity)))
