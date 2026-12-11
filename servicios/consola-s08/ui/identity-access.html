@@ -185,7 +185,7 @@
         <!-- La edición se restringe a una cuenta seleccionada; nunca se solicita su contraseña actual. -->
         <form id="account-form" method="post" hidden>
           <label id="account-name-label">Usuario<input name="username" maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}" autocomplete="off" required></label>
-          <label id="account-operation-label" hidden>Operación<select name="operation"><option value="password">Restablecer contraseña</option><option value="role">Cambiar rol</option><option value="enabled">Habilitar o deshabilitar</option><option value="sessions/revoke">Revocar sesiones</option><option value="retire">Eliminar del acceso activo</option></select></label>
+          <label id="account-operation-label" hidden>Operación<select name="operation"><option value="password">Restablecer contraseña</option><option value="role">Cambiar rol</option><option value="enabled">Habilitar o deshabilitar</option><option value="sessions/revoke">Revocar sesiones</option></select></label>
           <label id="account-role-label">Rol<select name="role" required></select></label>
           <label id="account-enabled-label" hidden>Estado<select name="enabled"><option value="true">Habilitada</option><option value="false">Deshabilitada</option></select></label>
           <div id="account-password-fields">
@@ -194,7 +194,6 @@
             <label class="identity-check"><input name="force_change" type="checkbox" checked> Exigir cambio al iniciar sesión</label>
             <label id="account-exception-label" class="identity-check" hidden><input name="acknowledge_exception" type="checkbox"> Autorizo una excepción de política; una contraseña débil deberá sustituirse.</label>
           </div>
-          <p id="account-editor-warning" class="muted" hidden>Se deshabilitará el acceso y se conservará el historial.</p>
           <div class="dialog-actions"><button id="account-cancel" type="button" class="secondary">Cancelar</button><button type="submit">Continuar</button></div>
         </form>
     </div>

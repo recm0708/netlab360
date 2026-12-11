@@ -6,7 +6,7 @@
 .identity-content { min-width:0; }
 .identity-content .panel { padding:1rem 1.25rem; }
 .identity-content form { display:grid; gap:.7rem; margin:.65rem 0; }
-.identity-content label { display:grid; gap:.25rem; font-size:.9rem; }
+.identity-content label { display:grid; gap:.45rem; font-size:.9rem; }
 .identity-page input:not([type=checkbox]), .identity-page select { width:100%; min-width:0; color:var(--text); background:var(--bg); border:1px solid var(--control-line); border-radius:6px; padding:.55rem; font:inherit; }
 .identity-header select { width:auto; }
 .identity-content .identity-check { display:flex; align-items:center; gap:.5rem; }
@@ -250,3 +250,11 @@
 #account-editor-dialog #account-password-fields { display:grid; gap:.75rem; }
 #account-editor-dialog #account-form > .dialog-actions { margin-top:.5rem; }
 #account-editor-dialog [hidden], #account-confirm-dialog [hidden] { display:none !important; }
+
+/* Separamos los títulos de sus controles sin alterar casillas ni la alineación de los filtros. */
+.identity-account-confirm form label:not(.identity-check) {
+  display:grid; gap:.45rem; font-size:.9rem;
+}
+.identity-account-confirm form { gap:1rem; }
+#account-editor-dialog #account-password-fields { gap:1rem; }
+.identity-account-confirm form .identity-check { margin-block:.2rem; }

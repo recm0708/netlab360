@@ -362,6 +362,7 @@ const accountEditor = byId("account-editor-dialog");
 const accountDialog = byId("account-confirm-dialog");
 const accountConfirmForm = byId("account-confirm-form");
 let accountFilterState = "active";
+let accountRetiring = false;
 // Eliminamos la entrega efímera cuando el titular termina o abandona la sesión.
 function clearAccountSecret() {
   byId("account-secret-value").textContent = "";
@@ -387,7 +388,6 @@ function accountFields() {
   byId("account-operation-label").hidden = create; e.operation.disabled = create;
   byId("account-role-label").hidden = !(create || op === "role"); e.role.disabled = !(create || op === "role");
   byId("account-enabled-label").hidden = op !== "enabled"; e.enabled.disabled = op !== "enabled";
-  byId("account-editor-warning").hidden = op !== "retire";
   byId("account-password-fields").hidden = !password;
   const manual = password && e.mode.value === "manual";
   byId("account-initial-label").hidden = !manual; e.initial_password.disabled = !manual; e.initial_password.required = manual;
@@ -398,9 +398,7 @@ function accountFields() {
 function editAccount(item = null) {
   if (session?.scope !== "FULL" || !["MASTER","ADMIN"].includes(session.role) ||
       document.querySelector("dialog[open]") || (item && !item.manageable)) return false;
-  clearAccountSecret(); accountTarget = item; accountForm.reset(); configureRoles();
-  accountForm.elements.operation.querySelector('option[value="retire"]').hidden = !item || !(item.enabled || item.enrollment_pending);
-  accountForm.elements.operation.querySelector('option[value="retire"]').disabled = !item || !(item.enabled || item.enrollment_pending);
+  clearAccountSecret(); accountTarget = item; accountRetiring = false; accountForm.reset(); configureRoles();
   byId("account-title").textContent = item ? "Gestionar " + item.username : "Crear cuenta";
   if (item) { accountForm.elements.role.value = item.role; accountForm.elements.enabled.value = String(item.enabled); }
   accountForm.hidden = false; accountFields();
@@ -442,10 +440,7 @@ async function loadAccounts(after = "") {
       actions.append(accountIconButton("gear","Gestionar " + item.username,()=>{if(!busy)editAccount(item);}));
       // La papelera es un acceso directo a la misma retirada reversible; no existe borrado físico.
       if (item.enabled || item.enrollment_pending) {
-        actions.append(accountIconButton("trash","Eliminar del acceso activo: " + item.username,()=>{
-          if (busy || !editAccount(item)) return;
-          accountForm.elements.operation.value = "retire"; accountFields();
-        }));
+        actions.append(accountIconButton("trash","Eliminar del acceso activo: " + item.username,()=>openAccountRetirement(item)));
       }
       cell.append(actions);
     } else cell.textContent = "No delegable";
@@ -466,7 +461,7 @@ function clearAccountConfirmation() {
   window.NETLAB360Forms.concealPasswords();
   accountConfirmForm.reset();
   accountForm.reset(); accountForm.elements.initial_password.value = ""; accountForm.hidden = true;
-  accountTarget = null;
+  accountTarget = null; accountRetiring = false;
   byId("account-confirm-summary").textContent = "";
   if (accountDialog.open) accountDialog.close();
   if (accountEditor.open) accountEditor.close();
@@ -475,16 +470,31 @@ function openAccountConfirmation() {
   if (busy || session?.scope !== "FULL" || !["MASTER","ADMIN"].includes(session.role) ||
       !accountEditor.open || accountDialog.open || accountForm.hidden || !accountForm.reportValidity()) return;
   const data = values(accountForm), op = accountTarget === null ? "create" : data.operation;
-  const labels = {create:"Crear cuenta",password:"Restablecer contraseña",role:"Cambiar rol",enabled:data.enabled==="true"?"Habilitar cuenta":"Deshabilitar cuenta",retire:"Eliminar del acceso activo","sessions/revoke":"Revocar sesiones"};
+  const labels = {create:"Crear cuenta",password:"Restablecer contraseña",role:"Cambiar rol",enabled:data.enabled==="true"?"Habilitar cuenta":"Deshabilitar cuenta","sessions/revoke":"Revocar sesiones"};
   if (!Object.hasOwn(labels,op)) return;
-  const retire = op === "retire" || (op === "enabled" && data.enabled !== "true");
-  if (op === "retire" && !(accountTarget?.enabled || accountTarget?.enrollment_pending)) return;
+  const disabling = op === "enabled" && data.enabled !== "true";
+  const summary = labels[op] + ": " + (accountTarget?.username ?? data.username) + (op==="role"||op==="create"?" · "+data.role:"");
+  accountEditor.close();
+  showAccountConfirmation(summary, disabling);
+}
+// La papelera abre directamente la advertencia; no presenta el editor ni duplica su selector.
+function openAccountRetirement(item) {
+  if (busy || session?.scope !== "FULL" || !["MASTER","ADMIN"].includes(session.role) ||
+      document.querySelector("dialog[open]") || item.manageable !== true ||
+      !(item.enabled || item.enrollment_pending)) return;
+  clearAccountConfirmation(); clearAccountSecret();
+  accountTarget = item; accountRetiring = true;
+  showAccountConfirmation("¿Eliminar del acceso activo a " + item.username + "?", true);
+}
+// Conservamos la reautenticación del actor en la misma advertencia, sin otro diálogo intermedio.
+function showAccountConfirmation(summary, disabling) {
   window.NETLAB360Forms.concealPasswords();
   accountConfirmForm.reset();
-  byId("account-confirm-summary").textContent = labels[op] + ": " + (accountTarget?.username ?? data.username) + (op==="role"||op==="create"?" · "+data.role:"");
-  byId("account-retire-warning").hidden = !retire;
-  byId("account-confirm-accept").classList.toggle("nl-danger-button",retire);
-  accountEditor.close();
+  byId("account-confirm-title").textContent = accountRetiring ? "Eliminar cuenta" : "Confirmar operación";
+  byId("account-confirm-summary").textContent = summary;
+  byId("account-retire-warning").hidden = !disabling;
+  byId("account-confirm-accept").textContent = accountRetiring ? "Eliminar del acceso activo" : "Confirmar operación";
+  byId("account-confirm-accept").classList.toggle("nl-danger-button",disabling);
   accountDialog.showModal();
   byId("account-confirm-cancel").focus();
 }
@@ -495,10 +505,11 @@ accountEditor.addEventListener("cancel",event=>{event.preventDefault();if(!busy)
 byId("account-editor-close").addEventListener("click",()=>{if(!busy)clearAccountConfirmation();});
 // Releemos la operación inmovilizada por el diálogo y enviamos solo las credenciales propias.
 submit("account-confirm-form", async confirmation => {
-  if (!accountDialog.open || accountForm.hidden) return;
-  const data = {...values(accountForm),...confirmation};
-  const create = accountTarget === null;
-  const op = create ? "create" : data.operation;
+  if (!accountDialog.open || (accountForm.hidden && !accountRetiring)) return;
+  const data = accountRetiring ? confirmation : {...values(accountForm),...confirmation};
+  const create = !accountRetiring && accountTarget === null;
+  const op = accountRetiring ? "retire" : create ? "create" : data.operation;
+  if (accountRetiring && !(accountTarget?.enabled || accountTarget?.enrollment_pending)) return;
   if (data.confirm_operation !== "on" || (!create && (!accountTarget.manageable || !/^[a-z][a-z0-9_-]{2,31}$/.test(accountTarget.username)))) return;
   const body = {password:data.password,code:data.code};
   if (create || op === "password") {
@@ -518,7 +529,7 @@ action("account-new",async()=>editAccount());
 action("account-refresh",async()=>{await loadAccounts();});
 byId("account-state-filter").addEventListener("change",event=>{
   if (busy) { event.target.value=accountFilterState; return; }
-  accountFilterState=event.target.value; accountForm.reset(); accountForm.hidden=true; accountTarget=null;
+  accountFilterState=event.target.value; clearAccountConfirmation();
   void perform(()=>loadAccounts());
 });
 action("account-next",async()=>{if(accountNext)await loadAccounts(accountNext);});
