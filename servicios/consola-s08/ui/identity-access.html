@@ -137,7 +137,7 @@
       <!-- Mostramos la proyección sanitizada de la auditoría y de la sesión propia. -->
       <section id="history-panel" class="panel" hidden>
         <h2>Actividad de seguridad</h2>
-        <button id="refresh-audit" type="button">Actualizar historial personal</button>
+        <button id="refresh-audit" type="button" class="identity-secondary">Consultar eventos recientes</button>
         <div class="identity-table identity-table-scroll" role="region" aria-label="Historial personal de seguridad" tabindex="0"><table><thead><tr><th>Fecha y hora</th><th>Evento</th><th>Actor</th><th>Cuenta</th></tr></thead><tbody id="audit-rows"></tbody></table></div>
         <h2>Sesión actual</h2><p id="session-detail" class="muted"></p>
       </section>
@@ -154,7 +154,7 @@
       <!-- La auditoría general solicita solamente la proyección sanitizada y paginada. -->
       <section id="global-audit-panel" class="panel" hidden>
         <h2>Auditoría general de seguridad</h2>
-        <div class="identity-actions"><button id="global-refresh" type="button">Actualizar</button><button id="global-next" type="button" hidden>Eventos anteriores</button></div>
+        <div class="identity-actions"><button id="global-refresh" type="button" class="identity-secondary">Eventos recientes</button><button id="global-next" type="button" class="identity-secondary" hidden>Eventos anteriores</button><span id="global-live-state" class="muted" role="status">Eventos recientes · actualización automática</span></div>
         <label>Filtrar esta página<input id="global-filter" type="search" maxlength="100" placeholder="Usuario o evento"></label>
         <div class="identity-table identity-table-scroll" role="region" aria-label="Auditoría general de seguridad" tabindex="0"><table><thead><tr><th>Fecha y hora</th><th>Evento</th><th>Actor</th><th>Cuenta</th></tr></thead><tbody id="global-rows"></tbody></table></div>
       </section>

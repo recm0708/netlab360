@@ -13,6 +13,8 @@ let monotonicAnchor = 0;
 let lastActivity = 0;
 let activityPending = false;
 let noticeTimer = null;
+let auditTimer = null, auditDirty = false, auditRefreshing = false;
+let globalBefore = null, globalEpoch = 0;
 const notice = (message, error = false, temporary = false) => {
   const element = byId("notice");
   if (noticeTimer !== null) clearTimeout(noticeTimer);
@@ -108,14 +110,17 @@ async function request(path, method = "GET", data, extra = {}) {
   const options = {method, headers, credentials:"same-origin", cache:"no-store", redirect:"error", signal:AbortSignal.timeout(20000)};
   if (data instanceof Blob) { headers["Content-Type"] = data.type; options.body = data; }
   else if (data !== undefined) { headers["Content-Type"] = "application/json"; options.body = JSON.stringify(data); }
+  // Las consultas de auditoría no renuevan la sesión.
+  if (session?.scope === "FULL" && method !== "GET" && !["/resume","/activity","/continue","/logout"].includes(path)) auditDirty = true;
   const response = await fetch(prefix + path, options);
-  if (!response.ok) { const error = new Error("SOLICITUD_RECHAZADA"); error.status = response.status; throw error; }
+  if (!response.ok) { const error = new Error("SOLICITUD_RECHAZADA"); error.status = response.status; error.path = path; throw error; }
   return response.json();
 }
 // Traducimos estados HTTP sin mostrar cuerpos de error ni credenciales.
 function errorMessage(error) {
   const messages = {400:"Datos no válidos o política de contraseña incumplida.",401:"Credenciales incorrectas, código no válido o sesión vencida.",403:"Operación no permitida. Compruebe la contraseña y espere un código nuevo.",413:"Archivo demasiado grande.",429:"Límite de intentos alcanzado. Espere un minuto."};
-  notice(messages[error.status] || "No se pudo confirmar la operación. Intente nuevamente.", true);
+  const reauth = error.status === 403 && /^\/(accounts(?:\/|$)|password$|mfa\/)/.test(error.path || "");
+  notice(reauth ? "Operación rechazada. Compruebe su contraseña. Si el código MFA ya se utilizó o venció, espere un código nuevo antes de reintentar." : messages[error.status] || "No se pudo confirmar la operación. Intente nuevamente.", true);
 }
 // Bloqueamos solicitudes simultáneas y limpiamos credenciales al finalizar.
 async function perform(operation) {
@@ -131,6 +136,7 @@ async function perform(operation) {
     controls.forEach(button => { button.disabled = false; });
     document.querySelectorAll('input[type="password"],input[autocomplete="one-time-code"]').forEach(input => { input.value = ""; });
     busy = false;
+    if (auditDirty) { auditDirty = false; void refreshSecurityAudit(); }
   }
 }
 // Leemos el formulario únicamente durante una acción del titular.
@@ -149,7 +155,7 @@ function action(id, handler) { byId(id).addEventListener("click", () => void per
 function loginAgain(message) {
   window.NETLAB360Forms.cancelLogout();
   if (byId("identity-idle-dialog").open) byId("identity-idle-dialog").close();
-  clearSecrets(); session = null;
+  clearSecrets(); session = null; stopSecurityAudit();
   if (expiryTimer !== null) clearInterval(expiryTimer);
   if (location.pathname !== "/login") { location.replace("/login"); return; }
   byId("session-summary").hidden = true;
@@ -158,7 +164,7 @@ function loginAgain(message) {
 // Entregamos los códigos una sola vez y sin persistencia local.
 function deliverCodes(data) {
   // La única copia en el cliente vive en memoria hasta que el titular confirme su resguardo.
-  clearSecrets(); session = null;
+  clearSecrets(); session = null; stopSecurityAudit();
   if (expiryTimer !== null) clearInterval(expiryTimer);
   byId("session-summary").hidden = true;
   if (!Array.isArray(data.recovery_codes) || data.recovery_codes.length === 0) throw new Error("CODIGOS_INVALIDOS");
@@ -201,13 +207,17 @@ function timing() {
 // Formateamos la fecha UTC en la zona horaria del navegador.
 function dateText(value) {
   const date = new Date(typeof value === "number" ? value * 1000 : value);
-  return Number.isFinite(date.getTime()) ? date.toLocaleString("es-PA", {dateStyle:"short", timeStyle:"medium"}) : "No disponible";
+  return Number.isFinite(date.getTime()) ? date.toLocaleString("es-ES", {timeZone:"America/Panama",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}) : "No disponible";
 }
 const eventLabels = Object.freeze({LOGIN_ACCEPTED:"Inicio de sesión", LOGIN_FAILED:"Acceso fallido", SESSION_LOGOUT:"Cierre de sesión", LOGIN_RECOVERY_RESTRICTED:"Acceso de recuperación", PASSWORD_CHANGED:"Contraseña modificada", PASSWORD_RESET:"Contraseña restablecida", PASSWORD_RESET_RANDOM:"Contraseña aleatoria restablecida", PASSWORD_RESET_EXCEPTION:"Excepción de contraseña", PROFILE_NAME_UPDATED:"Nombre modificado", PROFILE_EMAIL_UPDATED:"Correo modificado", PROFILE_THEME_UPDATED:"Tema modificado", PROFILE_PHOTO_UPDATED:"Fotografía actualizada", PROFILE_PHOTO_REMOVED:"Fotografía eliminada", MFA_ROTATION_STARTED:"Renovación iniciada", MFA_ROTATION_CONFIRMED:"MFA renovado", MFA_ROTATION_FAILED:"Renovación rechazada", MFA_ROTATION_CANCELLED:"Renovación cancelada", MFA_SUPERVISED_STARTED:"Recuperación supervisada iniciada", MFA_SUPERVISED_FAILED:"Recuperación supervisada rechazada", MFA_SUPERVISED_CONFIRMED:"Recuperación supervisada confirmada", MFA_SUPERVISED_CANCELLED:"Recuperación supervisada cancelada", MFA_CONFIRMED:"MFA confirmado", MFA_ENROLL_PENDING:"Enrolamiento pendiente", MASTER_MFA_CONFIRMED:"MFA maestro confirmado", SESSIONS_REVOKED:"Sesiones revocadas", ACCOUNT_ROLE_CHANGED:"Rol modificado", ACCOUNT_DISABLED:"Cuenta deshabilitada", ACCOUNT_ARCHIVED:"Cuenta archivada", ACCOUNT_ENABLED:"Cuenta habilitada", REAUTH_FAILED:"Reautenticación rechazada", ACCOUNT_CREATED:"Cuenta creada", ACCOUNT_CREATED_RANDOM:"Cuenta creada con contraseña aleatoria", ACCOUNT_CREATED_MANUAL:"Cuenta creada con contraseña manual"});
 // Proyectamos solo el historial autorizado del titular.
 async function audit() {
+  const owner = session;
   const events = await request("/audit");
-  const target = byId("audit-rows"); target.replaceChildren();
+  if (!owner || owner !== session) return;
+  const target = byId("audit-rows"), region = target.closest(".identity-table-scroll");
+  const scroll = region?.scrollTop || 0;
+  target.replaceChildren();
   // Los eventos y los identificadores se representan como texto, nunca como marcado.
   for (const item of events) {
     const row = document.createElement("tr");
@@ -217,7 +227,9 @@ async function audit() {
     target.append(row);
   }
   if (!events.length) { const row = target.insertRow(); const cell = row.insertCell(); cell.colSpan = 4; cell.textContent = "Sin eventos disponibles."; }
+  if (region) region.scrollTop = scroll;
   const rows = await request("/sessions");
+  if (owner !== session) return;
   byId("session-detail").textContent = rows.length ? "Inicio: " + dateText(rows[0].created_at) + " · MFA: " + (rows[0].mfa_verified ? "Verificado" : "No configurado") : "Sin sesiones disponibles.";
 }
 // Cargamos los atributos propios y la fotografía desde la sesión vigente.
@@ -258,6 +270,7 @@ async function render(grant) {
     await profile(); await audit();
     if (sections.includes("accounts")) await loadAccounts();
     if (sections.includes("global-audit")) await loadGlobalAudit();
+    startSecurityAudit();
     notice("");
   } else { loginAgain("Alcance de sesión no reconocido."); return; }
   for (const [id,label] of [["change-password","password-code-label"],["rotate-start","rotate-code-label"]]) {
@@ -317,6 +330,10 @@ submit("verify-login", async data => {
   } catch (error) {
     try { await request("/login/cancel", "POST"); } catch { /* El vencimiento limita el comprobante si no hay conexión. */ }
     loginAgain("No se pudo verificar el código. Inicie sesión nuevamente.");
+    if (error.status === 401) {
+      notice(data.recovery === "on" ? "Código de recuperación rechazado. Compruebe que no haya sido utilizado e inicie sesión nuevamente." : "Código MFA rechazado. Si ya fue utilizado o venció, espere el siguiente código e inicie sesión nuevamente.", true);
+      return;
+    }
     throw error;
   }
 });
@@ -351,7 +368,7 @@ submit("rotate-start", async data => {
 });
 submit("rotate-confirm", async data => { deliverCodes(await request("/mfa/rotation/confirm","POST",{password:data.password,new_code:data.new_code})); });
 action("cancel-rotation", async () => { await request("/mfa/rotation/cancel","POST"); byId("rotate-qr").removeAttribute("src"); byId("rotate-qr").hidden = true; byId("rotate-confirm").hidden = true; notice("Renovación cancelada."); });
-action("refresh-audit", async () => { await audit(); notice("Historial actualizado."); });
+action("refresh-audit", async () => { await audit(); });
 // El diálogo no concede una renovación sin respuesta explícita del servidor.
 byId("identity-idle-dialog").addEventListener("cancel", event => event.preventDefault());
 byId("continue-session").addEventListener("click", async () => {
@@ -589,22 +606,49 @@ action("account-dismiss",async()=>clearAccountSecret());
 // Los filtros de auditoría se aplican a la página actual, no a eventos que aún no se consultaron.
 function renderGlobalAudit() {
   const term=byId("global-filter").value.toLocaleLowerCase("es-PA");
-  const rows=byId("global-rows"); rows.replaceChildren();
+  const rows=byId("global-rows"), region=rows.closest(".identity-table-scroll"), scroll=region?.scrollTop || 0;
+  rows.replaceChildren();
   for (const item of globalEvents) {
     const cells=[dateText(item.observed_at_utc),eventLabels[item.event]||"Evento de seguridad",item.actor,item.target];
     if(cells.join(" ").toLocaleLowerCase("es-PA").includes(term))appendCells(rows.insertRow(),cells);
   }
   if(!rows.rows.length){const cell=rows.insertRow().insertCell();cell.colSpan=4;cell.textContent="Sin eventos para esta página o filtro.";}
+  if(region)region.scrollTop=scroll;
 }
 // La auditoría general conserva el orden del servidor y usa un cursor numérico.
 async function loadGlobalAudit(before=null) {
-  globalEvents=await request("/audit?global_view=true&limit=50"+(before===null?"":"&before="+encodeURIComponent(before)));
+  const owner=session, epoch=++globalEpoch;
+  const events=await request("/audit?global_view=true&limit=50"+(before===null?"":"&before="+encodeURIComponent(before)));
+  if(!owner || session!==owner || epoch!==globalEpoch)return;
+  globalBefore=before; globalEvents=events;
+  byId("global-live-state").textContent=before===null?"Eventos recientes · actualización automática":"Página histórica · vuelva a los eventos recientes para seguir las novedades";
   auditNext=globalEvents.length===50?globalEvents[globalEvents.length-1].id:null;
   byId("global-next").hidden=auditNext===null; renderGlobalAudit();
 }
 action("global-refresh",async()=>loadGlobalAudit());
 action("global-next",async()=>{if(auditNext!==null)await loadGlobalAudit(auditNext);});
 byId("global-filter").addEventListener("input",renderGlobalAudit);
+// No renovamos la inactividad ni interrumpimos las páginas históricas.
+function stopSecurityAudit(){
+  if(auditTimer!==null)clearInterval(auditTimer);
+  auditTimer=null; auditDirty=false; globalEpoch++;
+}
+async function refreshSecurityAudit(){
+  if(auditRefreshing || busy || !session || session.scope!=="FULL" || document.hidden) return;
+  auditRefreshing=true;
+  const owner=session;
+  try {
+    await audit();
+    if(session===owner && !busy && globalBefore===null && ["MASTER","ADMIN","AUDITOR"].includes(owner.role)) await loadGlobalAudit();
+  } catch(error) {
+    if(session===owner && error.status===401)loginAgain("La sesión ha vencido.");
+  } finally { auditRefreshing=false; }
+}
+function startSecurityAudit(){
+  stopSecurityAudit();
+  auditTimer=setInterval(()=>void refreshSecurityAudit(),5000);
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshSecurityAudit();});
 // La reanudación obtiene CSRF desde el servidor sin guardar credenciales en el navegador.
 if (location.pathname === "/login") { show("login"); notice("Ingrese su cuenta local."); }
 else void perform(async () => {

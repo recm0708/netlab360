@@ -96,3 +96,8 @@ class AdminUiTests(unittest.TestCase):
         self.assertIn('button.identity-account-trash',css)
         self.assertIn('display:grid; gap:.45rem; font-size:.9rem',css)
         self.assertIn('item.enabled && item.mfa_confirmed ? "Activado" : "Deshabilitado"',js)
+        self.assertIn('espere un código nuevo antes de reintentar',js)
+        self.assertIn('setInterval(()=>void refreshSecurityAudit(),5000)',js)
+        self.assertIn('globalBefore===null',js)
+        self.assertIn('America/Panama',js)
+        self.assertIn('id="global-live-state"',html)

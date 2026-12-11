@@ -268,3 +268,6 @@
 
 /* Una identidad archivada permanece consultable sin controles de gestión. */
 .identity-page [data-account-state="archived"] { color:var(--muted); font-weight:600; }
+
+/* Mostramos el rechazo sin desplazar la página de seguridad. */
+.identity-page[data-access-layout="full"] .identity-content #notice[data-error="true"]:not([hidden]) { position:fixed; top:78px; right:24px; z-index:100; max-width:min(480px,calc(100vw - 48px)); border-color:var(--fault); background:var(--surface); box-shadow:0 4px 16px #0004; }
