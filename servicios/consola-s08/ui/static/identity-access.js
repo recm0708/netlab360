@@ -204,10 +204,19 @@ function timing() {
     }
   } else if (dialog.open) dialog.close();
 }
-// Formateamos la fecha UTC en la zona horaria del navegador.
+// Proyectamos fechas de seguridad en Panamá, con día/mes/año y hora de 12 horas.
+const securityClock = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Panama", year: "numeric", month: "2-digit",
+  day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
+  hourCycle: "h12"
+});
 function dateText(value) {
   const date = new Date(typeof value === "number" ? value * 1000 : value);
-  return Number.isFinite(date.getTime()) ? date.toLocaleString("es-ES", {timeZone:"America/Panama",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}) : "No disponible";
+  if (!Number.isFinite(date.getTime())) return "No disponible";
+  const parts = Object.fromEntries(securityClock.formatToParts(date)
+    .filter(part => part.type !== "literal").map(part => [part.type, part.value]));
+  return parts.day + "/" + parts.month + "/" + parts.year + " · " +
+    parts.hour + ":" + parts.minute + ":" + parts.second + " " + parts.dayPeriod;
 }
 const eventLabels = Object.freeze({LOGIN_ACCEPTED:"Inicio de sesión", LOGIN_FAILED:"Acceso fallido", SESSION_LOGOUT:"Cierre de sesión", LOGIN_RECOVERY_RESTRICTED:"Acceso de recuperación", PASSWORD_CHANGED:"Contraseña modificada", PASSWORD_RESET:"Contraseña restablecida", PASSWORD_RESET_RANDOM:"Contraseña aleatoria restablecida", PASSWORD_RESET_EXCEPTION:"Excepción de contraseña", PROFILE_NAME_UPDATED:"Nombre modificado", PROFILE_EMAIL_UPDATED:"Correo modificado", PROFILE_THEME_UPDATED:"Tema modificado", PROFILE_PHOTO_UPDATED:"Fotografía actualizada", PROFILE_PHOTO_REMOVED:"Fotografía eliminada", MFA_ROTATION_STARTED:"Renovación iniciada", MFA_ROTATION_CONFIRMED:"MFA renovado", MFA_ROTATION_FAILED:"Renovación rechazada", MFA_ROTATION_CANCELLED:"Renovación cancelada", MFA_SUPERVISED_STARTED:"Recuperación supervisada iniciada", MFA_SUPERVISED_FAILED:"Recuperación supervisada rechazada", MFA_SUPERVISED_CONFIRMED:"Recuperación supervisada confirmada", MFA_SUPERVISED_CANCELLED:"Recuperación supervisada cancelada", MFA_CONFIRMED:"MFA confirmado", MFA_ENROLL_PENDING:"Enrolamiento pendiente", MASTER_MFA_CONFIRMED:"MFA maestro confirmado", SESSIONS_REVOKED:"Sesiones revocadas", ACCOUNT_ROLE_CHANGED:"Rol modificado", ACCOUNT_DISABLED:"Cuenta deshabilitada", ACCOUNT_ARCHIVED:"Cuenta archivada", ACCOUNT_ENABLED:"Cuenta habilitada", REAUTH_FAILED:"Reautenticación rechazada", ACCOUNT_CREATED:"Cuenta creada", ACCOUNT_CREATED_RANDOM:"Cuenta creada con contraseña aleatoria", ACCOUNT_CREATED_MANUAL:"Cuenta creada con contraseña manual"});
 // Proyectamos solo el historial autorizado del titular.

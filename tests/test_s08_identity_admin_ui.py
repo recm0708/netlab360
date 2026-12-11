@@ -100,4 +100,10 @@ class AdminUiTests(unittest.TestCase):
         self.assertIn('setInterval(()=>void refreshSecurityAudit(),5000)',js)
         self.assertIn('globalBefore===null',js)
         self.assertIn('America/Panama',js)
+        clock=js.split('const securityClock =',1)[1].split('const eventLabels',1)[0]
+        self.assertIn('hourCycle: "h12"',clock)
+        self.assertNotIn('hourCycle:"h23"',clock)
+        self.assertIn('parts.day + "/" + parts.month + "/" + parts.year',clock)
+        self.assertIn('parts.second + " " + parts.dayPeriod',clock)
+        self.assertIn('securityClock.formatToParts(date)',clock)
         self.assertIn('id="global-live-state"',html)
