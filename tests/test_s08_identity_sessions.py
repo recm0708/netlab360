@@ -74,7 +74,9 @@ class SessionProfileTests(unittest.TestCase):
 
     def test_timeout_and_touch(self):
         grant = self.ordinary()
-        self.clock.return_value += 301
+        self.assertEqual(grant["warning_at"] - grant["server_now"], 240)
+        self.assertEqual(grant["expires_at"] - grant["server_now"], 300)
+        self.clock.return_value += 241
         unchanged = sessions.touch(self.directory,grant['token'],grant['csrf_token'])
         self.assertEqual(unchanged['expires_at'],grant['expires_at'])
         changed = sessions.touch(self.directory,grant['token'],grant['csrf_token'],confirmed=True)

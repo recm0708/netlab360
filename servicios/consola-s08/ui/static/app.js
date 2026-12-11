@@ -693,7 +693,7 @@ function initializeConsole() {
       apiState.dataset.state = health.healthy === true ? "ok" : "unknown";
       observed.textContent = "Respuesta del proceso (Panamá): " + formatPanama(stamp);
       showCapabilities(caps);
-      document.getElementById("console-mode").textContent = health.mode === "AUTHENTICATED_JOBS" ? "Pruebas autorizadas" : "Solo lectura";
+      document.getElementById("console-mode").textContent = identityV4 && pageIdentityRole === "SUPPORT" ? "Pruebas limitadas" : (identityV4 && ["VIEWER","AUDITOR"].includes(pageIdentityRole) ? "Solo lectura" : (health.mode === "AUTHENTICATED_JOBS" ? "Pruebas autorizadas" : "Solo lectura"));
       notice.textContent = "Metadatos recibidos. La salud global de red sigue siendo desconocida.";
     } catch {
       apiState.textContent = "Desconocido";

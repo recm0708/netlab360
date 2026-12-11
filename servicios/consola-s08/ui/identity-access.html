@@ -26,7 +26,7 @@
       <h1 class="identity-brand-name">NETLAB360</h1>
       <p class="muted">Supervisión, diagnóstico y administración segura de infraestructura de red.</p>
       <p class="login-scope">Acceso autorizado · Conexión local</p>
-      <div id="session-summary" hidden><p id="session-user"></p><p id="session-scope" class="muted"></p><p id="session-expiry" class="muted"></p><button id="continue-session" type="button" hidden>Continuar sesión</button><button id="logout" type="button">Cerrar sesión</button></div>
+      <div id="session-summary" hidden><p id="session-user"></p><p id="session-scope" class="muted"></p><p id="session-expiry" class="muted"></p><button id="logout" type="button" aria-label="Cerrar sesión" title="Cerrar sesión"><svg class="nav-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg><span class="nav-text">Cerrar sesión</span></button></div>
       <!-- Conservamos acceso a las secciones visibles y a las páginas autorizadas por rol. -->
       <nav id="identity-nav" aria-label="Navegación de acceso y seguridad" hidden>
         <h2>Acceso y seguridad</h2><div id="identity-section-links"></div>
@@ -167,8 +167,17 @@
       </section>
     </div>
   </main>
-  <footer class="nl-copyright">© 2026 Rubén Enrique Cañizares Miranda · NETLAB360</footer>
+  <footer class="nl-copyright">© 2026 Ruben Enrique Cañizares Miranda · NETLAB360</footer>
   <!-- Confirmamos exclusivamente el cierre voluntario; el servidor conserva la autoridad de sesión. -->
+  <dialog id="identity-idle-dialog" class="nl-logout-dialog" aria-labelledby="identity-idle-title" aria-describedby="identity-idle-description">
+    <div class="nl-dialog-heading"><h2 id="identity-idle-title">¿Desea mantener su sesión?</h2></div>
+    <div class="nl-dialog-content">
+      <p id="identity-idle-description">Por seguridad, confirme que desea continuar.</p>
+      <p id="identity-idle-countdown" class="nl-dialog-question" role="timer"></p>
+      <p id="identity-idle-notice" role="status"></p>
+      <div class="dialog-actions"><button id="identity-idle-logout" type="button" class="secondary">Cerrar sesión</button><button id="continue-session" type="button">Continuar sesión</button></div>
+    </div>
+  </dialog>
   <dialog id="logout-confirm-dialog" class="nl-logout-dialog" aria-labelledby="logout-confirm-title" aria-describedby="logout-confirm-description">
     <div class="nl-dialog-heading"><h2 id="logout-confirm-title">Cerrar sesión</h2><button type="button" id="logout-confirm-close" class="nl-dialog-close" aria-label="Cerrar diálogo">×</button></div>
     <div class="nl-dialog-content">

@@ -136,7 +136,7 @@ class IdentityUiTests(unittest.TestCase):
         self.assertGreaterEqual(identity.count('window.NETLAB360Forms.concealPasswords();'),3)
         html=self.client.get('/login').text
         self.assertLess(html.index('/ui/static/ui-polish.js'),html.index('/ui/static/identity-access.js'))
-        self.assertIn('© 2026 Rubén Enrique Cañizares Miranda · NETLAB360',html)
+        self.assertIn('© 2026 Ruben Enrique Cañizares Miranda · NETLAB360',html)
         self.assertNotIn('Licencia MIT',html)
         self.assertIn('prefers-reduced-motion:reduce',(UI/'static/identity-access.css').read_text())
 
@@ -144,6 +144,8 @@ class IdentityUiTests(unittest.TestCase):
         """Verificar recursos y confirmación voluntaria sin acreditar aún un navegador real."""
         html=self.client.get('/login').text
         self.assertIn('id="logout-confirm-dialog"',html)
+        self.assertIn('id="identity-idle-dialog"',html)
+        self.assertIn('id="identity-idle-countdown"',html)
         self.assertIn('id="logout-confirm-cancel"',html)
         self.assertIn('id="logout-confirm-accept"',html)
         self.assertNotIn('class="brand-mark"',html)
@@ -152,6 +154,10 @@ class IdentityUiTests(unittest.TestCase):
         self.assertIn('repeating-linear-gradient',css)
         js=(UI/'static/identity-access.js').read_text()
         self.assertIn('NETLAB360Forms.confirmLogout',js)
+        self.assertIn('nav.append(logout)',js)
+        self.assertIn('summary.append(logout)',js)
+        self.assertIn('session-expiry").hidden = full',js)
+        self.assertIn('dialog.showModal()',js)
         self.assertIn('NETLAB360Forms.cancelLogout',js)
         shared=(UI/'static/ui-polish.js').read_text()
         self.assertIn('pendingLogout = null',shared)

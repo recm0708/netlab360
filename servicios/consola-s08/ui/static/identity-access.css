@@ -258,3 +258,10 @@
 .identity-account-confirm form { gap:1rem; }
 #account-editor-dialog #account-password-fields { gap:1rem; }
 .identity-account-confirm form .identity-check { margin-block:.2rem; }
+
+/* Conservamos el cierre voluntario en la navegación fija de las sesiones completas. */
+.identity-page #identity-nav #logout { display:flex; align-items:center; justify-content:center; gap:10px; width:calc(100% - 12px); min-height:42px; margin:.5rem 6px; padding:8px 10px; border:1px solid var(--control-line); color:var(--fault); background:var(--surface); }
+.identity-page #identity-nav #logout:hover { background:var(--fault-bg); }
+.identity-page.identity-menu-collapsed #identity-nav #logout { width:42px; margin:.5rem auto; padding:8px 2px; }
+.identity-page #session-summary #logout { display:flex; align-items:center; justify-content:center; gap:.5rem; }
+.identity-page #notice[hidden], .identity-page #session-expiry[hidden], .identity-page #identity-nav[hidden], .identity-page #return-console[hidden] { display:none; }

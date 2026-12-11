@@ -39,6 +39,15 @@ function createJobsView(context, request, formatDate, preserve = operation => op
   const text = (id,value) => {byId(id).textContent = String(value ?? "—");};
   const number = NetlabNumbers.format;
   const permitted = () => location.pathname === "/diagnostics" && ["OPERATOR", "MASTER", "SUPPORT"].includes(context()?.role) && context()?.active;
+  // Aceptamos el catálogo reducido únicamente para SUPPORT; la API conserva la autorización.
+  function validCatalog(result, role) {
+    if (result.transport_configured !== true || !Array.isArray(result.selections)) return false;
+    if (role !== "SUPPORT") return result.selections.length === 34;
+    const expected = new Set(["test.ping.short:HQ_A_S1", "test.ping.short:HQ_A_S2", "test.ping.short:S2_A_FRONTAL_HQ", "test.http:S2_A_FRONTAL_HQ"]);
+    return result.selections.length === expected.size && result.selections.every(row =>
+      row && row.profile === "default" && row.execution_enabled === true &&
+      expected.delete(row.action + ":" + row.route)) && expected.size === 0;
+  }
   const selection = () => choices.find(row => fields.every((field,i) => field.value === row[["action","route","profile"][i]]));
   // Construimos las opciones de un selector a partir del catálogo y sus etiquetas.
   function options(field, values, labels = {}) {
@@ -309,9 +318,9 @@ function createJobsView(context, request, formatDate, preserve = operation => op
       await perform(async epoch=>{
         const result=await call("/api/v1/jobs/catalog");
         if(epoch!==generation||!permitted())return;
-        if(result.transport_configured!==true||!Array.isArray(result.selections)||result.selections.length!==34)throw new Error("INVALID_CATALOG");
+        if(!validCatalog(result,context()?.role))throw new Error("INVALID_CATALOG");
         choices=result.selections;configured=true;loaded=true;
-        filters();await loadHistory(epoch);notice.textContent="Catálogo configurado. El broker confirma cada ejecución.";
+        filters();await loadHistory(epoch);notice.textContent=context()?.role==="SUPPORT"?"Catálogo limitado: ping corto y HTTP. El broker confirma cada ejecución.":"Catálogo configurado. El broker confirma cada ejecución.";
       });
     }else{await perform(epoch=>loadHistory(epoch));}
   }

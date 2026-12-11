@@ -12,9 +12,16 @@ let serverAnchor = 0;
 let monotonicAnchor = 0;
 let lastActivity = 0;
 let activityPending = false;
-const notice = (message, error = false) => {
-  byId("notice").textContent = message;
-  byId("notice").dataset.error = String(error);
+let noticeTimer = null;
+const notice = (message, error = false, temporary = false) => {
+  const element = byId("notice");
+  if (noticeTimer !== null) clearTimeout(noticeTimer);
+  element.textContent = message;
+  element.dataset.error = String(error);
+  element.hidden = !message;
+  noticeTimer = temporary && !error ? setTimeout(() => {
+    element.textContent = ""; element.hidden = true; noticeTimer = null;
+  }, 6000) : null;
 };
 
 // Presentamos solamente las secciones de seguridad autorizadas y el retorno permitido.
@@ -26,7 +33,9 @@ function identityNavigation(names) {
   const summary = byId("session-summary"), intro = document.querySelector(".identity-intro");
   nav.hidden = !full; toggle.hidden = !full;
   local.replaceChildren(); byId("return-console").hidden = !full || !allowedConsoleReturn();
-  if (!full) { intro.insertBefore(summary,nav); return; }
+  const logout = byId("logout");
+  if (!full) { summary.append(logout); intro.insertBefore(summary,nav); return; }
+  nav.append(logout);
   document.querySelector(".identity-content").prepend(summary);
   // Cada enlace corresponde a un panel autorizado; el menú no altera los permisos del servidor.
   for (const item of byId("identity-sections-template").content.children) {
@@ -139,6 +148,7 @@ function action(id, handler) { byId(id).addEventListener("click", () => void per
 // Destruimos el contexto cliente antes de volver a solicitar credenciales.
 function loginAgain(message) {
   window.NETLAB360Forms.cancelLogout();
+  if (byId("identity-idle-dialog").open) byId("identity-idle-dialog").close();
   clearSecrets(); session = null;
   if (expiryTimer !== null) clearInterval(expiryTimer);
   if (location.pathname !== "/login") { location.replace("/login"); return; }
@@ -166,9 +176,27 @@ function setClock(grant) {
 function timing() {
   if (!session) return;
   const remaining = Math.max(0, session.expires_at - Math.floor(serverAnchor + (performance.now()-monotonicAnchor)/1000));
-  byId("session-expiry").textContent = "Vence en " + Math.floor(remaining/60) + " min " + (remaining%60) + " s";
-  byId("continue-session").hidden = session.scope !== "FULL" || remaining > 60;
-  if (remaining === 0 && !busy) loginAgain("La sesión ha vencido.");
+  const full = session.scope === "FULL";
+  const dialog = byId("identity-idle-dialog");
+  byId("session-expiry").hidden = full;
+  byId("session-expiry").textContent = full ? "" : "Vence en " + Math.floor(remaining/60) + " min " + (remaining%60) + " s";
+  if (remaining === 0) {
+    if (!busy) loginAgain("La sesión ha vencido.");
+    return;
+  }
+  const warning = full && remaining <= session.expires_at - session.warning_at;
+  if (warning) {
+    byId("identity-idle-countdown").textContent = String(Math.floor(remaining/60)).padStart(2,"0") + ":" + String(remaining%60).padStart(2,"0");
+    const absolute = session.expires_at >= session.absolute_expires_at;
+    byId("identity-idle-description").textContent = absolute ? "Se alcanzará el límite máximo. Vuelva a autenticarse al finalizar." : "Detectamos inactividad. Confirme que desea continuar antes de que venza la sesión.";
+    byId("continue-session").disabled = busy || absolute;
+    byId("identity-idle-logout").disabled = busy;
+    if (!dialog.open && !busy) {
+      window.NETLAB360Forms.cancelLogout();
+      byId("identity-idle-notice").textContent = "";
+      dialog.showModal();
+    }
+  } else if (dialog.open) dialog.close();
 }
 // Formateamos la fecha UTC en la zona horaria del navegador.
 function dateText(value) {
@@ -230,7 +258,7 @@ async function render(grant) {
     await profile(); await audit();
     if (sections.includes("accounts")) await loadAccounts();
     if (sections.includes("global-audit")) await loadGlobalAudit();
-    notice("Sesión autenticada.");
+    notice("");
   } else { loginAgain("Alcance de sesión no reconocido."); return; }
   for (const [id,label] of [["change-password","password-code-label"],["rotate-start","rotate-code-label"]]) {
     byId(label).hidden = !grant.mfa_verified; byId(id).elements.code.required = grant.mfa_verified;
@@ -324,7 +352,21 @@ submit("rotate-start", async data => {
 submit("rotate-confirm", async data => { deliverCodes(await request("/mfa/rotation/confirm","POST",{password:data.password,new_code:data.new_code})); });
 action("cancel-rotation", async () => { await request("/mfa/rotation/cancel","POST"); byId("rotate-qr").removeAttribute("src"); byId("rotate-qr").hidden = true; byId("rotate-confirm").hidden = true; notice("Renovación cancelada."); });
 action("refresh-audit", async () => { await audit(); notice("Historial actualizado."); });
-action("continue-session", async () => { session = await request("/continue","POST"); setClock(session); timing(); notice("Sesión renovada."); });
+// El diálogo no concede una renovación sin respuesta explícita del servidor.
+byId("identity-idle-dialog").addEventListener("cancel", event => event.preventDefault());
+byId("continue-session").addEventListener("click", async () => {
+  if (!session || busy || session.scope !== "FULL" || session.expires_at >= session.absolute_expires_at || !byId("identity-idle-dialog").open) return;
+  const grant = session;
+  busy = true;
+  try {
+    const renewed = await request("/continue","POST");
+    if (session === grant) { session = renewed; setClock(renewed); lastActivity = performance.now(); }
+  } catch (error) {
+    if (error.status === 401) loginAgain("La sesión ha vencido.");
+    else byId("identity-idle-notice").textContent = "No se confirmó la renovación. Reintente.";
+  } finally { busy = false; timing(); }
+});
+action("identity-idle-logout", async () => { await request("/logout","POST"); loginAgain("Sesión cerrada."); });
 // Confirmamos el cierre voluntario antes de entrar en la operación autenticada.
 byId("logout").addEventListener("click", () => {
   if (!session || busy) return;
@@ -341,7 +383,8 @@ async function recordActivity(event) {
   // Renovamos solo por interacción humana y fuera de la ventana de aviso; no mediante sondeos.
   const grant = session;
   if (!event.isTrusted || !grant || grant.scope !== "FULL" || busy || activityPending ||
-      performance.now()-lastActivity < 30000 || !byId("continue-session").hidden) return;
+      performance.now()-lastActivity < 30000 || byId("identity-idle-dialog").open ||
+      serverAnchor + Math.floor((performance.now()-monotonicAnchor)/1000) >= grant.warning_at) return;
   activityPending = true; lastActivity = performance.now();
   try {
     const result = await request("/activity","POST");
@@ -448,13 +491,14 @@ async function loadAccounts(after = "") {
   if (!data.accounts.length) { const cell=rows.insertRow().insertCell(); cell.colSpan=6; cell.textContent="No hay cuentas en esta página."; }
 }
 // La contraseña devuelta nunca se persiste ni aparece en el historial de auditoría.
-function accountResult(result) {
+function accountResult(result, op, username) {
   clearAccountSecret(); accountForm.reset(); accountForm.hidden = true;
   if (typeof result.generated_password === "string" && result.generated_password.length) {
     byId("account-secret-value").textContent = result.generated_password;
     byId("account-secret").hidden = false;
   }
-  notice(result.must_change ? "Operación confirmada. Cambio de contraseña obligatorio." : "Operación confirmada.");
+  const labels = {create:"Cuenta creada", password:"Contraseña restablecida", role:"Rol actualizado", enabled:"Estado actualizado", retire:"Cuenta retirada del acceso activo", "sessions/revoke":"Sesiones revocadas"};
+  notice((labels[op] || "Cuenta actualizada") + ": " + username + "." + (result.must_change ? " Cambio de contraseña obligatorio." : ""), false, true);
 }
 // Descartamos secretos al cerrar o abandonar la confirmación; no se conservan en una variable global.
 function clearAccountConfirmation() {
@@ -520,8 +564,9 @@ submit("account-confirm-form", async confirmation => {
   else if (op === "enabled" || op === "retire") body.enabled=op === "enabled" && data.enabled==="true";
   else if (!["password","sessions/revoke"].includes(op)) return;
   const path = create ? "/accounts" : "/accounts/"+encodeURIComponent(accountTarget.username)+"/"+(op==="retire"?"enabled":op);
+  const username = create ? data.username : accountTarget.username;
   clearAccountConfirmation();
-  accountResult(await request(path,"POST",body));
+  accountResult(await request(path,"POST",body), op, username);
   try { await loadAccounts(); } catch { notice("Operación confirmada; no se pudo actualizar el inventario.",true); }
 });
 for (const name of ["operation","mode"]) accountForm.elements[name].addEventListener("change",accountFields);

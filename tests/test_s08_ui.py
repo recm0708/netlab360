@@ -97,6 +97,9 @@ class StructureTests(unittest.TestCase):
                          "preferred || body.jobs.find(active)?.job_id || selected?.job_id",
                          '"fecha_utc","fecha_panama","accion_id","prueba"'):
             self.assertIn(fragment, jobs_js)
+        self.assertIn("validCatalog(result,context()?.role)", jobs_js)
+        self.assertIn("expected.delete(row.action", jobs_js)
+        self.assertIn("test.http:S2_A_FRONTAL_HQ", jobs_js)
         self.assertNotIn("scrollIntoView", jobs_js)
         self.assertIn(
             "authRequest, formatPanama, preserveConsoleScroll)",
@@ -296,7 +299,7 @@ class StructureTests(unittest.TestCase):
         js=(UI/'static/app.js').read_text(encoding='utf-8')
         self.assertEqual(html.count('id="logout-confirm-dialog"'),1)
         self.assertIn('id="logout-confirm-close"',html)
-        self.assertIn('© 2026 Rubén Enrique Cañizares Miranda · NETLAB360',html)
+        self.assertIn('© 2026 Ruben Enrique Cañizares Miranda · NETLAB360',html)
         self.assertNotIn('Licencia MIT',html)
         self.assertIn('class="logout-icon"',html)
         self.assertIn('Deberá iniciar sesión nuevamente para acceder a NETLAB360.',html)

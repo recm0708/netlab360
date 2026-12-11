@@ -11,7 +11,7 @@ import time
 from . import identity_mfa as mfa, identity_policy as policy, identity_totp as totp
 from . import identity_accounts as accounts, identity_storage as persistence, security, storage
 
-TTL, IDLE, GRACE = 8 * 3600, 300, 60
+TTL, IDLE, GRACE = 8 * 3600, 240, 60
 RESTRICTED_TTL = 600
 TOKEN = re.compile(r'[A-Za-z0-9_-]{43}\Z')
 
