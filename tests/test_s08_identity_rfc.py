@@ -79,6 +79,17 @@ class RfcIdentityTests(unittest.TestCase):
         grant=self.grant('MASTER')
         self.assertEqual(self.client.get('/api/v1/identity/me').json()['role'],'MASTER')
         self.assertEqual(self.client.get(PREFIX+'/catalog').status_code,200)
+        schema=self.client.get('/openapi.json').json()['paths']
+        self.assertEqual(schema['/api/v1/identity/accounts/{target}/archive']['post']['summary'],'Archivar cuenta')
+        self.grant('OPERATOR',name='docs-op')
+        schema=self.client.get('/openapi.json').json()['paths']
+        self.assertFalse(any(p.startswith('/api/v1/identity/accounts') for p in schema))
+        self.assertNotIn('/api/v1/rfcs/audit',schema)
+        self.assertEqual(schema['/api/v1/identity/login/verify']['post']['summary'],'Verificar segundo factor')
+        self.grant('SUPPORT',name='docs-support')
+        schema=self.client.get('/openapi.json').json()['paths']
+        self.assertFalse(any(p.startswith('/api/v1/rfcs/requests') for p in schema))
+        self.assertFalse(any(p.startswith('/api/v1/identity/accounts') for p in schema))
         self.client.cookies.clear()
         self.client.cookies.set(access.COOKIE,grant['token'])
         self.assertEqual(self.client.get(PREFIX+'/catalog').status_code,401)

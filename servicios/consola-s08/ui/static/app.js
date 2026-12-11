@@ -1763,7 +1763,7 @@ function initializeConsole() {
   function renderCopilot(data){
     const labels={
       ANSWERED:"Respuesta documental disponible.",
-      GUIDANCE:"Información sobre Copilot RAG.",
+      GUIDANCE:"Información sobre Copiloto RAG (IA).",
       GENERAL:"Explicación técnica general no verificada.",
       ABSTAIN:"No hay información documental suficiente para responder.",
       BLOCKED:"Consulta bloqueada por la política de seguridad.",
@@ -1786,7 +1786,7 @@ function initializeConsole() {
        !Array.isArray(data.fragments))
       throw new Error("INVALID_COPILOT_RESPONSE");
 
-    const headings={ANSWERED:"Respuesta fundamentada",GUIDANCE:"Acerca de Copilot RAG",GENERAL:"Conocimiento técnico general",ABSTAIN:"Consulta sin respuesta",
+    const headings={ANSWERED:"Respuesta fundamentada",GUIDANCE:"Acerca de Copiloto RAG (IA)",GENERAL:"Conocimiento técnico general",ABSTAIN:"Consulta sin respuesta",
       BLOCKED:"Consulta bloqueada",INVALID:"Respuesta no válida"};
     copilotResultTitle.textContent=headings[data.status];
     copilotStatus.textContent=labels[data.status];
