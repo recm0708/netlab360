@@ -75,6 +75,37 @@ class AdminHttpTests(unittest.TestCase):
         self.assertEqual(self.post('/login',{'username':'test-view','password':self.P}).status_code,401)
         self.assertEqual(self.action(grant,'/'+self.M+'/enabled',enabled=False).status_code,403)
 
+    def test_archive_http_filters_and_no_reactivation(self):
+        from netlab360_accounts_candidate import identity_archive as archive, identity_http as http
+        from fastapi.testclient import TestClient
+        self.ordinary()
+        archive.migrate_v5(self.directory)
+        # Arrancamos sobre v5, no solo sobre una aplicación creada antes de migrar.
+        self.client = TestClient(http.create_identity_app(self.directory, self.key), base_url=fixture.ORIGIN)
+        self.addCleanup(self.client.close)
+        grant = self.master()
+        path = '/test-view/archive'
+        self.assertEqual(self.post('/accounts'+path, {'password':self.P,'code':self.fresh()},csrf='bad').status_code,403)
+        self.assertEqual(self.action(grant,path).status_code,200)
+        data = self.client.get(fixture.PREFIX+'/accounts?state=archived').json()
+        self.assertTrue(data['archive_supported'])
+        self.assertEqual(len(data['accounts']),1)
+        row = data['accounts'][0]
+        self.assertEqual(row['username'],'test-view')
+        self.assertTrue(row['archived'])
+        self.assertFalse(row['manageable'])
+        self.assertFalse(row['enabled'])
+        self.assertTrue(row['archived_at_utc'])
+        for state in ('active','disabled'):
+            self.assertNotIn('test-view',{r['username'] for r in self.client.get(fixture.PREFIX+'/accounts?state='+state).json()['accounts']})
+        self.assertEqual(self.action(grant,'/test-view/enabled',enabled=True).status_code,403)
+        self.assertEqual(self.action(grant,'/test-view/role',role='SUPPORT').status_code,403)
+        self.assertEqual(self.action(grant,'/test-view/password',mode='random').status_code,403)
+        self.assertEqual(self.action(grant,'',username='test-view',role='VIEWER',mode='random').status_code,403)
+        audit = self.client.get(fixture.PREFIX+'/audit?global_view=true').json()
+        self.assertIn('ACCOUNT_ARCHIVED',str(audit))
+        self.assertEqual(self.post('/login',{'username':'test-view','password':self.P}).status_code,401)
+
     def test_reset_and_session_binding(self):
         self.ordinary()
         grant = self.master()

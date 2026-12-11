@@ -203,7 +203,7 @@ function dateText(value) {
   const date = new Date(typeof value === "number" ? value * 1000 : value);
   return Number.isFinite(date.getTime()) ? date.toLocaleString("es-PA", {dateStyle:"short", timeStyle:"medium"}) : "No disponible";
 }
-const eventLabels = Object.freeze({LOGIN_ACCEPTED:"Inicio de sesión", LOGIN_FAILED:"Acceso fallido", SESSION_LOGOUT:"Cierre de sesión", LOGIN_RECOVERY_RESTRICTED:"Acceso de recuperación", PASSWORD_CHANGED:"Contraseña modificada", PASSWORD_RESET:"Contraseña restablecida", PASSWORD_RESET_RANDOM:"Contraseña aleatoria restablecida", PASSWORD_RESET_EXCEPTION:"Excepción de contraseña", PROFILE_NAME_UPDATED:"Nombre modificado", PROFILE_EMAIL_UPDATED:"Correo modificado", PROFILE_THEME_UPDATED:"Tema modificado", PROFILE_PHOTO_UPDATED:"Fotografía actualizada", PROFILE_PHOTO_REMOVED:"Fotografía eliminada", MFA_ROTATION_STARTED:"Renovación iniciada", MFA_ROTATION_CONFIRMED:"MFA renovado", MFA_ROTATION_FAILED:"Renovación rechazada", MFA_ROTATION_CANCELLED:"Renovación cancelada", MFA_SUPERVISED_STARTED:"Recuperación supervisada iniciada", MFA_SUPERVISED_FAILED:"Recuperación supervisada rechazada", MFA_SUPERVISED_CONFIRMED:"Recuperación supervisada confirmada", MFA_SUPERVISED_CANCELLED:"Recuperación supervisada cancelada", MFA_CONFIRMED:"MFA confirmado", MFA_ENROLL_PENDING:"Enrolamiento pendiente", MASTER_MFA_CONFIRMED:"MFA maestro confirmado", SESSIONS_REVOKED:"Sesiones revocadas", ACCOUNT_ROLE_CHANGED:"Rol modificado", ACCOUNT_DISABLED:"Cuenta deshabilitada", ACCOUNT_ENABLED:"Cuenta habilitada", REAUTH_FAILED:"Reautenticación rechazada", ACCOUNT_CREATED:"Cuenta creada", ACCOUNT_CREATED_RANDOM:"Cuenta creada con contraseña aleatoria", ACCOUNT_CREATED_MANUAL:"Cuenta creada con contraseña manual"});
+const eventLabels = Object.freeze({LOGIN_ACCEPTED:"Inicio de sesión", LOGIN_FAILED:"Acceso fallido", SESSION_LOGOUT:"Cierre de sesión", LOGIN_RECOVERY_RESTRICTED:"Acceso de recuperación", PASSWORD_CHANGED:"Contraseña modificada", PASSWORD_RESET:"Contraseña restablecida", PASSWORD_RESET_RANDOM:"Contraseña aleatoria restablecida", PASSWORD_RESET_EXCEPTION:"Excepción de contraseña", PROFILE_NAME_UPDATED:"Nombre modificado", PROFILE_EMAIL_UPDATED:"Correo modificado", PROFILE_THEME_UPDATED:"Tema modificado", PROFILE_PHOTO_UPDATED:"Fotografía actualizada", PROFILE_PHOTO_REMOVED:"Fotografía eliminada", MFA_ROTATION_STARTED:"Renovación iniciada", MFA_ROTATION_CONFIRMED:"MFA renovado", MFA_ROTATION_FAILED:"Renovación rechazada", MFA_ROTATION_CANCELLED:"Renovación cancelada", MFA_SUPERVISED_STARTED:"Recuperación supervisada iniciada", MFA_SUPERVISED_FAILED:"Recuperación supervisada rechazada", MFA_SUPERVISED_CONFIRMED:"Recuperación supervisada confirmada", MFA_SUPERVISED_CANCELLED:"Recuperación supervisada cancelada", MFA_CONFIRMED:"MFA confirmado", MFA_ENROLL_PENDING:"Enrolamiento pendiente", MASTER_MFA_CONFIRMED:"MFA maestro confirmado", SESSIONS_REVOKED:"Sesiones revocadas", ACCOUNT_ROLE_CHANGED:"Rol modificado", ACCOUNT_DISABLED:"Cuenta deshabilitada", ACCOUNT_ARCHIVED:"Cuenta archivada", ACCOUNT_ENABLED:"Cuenta habilitada", REAUTH_FAILED:"Reautenticación rechazada", ACCOUNT_CREATED:"Cuenta creada", ACCOUNT_CREATED_RANDOM:"Cuenta creada con contraseña aleatoria", ACCOUNT_CREATED_MANUAL:"Cuenta creada con contraseña manual"});
 // Proyectamos solo el historial autorizado del titular.
 async function audit() {
   const events = await request("/audit");
@@ -405,6 +405,7 @@ const accountEditor = byId("account-editor-dialog");
 const accountDialog = byId("account-confirm-dialog");
 const accountConfirmForm = byId("account-confirm-form");
 let accountFilterState = "active";
+let archiveSupported = false;
 let accountRetiring = false;
 // Eliminamos la entrega efímera cuando el titular termina o abandona la sesión.
 function clearAccountSecret() {
@@ -463,14 +464,17 @@ byId("account-refresh").prepend(accountSymbol("refresh"));
 // Cada página se solicita con un cursor devuelto por el inventario autorizado.
 async function loadAccounts(after = "") {
   const data = await request("/accounts?limit=25&after=" + encodeURIComponent(after) + "&state=" + encodeURIComponent(accountFilterState));
+  archiveSupported = data.archive_supported === true;
+  byId("account-state-filter").querySelector('option[value="archived"]').hidden = !archiveSupported;
   const rows = byId("account-rows"); rows.replaceChildren();
   accountNext = data.next_after; byId("account-next").hidden = !accountNext;
   for (const item of data.accounts) {
     const row = rows.insertRow();
     // Mostramos el estado efectivo de MFA; la obligatoriedad se conserva como información adicional.
-    const mfaState = item.enrollment_pending ? "Pendiente" : item.enabled && item.mfa_confirmed ? "Activado" : "Deshabilitado";
-    appendCells(row, [item.username,item.role,item.enabled?"Habilitada":item.enrollment_pending?"Enrolamiento pendiente":"Deshabilitada",mfaState,item.must_change?"Cambio pendiente":"Vigente"]);
-    row.cells[2].dataset.accountState = item.enabled ? "enabled" : item.enrollment_pending ? "pending" : "disabled";
+    const mfaState = item.archived ? "Retirado" : item.enrollment_pending ? "Pendiente" : item.enabled && item.mfa_confirmed ? "Activado" : "Deshabilitado";
+    appendCells(row, [item.username,item.role,item.archived?"Archivada":item.enabled?"Habilitada":item.enrollment_pending?"Enrolamiento pendiente":"Deshabilitada",mfaState,item.archived?"Invalidada":item.must_change?"Cambio pendiente":"Vigente"]);
+    if (item.archived_at_utc) row.cells[2].title = "Archivada: " + dateText(item.archived_at_utc);
+    row.cells[2].dataset.accountState = item.archived ? "archived" : item.enabled ? "enabled" : item.enrollment_pending ? "pending" : "disabled";
     row.cells[3].dataset.mfaState = mfaState;
     if (mfaState === "Activado") {
       const indicator = document.createElement("span"); indicator.className = "identity-mfa-indicator";
@@ -481,12 +485,12 @@ async function loadAccounts(after = "") {
     if (item.manageable === true) {
       const actions = document.createElement("div"); actions.className = "identity-account-actions";
       actions.append(accountIconButton("gear","Gestionar " + item.username,()=>{if(!busy)editAccount(item);}));
-      // La papelera es un acceso directo a la misma retirada reversible; no existe borrado físico.
-      if (item.enabled || item.enrollment_pending) {
-        actions.append(accountIconButton("trash","Eliminar del acceso activo: " + item.username,()=>openAccountRetirement(item)));
+      // El archivo irreversible solo se ofrece cuando el esquema lo admite.
+      if (archiveSupported && !item.archived) {
+        actions.append(accountIconButton("trash","Archivar definitivamente: " + item.username,()=>openAccountRetirement(item)));
       }
       cell.append(actions);
-    } else cell.textContent = "No delegable";
+    } else cell.textContent = item.archived ? "Solo historial" : "No delegable";
   }
   if (!data.accounts.length) { const cell=rows.insertRow().insertCell(); cell.colSpan=6; cell.textContent="No hay cuentas en esta página."; }
 }
@@ -497,7 +501,7 @@ function accountResult(result, op, username) {
     byId("account-secret-value").textContent = result.generated_password;
     byId("account-secret").hidden = false;
   }
-  const labels = {create:"Cuenta creada", password:"Contraseña restablecida", role:"Rol actualizado", enabled:"Estado actualizado", retire:"Cuenta retirada del acceso activo", "sessions/revoke":"Sesiones revocadas"};
+  const labels = {create:"Cuenta creada", password:"Contraseña restablecida", role:"Rol actualizado", enabled:"Estado actualizado", retire:"Cuenta archivada definitivamente", "sessions/revoke":"Sesiones revocadas"};
   notice((labels[op] || "Cuenta actualizada") + ": " + username + "." + (result.must_change ? " Cambio de contraseña obligatorio." : ""), false, true);
 }
 // Descartamos secretos al cerrar o abandonar la confirmación; no se conservan en una variable global.
@@ -525,19 +529,20 @@ function openAccountConfirmation() {
 function openAccountRetirement(item) {
   if (busy || session?.scope !== "FULL" || !["MASTER","ADMIN"].includes(session.role) ||
       document.querySelector("dialog[open]") || item.manageable !== true ||
-      !(item.enabled || item.enrollment_pending)) return;
+      !archiveSupported || item.archived) return;
   clearAccountConfirmation(); clearAccountSecret();
   accountTarget = item; accountRetiring = true;
-  showAccountConfirmation("¿Eliminar del acceso activo a " + item.username + "?", true);
+  showAccountConfirmation("¿Archivar definitivamente a " + item.username + "?", true);
 }
 // Conservamos la reautenticación del actor en la misma advertencia, sin otro diálogo intermedio.
 function showAccountConfirmation(summary, disabling) {
   window.NETLAB360Forms.concealPasswords();
   accountConfirmForm.reset();
-  byId("account-confirm-title").textContent = accountRetiring ? "Eliminar cuenta" : "Confirmar operación";
+  byId("account-confirm-title").textContent = accountRetiring ? "Archivar cuenta" : "Confirmar operación";
   byId("account-confirm-summary").textContent = summary;
-  byId("account-retire-warning").hidden = !disabling;
-  byId("account-confirm-accept").textContent = accountRetiring ? "Eliminar del acceso activo" : "Confirmar operación";
+  byId("account-retire-warning").hidden = !accountRetiring;
+  byId("account-disable-warning").hidden = !disabling || accountRetiring;
+  byId("account-confirm-accept").textContent = accountRetiring ? "Archivar definitivamente" : "Confirmar operación";
   byId("account-confirm-accept").classList.toggle("nl-danger-button",disabling);
   accountDialog.showModal();
   byId("account-confirm-cancel").focus();
@@ -553,7 +558,7 @@ submit("account-confirm-form", async confirmation => {
   const data = accountRetiring ? confirmation : {...values(accountForm),...confirmation};
   const create = !accountRetiring && accountTarget === null;
   const op = accountRetiring ? "retire" : create ? "create" : data.operation;
-  if (accountRetiring && !(accountTarget?.enabled || accountTarget?.enrollment_pending)) return;
+  if (accountRetiring && (!archiveSupported || !accountTarget || accountTarget.archived)) return;
   if (data.confirm_operation !== "on" || (!create && (!accountTarget.manageable || !/^[a-z][a-z0-9_-]{2,31}$/.test(accountTarget.username)))) return;
   const body = {password:data.password,code:data.code};
   if (create || op === "password") {
@@ -561,9 +566,9 @@ submit("account-confirm-form", async confirmation => {
   }
   if (create) Object.assign(body,{username:data.username,role:data.role});
   else if (op === "role") body.role=data.role;
-  else if (op === "enabled" || op === "retire") body.enabled=op === "enabled" && data.enabled==="true";
-  else if (!["password","sessions/revoke"].includes(op)) return;
-  const path = create ? "/accounts" : "/accounts/"+encodeURIComponent(accountTarget.username)+"/"+(op==="retire"?"enabled":op);
+  else if (op === "enabled") body.enabled=data.enabled==="true";
+  else if (!["password","sessions/revoke","retire"].includes(op)) return;
+  const path = create ? "/accounts" : "/accounts/"+encodeURIComponent(accountTarget.username)+"/"+(op==="retire"?"archive":op);
   const username = create ? data.username : accountTarget.username;
   clearAccountConfirmation();
   accountResult(await request(path,"POST",body), op, username);

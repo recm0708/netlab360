@@ -265,3 +265,6 @@
 .identity-page.identity-menu-collapsed #identity-nav #logout { width:42px; margin:.5rem auto; padding:8px 2px; }
 .identity-page #session-summary #logout { display:flex; align-items:center; justify-content:center; gap:.5rem; }
 .identity-page #notice[hidden], .identity-page #session-expiry[hidden], .identity-page #identity-nav[hidden], .identity-page #return-console[hidden] { display:none; }
+
+/* Una identidad archivada permanece consultable sin controles de gestión. */
+.identity-page [data-account-state="archived"] { color:var(--muted); font-weight:600; }

@@ -61,6 +61,16 @@ class RfcIdentityTests(unittest.TestCase):
         result=subprocess.run([sys.executable,'-I','-B','-c',code],input=json.dumps([actor or grant['username'],hashlib.sha256(grant['token'].encode('ascii')).hexdigest()]),text=True,capture_output=True,timeout=10)
         return result.returncode==0 and result.stdout.strip()=='VALID'
 
+    def test_protected_v5_preserves_permission_and_revocation(self):
+        from netlab360_accounts_candidate import identity_archive as archive
+        archive.migrate_v5(self.directory)
+        grant = self.grant('OPERATOR',name='test-op')
+        self.assertTrue(self.check(grant))
+        self.assertEqual(self.submit(grant).status_code,200)
+        self.assertTrue(self.admin_call(archive.archive_account,'test-op'))
+        self.assertFalse(self.check(grant))
+        self.assertNotEqual(self.submit(grant).status_code,200)
+
     def test_assembled_v4_no_legacy_auth_or_ui(self):
         self.assertEqual(self.client.get('/healthz').status_code,200)
         self.assertEqual(self.client.post('/api/v1/auth/login',json={}).status_code,404)

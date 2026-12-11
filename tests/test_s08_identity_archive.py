@@ -58,6 +58,23 @@ class ArchiveTests(unittest.TestCase):
                     db.execute(sql)
             archive.validate(db)
 
+    def test_v5_sessions_jobs_and_custody(self):
+        from netlab360_accounts_candidate import identity_sessions as sessions, identity_custody as custody, identity_storage as persistence, jobs
+        self.create('test-op','OPERATOR')
+        # La cuenta se creó con cambio obligatorio; lo completamos antes de autenticarnos.
+        self.assertTrue(accounts.change_password(self.directory,'test-op',self.P,None,self.key,self.Q))
+        archive.migrate_v5(self.directory)
+        self.assertEqual(persistence.inspect(self.directory)['schema_version'],5)
+        grant = sessions.login(self.directory,'test-op',self.Q,None,self.key)
+        self.assertEqual(grant['scope'],'FULL')
+        with jobs.transaction(self.directory) as db:
+            self.assertEqual(jobs.operator(db,'test-op',auth=(grant['token'],grant['csrf_token']),write=True),'OPERATOR')
+        backup = self.directory.parent / 'backup-v5'
+        self.assertEqual(custody.snapshot(self.directory,backup,self.key)['schema_version'],5)
+        self.assertTrue(self.admin_call(archive.archive_account,'test-op'))
+        self.assertIsNone(sessions.resume(self.directory,grant['token']))
+        self.assertIsNone(sessions.login(self.directory,'test-op',self.Q,None,self.key))
+
     def test_reject_self_bad_credentials_and_active_work(self):
         self.create('test-view', 'VIEWER')
         with closing(storage._connect(self.path, readonly=False)) as db:
