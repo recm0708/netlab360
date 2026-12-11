@@ -11,11 +11,16 @@ function createRfcView(identity, request) {
   let auditOffset=0,auditMore=null,auditBusy=false;
   const labels = {PENDING:"Pendiente de autorización", CLAIMED:"Autorización consumida", LINKED:"Vinculada al ejecutor", VERIFIED:"Restauración verificada", CANCELLED:"Cancelada", EXPIRED:"Expirada", FAILED_NO_STIMULUS:"Fallida sin estímulo", FAILED_BASELINE_VERIFIED:"Fallida; línea base verificada", REVIEW_REQUIRED:"Revisión requerida"};
   const canRead = () => location.pathname === "/rfcs" && identity() !== null;
-  const canWrite = () => canRead() && ["OPERATOR", "MASTER"].includes(identity().role) && identity().active;
+  const mayRequest = () => canRead() && ["OPERATOR", "MASTER"].includes(identity().role);
+  const canWrite = () => mayRequest() && identity().active;
   // Los controles reflejan el rol, la vigencia y el estado de la solicitud; no conceden autoridad.
   function controls() {
     reload.disabled = busy || !canRead();
-    select.disabled = busy || !canWrite() || !enabled;
+    // La consulta puede recorrer todo el catálogo sin conceder permiso de solicitud.
+    select.disabled = busy || !canRead() || !catalog.length;
+    propose.hidden = !mayRequest();
+    document.getElementById("rfc-own-panel").hidden = !mayRequest();
+    document.getElementById("rfc-catalog-heading").textContent = mayRequest() ? "Nueva solicitud" : "Catálogo de intervenciones";
     propose.disabled = busy || !canWrite() || !enabled || !select.value || current.some(r=>r.state === "PENDING");
     rows.querySelectorAll("button").forEach(b=>b.disabled=busy||!canWrite()||!enabled);
   }
@@ -86,7 +91,7 @@ function createRfcView(identity, request) {
     if(catalog.some(s=>s.action===prior))select.value=prior;describe();
     await readAudit();
     if(!still())return;
-    if(!["OPERATOR","MASTER"].includes(owner.role)||!enabled){current=[];render();notice.textContent=!["OPERATOR","MASTER"].includes(owner.role)?"Consulta de catálogo. Se requiere permiso de solicitud.":"Solicitudes persistentes no habilitadas en esta instancia.";return;}
+    if(!["OPERATOR","MASTER"].includes(owner.role)||!enabled){current=[];render();notice.textContent=!["OPERATOR","MASTER"].includes(owner.role)?"Consulta de solo lectura. Puede revisar los escenarios sin registrar solicitudes.":"Solicitudes persistentes no habilitadas en esta instancia.";return;}
     const rr=await request("/api/v1/rfcs/requests");if(!rr.ok)throw Error("REQUESTS_UNAVAILABLE");
     const body=await rr.json();if(!still())return;
     if(body.ok!==true||!Array.isArray(body.requests)||body.network_mutations_authorized!==false)throw Error("REQUESTS_INVALID");

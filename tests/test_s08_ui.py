@@ -100,6 +100,10 @@ class StructureTests(unittest.TestCase):
         self.assertIn("validCatalog(result,context()?.role)", jobs_js)
         self.assertIn("expected.delete(row.action", jobs_js)
         self.assertIn("test.http:S2_A_FRONTAL_HQ", jobs_js)
+        rfc_js = (UI / "static/rfcs.js").read_text(encoding="utf-8")
+        self.assertIn("propose.hidden = !mayRequest()", rfc_js)
+        self.assertIn('getElementById("rfc-own-panel").hidden = !mayRequest()', rfc_js)
+        self.assertIn("select.disabled = busy || !canRead() || !catalog.length", rfc_js)
         self.assertNotIn("scrollIntoView", jobs_js)
         self.assertIn(
             "authRequest, formatPanama, preserveConsoleScroll)",
