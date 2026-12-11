@@ -208,7 +208,8 @@ class AssistantStructureTests(unittest.TestCase):
 
     def test_assistant_composer_and_route(self):
         self.assertIn('href="/copilot" data-view="copilot"', self.html)
-        self.assertIn('<h1>Copilot RAG</h1>', self.html)
+        self.assertIn('<h1>Copiloto RAG (IA)</h1>', self.html)
+        self.assertNotIn('Copilot RAG', self.html)
         self.assertNotIn('>Copiloto RAG<', self.html)
         self.assertNotIn('for="copilot-question">Pregunta<', self.html)
         self.assertIn('maxlength="300"', self.html)
@@ -220,8 +221,8 @@ class AssistantStructureTests(unittest.TestCase):
 
     # Verificamos la identidad visual, el anuncio accesible y el estado de procesamiento del copiloto.
     def test_copilot_refined_presentation(self):
-        self.assertIn('>Copilot RAG</span>', self.html)
-        self.assertIn('<h1>Copilot RAG</h1>', self.html)
+        self.assertIn('>Copiloto RAG (IA)</span>', self.html)
+        self.assertIn('<h1>Copiloto RAG (IA)</h1>', self.html)
         self.assertNotIn('>Asistente inteligente<', self.html)
         self.assertEqual(self.html.count('id="copilot-status"'), 1)
         self.assertLess(
@@ -274,7 +275,7 @@ class AssistantStructureTests(unittest.TestCase):
 
     def test_guidance_presentation(self):
         self.assertIn(
-            'GUIDANCE:"Acerca de Copilot RAG"', self.js
+            'GUIDANCE:"Acerca de Copiloto RAG (IA)"', self.js
         )
         self.assertIn(
             'data.status==="GUIDANCE"', self.js
