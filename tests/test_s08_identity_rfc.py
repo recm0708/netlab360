@@ -66,10 +66,10 @@ class RfcIdentityTests(unittest.TestCase):
         archive.migrate_v5(self.directory)
         grant = self.grant('OPERATOR',name='test-op')
         self.assertTrue(self.check(grant))
-        self.assertEqual(self.submit(grant).status_code,200)
+        self.assertEqual(self.submit(grant).status_code,202)
         self.assertTrue(self.admin_call(archive.archive_account,'test-op'))
         self.assertFalse(self.check(grant))
-        self.assertNotEqual(self.submit(grant).status_code,200)
+        self.assertEqual(self.submit(grant).status_code,401)
 
     def test_assembled_v4_no_legacy_auth_or_ui(self):
         self.assertEqual(self.client.get('/healthz').status_code,200)
