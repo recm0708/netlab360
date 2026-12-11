@@ -38,7 +38,7 @@
         <a href="/observability" data-view="observability" title="Observabilidad" aria-label="Observabilidad"><svg class="nav-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 3v18h18M6 15l5-6 4 4 6-7"/></svg><span class="nav-text">Observabilidad</span></a>
         <a href="/intelligence" data-view="intelligence" title="Diagnóstico inteligente" aria-label="Diagnóstico inteligente"><svg class="nav-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3a4 4 0 0 0-4 4v1a4 4 0 0 0-2 7 4 4 0 0 0 6 5V3Zm6 0a4 4 0 0 1 4 4v1a4 4 0 0 1 2 7 4 4 0 0 1-6 5V3ZM9 12h6"/></svg><span class="nav-text">Diagnóstico inteligente</span></a>
         <a href="/incidents" data-view="incidents" title="Incidentes y AIOps" aria-label="Incidentes y AIOps"><svg class="nav-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 9 4v6c0 4-5 7-9 9-4-2-9-5-9-9V7zM12 8v5m0 4h.01"/></svg><span class="nav-text">Incidentes y AIOps</span></a>
-        <a href="/copilot" data-view="copilot" title="Copilot RAG" aria-label="Copilot RAG"><svg class="nav-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 14-4Z"/><path d="M9 11h6m-3-3v6"/></svg><span class="nav-text">Copilot RAG</span></a>
+        <a href="/copilot" data-view="copilot" title="Copiloto RAG (IA)" aria-label="Copiloto RAG (IA)"><svg class="nav-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 14-4Z"/><path d="M9 11h6m-3-3v6"/></svg><span class="nav-text">Copiloto RAG (IA)</span></a>
         <p class="nav-label">Administración</p>
         <a href="/system" data-view="system" title="Evidencias y sistema" aria-label="Evidencias y sistema"><svg class="nav-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7h7l2 2h9v11H3zM3 7V4h7l2 3h7"/></svg><span class="nav-text">Evidencias y sistema</span></a>
         <a href="/administration" data-view="administration" title="Usuarios y seguridad" aria-label="Usuarios y seguridad"><svg class="nav-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/></svg><span class="nav-text">Usuarios y seguridad</span></a>
@@ -185,14 +185,14 @@
         <section id="rfc-view" hidden>
           <h1>Intervenciones supervisadas</h1>
           <section class="panel">
-            <h2>Nueva solicitud</h2>
+            <h2 id="rfc-catalog-heading">Nueva solicitud</h2>
             <p class="muted">La solicitud no modifica la red. Su autorización y ejecución se realizan por separado desde la administración local.</p>
             <label for="rfc-action">Escenario autorizado</label>
             <div class="action-row"><select id="rfc-action" disabled></select><button id="rfc-propose" type="button" disabled>Registrar solicitud</button><button id="rfc-reload" class="secondary" type="button" disabled>Actualizar</button></div>
             <p id="rfc-selection" class="muted">Seleccione un escenario del catálogo.</p>
             <p id="rfc-notice" role="status" aria-live="polite">Esperando la sesión.</p>
           </section>
-          <section class="panel">
+          <section id="rfc-own-panel" class="panel">
             <h2>Solicitudes de la sesión</h2>
             <div class="dashboard-table-wrap"><table class="dashboard-table"><thead><tr><th>Escenario</th><th>Estado</th><th>Vigencia</th><th>Identificador</th><th>Acción / referencia</th></tr></thead><tbody id="rfc-rows"></tbody></table></div>
           </section>
@@ -212,7 +212,7 @@
         <!-- Consulta documental y contexto de sesión del copiloto. -->
         <section id="copilot-view" hidden>
           <div class="assistant-heading">
-            <div><h1>Copilot RAG</h1><p class="muted">Asistente de inteligencia artificial con recuperación documental.</p></div>
+            <div><h1>Copiloto RAG (IA)</h1><p class="muted">Asistente de inteligencia artificial con recuperación documental.</p></div>
             <button id="copilot-clear" class="secondary assistant-new" type="button" aria-label="Nueva consulta: eliminar el historial temporal"><span aria-hidden="true">+</span> Nueva consulta</button>
           </div>
           <p id="copilot-continuity-notice" class="muted" role="status" hidden></p>
@@ -413,7 +413,7 @@
           </div>
         </section>
       </main>
-      <footer class="nl-copyright">© 2026 Rubén Enrique Cañizares Miranda · NETLAB360</footer>
+      <footer class="nl-copyright">© 2026 Ruben Enrique Cañizares Miranda · NETLAB360</footer>
     </div>
   </div>
   <!-- Vista temporal de recuperación de sesión antes de mostrar la consola. -->

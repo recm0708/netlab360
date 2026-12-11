@@ -6,7 +6,7 @@
 .identity-content { min-width:0; }
 .identity-content .panel { padding:1rem 1.25rem; }
 .identity-content form { display:grid; gap:.7rem; margin:.65rem 0; }
-.identity-content label { display:grid; gap:.25rem; font-size:.9rem; }
+.identity-content label { display:grid; gap:.45rem; font-size:.9rem; }
 .identity-page input:not([type=checkbox]), .identity-page select { width:100%; min-width:0; color:var(--text); background:var(--bg); border:1px solid var(--control-line); border-radius:6px; padding:.55rem; font:inherit; }
 .identity-header select { width:auto; }
 .identity-content .identity-check { display:flex; align-items:center; gap:.5rem; }
@@ -189,3 +189,85 @@
   .identity-page[data-access-layout="full"] .identity-content { padding:12px; }
   .identity-page[data-access-layout="full"] .identity-content > .panel { padding:.9rem; }
 }
+
+/* Conservamos el acceso aceptado y presentamos el segundo paso en la misma columna. */
+.identity-page:not([data-access-layout="full"]) .identity-verify-info {
+  background:var(--bg); border:1px solid var(--line); border-radius:8px;
+  padding:1rem; margin:0 0 1rem; text-align:center;
+}
+.identity-verify-info p { margin:.35rem 0; }
+#verify-login input[name="code"] { text-align:center; letter-spacing:.14em; }
+.identity-verify-actions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); gap:.7rem; }
+.identity-verify-actions button { min-height:42px; }
+@media(max-width:430px) { .identity-verify-actions { grid-template-columns:1fr; } }
+
+/* Acotamos las tablas largas; mantenemos todas las filas y sus controles dentro de la región desplazable. */
+.identity-page[data-access-layout="full"] .identity-table-scroll {
+  max-height:clamp(12rem,40vh,22rem); overflow:auto; scrollbar-gutter:stable;
+  border:1px solid var(--line); border-radius:6px;
+}
+.identity-page[data-access-layout="full"] .identity-table-scroll table {
+  border-collapse:separate; border-spacing:0;
+}
+/* Conservamos el encabezado visible al recorrer el historial y el inventario. */
+.identity-page[data-access-layout="full"] .identity-table-scroll thead th {
+  position:sticky; top:0; z-index:1; background:var(--table-head);
+}
+.identity-table-scroll:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+/* Distinguimos la verificación con un escudo local y la paleta de ambos temas. */
+.identity-verify-info .identity-verify-symbol {
+  display:grid; place-items:center; width:3.25rem; height:3.25rem;
+  margin:0 auto .75rem; border:1px solid var(--accent); border-radius:50%;
+  color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,var(--bg));
+}
+.identity-verify-symbol svg { width:1.75rem; height:1.75rem; }
+
+/* Separamos selección administrativa y reautenticación en un diálogo temático. */
+.identity-account-confirm .nl-dialog-content { text-align:left; }
+.identity-account-confirm .identity-verify-symbol { display:grid; place-items:center; width:3rem; height:3rem; border:1px solid var(--accent); border-radius:50%; color:var(--accent); margin:0 auto .75rem; }
+.identity-account-confirm .nl-dialog-question { text-align:center; overflow-wrap:anywhere; }
+.identity-account-confirm form { display:grid; gap:.75rem; }
+.identity-account-confirm .dialog-actions { margin-top:.4rem; }
+.identity-account-filter { display:flex; align-items:center; gap:.5rem; margin-left:auto; }
+.identity-table td[data-mfa-state="Activado"] { font-weight:600; }
+.identity-table td[data-mfa-state="Deshabilitado"] { color:var(--muted); }
+/* Estados legibles y acciones compactas con la paleta semántica de ambos temas. */
+#accounts-panel td[data-account-state="enabled"], #accounts-panel td[data-mfa-state="Activado"] { color:var(--ok); font-weight:600; }
+#accounts-panel td[data-account-state="pending"], #accounts-panel td[data-mfa-state="Pendiente"] { color:var(--warn); }
+#accounts-panel td[data-account-state="disabled"] { color:var(--muted); }
+.identity-mfa-indicator, .identity-account-actions { display:inline-flex; align-items:center; gap:.4rem; white-space:nowrap; }
+#accounts-panel button.identity-account-icon {
+  display:inline-grid; place-items:center; width:34px; height:34px; min-height:0; padding:0;
+  border:1px solid transparent; border-radius:6px; background:transparent; color:var(--text);
+}
+#accounts-panel button.identity-account-trash { color:var(--fault); }
+#accounts-panel button.identity-account-icon:hover { background:var(--table-head); border-color:var(--line); }
+#accounts-panel button.identity-account-icon:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+#account-refresh { display:inline-flex; align-items:center; gap:.4rem; }
+#account-editor-dialog { width:min(480px,calc(100% - 28px)); max-height:calc(100dvh - 28px); overflow:auto; }
+#account-editor-dialog #account-form { margin:0; padding:0; border:0; }
+#account-editor-dialog #account-password-fields { display:grid; gap:.75rem; }
+#account-editor-dialog #account-form > .dialog-actions { margin-top:.5rem; }
+#account-editor-dialog [hidden], #account-confirm-dialog [hidden] { display:none !important; }
+
+/* Separamos los títulos de sus controles sin alterar casillas ni la alineación de los filtros. */
+.identity-account-confirm form label:not(.identity-check) {
+  display:grid; gap:.45rem; font-size:.9rem;
+}
+.identity-account-confirm form { gap:1rem; }
+#account-editor-dialog #account-password-fields { gap:1rem; }
+.identity-account-confirm form .identity-check { margin-block:.2rem; }
+
+/* Conservamos el cierre voluntario en la navegación fija de las sesiones completas. */
+.identity-page #identity-nav #logout { display:flex; align-items:center; justify-content:center; gap:10px; width:calc(100% - 12px); min-height:42px; margin:.5rem 6px; padding:8px 10px; border:1px solid var(--control-line); color:var(--fault); background:var(--surface); }
+.identity-page #identity-nav #logout:hover { background:var(--fault-bg); }
+.identity-page.identity-menu-collapsed #identity-nav #logout { width:42px; margin:.5rem auto; padding:8px 2px; }
+.identity-page #session-summary #logout { display:flex; align-items:center; justify-content:center; gap:.5rem; }
+.identity-page #notice[hidden], .identity-page #session-expiry[hidden], .identity-page #identity-nav[hidden], .identity-page #return-console[hidden] { display:none; }
+
+/* Una identidad archivada permanece consultable sin controles de gestión. */
+.identity-page [data-account-state="archived"] { color:var(--muted); font-weight:600; }
+
+/* Mostramos el rechazo sin desplazar la página de seguridad. */
+.identity-page[data-access-layout="full"] .identity-content #notice[data-error="true"]:not([hidden]) { position:fixed; top:78px; right:24px; z-index:100; max-width:min(480px,calc(100vw - 48px)); border-color:var(--fault); background:var(--surface); box-shadow:0 4px 16px #0004; }

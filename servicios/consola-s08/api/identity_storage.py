@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from . import storage
 
 VERSION = 4
+SUPPORTED_VERSIONS = (4, 5)
 SECURITY_TABLES = ("identity_mfa_rotation", "identity_session_context", "identity_profile_options", "identity_password_changes", "identity_admin_enrollment", "identity_recovery", "identity_attempts", "identity_mfa")
 TABLES = storage.TABLES_V3 | {"identity_roles", *SECURITY_TABLES}
 # No alteramos las restricciones del rol legado ni sus consumidores protegidos.
@@ -88,14 +89,39 @@ def _validate(db, version):
         raise ValueError("IDENTITY_ASSIGNMENT_MISSING")
 
 
+def current_version(db):
+    """Reconocer únicamente los esquemas de identidad admitidos."""
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if version not in SUPPORTED_VERSIONS or db.execute("PRAGMA application_id").fetchone()[0] != storage.APPLICATION_ID:
+        raise ValueError("IDENTITY_SCHEMA_REQUIRED")
+    return version
+
+
+def validate_current(db):
+    """Mantener la migración v4 histórica y validar v5 mediante su contrato."""
+    version = current_version(db)
+    if version == 4:
+        _validate(db, 4)
+    else:
+        from . import identity_archive
+        identity_archive.validate(db)
+    return version
+
+
+def is_archived(db, username):
+    """Excluir identidades retiradas sin consultar tablas inexistentes en v4."""
+    return current_version(db) == 5 and db.execute(
+        "SELECT 1 FROM identity_archive WHERE username=?", (username,)).fetchone() is not None
+
+
 def inspect(directory):
     """Devolver únicamente cantidades de una base candidata; nunca datos personales."""
     with closing(storage._connect(storage._directory(directory, create=False), readonly=True)) as db:
         db.execute("BEGIN")
-        _validate(db, VERSION)
+        version = validate_current(db)
         counts = {role: number for role, number in db.execute(
             "SELECT application_role, count(*) FROM identity_roles GROUP BY application_role")}
-        return {"schema_version": VERSION, "roles": counts,
+        return {"schema_version": version, "roles": counts,
                 "users": db.execute("SELECT count(*) FROM users").fetchone()[0],
                 "network_mutations_authorized": False}
 

@@ -26,7 +26,7 @@ def transaction(directory):
         db.execute("BEGIN IMMEDIATE")
         try:
             if (db.execute("PRAGMA application_id").fetchone()[0] != storage.APPLICATION_ID
-                    or db.execute("PRAGMA user_version").fetchone()[0] not in (3, 4)):
+                    or db.execute("PRAGMA user_version").fetchone()[0] not in (3, 4, 5)):
                 raise ValueError("UNSUPPORTED_STORAGE_SCHEMA")
             yield db
             db.execute("COMMIT")
@@ -50,7 +50,7 @@ def operator(db, actor, *, auth=None, selection=None, write=False):
         if db.execute('SELECT role,enabled FROM users WHERE username=?', (actor,)).fetchone() != ('OPERATOR', 1):
             raise ValueError('OPERATOR_REQUIRED')
         return 'OPERATOR'
-    if version != 4 or type(auth) is not tuple or len(auth) != 2:
+    if version not in (4, 5) or type(auth) is not tuple or len(auth) != 2:
         raise ValueError('OPERATOR_REQUIRED')
     from . import identity_sessions
     token, csrf = auth
@@ -127,7 +127,7 @@ def claim(directory, job_id, *, auth=None):
         except ValueError:
             # Si la autorización v4 caduca antes de reclamar, cerramos solo la reserva QUEUED.
             # No se ha llamado al broker; no atribuimos limpieza ni resultado de ejecución.
-            if db.execute("PRAGMA user_version").fetchone()[0] != 4:
+            if db.execute("PRAGMA user_version").fetchone()[0] not in (4, 5):
                 raise
             now = stamp()
             db.execute("UPDATE jobs SET status='CANCELLED',finished_at_utc=? WHERE job_id=?", (now, job_id))

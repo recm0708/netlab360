@@ -5,11 +5,13 @@ import hashlib
 import hmac
 import re
 import secrets
+import threading
+import time
 
 from . import identity_mfa as mfa, identity_policy as policy, identity_totp as totp
 from . import identity_accounts as accounts, identity_storage as persistence, security, storage
 
-TTL, IDLE, GRACE = 8 * 3600, 300, 60
+TTL, IDLE, GRACE = 8 * 3600, 240, 60
 RESTRICTED_TTL = 600
 TOKEN = re.compile(r'[A-Za-z0-9_-]{43}\Z')
 
@@ -48,8 +50,7 @@ def _scope(db, row):
 
 def _lookup(db, token, now):
     """Exigir una sesión v4, cuenta habilitada, MFA vigente y plazos coherentes."""
-    if db.execute('PRAGMA user_version').fetchone()[0] != persistence.VERSION or db.execute('PRAGMA application_id').fetchone()[0] != storage.APPLICATION_ID:
-        raise ValueError('IDENTITY_SCHEMA_REQUIRED')
+    persistence.current_version(db)
     key = digest(token)
     if key is None:
         return None
@@ -77,6 +78,135 @@ def _snapshot(found, token, now):
             'expires_at': row[6], 'warning_at': max(row[5], row[6]-GRACE),
             'absolute_expires_at': row[5]+limit, 'server_now': now,
             'network_mutations_authorized': False}
+
+
+def _issue(db, username, row, factor, now):
+    """Emitir exclusivamente después de acreditar todos los factores exigidos."""
+    scope = _scope(db, (username, row[3], factor, bool(row[5])))
+    if scope is None:
+        return None
+    token = secrets.token_urlsafe(32)
+    expiry = now + (IDLE+GRACE if scope == 'FULL' else RESTRICTED_TTL)
+    db.execute('DELETE FROM sessions WHERE expires_at<=? OR username=?', (now, username))
+    db.execute('INSERT INTO sessions VALUES (?,?,?,?,?)', (digest(token), username, digest(csrf_for(token)), now, expiry))
+    db.execute('INSERT INTO identity_session_context VALUES (?,?)', (digest(token), factor))
+    db.execute('DELETE FROM identity_attempts WHERE username=?', (username,))
+    mfa.event(db, 'LOGIN_RECOVERY_RESTRICTED' if factor == 'recovery' else 'LOGIN_ACCEPTED', username)
+    found = _lookup(db, token, now)
+    if found is None:
+        raise RuntimeError('SESSION_POSTCONDITION')
+    return {'token': token, **_snapshot(found, token, now)}
+
+
+class LoginChallenges:
+    """Mantener comprobantes efímeros por proceso, sin contraseñas ni tokens de sesión."""
+    TTL = 120
+    MAX_PENDING = 64
+
+    def __init__(self):
+        self._lock = threading.RLock()
+        self._pending = {}
+        self._fingerprint_key = secrets.token_bytes(32)
+
+    def _stamp(self, db, username, row):
+        """Vincular el desafío al estado vigente y a los cambios de seguridad auditados."""
+        revision = db.execute(
+            "SELECT COALESCE(MAX(event_id),0) FROM audit_events WHERE "
+            "(event_type GLOB 'ACCOUNT_*' OR event_type GLOB 'PASSWORD_*' OR "
+            "event_type GLOB 'MFA_*' OR event_type GLOB 'MASTER_*' OR "
+            "event_type IN ('SESSIONS_REVOKED','LOGIN_ACCEPTED','LOGIN_RECOVERY_RESTRICTED')) "
+            "AND CASE WHEN json_valid(details_json) THEN "
+            "COALESCE(json_extract(details_json,'$.target'),json_extract(details_json,'$.username')) END=?",
+            (username,)).fetchone()[0]
+        must_change = bool(db.execute('SELECT 1 FROM identity_password_changes WHERE username=?', (username,)).fetchone())
+        # Solo retenemos un HMAC efímero del estado, no el verificador de contraseña ni la semilla.
+        return hmac.digest(self._fingerprint_key, repr((tuple(row), must_change, revision)).encode('utf-8'), 'sha256')
+
+    def _prune(self, now, mono):
+        """Descartar vencidos también si el reloj de pared retrocede."""
+        for key, value in list(self._pending.items()):
+            if now < value[2] or now >= value[3] or mono >= value[4]:
+                del self._pending[key]
+
+    def cancel(self, token):
+        """Invalidar únicamente el comprobante opaco presentado por el navegador."""
+        with self._lock:
+            self._pending.pop(digest(token), None)
+
+    def begin(self, directory, username, password, previous=None):
+        """Verificar el primer factor; una cuenta con MFA todavía no recibe sesión."""
+        with self._lock:
+            now, mono = mfa._now(), time.monotonic()
+            self._prune(now, mono)
+            self._pending.pop(digest(previous), None)
+            try:
+                security.validate_username(username)
+            except (TypeError, ValueError):
+                return None
+            with mfa.transaction(directory) as db:
+                row = accounts._account(db, username)
+                if row is None:
+                    mfa._verified_password((bytes(16), bytes(32)), password)
+                    return None
+                if not mfa._attempt(db, username, now):
+                    return None
+                valid = mfa._verified_password(row, password)
+                if not valid or not row[2] or row[3] not in policy.ROLES or (row[3] in policy.PRIVILEGED and not row[5]):
+                    mfa.event(db, 'LOGIN_FAILED', username)
+                    return None
+                if not row[5]:
+                    return _issue(db, username, row, 'password', now)
+                fingerprint = self._stamp(db, username, row)
+            # La transacción terminó: no retenemos contraseña, semilla ni fila de SQLite.
+            for old, value in list(self._pending.items()):
+                if value[0] == username:
+                    del self._pending[old]
+            if len(self._pending) >= self.MAX_PENDING:
+                return None
+            now, mono = mfa._now(), time.monotonic()
+            token = secrets.token_urlsafe(32)
+            self._pending[digest(token)] = (username, fingerprint, now, now+self.TTL, mono+self.TTL)
+            return {'challenge_token': token, 'server_now': now, 'expires_at': now+self.TTL}
+
+    def finish(self, directory, token, code, key, *, recovery=False):
+        """Consumir el desafío antes de verificar; un rechazo exige un nuevo acceso."""
+        if type(recovery) is not bool:
+            return None
+        with self._lock:
+            now, mono = mfa._now(), time.monotonic()
+            self._prune(now, mono)
+            pending = self._pending.pop(digest(token), None)
+            if pending is None:
+                return None
+            username, fingerprint, issued_at, expires_at, monotonic_deadline = pending
+            with mfa.transaction(directory) as db:
+                # Volvemos a validar el plazo después de adquirir la escritura SQLite.
+                now = mfa._now()
+                if now < issued_at or now >= expires_at or time.monotonic() >= monotonic_deadline:
+                    return None
+                row = accounts._account(db, username)
+                if row is None or not row[2] or not row[5] or row[3] not in policy.ROLES:
+                    return None
+                if not hmac.compare_digest(self._stamp(db, username, row), fingerprint):
+                    return None
+                if not mfa._attempt(db, username, now):
+                    return None
+                # Consumimos el TOTP o el código de recuperación en la misma escritura que la sesión.
+                valid, factor = False, 'totp'
+                if recovery:
+                    candidate = mfa._recovery_digest(code)
+                    if candidate is not None:
+                        valid = db.execute('DELETE FROM identity_recovery WHERE username=? AND digest=?', (username, candidate)).rowcount == 1
+                        factor = 'recovery'
+                else:
+                    counter = totp.matching_counter(mfa.unseal(key, username, row[4]), code, now=now, last_counter=row[6])
+                    if counter is not None:
+                        db.execute('UPDATE identity_mfa SET last_counter=? WHERE username=?', (counter, username))
+                        valid = True
+                if not valid:
+                    mfa.event(db, 'LOGIN_FAILED', username)
+                    return None
+                return _issue(db, username, row, factor, now)
 
 
 def login(directory, username, password, code, key, *, recovery=False):
@@ -119,21 +249,7 @@ def login(directory, username, password, code, key, *, recovery=False):
         if not valid:
             mfa.event(db, 'LOGIN_FAILED', username)
             return None
-        scope = _scope(db, (username, row[3], factor, bool(row[5])))
-        if scope is None:
-            return None
-        # Una sola sesión por cuenta; los contextos se eliminan por FK al revocar.
-        token = secrets.token_urlsafe(32)
-        expiry = now + (IDLE+GRACE if scope == 'FULL' else RESTRICTED_TTL)
-        db.execute('DELETE FROM sessions WHERE expires_at<=? OR username=?', (now, username))
-        db.execute('INSERT INTO sessions VALUES (?,?,?,?,?)', (digest(token), username, digest(csrf_for(token)), now, expiry))
-        db.execute('INSERT INTO identity_session_context VALUES (?,?)', (digest(token), factor))
-        db.execute('DELETE FROM identity_attempts WHERE username=?', (username,))
-        mfa.event(db, 'LOGIN_RECOVERY_RESTRICTED' if factor == 'recovery' else 'LOGIN_ACCEPTED', username)
-        found = _lookup(db, token, now)
-        if found is None:
-            raise RuntimeError('SESSION_POSTCONDITION')
-        return {'token': token, **_snapshot(found, token, now)}
+        return _issue(db, username, row, factor, now)
 
 
 def resume(directory, token):

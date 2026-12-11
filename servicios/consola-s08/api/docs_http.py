@@ -24,7 +24,7 @@ PAGE = """<!doctype html>
 <link rel="stylesheet" href="/docs/theme.css">
 </head><body>
 <header class="docs-heading"><strong>Documentación interactiva</strong>
-<p>Sesión de operador activa. No necesita introducir una clave adicional. Expanda una consulta GET, pulse Try it out y Execute. Las operaciones de sesión se documentan sin ejecutarlas aquí.</p></header>
+<p>Sesión autorizada. No necesita introducir una clave adicional. Expanda una consulta GET, pulse Probar consulta y Ejecutar. Las operaciones de escritura se documentan sin ejecutarlas aquí.</p></header>
 <div id="swagger-ui"></div>
 <script src="/docs/assets/swagger-ui-bundle.js"></script>
 <script src="/docs/init.js"></script>
@@ -71,7 +71,7 @@ def register_docs(app: FastAPI, directory):
 
     @app.get("/openapi.json", include_in_schema=False)
     def schema(request: Request):
-        authorize(request)
+        actor = authorize(request)
         # El esquema describe las rutas registradas, no concede permisos.
         identity_cookie = COOKIE
         if identity_access.v4_enabled(request):
@@ -87,6 +87,40 @@ def register_docs(app: FastAPI, directory):
             public.discard('/api/v1/auth/login')
             public.update(('/api/v1/identity/login', '/api/v1/identity/mfa/enrollment/start',
                            '/api/v1/identity/mfa/enrollment/confirm'))
+        if identity_access.v4_enabled(request):
+            role = actor["role"]
+            for path in list(data["paths"]):
+                if (path.startswith("/api/v1/identity/accounts") and role != "MASTER"
+                        or path == "/api/v1/rfcs/audit" and role not in ("MASTER", "SUPPORT")
+                        or path.startswith("/api/v1/rfcs/requests") and role not in ("MASTER", "OPERATOR")):
+                    del data["paths"][path]
+        identity_summaries = {
+            "login/start": "Verificar credenciales",
+            "login/verify": "Verificar segundo factor",
+            "login/cancel": "Cancelar autenticación",
+            "login": "Iniciar sesión",
+            "me": "Identidad actual",
+            "resume": "Reanudar sesión",
+            "continue": "Continuar sesión",
+            "activity": "Registrar actividad",
+            "logout": "Cerrar sesión",
+            "password": "Cambiar contraseña",
+            "profile": "Consultar perfil",
+            "photo": "Consultar fotografía",
+            "sessions": "Consultar sesiones propias",
+            "audit": "Consultar auditoría autorizada",
+            "mfa/rotation/start": "Iniciar renovación MFA",
+            "mfa/rotation/confirm": "Confirmar renovación MFA",
+            "mfa/rotation/cancel": "Cancelar renovación MFA",
+            "mfa/enrollment/start": "Iniciar enrolamiento MFA",
+            "mfa/enrollment/confirm": "Confirmar enrolamiento MFA",
+            "accounts": "Consultar cuentas",
+            "accounts/{target}/password": "Restablecer contraseña",
+            "accounts/{target}/enabled": "Cambiar estado de cuenta",
+            "accounts/{target}/archive": "Archivar cuenta",
+            "accounts/{target}/role": "Asignar rol",
+            "accounts/{target}/sessions/revoke": "Revocar sesiones de cuenta",
+        }
         for path, operations in data["paths"].items():
             for method, operation in operations.items():
                 if method not in ("get", "post", "put", "patch", "delete", "head", "options"):
@@ -106,6 +140,14 @@ def register_docs(app: FastAPI, directory):
                 else:
                     tag = "Sistema"
                 operation["tags"] = [tag]
+                if path.startswith("/api/v1/identity/"):
+                    suffix = path.removeprefix("/api/v1/identity/")
+                    summary = {("profile", "put"): "Actualizar perfil",
+                               ("photo", "put"): "Actualizar fotografía",
+                               ("photo", "delete"): "Eliminar fotografía",
+                               ("accounts", "post"): "Crear cuenta"}.get((suffix, method), identity_summaries.get(suffix))
+                    if summary:
+                        operation["summary"] = summary
                 allowed = {}
                 if path == "/api/v1/history/{group}/{window}":
                     allowed = {"group": list(GROUPS), "window": list(WINDOWS)}

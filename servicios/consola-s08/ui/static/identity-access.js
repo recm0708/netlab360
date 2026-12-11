@@ -1,19 +1,29 @@
 /* Interfaz de identidad: solicitudes locales, estado efímero y contenido sin HTML dinámico. */
 "use strict";
 const byId = id => document.getElementById(id);
-const panels = ["login", "enroll", "password", "recovery", "profile", "mfa", "history", "codes", "accounts", "global-audit"];
+const panels = ["login", "verify", "enroll", "password", "recovery", "profile", "mfa", "history", "codes", "accounts", "global-audit"];
 const prefix = "/api/v1/identity";
 let session = null;
 let busy = false;
 let expiryTimer = null;
+let verifyTimer = null;
 let recoveryCodes = [];
 let serverAnchor = 0;
 let monotonicAnchor = 0;
 let lastActivity = 0;
 let activityPending = false;
-const notice = (message, error = false) => {
-  byId("notice").textContent = message;
-  byId("notice").dataset.error = String(error);
+let noticeTimer = null;
+let auditTimer = null, auditDirty = false, auditRefreshing = false;
+let globalBefore = null, globalEpoch = 0;
+const notice = (message, error = false, temporary = false) => {
+  const element = byId("notice");
+  if (noticeTimer !== null) clearTimeout(noticeTimer);
+  element.textContent = message;
+  element.dataset.error = String(error);
+  element.hidden = !message;
+  noticeTimer = temporary && !error ? setTimeout(() => {
+    element.textContent = ""; element.hidden = true; noticeTimer = null;
+  }, 6000) : null;
 };
 
 // Presentamos solamente las secciones de seguridad autorizadas y el retorno permitido.
@@ -25,7 +35,9 @@ function identityNavigation(names) {
   const summary = byId("session-summary"), intro = document.querySelector(".identity-intro");
   nav.hidden = !full; toggle.hidden = !full;
   local.replaceChildren(); byId("return-console").hidden = !full || !allowedConsoleReturn();
-  if (!full) { intro.insertBefore(summary,nav); return; }
+  const logout = byId("logout");
+  if (!full) { summary.append(logout); intro.insertBefore(summary,nav); return; }
+  nav.append(logout);
   document.querySelector(".identity-content").prepend(summary);
   // Cada enlace corresponde a un panel autorizado; el menú no altera los permisos del servidor.
   for (const item of byId("identity-sections-template").content.children) {
@@ -74,6 +86,7 @@ function theme(value) {
 }
 // Eliminamos los valores sensibles al abandonar el documento.
 function clearSecrets() {
+  stopVerification();
   window.NETLAB360Forms.concealPasswords();
   // No conservamos contraseñas, TOTP ni códigos de recuperación al abandonar la vista.
   document.querySelectorAll('input[type="password"],input[autocomplete="one-time-code"]').forEach(input => { input.value = ""; });
@@ -81,6 +94,7 @@ function clearSecrets() {
   byId("recovery-codes").textContent = "";
   recoveryCodes = [];
   clearAccountSecret();
+  clearAccountConfirmation();
 }
 // Aceptamos solo la representación Base64 acotada del PNG local.
 function qr(id, data) {
@@ -96,14 +110,17 @@ async function request(path, method = "GET", data, extra = {}) {
   const options = {method, headers, credentials:"same-origin", cache:"no-store", redirect:"error", signal:AbortSignal.timeout(20000)};
   if (data instanceof Blob) { headers["Content-Type"] = data.type; options.body = data; }
   else if (data !== undefined) { headers["Content-Type"] = "application/json"; options.body = JSON.stringify(data); }
+  // Las consultas de auditoría no renuevan la sesión.
+  if (session?.scope === "FULL" && method !== "GET" && !["/resume","/activity","/continue","/logout"].includes(path)) auditDirty = true;
   const response = await fetch(prefix + path, options);
-  if (!response.ok) { const error = new Error("SOLICITUD_RECHAZADA"); error.status = response.status; throw error; }
+  if (!response.ok) { const error = new Error("SOLICITUD_RECHAZADA"); error.status = response.status; error.path = path; throw error; }
   return response.json();
 }
 // Traducimos estados HTTP sin mostrar cuerpos de error ni credenciales.
 function errorMessage(error) {
   const messages = {400:"Datos no válidos o política de contraseña incumplida.",401:"Credenciales incorrectas, código no válido o sesión vencida.",403:"Operación no permitida. Compruebe la contraseña y espere un código nuevo.",413:"Archivo demasiado grande.",429:"Límite de intentos alcanzado. Espere un minuto."};
-  notice(messages[error.status] || "No se pudo confirmar la operación. Intente nuevamente.", true);
+  const reauth = error.status === 403 && /^\/(accounts(?:\/|$)|password$|mfa\/)/.test(error.path || "");
+  notice(reauth ? "Operación rechazada. Compruebe su contraseña. Si el código MFA ya se utilizó o venció, espere un código nuevo antes de reintentar." : messages[error.status] || "No se pudo confirmar la operación. Intente nuevamente.", true);
 }
 // Bloqueamos solicitudes simultáneas y limpiamos credenciales al finalizar.
 async function perform(operation) {
@@ -119,6 +136,7 @@ async function perform(operation) {
     controls.forEach(button => { button.disabled = false; });
     document.querySelectorAll('input[type="password"],input[autocomplete="one-time-code"]').forEach(input => { input.value = ""; });
     busy = false;
+    if (auditDirty) { auditDirty = false; void refreshSecurityAudit(); }
   }
 }
 // Leemos el formulario únicamente durante una acción del titular.
@@ -136,7 +154,8 @@ function action(id, handler) { byId(id).addEventListener("click", () => void per
 // Destruimos el contexto cliente antes de volver a solicitar credenciales.
 function loginAgain(message) {
   window.NETLAB360Forms.cancelLogout();
-  clearSecrets(); session = null;
+  if (byId("identity-idle-dialog").open) byId("identity-idle-dialog").close();
+  clearSecrets(); session = null; stopSecurityAudit();
   if (expiryTimer !== null) clearInterval(expiryTimer);
   if (location.pathname !== "/login") { location.replace("/login"); return; }
   byId("session-summary").hidden = true;
@@ -145,7 +164,7 @@ function loginAgain(message) {
 // Entregamos los códigos una sola vez y sin persistencia local.
 function deliverCodes(data) {
   // La única copia en el cliente vive en memoria hasta que el titular confirme su resguardo.
-  clearSecrets(); session = null;
+  clearSecrets(); session = null; stopSecurityAudit();
   if (expiryTimer !== null) clearInterval(expiryTimer);
   byId("session-summary").hidden = true;
   if (!Array.isArray(data.recovery_codes) || data.recovery_codes.length === 0) throw new Error("CODIGOS_INVALIDOS");
@@ -163,20 +182,51 @@ function setClock(grant) {
 function timing() {
   if (!session) return;
   const remaining = Math.max(0, session.expires_at - Math.floor(serverAnchor + (performance.now()-monotonicAnchor)/1000));
-  byId("session-expiry").textContent = "Vence en " + Math.floor(remaining/60) + " min " + (remaining%60) + " s";
-  byId("continue-session").hidden = session.scope !== "FULL" || remaining > 60;
-  if (remaining === 0 && !busy) loginAgain("La sesión ha vencido.");
+  const full = session.scope === "FULL";
+  const dialog = byId("identity-idle-dialog");
+  byId("session-expiry").hidden = full;
+  byId("session-expiry").textContent = full ? "" : "Vence en " + Math.floor(remaining/60) + " min " + (remaining%60) + " s";
+  if (remaining === 0) {
+    if (!busy) loginAgain("La sesión ha vencido.");
+    return;
+  }
+  const warning = full && remaining <= session.expires_at - session.warning_at;
+  if (warning) {
+    byId("identity-idle-countdown").textContent = String(Math.floor(remaining/60)).padStart(2,"0") + ":" + String(remaining%60).padStart(2,"0");
+    const absolute = session.expires_at >= session.absolute_expires_at;
+    byId("identity-idle-description").textContent = absolute ? "Se alcanzará el límite máximo. Vuelva a autenticarse al finalizar." : "Detectamos inactividad. Confirme que desea continuar antes de que venza la sesión.";
+    byId("continue-session").disabled = busy || absolute;
+    byId("identity-idle-logout").disabled = busy;
+    if (!dialog.open && !busy) {
+      window.NETLAB360Forms.cancelLogout();
+      byId("identity-idle-notice").textContent = "";
+      dialog.showModal();
+    }
+  } else if (dialog.open) dialog.close();
 }
-// Formateamos la fecha UTC en la zona horaria del navegador.
+// Proyectamos fechas de seguridad en Panamá, con día/mes/año y hora de 12 horas.
+const securityClock = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Panama", year: "numeric", month: "2-digit",
+  day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
+  hourCycle: "h12"
+});
 function dateText(value) {
   const date = new Date(typeof value === "number" ? value * 1000 : value);
-  return Number.isFinite(date.getTime()) ? date.toLocaleString("es-PA", {dateStyle:"short", timeStyle:"medium"}) : "No disponible";
+  if (!Number.isFinite(date.getTime())) return "No disponible";
+  const parts = Object.fromEntries(securityClock.formatToParts(date)
+    .filter(part => part.type !== "literal").map(part => [part.type, part.value]));
+  return parts.day + "/" + parts.month + "/" + parts.year + " · " +
+    parts.hour + ":" + parts.minute + ":" + parts.second + " " + parts.dayPeriod;
 }
-const eventLabels = Object.freeze({LOGIN_ACCEPTED:"Inicio de sesión", LOGIN_FAILED:"Acceso fallido", SESSION_LOGOUT:"Cierre de sesión", LOGIN_RECOVERY_RESTRICTED:"Acceso de recuperación", PASSWORD_CHANGED:"Contraseña modificada", PASSWORD_RESET:"Contraseña restablecida", PASSWORD_RESET_RANDOM:"Contraseña aleatoria restablecida", PASSWORD_RESET_EXCEPTION:"Excepción de contraseña", PROFILE_NAME_UPDATED:"Nombre modificado", PROFILE_EMAIL_UPDATED:"Correo modificado", PROFILE_THEME_UPDATED:"Tema modificado", PROFILE_PHOTO_UPDATED:"Fotografía actualizada", PROFILE_PHOTO_REMOVED:"Fotografía eliminada", MFA_ROTATION_STARTED:"Renovación iniciada", MFA_ROTATION_CONFIRMED:"MFA renovado", MFA_ROTATION_FAILED:"Renovación rechazada", MFA_ROTATION_CANCELLED:"Renovación cancelada", MFA_SUPERVISED_STARTED:"Recuperación supervisada iniciada", MFA_SUPERVISED_FAILED:"Recuperación supervisada rechazada", MFA_SUPERVISED_CONFIRMED:"Recuperación supervisada confirmada", MFA_SUPERVISED_CANCELLED:"Recuperación supervisada cancelada", MFA_CONFIRMED:"MFA confirmado", MFA_ENROLL_PENDING:"Enrolamiento pendiente", MASTER_MFA_CONFIRMED:"MFA maestro confirmado", SESSIONS_REVOKED:"Sesiones revocadas", ACCOUNT_ROLE_CHANGED:"Rol modificado", ACCOUNT_DISABLED:"Cuenta deshabilitada", ACCOUNT_ENABLED:"Cuenta habilitada", REAUTH_FAILED:"Reautenticación rechazada", ACCOUNT_CREATED:"Cuenta creada", ACCOUNT_CREATED_RANDOM:"Cuenta creada con contraseña aleatoria", ACCOUNT_CREATED_MANUAL:"Cuenta creada con contraseña manual"});
+const eventLabels = Object.freeze({LOGIN_ACCEPTED:"Inicio de sesión", LOGIN_FAILED:"Acceso fallido", SESSION_LOGOUT:"Cierre de sesión", LOGIN_RECOVERY_RESTRICTED:"Acceso de recuperación", PASSWORD_CHANGED:"Contraseña modificada", PASSWORD_RESET:"Contraseña restablecida", PASSWORD_RESET_RANDOM:"Contraseña aleatoria restablecida", PASSWORD_RESET_EXCEPTION:"Excepción de contraseña", PROFILE_NAME_UPDATED:"Nombre modificado", PROFILE_EMAIL_UPDATED:"Correo modificado", PROFILE_THEME_UPDATED:"Tema modificado", PROFILE_PHOTO_UPDATED:"Fotografía actualizada", PROFILE_PHOTO_REMOVED:"Fotografía eliminada", MFA_ROTATION_STARTED:"Renovación iniciada", MFA_ROTATION_CONFIRMED:"MFA renovado", MFA_ROTATION_FAILED:"Renovación rechazada", MFA_ROTATION_CANCELLED:"Renovación cancelada", MFA_SUPERVISED_STARTED:"Recuperación supervisada iniciada", MFA_SUPERVISED_FAILED:"Recuperación supervisada rechazada", MFA_SUPERVISED_CONFIRMED:"Recuperación supervisada confirmada", MFA_SUPERVISED_CANCELLED:"Recuperación supervisada cancelada", MFA_CONFIRMED:"MFA confirmado", MFA_ENROLL_PENDING:"Enrolamiento pendiente", MASTER_MFA_CONFIRMED:"MFA maestro confirmado", SESSIONS_REVOKED:"Sesiones revocadas", ACCOUNT_ROLE_CHANGED:"Rol modificado", ACCOUNT_DISABLED:"Cuenta deshabilitada", ACCOUNT_ARCHIVED:"Cuenta archivada", ACCOUNT_ENABLED:"Cuenta habilitada", REAUTH_FAILED:"Reautenticación rechazada", ACCOUNT_CREATED:"Cuenta creada", ACCOUNT_CREATED_RANDOM:"Cuenta creada con contraseña aleatoria", ACCOUNT_CREATED_MANUAL:"Cuenta creada con contraseña manual"});
 // Proyectamos solo el historial autorizado del titular.
 async function audit() {
+  const owner = session;
   const events = await request("/audit");
-  const target = byId("audit-rows"); target.replaceChildren();
+  if (!owner || owner !== session) return;
+  const target = byId("audit-rows"), region = target.closest(".identity-table-scroll");
+  const scroll = region?.scrollTop || 0;
+  target.replaceChildren();
   // Los eventos y los identificadores se representan como texto, nunca como marcado.
   for (const item of events) {
     const row = document.createElement("tr");
@@ -186,7 +236,9 @@ async function audit() {
     target.append(row);
   }
   if (!events.length) { const row = target.insertRow(); const cell = row.insertCell(); cell.colSpan = 4; cell.textContent = "Sin eventos disponibles."; }
+  if (region) region.scrollTop = scroll;
   const rows = await request("/sessions");
+  if (owner !== session) return;
   byId("session-detail").textContent = rows.length ? "Inicio: " + dateText(rows[0].created_at) + " · MFA: " + (rows[0].mfa_verified ? "Verificado" : "No configurado") : "Sin sesiones disponibles.";
 }
 // Cargamos los atributos propios y la fotografía desde la sesión vigente.
@@ -227,23 +279,76 @@ async function render(grant) {
     await profile(); await audit();
     if (sections.includes("accounts")) await loadAccounts();
     if (sections.includes("global-audit")) await loadGlobalAudit();
-    notice("Sesión autenticada.");
+    startSecurityAudit();
+    notice("");
   } else { loginAgain("Alcance de sesión no reconocido."); return; }
   for (const [id,label] of [["change-password","password-code-label"],["rotate-start","rotate-code-label"]]) {
     byId(label).hidden = !grant.mfa_verified; byId(id).elements.code.required = grant.mfa_verified;
   }
 }
-// Los formularios de acceso y enrolamiento no revelan si un identificador existe.
-submit("signin", async data => {
-  const grant = await request("/login", "POST", {username:data.username,password:data.password,code:data.code || null,recovery:data.recovery === "on"});
-  // La página de destino vuelve a comprobar el alcance en el servidor.
+// Dirigimos la sesión ya emitida a la página autorizada por el servidor.
+function enterConsole(grant) {
   location.replace(grant.scope === "FULL" ? (grant.role === "ADMIN" ? "/administration" : "/home") : "/identity-access");
+}
+// El desafío dura dos minutos; el contador TOTP informa del siguiente intervalo de 30 s.
+function stopVerification() {
+  if (verifyTimer !== null) clearInterval(verifyTimer);
+  verifyTimer = null;
+}
+function verificationClock(grant) {
+  stopVerification();
+  const anchor = performance.now();
+  const tick = () => {
+    const now = grant.server_now + Math.floor((performance.now()-anchor)/1000);
+    const remaining = Math.max(0, grant.expires_at-now);
+    byId("verify-totp-clock").textContent = "El código cambia en " + (30-now%30) + " s";
+    byId("verify-deadline").textContent = "Tiempo para verificar: " + Math.floor(remaining/60) + " min " + remaining%60 + " s";
+    if (!remaining && !busy) { stopVerification(); void perform(async () => {
+      try { await request("/login/cancel", "POST"); }
+      finally { loginAgain("El acceso preliminar venció. Inicie sesión nuevamente."); }
+    }); }
+  };
+  verifyTimer = setInterval(tick, 1000); tick();
+}
+// El primer formulario no solicita ni almacena el segundo factor.
+submit("signin", async data => {
+  const grant = await request("/login/start", "POST", {username:data.username,password:data.password});
+  byId("signin").elements.password.value = "";
+  if (grant.mfa_required === false) { enterConsole(grant); return; }
+  if (grant.mfa_required !== true || !Number.isInteger(grant.server_now) || !Number.isInteger(grant.expires_at) || grant.expires_at <= grant.server_now) throw new Error("DESAFIO_INVALIDO");
+  byId("verify-login").reset();
+  byId("verify-login").elements.recovery.dispatchEvent(new Event("change"));
+  show("verify"); notice("Credenciales verificadas. Complete el segundo paso.");
+  verificationClock(grant); byId("verify-login").elements.code.focus();
 });
-byId("signin").elements.recovery.addEventListener("change", event => {
-  const input = byId("signin").elements.code;
+// Una recuperación alternativa conserva el alcance restringido de la sesión existente.
+byId("verify-login").elements.recovery.addEventListener("change", event => {
+  const input = byId("verify-login").elements.code;
   input.value = ""; input.maxLength = event.target.checked ? 32 : 6;
   input.pattern = event.target.checked ? "[0-9a-f]{32}" : "[0-9]{6}";
-  input.inputMode = event.target.checked ? "text" : "numeric"; input.required = event.target.checked;
+  input.inputMode = event.target.checked ? "text" : "numeric"; input.required = true;
+  // Actualizamos el texto interno sin retirar el asterisco de obligatoriedad compartido.
+  byId("verify-code-caption").textContent = event.target.checked ? "Código de recuperación" : "Código de autenticación";
+  byId("verify-totp-clock").hidden = event.target.checked;
+});
+// El servidor consume el desafío una sola vez, incluso si el código es incorrecto.
+submit("verify-login", async data => {
+  try {
+    const grant = await request("/login/verify", "POST", {code:data.code,recovery:data.recovery === "on"});
+    stopVerification(); enterConsole(grant);
+  } catch (error) {
+    try { await request("/login/cancel", "POST"); } catch { /* El vencimiento limita el comprobante si no hay conexión. */ }
+    loginAgain("No se pudo verificar el código. Inicie sesión nuevamente.");
+    if (error.status === 401) {
+      notice(data.recovery === "on" ? "Código de recuperación rechazado. Compruebe que no haya sido utilizado e inicie sesión nuevamente." : "Código MFA rechazado. Si ya fue utilizado o venció, espere el siguiente código e inicie sesión nuevamente.", true);
+      return;
+    }
+    throw error;
+  }
+});
+action("cancel-verify", async () => {
+  try { await request("/login/cancel", "POST"); }
+  finally { loginAgain("Verificación cancelada. Ingrese sus credenciales."); }
 });
 action("open-enroll", async () => { clearSecrets(); byId("enroll").elements.username.value = byId("signin").elements.username.value; show("enroll"); notice("Prepare o confirme el autenticador inicial."); });
 action("back-login", async () => { clearSecrets(); show("login"); notice("Ingrese sus credenciales."); });
@@ -272,8 +377,22 @@ submit("rotate-start", async data => {
 });
 submit("rotate-confirm", async data => { deliverCodes(await request("/mfa/rotation/confirm","POST",{password:data.password,new_code:data.new_code})); });
 action("cancel-rotation", async () => { await request("/mfa/rotation/cancel","POST"); byId("rotate-qr").removeAttribute("src"); byId("rotate-qr").hidden = true; byId("rotate-confirm").hidden = true; notice("Renovación cancelada."); });
-action("refresh-audit", async () => { await audit(); notice("Historial actualizado."); });
-action("continue-session", async () => { session = await request("/continue","POST"); setClock(session); timing(); notice("Sesión renovada."); });
+action("refresh-audit", async () => { await audit(); });
+// El diálogo no concede una renovación sin respuesta explícita del servidor.
+byId("identity-idle-dialog").addEventListener("cancel", event => event.preventDefault());
+byId("continue-session").addEventListener("click", async () => {
+  if (!session || busy || session.scope !== "FULL" || session.expires_at >= session.absolute_expires_at || !byId("identity-idle-dialog").open) return;
+  const grant = session;
+  busy = true;
+  try {
+    const renewed = await request("/continue","POST");
+    if (session === grant) { session = renewed; setClock(renewed); lastActivity = performance.now(); }
+  } catch (error) {
+    if (error.status === 401) loginAgain("La sesión ha vencido.");
+    else byId("identity-idle-notice").textContent = "No se confirmó la renovación. Reintente.";
+  } finally { busy = false; timing(); }
+});
+action("identity-idle-logout", async () => { await request("/logout","POST"); loginAgain("Sesión cerrada."); });
 // Confirmamos el cierre voluntario antes de entrar en la operación autenticada.
 byId("logout").addEventListener("click", () => {
   if (!session || busy) return;
@@ -290,7 +409,8 @@ async function recordActivity(event) {
   // Renovamos solo por interacción humana y fuera de la ventana de aviso; no mediante sondeos.
   const grant = session;
   if (!event.isTrusted || !grant || grant.scope !== "FULL" || busy || activityPending ||
-      performance.now()-lastActivity < 30000 || !byId("continue-session").hidden) return;
+      performance.now()-lastActivity < 30000 || byId("identity-idle-dialog").open ||
+      serverAnchor + Math.floor((performance.now()-monotonicAnchor)/1000) >= grant.warning_at) return;
   activityPending = true; lastActivity = performance.now();
   try {
     const result = await request("/activity","POST");
@@ -307,6 +427,12 @@ let accountNext = null;
 let auditNext = null;
 let globalEvents = [];
 const accountForm = byId("account-form");
+const accountEditor = byId("account-editor-dialog");
+const accountDialog = byId("account-confirm-dialog");
+const accountConfirmForm = byId("account-confirm-form");
+let accountFilterState = "active";
+let archiveSupported = false;
+let accountRetiring = false;
 // Eliminamos la entrega efímera cuando el titular termina o abandona la sesión.
 function clearAccountSecret() {
   byId("account-secret-value").textContent = "";
@@ -340,40 +466,125 @@ function accountFields() {
 }
 // Abrimos un formulario limpio para crear o gestionar una cuenta concreta.
 function editAccount(item = null) {
-  clearAccountSecret(); accountTarget = item; accountForm.reset(); configureRoles();
+  if (session?.scope !== "FULL" || !["MASTER","ADMIN"].includes(session.role) ||
+      document.querySelector("dialog[open]") || (item && !item.manageable)) return false;
+  clearAccountSecret(); accountTarget = item; accountRetiring = false; accountForm.reset(); configureRoles();
   byId("account-title").textContent = item ? "Gestionar " + item.username : "Crear cuenta";
   if (item) { accountForm.elements.role.value = item.role; accountForm.elements.enabled.value = String(item.enabled); }
   accountForm.hidden = false; accountFields();
+  accountEditor.showModal();
+  return true;
 }
+// Clonamos exclusivamente iconos definidos en la plantilla local.
+function accountSymbol(name) {
+  return byId("account-symbols").content.querySelector(`[data-symbol="${name}"]`).cloneNode(true);
+}
+function accountIconButton(name, label, handler) {
+  const button = document.createElement("button"); button.type = "button";
+  button.className = "identity-account-icon identity-account-" + name;
+  button.title = label; button.setAttribute("aria-label", label);
+  button.append(accountSymbol(name)); button.addEventListener("click",handler);
+  return button;
+}
+byId("account-refresh").prepend(accountSymbol("refresh"));
 // Cada página se solicita con un cursor devuelto por el inventario autorizado.
 async function loadAccounts(after = "") {
-  const data = await request("/accounts?limit=25&after=" + encodeURIComponent(after));
+  const data = await request("/accounts?limit=25&after=" + encodeURIComponent(after) + "&state=" + encodeURIComponent(accountFilterState));
+  archiveSupported = data.archive_supported === true;
+  byId("account-state-filter").querySelector('option[value="archived"]').hidden = !archiveSupported;
   const rows = byId("account-rows"); rows.replaceChildren();
   accountNext = data.next_after; byId("account-next").hidden = !accountNext;
   for (const item of data.accounts) {
     const row = rows.insertRow();
-    appendCells(row, [item.username,item.role,item.enabled?"Habilitada":item.enrollment_pending?"Enrolamiento pendiente":"Deshabilitada",item.mfa_confirmed?"Confirmado":item.mfa_required?"Obligatorio":"Opcional",item.must_change?"Cambio pendiente":"Vigente"]);
+    // Mostramos el estado efectivo de MFA; la obligatoriedad se conserva como información adicional.
+    const mfaState = item.archived ? "Retirado" : item.enrollment_pending ? "Pendiente" : item.enabled && item.mfa_confirmed ? "Activado" : "Deshabilitado";
+    appendCells(row, [item.username,item.role,item.archived?"Archivada":item.enabled?"Habilitada":item.enrollment_pending?"Enrolamiento pendiente":"Deshabilitada",mfaState,item.archived?"Invalidada":item.must_change?"Cambio pendiente":"Vigente"]);
+    if (item.archived_at_utc) row.cells[2].title = "Archivada: " + dateText(item.archived_at_utc);
+    row.cells[2].dataset.accountState = item.archived ? "archived" : item.enabled ? "enabled" : item.enrollment_pending ? "pending" : "disabled";
+    row.cells[3].dataset.mfaState = mfaState;
+    if (mfaState === "Activado") {
+      const indicator = document.createElement("span"); indicator.className = "identity-mfa-indicator";
+      indicator.append(accountSymbol("shield"),document.createTextNode(mfaState)); row.cells[3].replaceChildren(indicator);
+    }
+    row.cells[3].title = (!item.enabled && item.mfa_confirmed ? "Cuenta inactiva; factor confirmado conservado. " : "") + (item.mfa_required ? "MFA obligatorio." : "MFA opcional.");
     const cell = row.insertCell();
     if (item.manageable === true) {
-      const button = document.createElement("button"); button.type = "button"; button.textContent = "Gestionar";
-      button.addEventListener("click", () => { if (!busy) editAccount(item); }); cell.append(button);
-    } else cell.textContent = "No delegable";
+      const actions = document.createElement("div"); actions.className = "identity-account-actions";
+      actions.append(accountIconButton("gear","Gestionar " + item.username,()=>{if(!busy)editAccount(item);}));
+      // El archivo irreversible solo se ofrece cuando el esquema lo admite.
+      if (archiveSupported && !item.archived) {
+        actions.append(accountIconButton("trash","Archivar definitivamente: " + item.username,()=>openAccountRetirement(item)));
+      }
+      cell.append(actions);
+    } else cell.textContent = item.archived ? "Solo historial" : "No delegable";
   }
   if (!data.accounts.length) { const cell=rows.insertRow().insertCell(); cell.colSpan=6; cell.textContent="No hay cuentas en esta página."; }
 }
 // La contraseña devuelta nunca se persiste ni aparece en el historial de auditoría.
-function accountResult(result) {
+function accountResult(result, op, username) {
   clearAccountSecret(); accountForm.reset(); accountForm.hidden = true;
   if (typeof result.generated_password === "string" && result.generated_password.length) {
     byId("account-secret-value").textContent = result.generated_password;
     byId("account-secret").hidden = false;
   }
-  notice(result.must_change ? "Operación confirmada. Cambio de contraseña obligatorio." : "Operación confirmada.");
+  const labels = {create:"Cuenta creada", password:"Contraseña restablecida", role:"Rol actualizado", enabled:"Estado actualizado", retire:"Cuenta archivada definitivamente", "sessions/revoke":"Sesiones revocadas"};
+  notice((labels[op] || "Cuenta actualizada") + ": " + username + "." + (result.must_change ? " Cambio de contraseña obligatorio." : ""), false, true);
 }
-// Enviamos exclusivamente la operación elegida y las credenciales del administrador vigente.
-submit("account-form", async data => {
-  const create = accountTarget === null;
-  const op = create ? "create" : data.operation;
+// Descartamos secretos al cerrar o abandonar la confirmación; no se conservan en una variable global.
+function clearAccountConfirmation() {
+  window.NETLAB360Forms.concealPasswords();
+  accountConfirmForm.reset();
+  accountForm.reset(); accountForm.elements.initial_password.value = ""; accountForm.hidden = true;
+  accountTarget = null; accountRetiring = false;
+  byId("account-confirm-summary").textContent = "";
+  if (accountDialog.open) accountDialog.close();
+  if (accountEditor.open) accountEditor.close();
+}
+function openAccountConfirmation() {
+  if (busy || session?.scope !== "FULL" || !["MASTER","ADMIN"].includes(session.role) ||
+      !accountEditor.open || accountDialog.open || accountForm.hidden || !accountForm.reportValidity()) return;
+  const data = values(accountForm), op = accountTarget === null ? "create" : data.operation;
+  const labels = {create:"Crear cuenta",password:"Restablecer contraseña",role:"Cambiar rol",enabled:data.enabled==="true"?"Habilitar cuenta":"Deshabilitar cuenta","sessions/revoke":"Revocar sesiones"};
+  if (!Object.hasOwn(labels,op)) return;
+  const disabling = op === "enabled" && data.enabled !== "true";
+  const summary = labels[op] + ": " + (accountTarget?.username ?? data.username) + (op==="role"||op==="create"?" · "+data.role:"");
+  accountEditor.close();
+  showAccountConfirmation(summary, disabling);
+}
+// La papelera abre directamente la advertencia; no presenta el editor ni duplica su selector.
+function openAccountRetirement(item) {
+  if (busy || session?.scope !== "FULL" || !["MASTER","ADMIN"].includes(session.role) ||
+      document.querySelector("dialog[open]") || item.manageable !== true ||
+      !archiveSupported || item.archived) return;
+  clearAccountConfirmation(); clearAccountSecret();
+  accountTarget = item; accountRetiring = true;
+  showAccountConfirmation("¿Archivar definitivamente a " + item.username + "?", true);
+}
+// Conservamos la reautenticación del actor en la misma advertencia, sin otro diálogo intermedio.
+function showAccountConfirmation(summary, disabling) {
+  window.NETLAB360Forms.concealPasswords();
+  accountConfirmForm.reset();
+  byId("account-confirm-title").textContent = accountRetiring ? "Archivar cuenta" : "Confirmar operación";
+  byId("account-confirm-summary").textContent = summary;
+  byId("account-retire-warning").hidden = !accountRetiring;
+  byId("account-disable-warning").hidden = !disabling || accountRetiring;
+  byId("account-confirm-accept").textContent = accountRetiring ? "Archivar definitivamente" : "Confirmar operación";
+  byId("account-confirm-accept").classList.toggle("nl-danger-button",disabling);
+  accountDialog.showModal();
+  byId("account-confirm-cancel").focus();
+}
+accountForm.addEventListener("submit",event=>{event.preventDefault();openAccountConfirmation();});
+for (const id of ["account-confirm-close","account-confirm-cancel"]) byId(id).addEventListener("click",()=>{if(!busy)clearAccountConfirmation();});
+accountDialog.addEventListener("cancel",event=>{event.preventDefault();if(!busy)clearAccountConfirmation();});
+accountEditor.addEventListener("cancel",event=>{event.preventDefault();if(!busy)clearAccountConfirmation();});
+byId("account-editor-close").addEventListener("click",()=>{if(!busy)clearAccountConfirmation();});
+// Releemos la operación inmovilizada por el diálogo y enviamos solo las credenciales propias.
+submit("account-confirm-form", async confirmation => {
+  if (!accountDialog.open || (accountForm.hidden && !accountRetiring)) return;
+  const data = accountRetiring ? confirmation : {...values(accountForm),...confirmation};
+  const create = !accountRetiring && accountTarget === null;
+  const op = accountRetiring ? "retire" : create ? "create" : data.operation;
+  if (accountRetiring && (!archiveSupported || !accountTarget || accountTarget.archived)) return;
   if (data.confirm_operation !== "on" || (!create && (!accountTarget.manageable || !/^[a-z][a-z0-9_-]{2,31}$/.test(accountTarget.username)))) return;
   const body = {password:data.password,code:data.code};
   if (create || op === "password") {
@@ -382,37 +593,71 @@ submit("account-form", async data => {
   if (create) Object.assign(body,{username:data.username,role:data.role});
   else if (op === "role") body.role=data.role;
   else if (op === "enabled") body.enabled=data.enabled==="true";
-  else if (!["password","sessions/revoke"].includes(op)) return;
-  const path = create ? "/accounts" : "/accounts/"+encodeURIComponent(accountTarget.username)+"/"+op;
-  accountResult(await request(path,"POST",body));
+  else if (!["password","sessions/revoke","retire"].includes(op)) return;
+  const path = create ? "/accounts" : "/accounts/"+encodeURIComponent(accountTarget.username)+"/"+(op==="retire"?"archive":op);
+  const username = create ? data.username : accountTarget.username;
+  clearAccountConfirmation();
+  accountResult(await request(path,"POST",body), op, username);
   try { await loadAccounts(); } catch { notice("Operación confirmada; no se pudo actualizar el inventario.",true); }
 });
 for (const name of ["operation","mode"]) accountForm.elements[name].addEventListener("change",accountFields);
 action("account-new",async()=>editAccount());
 action("account-refresh",async()=>{await loadAccounts();});
+byId("account-state-filter").addEventListener("change",event=>{
+  if (busy) { event.target.value=accountFilterState; return; }
+  accountFilterState=event.target.value; clearAccountConfirmation();
+  void perform(()=>loadAccounts());
+});
 action("account-next",async()=>{if(accountNext)await loadAccounts(accountNext);});
-action("account-cancel",async()=>{accountForm.reset();accountForm.hidden=true;accountTarget=null;});
+byId("account-cancel").addEventListener("click",()=>{if(!busy)clearAccountConfirmation();});
 action("account-copy",async()=>{const value=byId("account-secret-value").textContent;if(value&&navigator.clipboard)await navigator.clipboard.writeText(value);else notice("Seleccione y copie la contraseña manualmente.");});
 action("account-dismiss",async()=>clearAccountSecret());
 // Los filtros de auditoría se aplican a la página actual, no a eventos que aún no se consultaron.
 function renderGlobalAudit() {
   const term=byId("global-filter").value.toLocaleLowerCase("es-PA");
-  const rows=byId("global-rows"); rows.replaceChildren();
+  const rows=byId("global-rows"), region=rows.closest(".identity-table-scroll"), scroll=region?.scrollTop || 0;
+  rows.replaceChildren();
   for (const item of globalEvents) {
     const cells=[dateText(item.observed_at_utc),eventLabels[item.event]||"Evento de seguridad",item.actor,item.target];
     if(cells.join(" ").toLocaleLowerCase("es-PA").includes(term))appendCells(rows.insertRow(),cells);
   }
   if(!rows.rows.length){const cell=rows.insertRow().insertCell();cell.colSpan=4;cell.textContent="Sin eventos para esta página o filtro.";}
+  if(region)region.scrollTop=scroll;
 }
 // La auditoría general conserva el orden del servidor y usa un cursor numérico.
 async function loadGlobalAudit(before=null) {
-  globalEvents=await request("/audit?global_view=true&limit=50"+(before===null?"":"&before="+encodeURIComponent(before)));
+  const owner=session, epoch=++globalEpoch;
+  const events=await request("/audit?global_view=true&limit=50"+(before===null?"":"&before="+encodeURIComponent(before)));
+  if(!owner || session!==owner || epoch!==globalEpoch)return;
+  globalBefore=before; globalEvents=events;
+  byId("global-live-state").textContent=before===null?"Eventos recientes · actualización automática":"Página histórica · vuelva a los eventos recientes para seguir las novedades";
   auditNext=globalEvents.length===50?globalEvents[globalEvents.length-1].id:null;
   byId("global-next").hidden=auditNext===null; renderGlobalAudit();
 }
 action("global-refresh",async()=>loadGlobalAudit());
 action("global-next",async()=>{if(auditNext!==null)await loadGlobalAudit(auditNext);});
 byId("global-filter").addEventListener("input",renderGlobalAudit);
+// No renovamos la inactividad ni interrumpimos las páginas históricas.
+function stopSecurityAudit(){
+  if(auditTimer!==null)clearInterval(auditTimer);
+  auditTimer=null; auditDirty=false; globalEpoch++;
+}
+async function refreshSecurityAudit(){
+  if(auditRefreshing || busy || !session || session.scope!=="FULL" || document.hidden) return;
+  auditRefreshing=true;
+  const owner=session;
+  try {
+    await audit();
+    if(session===owner && !busy && globalBefore===null && ["MASTER","ADMIN","AUDITOR"].includes(owner.role)) await loadGlobalAudit();
+  } catch(error) {
+    if(session===owner && error.status===401)loginAgain("La sesión ha vencido.");
+  } finally { auditRefreshing=false; }
+}
+function startSecurityAudit(){
+  stopSecurityAudit();
+  auditTimer=setInterval(()=>void refreshSecurityAudit(),5000);
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshSecurityAudit();});
 // La reanudación obtiene CSRF desde el servidor sin guardar credenciales en el navegador.
 if (location.pathname === "/login") { show("login"); notice("Ingrese su cuenta local."); }
 else void perform(async () => {

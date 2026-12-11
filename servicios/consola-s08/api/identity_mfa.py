@@ -59,9 +59,7 @@ def transaction(directory):
     with closing(storage._connect(path, readonly=False)) as db:
         db.execute('BEGIN IMMEDIATE')
         try:
-            if (db.execute('PRAGMA user_version').fetchone()[0] != 4 or
-                    db.execute('PRAGMA application_id').fetchone()[0] != storage.APPLICATION_ID):
-                raise ValueError('IDENTITY_SCHEMA_REQUIRED')
+            identity_storage.current_version(db)
             yield db
             db.execute('COMMIT')
         except BaseException:

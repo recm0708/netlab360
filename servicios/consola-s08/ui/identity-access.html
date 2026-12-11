@@ -26,7 +26,7 @@
       <h1 class="identity-brand-name">NETLAB360</h1>
       <p class="muted">Supervisión, diagnóstico y administración segura de infraestructura de red.</p>
       <p class="login-scope">Acceso autorizado · Conexión local</p>
-      <div id="session-summary" hidden><p id="session-user"></p><p id="session-scope" class="muted"></p><p id="session-expiry" class="muted"></p><button id="continue-session" type="button" hidden>Continuar sesión</button><button id="logout" type="button">Cerrar sesión</button></div>
+      <div id="session-summary" hidden><p id="session-user"></p><p id="session-scope" class="muted"></p><p id="session-expiry" class="muted"></p><button id="logout" type="button" aria-label="Cerrar sesión" title="Cerrar sesión"><svg class="nav-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg><span class="nav-text">Cerrar sesión</span></button></div>
       <!-- Conservamos acceso a las secciones visibles y a las páginas autorizadas por rol. -->
       <nav id="identity-nav" aria-label="Navegación de acceso y seguridad" hidden>
         <h2>Acceso y seguridad</h2><div id="identity-section-links"></div>
@@ -43,12 +43,26 @@
         <form id="signin" method="post">
           <label>Usuario<input name="username" autocomplete="username" required maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}"></label>
           <label>Contraseña<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
-          <label>Código de autenticación <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label>
-          <p class="muted">Deje el código vacío si su cuenta no tiene MFA configurado.</p>
-          <label class="identity-check"><input name="recovery" type="checkbox"> Utilizar un código de recuperación</label>
           <button type="submit">Iniciar sesión</button>
         </form>
         <button id="open-enroll" type="button" class="identity-secondary">Configurar autenticador por primera vez</button>
+      </section>
+      <!-- El segundo factor aparece solo tras comprobar las credenciales en el servidor. -->
+      <section id="verify-panel" class="panel" hidden>
+        <h2>Verificación en dos pasos</h2>
+        <div class="identity-verify-info">
+          <!-- Identificamos visualmente la verificación sin atribuirle una garantía adicional. -->
+          <span class="identity-verify-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 3 4 6v6c0 4 3.5 7 8 9 4.5-2 8-5 8-9V6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-4.5"/></svg></span>
+          <p>Abra su aplicación autenticadora e ingrese el código que muestra.</p>
+          <p id="verify-totp-clock" class="muted"></p>
+          <p id="verify-deadline" class="muted"></p>
+        </div>
+        <!-- El comprobante preliminar reside en una cookie HttpOnly, nunca en el formulario. -->
+        <form id="verify-login" method="post">
+          <label id="verify-code-label"><span class="nl-field-title"><span id="verify-code-caption">Código de autenticación</span></span><input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+          <label class="identity-check"><input name="recovery" type="checkbox"> Utilizar un código de recuperación</label>
+          <div class="identity-actions identity-verify-actions"><button id="cancel-verify" type="button" class="identity-secondary">Cancelar</button><button type="submit">Verificar código</button></div>
+        </form>
       </section>
       <!-- El enrolamiento utiliza el PNG recibido del servidor y pide confirmación del código nuevo. -->
       <section id="enroll-panel" class="panel" hidden>
@@ -123,34 +137,15 @@
       <!-- Mostramos la proyección sanitizada de la auditoría y de la sesión propia. -->
       <section id="history-panel" class="panel" hidden>
         <h2>Actividad de seguridad</h2>
-        <button id="refresh-audit" type="button">Actualizar historial personal</button>
-        <div class="identity-table"><table><thead><tr><th>Fecha y hora</th><th>Evento</th><th>Actor</th><th>Cuenta</th></tr></thead><tbody id="audit-rows"></tbody></table></div>
+        <button id="refresh-audit" type="button" class="identity-secondary">Consultar eventos recientes</button>
+        <div class="identity-table identity-table-scroll" role="region" aria-label="Historial personal de seguridad" tabindex="0"><table><thead><tr><th>Fecha y hora</th><th>Evento</th><th>Actor</th><th>Cuenta</th></tr></thead><tbody id="audit-rows"></tbody></table></div>
         <h2>Sesión actual</h2><p id="session-detail" class="muted"></p>
       </section>
       <!-- El inventario limita las acciones al alcance delegado por el servidor. -->
       <section id="accounts-panel" class="panel" hidden>
         <h2>Administración de cuentas</h2>
-        <div class="identity-actions"><button id="account-new" type="button">Crear cuenta</button><button id="account-refresh" type="button" class="identity-secondary">Actualizar</button><button id="account-next" type="button" hidden>Siguiente página</button></div>
-        <div class="identity-table"><table><thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th>MFA</th><th>Contraseña</th><th>Acción</th></tr></thead><tbody id="account-rows"></tbody></table></div>
-        <!-- La edición se restringe a una cuenta seleccionada; nunca se solicita su contraseña actual. -->
-        <form id="account-form" method="post" hidden>
-          <h3 id="account-title">Crear cuenta</h3>
-          <label id="account-name-label">Usuario<input name="username" maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}" autocomplete="off" required></label>
-          <label id="account-operation-label" hidden>Operación<select name="operation"><option value="password">Restablecer contraseña</option><option value="role">Cambiar rol</option><option value="enabled">Habilitar o deshabilitar</option><option value="sessions/revoke">Revocar sesiones</option></select></label>
-          <label id="account-role-label">Rol<select name="role" required></select></label>
-          <label id="account-enabled-label" hidden>Estado<select name="enabled"><option value="true">Habilitada</option><option value="false">Deshabilitada</option></select></label>
-          <div id="account-password-fields">
-            <label>Modalidad<select name="mode"><option value="random">Generar automáticamente</option><option value="manual">Establecer manualmente</option></select></label>
-            <label id="account-initial-label" hidden>Contraseña inicial<input name="initial_password" type="password" autocomplete="new-password" maxlength="128"></label>
-            <label class="identity-check"><input name="force_change" type="checkbox" checked> Exigir cambio al iniciar sesión</label>
-            <label id="account-exception-label" class="identity-check" hidden><input name="acknowledge_exception" type="checkbox"> Autorizo una excepción de política; una contraseña débil deberá sustituirse.</label>
-          </div>
-          <p class="muted">Confirme la operación con sus propias credenciales y un código MFA fresco.</p>
-          <label>Su contraseña<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
-          <label>Su código MFA<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
-          <label class="identity-check"><input name="confirm_operation" type="checkbox" required> Confirmo la operación seleccionada.</label>
-          <div class="identity-actions"><button type="submit">Confirmar operación</button><button id="account-cancel" type="button" class="identity-secondary">Cancelar</button></div>
-        </form>
+        <div class="identity-actions"><button id="account-new" type="button">Crear cuenta</button><button id="account-refresh" type="button" class="identity-secondary">Actualizar</button><button id="account-next" type="button" hidden>Siguiente página</button><label class="identity-account-filter">Mostrar<select id="account-state-filter"><option value="active">Activas y pendientes</option><option value="disabled">Deshabilitadas</option><option value="archived" hidden>Archivadas</option><option value="all">Todas</option></select></label></div>
+        <div class="identity-table identity-table-scroll" role="region" aria-label="Inventario de cuentas" tabindex="0"><table><thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th>MFA</th><th>Contraseña</th><th>Acciones</th></tr></thead><tbody id="account-rows"></tbody></table></div>
         <div id="account-secret" class="identity-secret" hidden>
           <strong>Contraseña temporal generada</strong><p>Se muestra una sola vez. Entregue la contraseña por un canal privado.</p>
           <pre id="account-secret-value" tabindex="0"></pre><div class="identity-actions"><button id="account-copy" type="button">Copiar contraseña</button><button id="account-dismiss" type="button" class="identity-secondary">Ya la guardé</button></div>
@@ -159,9 +154,9 @@
       <!-- La auditoría general solicita solamente la proyección sanitizada y paginada. -->
       <section id="global-audit-panel" class="panel" hidden>
         <h2>Auditoría general de seguridad</h2>
-        <div class="identity-actions"><button id="global-refresh" type="button">Actualizar</button><button id="global-next" type="button" hidden>Eventos anteriores</button></div>
+        <div class="identity-actions"><button id="global-refresh" type="button" class="identity-secondary">Eventos recientes</button><button id="global-next" type="button" class="identity-secondary" hidden>Eventos anteriores</button><span id="global-live-state" class="muted" role="status">Eventos recientes · actualización automática</span></div>
         <label>Filtrar esta página<input id="global-filter" type="search" maxlength="100" placeholder="Usuario o evento"></label>
-        <div class="identity-table"><table><thead><tr><th>Fecha y hora</th><th>Evento</th><th>Actor</th><th>Cuenta</th></tr></thead><tbody id="global-rows"></tbody></table></div>
+        <div class="identity-table identity-table-scroll" role="region" aria-label="Auditoría general de seguridad" tabindex="0"><table><thead><tr><th>Fecha y hora</th><th>Evento</th><th>Actor</th><th>Cuenta</th></tr></thead><tbody id="global-rows"></tbody></table></div>
       </section>
       <!-- La entrega de códigos es efímera; el usuario controla su resguardo. -->
       <section id="codes-panel" class="panel" hidden>
@@ -172,8 +167,17 @@
       </section>
     </div>
   </main>
-  <footer class="nl-copyright">© 2026 Rubén Enrique Cañizares Miranda · NETLAB360</footer>
+  <footer class="nl-copyright">© 2026 Ruben Enrique Cañizares Miranda · NETLAB360</footer>
   <!-- Confirmamos exclusivamente el cierre voluntario; el servidor conserva la autoridad de sesión. -->
+  <dialog id="identity-idle-dialog" class="nl-logout-dialog" aria-labelledby="identity-idle-title" aria-describedby="identity-idle-description">
+    <div class="nl-dialog-heading"><h2 id="identity-idle-title">¿Desea mantener su sesión?</h2></div>
+    <div class="nl-dialog-content">
+      <p id="identity-idle-description">Por seguridad, confirme que desea continuar.</p>
+      <p id="identity-idle-countdown" class="nl-dialog-question" role="timer"></p>
+      <p id="identity-idle-notice" role="status"></p>
+      <div class="dialog-actions"><button id="identity-idle-logout" type="button" class="secondary">Cerrar sesión</button><button id="continue-session" type="button">Continuar sesión</button></div>
+    </div>
+  </dialog>
   <dialog id="logout-confirm-dialog" class="nl-logout-dialog" aria-labelledby="logout-confirm-title" aria-describedby="logout-confirm-description">
     <div class="nl-dialog-heading"><h2 id="logout-confirm-title">Cerrar sesión</h2><button type="button" id="logout-confirm-close" class="nl-dialog-close" aria-label="Cerrar diálogo">×</button></div>
     <div class="nl-dialog-content">
@@ -181,6 +185,50 @@
       <p class="nl-dialog-question">¿Desea cerrar la sesión?</p>
       <p id="logout-confirm-description">Deberá iniciar sesión nuevamente para acceder a NETLAB360.</p>
       <div class="dialog-actions"><button type="button" id="logout-confirm-cancel" class="secondary" autofocus>Cancelar</button><button type="button" id="logout-confirm-accept" class="nl-danger-button">Cerrar sesión</button></div>
+    </div>
+  </dialog>
+  <!-- Separamos la selección de operación de su confirmación con credenciales propias. -->
+  <dialog id="account-editor-dialog" class="nl-logout-dialog identity-account-confirm" aria-labelledby="account-title">
+    <div class="nl-dialog-heading"><h2 id="account-title">Crear cuenta</h2><button type="button" id="account-editor-close" class="nl-dialog-close" aria-label="Cerrar diálogo">×</button></div>
+    <div class="nl-dialog-content">
+        <!-- La edición se restringe a una cuenta seleccionada; nunca se solicita su contraseña actual. -->
+        <form id="account-form" method="post" hidden>
+          <label id="account-name-label">Usuario<input name="username" maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}" autocomplete="off" required></label>
+          <label id="account-operation-label" hidden>Operación<select name="operation"><option value="password">Restablecer contraseña</option><option value="role">Cambiar rol</option><option value="enabled">Habilitar o deshabilitar</option><option value="sessions/revoke">Revocar sesiones</option></select></label>
+          <label id="account-role-label">Rol<select name="role" required></select></label>
+          <label id="account-enabled-label" hidden>Estado<select name="enabled"><option value="true">Habilitada</option><option value="false">Deshabilitada</option></select></label>
+          <div id="account-password-fields">
+            <label>Modalidad<select name="mode"><option value="random">Generar automáticamente</option><option value="manual">Establecer manualmente</option></select></label>
+            <label id="account-initial-label" hidden>Contraseña inicial<input name="initial_password" type="password" autocomplete="new-password" maxlength="128"></label>
+            <label class="identity-check"><input name="force_change" type="checkbox" checked> Exigir cambio al iniciar sesión</label>
+            <label id="account-exception-label" class="identity-check" hidden><input name="acknowledge_exception" type="checkbox"> Autorizo una excepción de política; una contraseña débil deberá sustituirse.</label>
+          </div>
+          <div class="dialog-actions"><button id="account-cancel" type="button" class="secondary">Cancelar</button><button type="submit">Continuar</button></div>
+        </form>
+    </div>
+  </dialog>
+  <!-- Iconos locales sin datos externos; los botones conservan nombres accesibles. -->
+  <template id="account-symbols">
+    <svg data-symbol="gear" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2.5h2l.7 2.6 2 .8 2.4-1.3 2 2-1.3 2.4.8 2 2.6.7v2.6l-2.6.7-.8 2 1.3 2.4-2 2-2.4-1.3-2 .8-.7 2.6h-2.6l-.7-2.6-2-.8-2.4 1.3-2-2 1.3-2.4-.8-2-2.6-.7v-2.6l2.6-.7.8-2L3.5 6.6l2-2 2.4 1.3 2-.8.7-2.6z" transform="translate(.1 -.3) scale(.96)"/><circle cx="12" cy="12" r="3"/></svg>
+    <svg data-symbol="trash" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>
+    <svg data-symbol="shield" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 4 6v6c0 4 3.5 7 8 9 4.5-2 8-5 8-9V6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-4.5"/></svg>
+    <svg data-symbol="refresh" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 7v5h-5M4 17v-5h5M5 8a8 8 0 0 1 14-2l1 6M19 16a8 8 0 0 1-14 2l-1-6"/></svg>
+  </template>
+  <!-- Confirmamos una única operación con la identidad del administrador, nunca con la de la cuenta objetivo. -->
+  <dialog id="account-confirm-dialog" class="nl-logout-dialog identity-account-confirm" aria-labelledby="account-confirm-title" aria-describedby="account-confirm-summary">
+    <div class="nl-dialog-heading"><h2 id="account-confirm-title">Confirmar operación</h2><button type="button" id="account-confirm-close" class="nl-dialog-close" aria-label="Cerrar diálogo">×</button></div>
+    <div class="nl-dialog-content">
+      <span class="identity-verify-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 3 4 6v6c0 4 3.5 7 8 9 4.5-2 8-5 8-9V6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-4.5"/></svg></span>
+      <p id="account-confirm-summary" class="nl-dialog-question"></p>
+      <p class="muted">Confirme con su propia contraseña y un código nuevo de su autenticador.</p>
+      <p id="account-retire-warning" class="muted" hidden>Esta operación es irreversible. Se revocarán las sesiones y se invalidarán las credenciales, MFA y recuperación; se retirarán los datos personales del perfil. Se conservarán la identidad, el rol y el historial. No podrá rehabilitar ni reutilizar esta cuenta.</p>
+      <p id="account-disable-warning" class="muted" hidden>Se deshabilitará el acceso y se revocarán las sesiones. La suspensión es reversible para administradores autorizados.</p>
+      <form id="account-confirm-form" method="post">
+        <label>Su contraseña<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+        <label>Su código MFA<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+        <label class="identity-check"><input name="confirm_operation" type="checkbox" required> Confirmo la operación seleccionada.</label>
+        <div class="dialog-actions"><button type="button" id="account-confirm-cancel" class="secondary" autofocus>Cancelar</button><button type="submit" id="account-confirm-accept">Confirmar operación</button></div>
+      </form>
     </div>
   </dialog>
   <!-- Los accesos propios utilizan iconos vectoriales locales. -->

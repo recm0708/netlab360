@@ -136,7 +136,7 @@ class IdentityUiTests(unittest.TestCase):
         self.assertGreaterEqual(identity.count('window.NETLAB360Forms.concealPasswords();'),3)
         html=self.client.get('/login').text
         self.assertLess(html.index('/ui/static/ui-polish.js'),html.index('/ui/static/identity-access.js'))
-        self.assertIn('© 2026 Rubén Enrique Cañizares Miranda · NETLAB360',html)
+        self.assertIn('© 2026 Ruben Enrique Cañizares Miranda · NETLAB360',html)
         self.assertNotIn('Licencia MIT',html)
         self.assertIn('prefers-reduced-motion:reduce',(UI/'static/identity-access.css').read_text())
 
@@ -144,6 +144,8 @@ class IdentityUiTests(unittest.TestCase):
         """Verificar recursos y confirmación voluntaria sin acreditar aún un navegador real."""
         html=self.client.get('/login').text
         self.assertIn('id="logout-confirm-dialog"',html)
+        self.assertIn('id="identity-idle-dialog"',html)
+        self.assertIn('id="identity-idle-countdown"',html)
         self.assertIn('id="logout-confirm-cancel"',html)
         self.assertIn('id="logout-confirm-accept"',html)
         self.assertNotIn('class="brand-mark"',html)
@@ -152,6 +154,10 @@ class IdentityUiTests(unittest.TestCase):
         self.assertIn('repeating-linear-gradient',css)
         js=(UI/'static/identity-access.js').read_text()
         self.assertIn('NETLAB360Forms.confirmLogout',js)
+        self.assertIn('nav.append(logout)',js)
+        self.assertIn('summary.append(logout)',js)
+        self.assertIn('session-expiry").hidden = full',js)
+        self.assertIn('dialog.showModal()',js)
         self.assertIn('NETLAB360Forms.cancelLogout',js)
         shared=(UI/'static/ui-polish.js').read_text()
         self.assertIn('pendingLogout = null',shared)
@@ -182,3 +188,34 @@ class IdentityUiTests(unittest.TestCase):
         self.assertIn('Deberá iniciar sesión nuevamente para acceder a NETLAB360.',html)
         self.assertIn('names.includes(item.dataset.panel)',nav)
         self.assertNotIn('sessionStorage',nav)
+
+    def test_two_step_markup(self):
+        """El login inicial no contiene el código; la segunda vista está oculta por defecto."""
+        html=(UI/'identity-access.html').read_text()
+        first=html.split('id="signin"',1)[1].split('</form>',1)[0]
+        self.assertNotIn('name="code"',first)
+        self.assertNotIn('name="recovery"',first)
+        self.assertIn('id="verify-panel" class="panel" hidden',html)
+        self.assertIn('id="verify-login"',html)
+        js=(UI/'static/identity-access.js').read_text()
+        for path in ('/login/start','/login/verify','/login/cancel'):
+            self.assertIn('"'+path+'"',js)
+        self.assertIn('grant.mfa_required === false',js)
+        self.assertNotIn('localStorage',js)
+        # Las tres tablas conservan sus filas y ofrecen desplazamiento por teclado.
+        for label in ('Historial personal de seguridad', 'Inventario de cuentas', 'Auditoría general de seguridad'):
+            self.assertIn('class="identity-table identity-table-scroll" role="region" aria-label="'+label+'" tabindex="0"',html)
+        self.assertEqual(html.count('class="identity-table identity-table-scroll"'),3)
+        css=(UI/'static/identity-access.css').read_text()
+        self.assertIn('max-height:clamp(12rem,40vh,22rem); overflow:auto',css)
+        self.assertIn('.identity-table-scroll thead th',css)
+        self.assertIn('position:sticky; top:0',css)
+        self.assertIn('id="verify-code-caption"',html)
+        self.assertIn('byId("verify-code-caption").textContent',js)
+        self.assertNotIn('label.firstChild.nodeValue',js)
+        # El escudo es decorativo, local y precede la instrucción del autenticador.
+        second=html.split('id="verify-panel"',1)[1].split('</section>',1)[0]
+        self.assertEqual(second.count('class="identity-verify-symbol"'),1)
+        self.assertIn('class="identity-verify-symbol" aria-hidden="true"',second)
+        self.assertLess(second.index('class="identity-verify-symbol"'),second.index('Abra su aplicación autenticadora'))
+        self.assertIn('.identity-verify-info .identity-verify-symbol',css)

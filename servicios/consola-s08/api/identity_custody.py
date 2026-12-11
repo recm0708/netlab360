@@ -38,7 +38,7 @@ def initialize_key(directory):
     """Crear una clave una sola vez; impedir reemplazar una clave perdida con MFA existente."""
     path = _key_path(directory)
     with mfa.transaction(directory) as db:
-        persistence._validate(db, persistence.VERSION)
+        persistence.validate_current(db)
         if any(db.execute('SELECT 1 FROM '+table+' LIMIT 1').fetchone()
                for table in ('identity_mfa', 'identity_mfa_rotation')):
             raise ValueError('MFA_KEY_RECOVERY_REQUIRED')
@@ -82,10 +82,10 @@ def snapshot(directory, destination, key):
     os.close(fd)
     with closing(storage._connect(source, readonly=True)) as origin, closing(sqlite3.connect(target)) as copy:
         origin.backup(copy)
-        persistence._validate(copy, persistence.VERSION)
+        version = persistence.validate_current(copy)
         factors = verify_material(copy, key)
     storage._owned_database(target)
-    return {'schema_version': 4, 'factors_verified': factors, 'key_copied': False}
+    return {'schema_version': version, 'factors_verified': factors, 'key_copied': False}
 
 
 def rehearse_restore(backup, destination, key):
@@ -95,7 +95,7 @@ def rehearse_restore(backup, destination, key):
         # No aceptamos tokens, códigos consumibles ni candidatos de renovación de una copia antigua.
         sessions = db.execute('DELETE FROM sessions').rowcount
         recovery = db.execute('DELETE FROM identity_recovery').rowcount
-        persistence._validate(db, persistence.VERSION)
+        persistence.validate_current(db)
         verify_material(db, key)
     return {**result, 'sessions_revoked': sessions, 'recovery_codes_invalidated': recovery,
             'operational_restore': False}

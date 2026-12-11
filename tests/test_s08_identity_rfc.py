@@ -61,6 +61,16 @@ class RfcIdentityTests(unittest.TestCase):
         result=subprocess.run([sys.executable,'-I','-B','-c',code],input=json.dumps([actor or grant['username'],hashlib.sha256(grant['token'].encode('ascii')).hexdigest()]),text=True,capture_output=True,timeout=10)
         return result.returncode==0 and result.stdout.strip()=='VALID'
 
+    def test_protected_v5_preserves_permission_and_revocation(self):
+        from netlab360_accounts_candidate import identity_archive as archive
+        archive.migrate_v5(self.directory)
+        grant = self.grant('OPERATOR',name='test-op')
+        self.assertTrue(self.check(grant))
+        self.assertEqual(self.submit(grant).status_code,202)
+        self.assertTrue(self.admin_call(archive.archive_account,'test-op'))
+        self.assertFalse(self.check(grant))
+        self.assertEqual(self.submit(grant).status_code,401)
+
     def test_assembled_v4_no_legacy_auth_or_ui(self):
         self.assertEqual(self.client.get('/healthz').status_code,200)
         self.assertEqual(self.client.post('/api/v1/auth/login',json={}).status_code,404)
@@ -69,6 +79,17 @@ class RfcIdentityTests(unittest.TestCase):
         grant=self.grant('MASTER')
         self.assertEqual(self.client.get('/api/v1/identity/me').json()['role'],'MASTER')
         self.assertEqual(self.client.get(PREFIX+'/catalog').status_code,200)
+        schema=self.client.get('/openapi.json').json()['paths']
+        self.assertEqual(schema['/api/v1/identity/accounts/{target}/archive']['post']['summary'],'Archivar cuenta')
+        self.grant('OPERATOR',name='docs-op')
+        schema=self.client.get('/openapi.json').json()['paths']
+        self.assertFalse(any(p.startswith('/api/v1/identity/accounts') for p in schema))
+        self.assertNotIn('/api/v1/rfcs/audit',schema)
+        self.assertEqual(schema['/api/v1/identity/login/verify']['post']['summary'],'Verificar segundo factor')
+        self.grant('SUPPORT',name='docs-support')
+        schema=self.client.get('/openapi.json').json()['paths']
+        self.assertFalse(any(p.startswith('/api/v1/rfcs/requests') for p in schema))
+        self.assertFalse(any(p.startswith('/api/v1/identity/accounts') for p in schema))
         self.client.cookies.clear()
         self.client.cookies.set(access.COOKIE,grant['token'])
         self.assertEqual(self.client.get(PREFIX+'/catalog').status_code,401)

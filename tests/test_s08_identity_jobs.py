@@ -74,6 +74,14 @@ class OperationalJobsTests(unittest.TestCase):
         self.assertEqual(response.status_code,200)
         actions={r['action'] for r in response.json()['selections']}
         self.assertEqual(actions,{'test.ping.short','test.http'})
+        selections=response.json()['selections']
+        self.assertEqual(len(selections),4)
+        self.assertEqual({(r['action'],r['route'],r['profile']) for r in selections},{
+            ('test.ping.short','HQ_A_S1','default'),
+            ('test.ping.short','HQ_A_S2','default'),
+            ('test.ping.short','S2_A_FRONTAL_HQ','default'),
+            ('test.http','S2_A_FRONTAL_HQ','default')})
+        self.assertTrue(all(r['execution_enabled'] for r in selections))
         self.assertEqual(self.client.post('/api/v1/jobs',json=LONG,headers=self.headers(grant)).status_code,403)
         self.assertEqual(self.transport_calls,[])
         self.assertEqual(self.rows('SELECT COUNT(*) FROM jobs'),[(0,)])
