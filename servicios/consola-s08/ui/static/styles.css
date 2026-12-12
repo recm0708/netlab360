@@ -1393,6 +1393,8 @@ button.secondary, .topology-action {
 .appearance-menu[data-preference="auto"] [data-theme-icon="auto"],.appearance-menu[data-preference="light"] [data-theme-icon="light"],.appearance-menu[data-preference="dark"] [data-theme-icon="dark"] { display:inline-flex; }
 .header-popover-panel,.header-popover .account-details { position:absolute; right:0; top:100%; margin-top:8px; z-index:8; width:min(320px,85vw); box-shadow:0 12px 30px #0003; }
 .header-popover-panel { width:min(210px,85vw); }
+.appearance-menu .header-popover-panel { width:min(168px,calc(100vw - 24px)); padding:12px; }
+.appearance-menu .theme-control select { width:100%; min-width:0; padding:6px 8px; }
 .header-popover-panel .theme-control { display:grid; gap:8px; }
 .own-profile-heading { padding-bottom:10px; margin-bottom:10px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
 .own-profile-heading p { margin:3px 0 0; }
@@ -1409,10 +1411,13 @@ button.secondary, .topology-action {
 .header-popover-panel .theme-control { row-gap:.55rem; }
 
 /* Presentamos perfil y cadencia en el encabezado, con acciones y metadatos separados. */
-#refresh-menu .header-popover-panel { width:min(300px,calc(100vw - 24px)); }
+#refresh-menu .header-popover-panel { width:min(252px,calc(100vw - 24px)); padding:14px; }
 #refresh-menu #refresh-controls { display:grid; justify-content:stretch; margin-top:12px; }
-#refresh-menu #refresh-controls label { justify-content:space-between; white-space:normal; }
-#refresh-menu #refresh-interval-label { align-items:center; gap:16px; }
+#refresh-menu #refresh-controls label { justify-content:flex-start; white-space:normal; }
+#refresh-menu #refresh-auto-label { gap:8px; }
+#refresh-menu #refresh-auto { flex:0 0 auto; margin:0; }
+#refresh-menu #refresh-interval-label { align-items:center; justify-content:space-between; gap:12px; }
+#refresh-menu #refresh-interval { min-width:0; max-width:100%; }
 #refresh-menu #refresh { width:100%; }
 #session-panel .account-details { width:min(376px,calc(100vw - 24px)); padding:16px; }
 #session-panel .own-profile-heading { display:flex; gap:12px; align-items:center; padding-bottom:14px; margin-bottom:12px; }

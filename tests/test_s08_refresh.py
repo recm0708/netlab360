@@ -17,7 +17,15 @@ const ctx=vm.createContext({});
 vm.runInContext(js.slice(start,end)+"\nthis.model={parseRefresh,refreshValue,refreshScheduler,automaticPage,observationSite,siteInventory,manualRefreshBlocked};",ctx);
 const m=ctx.model;
 for(const p of ["/home","/topology","/wan","/lan","/services","/lacp","/sdn","/intelligence","/observability","/incidents"])assert(m.automaticPage(p));
-for(const p of ["/debug","/diagnostics","/administration","/unknown"])assert(!m.automaticPage(p));
+for(const p of ["/debug","/diagnostics","/administration","/copilot","/identity-access","/login","/unknown"])assert(!m.automaticPage(p));
+// Conservamos las adquisiciones mixtas y la consulta manual de diagnóstico.
+const dispatch=js.slice(js.indexOf("  async function refreshCurrent("),js.indexOf("  // Aplicamos la cadencia"));
+assert(dispatch.includes('else await observationView.refresh();'));
+assert(dispatch.includes('observationView.refreshNotifications(),queueHistory()'));
+assert(dispatch.includes('else if(reason!=="initial")await runDebug();'));
+assert(js.includes('auto:autoPage&&refreshPreference.auto'));
+assert(js.includes('refresh.hidden=automatic'));
+assert(js.includes('getElementById("debug-refresh-slot").append(refreshControls)'));
 assert.equal(m.observationSite({resource:"VLAN-230"}),"S1");
 assert.equal(m.observationSite({resource:"WAN-END-HQ-s1p"}),"HQ");
 assert.equal(m.observationSite({resource:"FAUCET"}),null);

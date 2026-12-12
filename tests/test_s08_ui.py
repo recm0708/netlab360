@@ -566,6 +566,9 @@ class CompactConsoleTests(unittest.TestCase):
         self.assertNotIn("#main > .content-tools:has(#refresh-slot", css)
         self.assertIn('id="refresh-menu"', html.split("</header>")[0])
         self.assertIn("refresh.hidden=automatic", js)
+        self.assertIn(".appearance-menu .header-popover-panel { width:min(168px", css)
+        self.assertIn("#refresh-menu #refresh-auto-label { gap:8px; }", css)
+        self.assertIn('M20 11a8 8 0 0 0-14-5L3 9', html)
         self.assertIn(
             "#topology-workspace:fullscreen > #refresh-controls",
             css,
