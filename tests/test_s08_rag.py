@@ -296,7 +296,10 @@ class AssistantStructureTests(unittest.TestCase):
     def test_assistant_result_and_date(self):
         self.assertIn('ABSTAIN:"Consulta sin respuesta"', self.js)
         self.assertIn('BLOCKED:"Consulta bloqueada"', self.js)
-        self.assertIn('parts.day+"/"+parts.month', self.js)
+        self.assertIn('return formatPanama(date);', self.js)
+        self.assertIn('globalThis.NetlabTime.format(date)', self.js)
+        shared = (ui.UI / "static/ui-polish.js").read_text(encoding="utf-8")
+        self.assertIn('p.day + "/" + p.month + "/" + p.year', shared)
         self.assertIn('fragment.line_start===fragment.line_end', self.js)
         self.assertIn('!event.shiftKey&&!event.isComposing', self.js)
         self.assertIn('copilotForm.requestSubmit()', self.js)

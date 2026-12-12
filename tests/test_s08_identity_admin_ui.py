@@ -99,7 +99,7 @@ class AdminUiTests(unittest.TestCase):
         self.assertIn('espere un código nuevo antes de reintentar',js)
         self.assertIn('setInterval(()=>void refreshSecurityAudit(),5000)',js)
         self.assertIn('globalBefore===null',js)
-        shared=(UI/'static/ui-polish.js').read_text()
+        shared=(fixture.UI/'static/ui-polish.js').read_text()
         self.assertIn('America/Panama',shared)
         self.assertIn('hourCycle: "h12"',shared)
         self.assertIn('p.day + "/" + p.month + "/" + p.year',shared)

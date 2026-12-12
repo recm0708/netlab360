@@ -26,15 +26,16 @@ assert.equal(m.siteInventory(rows,"HQ").running,1);
 assert.equal(m.siteInventory(rows,"HQ").wan.up,1);
 assert.equal(m.siteInventory(rows,"HQ").wan.known,1);
 assert.equal(m.siteInventory(rows,"HQ").wan.total,2);
-const clockStart=js.indexOf("  const panamaClock =");
+vm.runInContext(fs.readFileSync(process.argv[2],"utf8"),ctx);
+const clockStart=js.indexOf("  function formatPanama(date) {");
 const clockEnd=js.indexOf("  const fields = [",clockStart);
 assert(clockStart>=0&&clockEnd>clockStart);
 vm.runInContext(js.slice(clockStart,clockEnd)+"\nthis.formatPanama=formatPanama;",ctx);
-assert.equal(ctx.formatPanama(new Date("2026-11-26T08:02:49Z")),"11/26/2026 · 03:02:49 AM");
-assert.equal(ctx.formatPanama(new Date("2026-11-26T05:00:00Z")),"11/26/2026 · 12:00:00 AM");
-assert.equal(ctx.formatPanama(new Date("2026-11-26T04:59:59Z")),"11/25/2026 · 11:59:59 PM");
-assert.equal(ctx.formatPanama(new Date("2026-11-26T17:00:00Z")),"11/26/2026 · 12:00:00 PM");
-assert.equal(ctx.formatPanama(new Date("2026-11-26T22:15:30Z")),"11/26/2026 · 05:15:30 PM");
+assert.equal(ctx.formatPanama(new Date("2026-11-26T08:02:49Z")),"26/11/2026 · 03:02:49 AM");
+assert.equal(ctx.formatPanama(new Date("2026-11-26T05:00:00Z")),"26/11/2026 · 12:00:00 AM");
+assert.equal(ctx.formatPanama(new Date("2026-11-26T04:59:59Z")),"25/11/2026 · 11:59:59 PM");
+assert.equal(ctx.formatPanama(new Date("2026-11-26T17:00:00Z")),"26/11/2026 · 12:00:00 PM");
+assert.equal(ctx.formatPanama(new Date("2026-11-26T22:15:30Z")),"26/11/2026 · 05:15:30 PM");
 
 // Comprobamos todos los estados del modo de consulta.
 assert.equal(m.manualRefreshBlocked(true,{auto:true}),true);
@@ -78,6 +79,6 @@ class RefreshSchedulerTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "Node requerido para temporizador")
     def test_preference_and_clock(self):
         result = subprocess.run(
-            ["node", "-e", SCRIPT, str(APP)],
+            ["node", "-e", SCRIPT, str(APP), str(APP.with_name("ui-polish.js"))],
             capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
