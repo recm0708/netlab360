@@ -1491,3 +1491,10 @@ button.secondary, .topology-action {
 #session-panel .account-details>a,#session-panel .account-details>button { display:block; width:100%; margin-top:10px; }
 #session-panel .account-details>a[hidden] { display:none; }
 @media(max-width:700px){ .header-popover-panel,.header-popover .account-details { position:static; } }
+
+/* Uniformamos la separación de campos apilados sin alterar filtros en línea. */
+.login-grid label,.history-controls label { gap:.55rem; }
+.identity-page .identity-content form label:not(.identity-check) { row-gap:.55rem; }
+#main label.nl-required-label { margin-block-end:.55rem; }
+#main .debug-actions>label { margin-block-end:.45rem; }
+.header-popover-panel .theme-control { row-gap:.55rem; }

@@ -9,10 +9,14 @@ function validTheme(value) {
   return themes.includes(value) ? value : "auto";
 }
 
+let explicitThemePreference = false;
 function readTheme() {
   try {
-    return validTheme(localStorage.getItem(themeKey));
+    const stored = localStorage.getItem(themeKey);
+    explicitThemePreference = themes.includes(stored);
+    return validTheme(stored);
   } catch {
+    explicitThemePreference = false;
     return "auto";
   }
 }
@@ -43,6 +47,7 @@ function applyTheme() {
 // Conservamos únicamente una preferencia visual válida; no guardamos datos de sesión.
 function setTheme(value) {
   themePreference = validTheme(value);
+  explicitThemePreference = true;
   try {
     localStorage.setItem(themeKey, themePreference);
   } catch {
@@ -50,6 +55,13 @@ function setTheme(value) {
   }
   applyTheme();
 }
+
+// Compartimos la apariencia de acceso, verificación, perfil y consola.
+function useProfileTheme(value, saved = false) {
+  if (!["system", "light", "dark"].includes(value)) return;
+  if (saved || !explicitThemePreference) setTheme(value === "system" ? "auto" : value);
+}
+globalThis.NetlabAppearance = Object.freeze({useProfileTheme});
 
 // Aplicamos antes de construir el contenido y sincronizamos las pestañas.
 applyTheme();
@@ -644,18 +656,8 @@ function initializeConsole() {
   const notice = document.getElementById("notice");
 
   // Una zona horaria y un formato comunes para toda la presentación.
-  const panamaClock = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Panama", year: "numeric", month: "2-digit",
-    day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
-    hourCycle: "h12"
-  });
-
   function formatPanama(date) {
-    if (!(date instanceof Date) || !Number.isFinite(date.getTime())) return "No disponible";
-    const parts = Object.fromEntries(panamaClock.formatToParts(date)
-      .filter(part => part.type !== "literal").map(part => [part.type, part.value]));
-    return parts.day + "/" + parts.month + "/" + parts.year + " · " +
-      parts.hour + ":" + parts.minute + ":" + parts.second + " " + parts.dayPeriod;
+    return globalThis.NetlabTime.format(date);
   }
 
   const fields = [
