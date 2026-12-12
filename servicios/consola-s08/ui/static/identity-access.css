@@ -282,3 +282,7 @@
 .switch-auth-dialog form { display:grid; gap:12px; margin:12px 0; }
 .switch-auth-dialog label:not(.identity-check) { display:grid; gap:7px; }
 .switch-auth-dialog #signin>button,.switch-auth-dialog #switch-cancel { width:100%; }
+
+/* Duplicamos únicamente el acceso de navegación, con la misma autorización y destino. */
+.identity-header-actions { display:flex; align-items:center; gap:8px; margin-left:auto; flex:0 0 auto; }
+.identity-page .identity-header #return-console-header { width:36px; height:36px; padding:0; flex:0 0 36px; }

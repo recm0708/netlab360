@@ -34,7 +34,10 @@ function identityNavigation(names) {
   const local = byId("identity-section-links");
   const summary = byId("session-summary"), intro = document.querySelector(".identity-intro");
   nav.hidden = !full; toggle.hidden = !full;
-  local.replaceChildren(); byId("return-console").hidden = !full || !allowedConsoleReturn();
+  local.replaceChildren();
+  const canReturn = full && allowedConsoleReturn();
+  byId("return-console").hidden = !canReturn;
+  byId("return-console-header").hidden = !canReturn;
   const logout = byId("logout");
   if (!full) { byId("switch-user").hidden = true; summary.append(logout); intro.insertBefore(summary,nav); return; }
   nav.append(logout);
@@ -59,9 +62,11 @@ function allowedConsoleReturn() {
   const allowed = new Set((document.documentElement.dataset.allowedPages || "").split(" "));
   return session?.scope === "FULL" && session.role !== "ADMIN" && allowed.has("/home");
 }
-byId("return-console").addEventListener("click",()=>{
+function returnToConsole() {
   if (allowedConsoleReturn()) location.assign("/home");
-});
+}
+byId("return-console").addEventListener("click", returnToConsole);
+byId("return-console-header").addEventListener("click", returnToConsole);
 // Conservamos el estado visual durante la página; ningún dato de identidad se guarda en el navegador.
 let identityCollapsed = matchMedia("(max-width: 800px)").matches;
 function updateIdentityMenu() {
