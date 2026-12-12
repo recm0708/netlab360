@@ -33,6 +33,14 @@ class NavigationTests(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertIn('data-identity-mode="v4"', page.text)
         self.assertIn('data-identity-role="VIEWER"', page.text)
+        csp = page.headers['content-security-policy']
+        self.assertIn('img-src data:;', csp)
+        self.assertEqual(csp.count('img-src'), 1)
+        self.assertIn("script-src 'self';", csp)
+        self.assertIn("form-action 'none';", csp)
+        plot_csp = self.client.get('/observability').headers['content-security-policy']
+        self.assertIn('img-src data: blob:;', plot_csp)
+        self.assertEqual(plot_csp.count('img-src'), 1)
         self.assertEqual(self.client.get('/diagnostics').status_code, 403)
         self.assertEqual(self.client.get('/debug').status_code, 403)
         self.assertEqual(self.client.get('/incidents').status_code, 403)
