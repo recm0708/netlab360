@@ -1,6 +1,37 @@
+/* Presentación temporal común. Conservamos los instantes originales de API y exportaciones. */
+(() => {
+  "use strict";
+  const clock = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Panama", year: "numeric", month: "2-digit",
+    day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
+    hourCycle: "h12"
+  });
+  function parts(value) {
+    if (value === null || value === undefined || typeof value === "boolean" ||
+        (typeof value === "string" && !value.trim())) return null;
+    const date = new Date(typeof value === "number" ? value * 1000 : value);
+    if (!Number.isFinite(date.getTime())) return null;
+    const p = Object.fromEntries(clock.formatToParts(date)
+      .filter(part => part.type !== "literal").map(part => [part.type, part.value]));
+    return {date:p.day + "/" + p.month + "/" + p.year,
+      time:p.hour + ":" + p.minute + ":" + p.second + " " + p.dayPeriod};
+  }
+  function format(value) {
+    const p = parts(value);
+    return p ? p.date + " · " + p.time : "No disponible";
+  }
+  function ticks(values) {
+    const rows = values.map(parts);
+    const multiDay = new Set(rows.filter(Boolean).map(p=>p.date)).size > 1;
+    return rows.map(p=>p ? (multiDay ? p.date + " · " : "") + p.time : "No disponible");
+  }
+  globalThis.NetlabTime = Object.freeze({format, ticks});
+})();
+
 /* Mejoras compartidas de formularios: no solicitan datos ni conservan credenciales. */
 (() => {
   "use strict";
+  if (typeof document === "undefined") return;
   const fields = "input,select,textarea";
   const passwordFields = new Map();
   let queued = false;

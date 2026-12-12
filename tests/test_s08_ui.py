@@ -188,6 +188,21 @@ class StructureTests(unittest.TestCase):
         self.assertIn("prefers-reduced-motion: reduce", css)
         self.assertIn("animation: selected-icon", css)
 
+    def test_header_own_profile_and_appearance(self):
+        html = (UI / "index.html").read_text(encoding="utf-8")
+        js = (UI / "static/app.js").read_text(encoding="utf-8")
+        for identifier in ("appearance-menu", "session-name", "session-email", "own-profile-link"):
+            self.assertEqual(html.count(f'id="{identifier}"'), 1)
+        self.assertIn('authRequest("/api/v1/identity/profile")', js)
+        self.assertIn("session.csrf !== owner.csrf", js)
+        self.assertIn("epoch !== profileEpoch", js)
+        self.assertIn("ownEmail.textContent = data.email", js)
+        self.assertIn("return formatPanama(date);", js)
+        self.assertIn('id="session-photo"', html)
+        self.assertIn('authRequest("/api/v1/identity/photo")', js)
+        self.assertIn("profileStillCurrent(owner, epoch)", js)
+        self.assertLess(html.index('id="session-panel"'), html.index('id="console-mode"'))
+
     def test_theme_storage_is_enum_only(self):
         js = (UI / "static/app.js").read_text(encoding="utf-8")
         self.assertEqual(js.count("localStorage."), 4)
@@ -273,16 +288,22 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(html.count(destination), 1)
         self.assertNotRegex(html.replace(destination, '').lower(), r"\bfase\s*\d+|\bs0[1-9]\b|laboratorio académico")
         self.assertIn("CENTRO DE OPERACIONES DE RED", html)
-        self.assertIn("<dt>Fecha y hora</dt>", html)
-        self.assertIn("Vencimiento de la sesión por inactividad o límite máximo.", html)
+        self.assertIn('<span class="muted">Vencimiento de sesión</span>', html)
+        self.assertIn('id="session-expiry" aria-describedby="session-expiry-note"', html)
+        self.assertIn('id="session-expiry-note" class="muted">Por inactividad o límite máximo.', html)
+        css = (UI / "static/styles.css").read_text(encoding="utf-8")
+        self.assertIn(".own-profile-expiry strong", css)
+        self.assertIn("white-space:nowrap", css)
         self.assertNotIn("Expiración (Panamá)", html)
         self.assertEqual(html.count("data-view="), 16)
         js = (UI / "static/app.js").read_text(encoding="utf-8")
-        self.assertIn('timeZone: "America/Panama"', js)
-        self.assertIn('hourCycle: "h12"', js)
-        self.assertIn('parts.month + "/" + parts.day + "/" + parts.year', js)
-        self.assertIn('parts.year + " · "', js)
-        self.assertIn("parts.dayPeriod", js)
+        shared = (UI / "static/ui-polish.js").read_text(encoding="utf-8")
+        self.assertIn('timeZone: "America/Panama"', shared)
+        self.assertIn('hourCycle: "h12"', shared)
+        self.assertIn('p.day + "/" + p.month + "/" + p.year', shared)
+        self.assertIn('p.date + " · " + p.time', shared)
+        self.assertIn("p.dayPeriod", shared)
+        self.assertIn("globalThis.NetlabTime.format(date)", js)
         self.assertIn("formatPanama(stamp)", js)
         self.assertIn("formatPanama(new Date(session.expiresAt * 1000))", js)
 
@@ -542,26 +563,26 @@ class CompactConsoleTests(unittest.TestCase):
         self.assertIn('class="content-tools"', html)
         self.assertEqual(html.count('id="refresh-controls"'), 1)
         self.assertEqual(html.count('id="refresh-auto"'), 1)
-        self.assertIn(
-            "#main > .content-tools:has(#refresh-slot:not([hidden]) > #refresh-controls)",
-            css,
-        )
+        self.assertNotIn("#main > .content-tools:has(#refresh-slot", css)
+        self.assertIn('id="refresh-menu"', html.split("</header>")[0])
+        self.assertIn("refresh.hidden=automatic", js)
+        self.assertIn(".appearance-menu .header-popover-panel { width:min(168px", css)
+        self.assertIn("#refresh-menu #refresh-auto-label { gap:8px; }", css)
+        self.assertIn('M20 11a8 8 0 0 0-14-5L3 9', html)
         self.assertIn(
             "#topology-workspace:fullscreen > #refresh-controls",
             css,
         )
         self.assertIn("function syncRefreshBarGeometry()", js)
         self.assertIn("new ResizeObserver(syncRefreshBarGeometry)", js)
-        self.assertIn("--refresh-bar-height", css)
+        self.assertNotIn("--refresh-bar-height", css)
         self.assertIn("--refresh-fullscreen-height", css)
-        self.assertIn(
-            "refreshControls.parentElement===slot", js
-        )
+        self.assertIn('refreshMenu.hidden=!autoPage', js)
         self.assertIn(
             'reason==="manual"&&manualRefreshBlocked(autoPage,refreshPreference)',
             js,
         )
-        self.assertNotIn('id="refresh-slot"', html.split("</header>")[0])
+        self.assertIn('id="refresh-slot"', html.split("</header>")[0])
         self.assertNotIn('id="history-refresh-slot"', html)
         self.assertNotIn('id="obs-refresh"', html)
         self.assertNotIn('id="obs-notify"', html)

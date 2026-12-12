@@ -80,6 +80,24 @@ class IdentityHttpTests(unittest.TestCase):
         self.assertEqual(self.post('/logout',csrf=grant['csrf_token']).status_code,200)
         self.assertEqual(self.client.get(PREFIX+'/me').status_code,401)
 
+    def test_account_transition_revokes_previous_session(self):
+        # Reutilizamos el contrato de cierre y el acceso en dos pasos.
+        self.ordinary()
+        old = self.login(self.M, code=self.fresh())
+        old_cookie = self.client.cookies.get(http.COOKIE)
+        closed = self.post('/logout', csrf=old['csrf_token'])
+        self.assertEqual(closed.status_code, 200)
+        self.assertTrue(closed.json()['logged_out'])
+        self.assertEqual(self.client.get(PREFIX+'/me').status_code, 401)
+        self.assertIsNone(sessions.resume(self.directory, old_cookie))
+        new = self.post('/login/start', {'username':'test-view','password':self.P})
+        self.assertEqual(new.status_code, 200)
+        self.assertFalse(new.json()['mfa_required'])
+        self.assertEqual(new.json()['username'], 'test-view')
+        self.assertEqual(self.client.get(PREFIX+'/me').json()['username'], 'test-view')
+        self.assertIsNone(sessions.resume(self.directory, old_cookie))
+        self.assertNotEqual(self.client.cookies.get(http.COOKIE), old_cookie)
+
     def test_temporary_scope_and_change(self):
         self.ordinary(force=True)
         grant = self.login('test-view')

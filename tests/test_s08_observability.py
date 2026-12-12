@@ -122,7 +122,9 @@ class ProjectionTests(unittest.TestCase):
 
     def run_node(self, program, payload):
         script = ROOT / "servicios/consola-s08/ui/static/observation.js"
-        subprocess.run(["node", "-e", program, str(script)],
+        shared = script.with_name("ui-polish.js")
+        program = "require(process.argv[2]);\n" + program
+        subprocess.run(["node", "-e", program, str(script), str(shared)],
                        input=json.dumps(payload), text=True, check=True, capture_output=True)
 
     # Verificamos la estructura de las series, escalas y leyendas con datos del contrato de observabilidad.
@@ -139,7 +141,7 @@ const fmt=x=>x.toISOString();
 for(const metric of ["scrape_up","probe_success","duration_seconds"]){
   const f=M.figure(d,metric,fmt,colors,5);
   assert(f.layout.xaxis.ticktext.every(s=>
-    /^(0[1-9]|1[0-2]):/.test(s)&&/(AM|PM)$/.test(s)));
+    /^(?:\d{2}\/\d{2}\/\d{4} · )?(0[1-9]|1[0-2]):\d{2}:\d{2}/.test(s)&&/(AM|PM)$/.test(s)));
   assert.equal(f.traces.length,5);
   assert.equal(
     f.layout.xaxis.ticklabelstandoff,

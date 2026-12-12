@@ -12,13 +12,13 @@ from .auth_http import COOKIE
 UI = Path(__file__).resolve().parents[1] / "ui"
 PAGES = ("/home", "/topology", "/wan", "/lan", "/services", "/lacp", "/sdn", "/diagnostics", "/rfcs", "/observability", "/intelligence", "/incidents", "/copilot", "/system", "/administration", "/debug")
 HTML_CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; "
-            "connect-src 'self'; base-uri 'none'; form-action 'none'; "
+            "connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; "
             "frame-ancestors 'none'; object-src 'none'")
 
 
 # Plotly genera estilos SVG/CSS dinámicos. Limitamos esta excepción a observabilidad.
 DEBUG_CSP = HTML_CSP.replace("frame-ancestors", "frame-src 'self'; frame-ancestors")
-PLOT_CSP = HTML_CSP.replace("style-src 'self';", "style-src 'self' 'unsafe-inline'; img-src data: blob:;")
+PLOT_CSP = HTML_CSP.replace("style-src 'self';", "style-src 'self' 'unsafe-inline';").replace("img-src data:;", "img-src data: blob:;")
 
 @lru_cache(maxsize=1)
 def plotly_asset():

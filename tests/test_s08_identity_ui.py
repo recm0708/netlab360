@@ -1,6 +1,7 @@
 """Verificamos las rutas de acceso v4 con fixtures ASGI y sin abrir sockets."""
 from pathlib import Path
 import re
+import subprocess
 import unittest
 
 from fastapi.testclient import TestClient
@@ -155,6 +156,13 @@ class IdentityUiTests(unittest.TestCase):
         js=(UI/'static/identity-access.js').read_text()
         self.assertIn('NETLAB360Forms.confirmLogout',js)
         self.assertIn('nav.append(logout)',js)
+        self.assertIn('nav.append(switchUser)',js)
+        self.assertIn('session.role !== "ADMIN"',js)
+        self.assertIn('id="switch-credentials-dialog"',html)
+        self.assertIn('id="switch-verify-dialog"',html)
+        flow=js.split('action("switch-user", async () => {',1)[1].split('});',1)[0]
+        self.assertLess(flow.index('request("/logout", "POST")'),flow.index('location.replace("/login?switch=1")'))
+        self.assertIn('result.logged_out !== true',flow)
         self.assertIn('summary.append(logout)',js)
         self.assertIn('session-expiry").hidden = full',js)
         self.assertIn('dialog.showModal()',js)
@@ -183,6 +191,38 @@ class IdentityUiTests(unittest.TestCase):
         nav=(UI/'static/identity-access.js').read_text()
         self.assertIn('allowed.has("/home")',nav)
         self.assertIn('session.role !== "ADMIN"',nav)
+        self.assertIn('id="return-console-header" type="button" class="header-icon"',html)
+        self.assertRegex(html, r'<button id="return-console-header"[^>]+ hidden>')
+        self.assertLess(html.index('id="return-console-header"'), html.index('id="appearance-menu"'))
+        self.assertIn('const canReturn = full && allowedConsoleReturn();',nav)
+        for name in ("return-console", "return-console-header"):
+            self.assertIn(f'byId("{name}").hidden = !canReturn;',nav)
+            self.assertIn(f'byId("{name}").addEventListener("click", returnToConsole);',nav)
+        self.assertIn('#return-console-header { width:36px; height:36px;',css)
+        # Ejecutamos la guarda y ambos accesos sobre estados sintéticos, sin abrir una sesión real.
+        guard = nav[nav.index("function allowedConsoleReturn()"):nav.index("// Conservamos el estado visual")]
+        program = r"""
+const assert = require("node:assert/strict");
+let session = null;
+const document = {documentElement: {dataset: {allowedPages: ""}}};
+const handlers = {}, destinations = [];
+const location = {assign: path => destinations.push(path)};
+const byId = id => ({addEventListener: (event, cb) => {assert.equal(event, "click"); handlers[id] = cb;}});
+""" + guard + r"""
+for (const [grant, allowed, expected] of [
+  [null, "", false],
+  [{scope:"FULL",role:"ADMIN"}, "/home", false],
+  [{scope:"RECOVERY_REQUIRED",role:"MASTER"}, "/home", false],
+  [{scope:"FULL",role:"VIEWER"}, "", false],
+  ...["MASTER","OPERATOR","SUPPORT","AUDITOR","VIEWER"].map(role => [{scope:"FULL",role}, "/home", true])
+]) {
+  session = grant; document.documentElement.dataset.allowedPages = allowed;
+  destinations.length = 0;
+  handlers["return-console"](); handlers["return-console-header"]();
+  assert.deepEqual(destinations, expected ? ["/home","/home"] : []);
+}
+"""
+        subprocess.run(["node","-e",program],check=True)
         self.assertIn('location.assign("/home")',nav)
         self.assertIn('grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))',css)
         self.assertIn('Deberá iniciar sesión nuevamente para acceder a NETLAB360.',html)

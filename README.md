@@ -36,12 +36,12 @@ Desarrollamos NETLAB360 para integrar tres sedes (HQ, S1 y S2) en un laboratorio
 | Pruebas de red y calidad de servicio | Diagnósticos activos, transferencias TCP/UDP, Blackbox, SLI/SLO y observabilidad integrados y aceptados en su alcance experimental |
 | Actuación supervisada | Seis ejecutores protegidos, solicitudes persistentes, autorización administrativa local y dos pilotos UDP bajo carga aceptados |
 | Copiloto documental | RAG local, fundamentación, historial de sesión y abstención; sin autoridad de red |
-| Identidades y administración | Sesiones y perfiles persistentes; administración de cuentas y MFA pendientes |
+| Identidades y administración | Seis roles, seis cuentas habilitadas con MFA, perfiles propios y administración desplegados; aceptación operacional por rol y custodia externa pendientes |
 | Reconstrucción y extensiones | Arranque en frío, instalación limpia, ampliaciones multivendor y evaluación científica pendientes |
 
-La consola utiliza HTML, CSS y JavaScript locales, temas claro y oscuro, filtros por sede, actualización configurable, consultas históricas por selección y exportaciones delimitadas. La topología única conserva el inventario completo de la fuente NOC y sus observaciones originales; no se atribuye conectividad a un estado administrativo ni a la existencia de un contenedor.
+La consola utiliza HTML, CSS y JavaScript locales, apariencia clara, oscura o automática, filtros por sede, actualización configurable desde el encabezado, consultas históricas por selección y exportaciones delimitadas. El perfil propio reúne identidad, modalidad de operación y vencimiento; el acceso y la navegación mantienen autorización de servidor. La topología única conserva el inventario completo de la fuente NOC y sus observaciones originales; no se atribuye conectividad a un estado administrativo ni a la existencia de un contenedor.
 
-Validamos Swagger, consultas GET y exportaciones mediante el navegador. Integramos posteriormente las pruebas de red, la observabilidad, el diagnóstico RCA, el copiloto y las solicitudes supervisadas. Conservamos las interfaces independientes hasta verificar su equivalencia, así como la recuperación integral del laboratorio. Los resultados y límites específicos se documentan por componente. La [matriz de cobertura](docs/gestion/cobertura-academica-netlab360.md) registra los resultados y las brechas de validación.
+Validamos Swagger, consultas GET y exportaciones mediante el navegador. Integramos posteriormente las pruebas de red, la observabilidad, el diagnóstico RCA, el copiloto y las solicitudes supervisadas. Completamos el refinamiento de presentación y el contraste incremental de las interfaces; conservamos las fuentes y páginas independientes hasta acreditar su equivalencia integral, sus dependencias y la recuperación. El mantenimiento tecnológico y la aceptación operacional por rol siguen pendientes. Los resultados y límites específicos se documentan por componente. La [matriz de cobertura](docs/gestion/cobertura-academica-netlab360.md) registra los resultados y las brechas de validación.
 
 ## Documentación
 

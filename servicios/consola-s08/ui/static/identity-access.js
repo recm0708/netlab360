@@ -34,10 +34,16 @@ function identityNavigation(names) {
   const local = byId("identity-section-links");
   const summary = byId("session-summary"), intro = document.querySelector(".identity-intro");
   nav.hidden = !full; toggle.hidden = !full;
-  local.replaceChildren(); byId("return-console").hidden = !full || !allowedConsoleReturn();
+  local.replaceChildren();
+  const canReturn = full && allowedConsoleReturn();
+  byId("return-console").hidden = !canReturn;
+  byId("return-console-header").hidden = !canReturn;
   const logout = byId("logout");
-  if (!full) { summary.append(logout); intro.insertBefore(summary,nav); return; }
+  if (!full) { byId("switch-user").hidden = true; summary.append(logout); intro.insertBefore(summary,nav); return; }
   nav.append(logout);
+  const switchUser = byId("switch-user");
+  nav.append(switchUser);
+  switchUser.hidden = session?.scope !== "FULL" || session.role !== "ADMIN" || session.mfa_verified !== true;
   document.querySelector(".identity-content").prepend(summary);
   // Cada enlace corresponde a un panel autorizado; el menú no altera los permisos del servidor.
   for (const item of byId("identity-sections-template").content.children) {
@@ -56,9 +62,11 @@ function allowedConsoleReturn() {
   const allowed = new Set((document.documentElement.dataset.allowedPages || "").split(" "));
   return session?.scope === "FULL" && session.role !== "ADMIN" && allowed.has("/home");
 }
-byId("return-console").addEventListener("click",()=>{
+function returnToConsole() {
   if (allowedConsoleReturn()) location.assign("/home");
-});
+}
+byId("return-console").addEventListener("click", returnToConsole);
+byId("return-console-header").addEventListener("click", returnToConsole);
 // Conservamos el estado visual durante la página; ningún dato de identidad se guarda en el navegador.
 let identityCollapsed = matchMedia("(max-width: 800px)").matches;
 function updateIdentityMenu() {
@@ -76,13 +84,7 @@ function show(...names) {
   window.NETLAB360Forms.concealPasswords();
   for (const name of panels) byId(name + "-panel").hidden = !names.includes(name);
   identityNavigation(names);
-}
-// Aplicamos únicamente las tres preferencias admitidas.
-function theme(value) {
-  if (!["system", "light", "dark"].includes(value)) return;
-  byId("appearance").value = value;
-  if (value === "system") delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = value;
+  syncSwitchDialogs(names);
 }
 // Eliminamos los valores sensibles al abandonar el documento.
 function clearSecrets() {
@@ -151,6 +153,43 @@ function submit(id, handler) {
 }
 // Asociamos los botones a operaciones explícitas.
 function action(id, handler) { byId(id).addEventListener("click", () => void perform(handler)); }
+// El indicador de navegación no contiene identidad, credenciales ni autorización.
+const switching = location.pathname === "/login" && new URLSearchParams(location.search).get("switch") === "1";
+const credentialsDialog = byId("switch-credentials-dialog"), verifyDialog = byId("switch-verify-dialog");
+function syncSwitchDialogs(names) {
+  if (!switching) return;
+  const login = names.includes("login"), verify = names.includes("verify");
+  const content = document.querySelector(".identity-content");
+  const active = login ? credentialsDialog : verify ? verifyDialog : null;
+  for (const d of [credentialsDialog, verifyDialog]) if (d !== active && d.open) d.close();
+  if (!active) {
+    content.prepend(byId("notice")); content.append(byId("login-panel"), byId("verify-panel"));
+    return;
+  }
+  byId("signin-heading").textContent = "Cambiar usuario";
+  byId("open-enroll").hidden = true;
+  const slot = byId(login ? "switch-credentials-slot" : "switch-verify-slot");
+  slot.append(byId("notice"), byId(login ? "login-panel" : "verify-panel"));
+  if (!active.open) active.showModal();
+}
+byId("switch-cancel").addEventListener("click", () => {
+  if (busy) return;
+  clearSecrets(); location.replace("/login");
+});
+credentialsDialog.addEventListener("cancel", event => {
+  event.preventDefault(); if (!busy) byId("switch-cancel").click();
+});
+verifyDialog.addEventListener("cancel", event => {
+  event.preventDefault(); if (!busy) byId("cancel-verify").click();
+});
+action("switch-user", async () => {
+  if (!session || session.scope !== "FULL" || session.role !== "ADMIN" || session.mfa_verified !== true) return;
+  const result = await request("/logout", "POST");
+  if (result.logged_out !== true) throw new Error("LOGOUT_NOT_CONFIRMED");
+  clearSecrets(); session = null; stopSecurityAudit();
+  if (expiryTimer !== null) clearInterval(expiryTimer);
+  location.replace("/login?switch=1");
+});
 // Destruimos el contexto cliente antes de volver a solicitar credenciales.
 function loginAgain(message) {
   window.NETLAB360Forms.cancelLogout();
@@ -205,18 +244,8 @@ function timing() {
   } else if (dialog.open) dialog.close();
 }
 // Proyectamos fechas de seguridad en Panamá, con día/mes/año y hora de 12 horas.
-const securityClock = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Panama", year: "numeric", month: "2-digit",
-  day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
-  hourCycle: "h12"
-});
 function dateText(value) {
-  const date = new Date(typeof value === "number" ? value * 1000 : value);
-  if (!Number.isFinite(date.getTime())) return "No disponible";
-  const parts = Object.fromEntries(securityClock.formatToParts(date)
-    .filter(part => part.type !== "literal").map(part => [part.type, part.value]));
-  return parts.day + "/" + parts.month + "/" + parts.year + " · " +
-    parts.hour + ":" + parts.minute + ":" + parts.second + " " + parts.dayPeriod;
+  return globalThis.NetlabTime.format(value);
 }
 const eventLabels = Object.freeze({LOGIN_ACCEPTED:"Inicio de sesión", LOGIN_FAILED:"Acceso fallido", SESSION_LOGOUT:"Cierre de sesión", LOGIN_RECOVERY_RESTRICTED:"Acceso de recuperación", PASSWORD_CHANGED:"Contraseña modificada", PASSWORD_RESET:"Contraseña restablecida", PASSWORD_RESET_RANDOM:"Contraseña aleatoria restablecida", PASSWORD_RESET_EXCEPTION:"Excepción de contraseña", PROFILE_NAME_UPDATED:"Nombre modificado", PROFILE_EMAIL_UPDATED:"Correo modificado", PROFILE_THEME_UPDATED:"Tema modificado", PROFILE_PHOTO_UPDATED:"Fotografía actualizada", PROFILE_PHOTO_REMOVED:"Fotografía eliminada", MFA_ROTATION_STARTED:"Renovación iniciada", MFA_ROTATION_CONFIRMED:"MFA renovado", MFA_ROTATION_FAILED:"Renovación rechazada", MFA_ROTATION_CANCELLED:"Renovación cancelada", MFA_SUPERVISED_STARTED:"Recuperación supervisada iniciada", MFA_SUPERVISED_FAILED:"Recuperación supervisada rechazada", MFA_SUPERVISED_CONFIRMED:"Recuperación supervisada confirmada", MFA_SUPERVISED_CANCELLED:"Recuperación supervisada cancelada", MFA_CONFIRMED:"MFA confirmado", MFA_ENROLL_PENDING:"Enrolamiento pendiente", MASTER_MFA_CONFIRMED:"MFA maestro confirmado", SESSIONS_REVOKED:"Sesiones revocadas", ACCOUNT_ROLE_CHANGED:"Rol modificado", ACCOUNT_DISABLED:"Cuenta deshabilitada", ACCOUNT_ARCHIVED:"Cuenta archivada", ACCOUNT_ENABLED:"Cuenta habilitada", REAUTH_FAILED:"Reautenticación rechazada", ACCOUNT_CREATED:"Cuenta creada", ACCOUNT_CREATED_RANDOM:"Cuenta creada con contraseña aleatoria", ACCOUNT_CREATED_MANUAL:"Cuenta creada con contraseña manual"});
 // Proyectamos solo el historial autorizado del titular.
@@ -242,15 +271,17 @@ async function audit() {
   byId("session-detail").textContent = rows.length ? "Inicio: " + dateText(rows[0].created_at) + " · MFA: " + (rows[0].mfa_verified ? "Verificado" : "No configurado") : "Sin sesiones disponibles.";
 }
 // Cargamos los atributos propios y la fotografía desde la sesión vigente.
-async function profile() {
+async function profile(savedTheme = false) {
+  const owner = session;
   const data = await request("/profile");
+  if (!owner || owner !== session || data.username !== owner.username || data.role !== owner.role) return;
   byId("profile-user").textContent = data.username;
   byId("profile-role").textContent = data.role;
   const form = byId("profile");
   form.elements.display_name.value = data.display_name;
   form.elements.email.value = data.email;
   form.elements.theme.value = data.theme;
-  theme(data.theme);
+  globalThis.NetlabAppearance.useProfileTheme(data.theme, savedTheme);
   const photo = byId("photo"); photo.removeAttribute("src");
   photo.hidden = !data.has_photo; byId("no-photo").hidden = data.has_photo;
   if (data.has_photo) photo.src = prefix + "/photo";
@@ -364,7 +395,7 @@ submit("change-password", async data => {
   await request("/password","POST",{password:data.password,code:data.code || null,new_password:data.new_password});
   loginAgain("Contraseña modificada. Inicie sesión nuevamente.");
 });
-submit("profile", async data => { await request("/profile","PUT",data); await profile(); notice("Perfil actualizado."); });
+submit("profile", async data => { await request("/profile","PUT",data); await profile(true); notice("Perfil actualizado."); });
 submit("upload-photo", async data => {
   if (!(data.photo instanceof File) || !["image/jpeg","image/png"].includes(data.photo.type) || data.photo.size > 2*1024*1024) { notice("Seleccione una fotografía JPEG o PNG de hasta 2 MiB.",true); return; }
   await request("/photo","PUT",data.photo); byId("upload-photo").reset(); await profile(); notice("Fotografía actualizada.");
@@ -403,7 +434,6 @@ byId("logout").addEventListener("click", () => {
 });
 action("copy-codes", async () => { if (!recoveryCodes.length || !navigator.clipboard) { notice("Seleccione y copie los códigos manualmente."); return; } await navigator.clipboard.writeText(recoveryCodes.join("\n")); notice("Códigos copiados. Guárdelos de forma privada."); });
 action("finish-codes", async () => loginAgain("Ingrese sus credenciales con el autenticador confirmado."));
-byId("appearance").addEventListener("change", event => theme(event.target.value));
 // La actividad humana puede renovar la sesión antes del aviso.
 async function recordActivity(event) {
   // Renovamos solo por interacción humana y fuera de la ventana de aviso; no mediante sondeos.

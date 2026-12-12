@@ -11,6 +11,7 @@ UI = ROOT / "servicios/consola-s08/ui"
 SCRIPT = r"""
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
 const ctx=vm.createContext({});
+vm.runInContext(fs.readFileSync(process.argv[2],"utf8"),ctx);
 vm.runInContext(fs.readFileSync(process.argv[1],"utf8"),ctx);
 const h=ctx.NetlabHistory;
 const p={project:"NETLAB360",schema_version:1,source:"PROMETHEUS_S04",
@@ -26,7 +27,7 @@ assert.equal(h.counts(p).missing,1);
 assert.equal(h.counts(p).series,1);
 const fig=h.figure(p,d=>d.toISOString(),{ok:"#00aa00",fault:"#ff0000",surface:"#fff",text:"#111",line:"#aaa"});
 assert(fig.layout.xaxis.ticktext.every(s=>
-  /^(0[1-9]|1[0-2]):/.test(s)&&/(AM|PM)$/.test(s)));
+  /^(?:\d{2}\/\d{2}\/\d{4} · )?(0[1-9]|1[0-2]):\d{2}:\d{2}/.test(s)&&/(AM|PM)$/.test(s)));
 assert.equal(fig.traces.length,2);
 assert.equal(fig.traces[0].mode,"markers");
 assert.equal(fig.traces[0].x.length,2);
@@ -73,7 +74,7 @@ class HistoryVisualTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "Node requerido para modelo visual")
     def test_real_marker_projection(self):
         result = subprocess.run(
-            ["node","-e",SCRIPT,str(UI/"static/history.js")],
+            ["node","-e",SCRIPT,str(UI/"static/history.js"),str(UI/"static/ui-polish.js")],
             capture_output=True,text=True,timeout=15)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 

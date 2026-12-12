@@ -136,7 +136,7 @@ consultas de fuentes ni acceso a datos privados.
 La ejecución sin autenticación solo corresponde a estos
 metadatos de arranque. No constituye una consola autenticada.
 
-## Interfaz gráfica inicial
+## Interfaz gráfica inicial (registro histórico)
 
 En modo autenticado servimos la estructura HTML, CSS y JavaScript
 en rutas explícitas del mismo origen. No publicamos el árbol de archivos,
@@ -182,9 +182,7 @@ Presentamos NETLAB360 como consola de operaciones: los identificadores
 de gestión se conservan únicamente donde sean necesarios para la trazabilidad,
 no en textos, etiquetas, tablas o mensajes visibles. Traducimos los
 identificadores de procedencia a nombres funcionales de las fuentes.
-Mostramos fechas en la zona America/Panama, formato MM/DD/AAAA · HH:mm:ss
-con hora de 24 horas; conservamos UTC en los contratos
-internos. La etiqueta Fecha y hora en el panel de identidad representa
+En el diseño inicial utilizamos MM/DD/AAAA · HH:mm:ss; sustituimos esa presentación por dd/mm/aaaa · hh:mm:ss AM/PM en America/Panama mediante NetlabTime. Conservamos UTC en los contratos internos. La etiqueta Fecha y hora en el panel de identidad representa
 el vencimiento de la sesión, indicado mediante una aclaración visible.
 
 Durante el desarrollo, los recursos visuales se leen del disco en cada
@@ -378,8 +376,7 @@ comprobaciones requieren las adquisiciones y pruebas correspondientes.
 
 ## Actualización común de la consola
 
-Centralizamos la consulta manual y automática en la cabecera, incluso en
-pantalla completa. La preferencia contiene solo un interruptor y uno de
+Centralizamos la consulta manual y automática en el menú de sincronización de la cabecera, sin barra superpuesta al contenido. Conservamos el traslado de los controles al espacio de pantalla completa de topología. La preferencia contiene solo un interruptor y uno de
 los intervalos 5, 10, 15, 30, 60 o 300 segundos; el valor inicial es cinco
 segundos. Consultamos únicamente la vista activa, sin solicitudes
 superpuestas ni renovación automática de la sesión. Las muestras
@@ -393,9 +390,7 @@ consultas. Conservamos las protecciones y límites del servidor.
 ## Presentación compacta y vistas por sede
 
 Aplicamos una escala tipográfica común y alineamos el menú contraído
-mediante reservas de desplazamiento simétricas. Los controles de consulta
-se ubican en el área de contenido; en diagnóstico técnico
-se colocan junto a sus selectores sin temporizador periódico. El historial de
+mediante reservas de desplazamiento simétricas. Los controles de actualización periódica se ubican en el menú de sincronización del encabezado; en diagnóstico técnico la consulta manual se conserva junto a sus selectores, sin temporizador periódico. El historial de
 trabajos se carga automáticamente, se sincroniza tras iniciar y cancelar,
 y se consulta por sondeo sin repetir ejecuciones. Los resultados anteriores
 se expanden junto a su fila y disponen de exportación propia.
@@ -488,4 +483,14 @@ Estabilizamos las columnas de procedencia y vigencia en Inicio, manteniendo comp
 
 Desplegamos la consola oficial en `127.0.0.1:9140` con pruebas activas, observabilidad, ML/RCA, Copilot RAG y solicitudes supervisadas. La consola conserva su identidad no privilegiada; el proveedor RAG y el broker Unix tienen identidades y límites propios. Validamos la solicitud HTTP, la autorización local, la ejecución de retardo protegida, su restauración, el rechazo de reutilización y la auditoría vinculada. Conservamos la base NOOP histórica y los resultados de los seis ejecutores y los dos pilotos bajo carga.
 
-Consultamos los diseños de [RAG](../../docs/diseno/s08-copiloto-rag.md), [observabilidad](../../docs/diseno/s08-observabilidad-integrada.md), [RCA](../../docs/diseno/s08-diagnostico-rca-integrado.md) y [RFC](../../docs/diseno/s08-rfc-supervisadas.md). Mantenemos pendientes la administración de identidades/MFA, la equivalencia final, la actualización tecnológica, el arranque autónomo y la aceptación integral.
+Consultamos los diseños de [RAG](../../docs/diseno/s08-copiloto-rag.md), [observabilidad](../../docs/diseno/s08-observabilidad-integrada.md), [RCA](../../docs/diseno/s08-diagnostico-rca-integrado.md) y [RFC](../../docs/diseno/s08-rfc-supervisadas.md). Desplegamos también la administración de identidades y MFA. Mantenemos pendientes la comprobación operacional por rol, la custodia externa, el retiro selectivo de interfaces tras equivalencia integral, la actualización tecnológica, el arranque autónomo y la aceptación integral.
+
+## Uso actual del encabezado y acceso seguro
+
+El menú de sincronización se presenta solo en las vistas con actualización periódica. Al activarla ocultamos Actualizar; al desactivarla mostramos esa acción y deshabilitamos el intervalo. Observabilidad conserva su preferencia independiente y un mínimo de diez segundos para las sondas; notificaciones e históricos se consultan por entrada o selección. Las acciones de trabajos, RFC, Copiloto RAG, seguridad y diagnóstico técnico conservan sus controles propios.
+
+En el menú de perfil consultamos exclusivamente la identidad propia, su fotografía PNG autorizada o inicial alternativa, nombre, correo opcional, rol, modalidad de operación y vencimiento en hora de Panamá. La modalidad se deriva del rol y del estado comunicado por el servidor, no habilita permisos. La apariencia compartida se selecciona con un menú compacto de tres opciones.
+
+En acceso y seguridad mantenemos dos controles de regreso a Inicio: uno lateral y otro de icono en el encabezado. Los ofrecemos únicamente en sesión completa, a una identidad distinta de ADMIN y con autorización de /home. ADMIN con sesión completa y MFA confirmado dispone de Cambiar usuario: revocamos la sesión anterior antes de mostrar las credenciales y, cuando corresponda, la verificación multifactor de la nueva cuenta. Cancelar no restaura la sesión revocada.
+
+Aceptamos el refinamiento visual en ambos temas y el despliegue de 17 recursos, con doce recursos HTTP cotejados y guardas anónimas conservadas. La prueba con fotografía real, la aceptación operacional de todos los roles y el retiro de interfaces independientes no se acreditan mediante estas capturas.
