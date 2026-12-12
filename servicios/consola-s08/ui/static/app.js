@@ -31,6 +31,13 @@ function applyTheme() {
   }
   const selector = document.getElementById("theme-select");
   if (selector) selector.value = themePreference;
+  const menu = document.getElementById("appearance-menu");
+  if (menu) {
+    menu.dataset.preference = themePreference;
+    const label = {auto:"Automático",light:"Claro",dark:"Oscuro"}[themePreference];
+    menu.querySelector("summary").setAttribute("aria-label", "Apariencia: " + label);
+    menu.querySelector("summary").title = "Apariencia: " + label;
+  }
 }
 
 // Conservamos únicamente una preferencia visual válida; no guardamos datos de sesión.
@@ -62,6 +69,24 @@ document.addEventListener("DOMContentLoaded", () => {
     applyTheme();
     selector.addEventListener("change", () => setTheme(selector.value));
   }
+  // Cerramos los desplegables al abandonar el control o pulsar Escape.
+  const menus = [...document.querySelectorAll(".header-popover")];
+  for (const menu of menus) {
+    menu.addEventListener("toggle", () => {
+      if (menu.open) for (const other of menus) if (other !== menu) other.open = false;
+    });
+    menu.addEventListener("keydown", event => {
+      if (event.key === "Escape" && menu.open) {
+        event.preventDefault(); menu.open = false; menu.querySelector("summary").focus();
+      }
+    });
+  }
+  document.addEventListener("pointerdown", event => {
+    for (const menu of menus) if (menu.open && !menu.contains(event.target)) menu.open = false;
+  });
+  document.addEventListener("focusin", event => {
+    for (const menu of menus) if (menu.open && !menu.contains(event.target)) menu.open = false;
+  });
   if (document.getElementById("console-shell")) initializeConsole();
 });
 
@@ -626,9 +651,10 @@ function initializeConsole() {
   });
 
   function formatPanama(date) {
+    if (!(date instanceof Date) || !Number.isFinite(date.getTime())) return "No disponible";
     const parts = Object.fromEntries(panamaClock.formatToParts(date)
       .filter(part => part.type !== "literal").map(part => [part.type, part.value]));
-    return parts.month + "/" + parts.day + "/" + parts.year + " · " +
+    return parts.day + "/" + parts.month + "/" + parts.year + " · " +
       parts.hour + ":" + parts.minute + ":" + parts.second + " " + parts.dayPeriod;
   }
 
@@ -720,6 +746,7 @@ function initializeConsole() {
   const idleDescription = document.getElementById("idle-description");
 
   let session = null;
+  let profileEpoch = 0;
   let busy = false;
   let activityTimer = null;
   let lastActivitySent = -Infinity;
@@ -776,7 +803,9 @@ function initializeConsole() {
     for (const id of ["session-user","session-role","session-expiry"]) {
       document.getElementById(id).textContent = "";
     }
-    identityLabel.textContent = "Sin sesión";
+    clearOwnProfile();
+    identityLabel.setAttribute("aria-label", "Sin sesión");
+    identityLabel.title = "Sin sesión";
     accessState.textContent = "Sin sesión";
     accessState.dataset.state = "unknown";
     controls();
@@ -800,6 +829,54 @@ function initializeConsole() {
       signal: AbortSignal.timeout(10000), ...options
     });
   }
+
+  // Proyectamos únicamente el perfil autorizado, sin persistir nombre ni correo.
+  const sessionPanel = document.getElementById("session-panel");
+  const ownName = document.getElementById("session-name");
+  const ownEmail = document.getElementById("session-email");
+  const ownLink = document.getElementById("own-profile-link");
+
+  function clearOwnProfile() {
+    profileEpoch++;
+    ownName.textContent = "";
+    ownEmail.textContent = "";
+    ownEmail.hidden = true;
+    ownLink.hidden = true;
+    sessionPanel.open = false;
+  }
+
+  async function loadOwnProfile() {
+    const owner = session;
+    const epoch = ++profileEpoch;
+    ownName.textContent = owner?.username || "";
+    ownEmail.textContent = "";
+    ownEmail.hidden = true;
+    if (!identityV4 || !owner || serverNow() >= owner.expiresAt) return;
+    try {
+      const response = await authRequest("/api/v1/identity/profile");
+      if (!response.ok) return;
+      const data = await response.json();
+      if (!session || epoch !== profileEpoch || session.username !== owner.username ||
+          session.role !== owner.role || session.csrf !== owner.csrf ||
+          serverNow() >= session.expiresAt || data.username !== owner.username ||
+          data.role !== owner.role) return;
+      if (typeof data.display_name === "string" && data.display_name.trim())
+        ownName.textContent = data.display_name;
+      if (typeof data.email === "string" && data.email.trim()) {
+        ownEmail.textContent = data.email;
+        ownEmail.hidden = false;
+      }
+    } catch { /* Conservamos la identidad de sesión como respaldo. */ }
+  }
+  sessionPanel.addEventListener("toggle", () => {
+    if (sessionPanel.open && session) void loadOwnProfile();
+    else {
+      profileEpoch++;
+      ownEmail.textContent = "";
+      ownEmail.hidden = true;
+      ownName.textContent = session?.username || "";
+    }
+  });
 
   // Comprobamos los plazos del servidor y reinicializamos vistas cuando cambia la identidad.
   function showIdentity(data) {
@@ -827,6 +904,7 @@ function initializeConsole() {
     const first = session === null;
     const identityChanged = session !== null && (session.username !== data.username || session.role !== data.role || session.csrf !== data.csrf_token);
     if (identityChanged) {
+      clearOwnProfile();
       rfcView.reset();
       clearCopilot();
       observationInitialized=false;observationView.clear();clearHistory();
@@ -842,7 +920,10 @@ function initializeConsole() {
     document.getElementById("session-role").textContent = session.role;
     document.getElementById("session-expiry").textContent =
       formatPanama(new Date(session.expiresAt * 1000));
-    identityLabel.textContent = session.username + " · " + session.role;
+    identityLabel.setAttribute("aria-label", "Mi perfil: " + session.username + " · " + session.role);
+    identityLabel.title = "Mi perfil";
+    if (first || identityChanged) ownName.textContent = session.username;
+    ownLink.hidden = !identityV4;
     // La navegación procede del servidor; los endpoints vuelven a comprobar cada permiso.
     if (identityV4) {
       for (const link of links) link.hidden = !allowedIdentityPages.has(link.getAttribute("href"));
@@ -907,6 +988,7 @@ function initializeConsole() {
     if (!session) return;
     const remaining = Math.ceil(session.expiresAt - serverNow());
     if (remaining <= 0) {
+      clearOwnProfile();
       clearCopilot();
       observationInitialized=false;
       jobsView.reset();
@@ -1672,10 +1754,7 @@ function initializeConsole() {
 
   // Representamos la fecha de consulta sin alterar el instante recibido.
   function formatCopilotTime(date){
-    const parts=Object.fromEntries(panamaClock.formatToParts(date)
-      .filter(part=>part.type!=="literal").map(part=>[part.type,part.value]));
-    return parts.day+"/"+parts.month+"/"+parts.year+" · "+
-      parts.hour+":"+parts.minute+":"+parts.second+" "+parts.dayPeriod;
+    return formatPanama(date);
   }
 
   // Preparamos texto para la presentación del copiloto sin interpretarlo como HTML arbitrario.

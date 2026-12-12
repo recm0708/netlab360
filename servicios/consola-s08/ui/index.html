@@ -51,16 +51,21 @@
       <header class="topbar">
         <div class="header-brand"><button id="menu-toggle" class="secondary" type="button" aria-controls="navigation" aria-expanded="true" aria-label="Contraer menú"><svg class="menu-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="menu-line" d="M4 6h16"/><path class="menu-line middle" d="M4 12h16"/><path class="menu-line" d="M4 18h16"/></svg></button><strong class="header-title">CENTRO DE OPERACIONES DE RED</strong></div>
         <div class="header-account">
-          <label class="theme-control"><span>Apariencia</span><select id="theme-select" aria-label="Apariencia"><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
+          <details class="header-popover appearance-menu" id="appearance-menu" data-preference="auto">
+            <summary class="header-icon" aria-label="Apariencia" title="Apariencia"><span data-theme-icon="auto"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg></span><span data-theme-icon="light"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></span><span data-theme-icon="dark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.5 14.5A9 9 0 0 1 9.5 3.5a9 9 0 1 0 11 11Z"/></svg></span></summary>
+            <div class="header-popover-panel panel"><label class="theme-control"><span>Apariencia</span><select id="theme-select" aria-label="Apariencia"><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label></div>
+          </details>
           <span class="mode" id="console-mode">Solo lectura</span>
-          <details id="session-panel">
-            <summary id="identity-label">Comprobando sesión…</summary>
+          <details id="session-panel" class="header-popover">
+            <summary id="identity-label" class="header-icon" aria-label="Mi perfil" title="Mi perfil"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="3"/><path d="M5.5 18a7 7 0 0 1 13 0"/></svg></summary>
             <div class="account-details panel">
-              <dl><dt>Usuario</dt><dd id="session-user"></dd><dt>Rol</dt><dd id="session-role"></dd><dt>Fecha y hora</dt><dd id="session-expiry" aria-describedby="session-expiry-note"></dd></dl>
+              <div class="own-profile-heading"><strong id="session-name"></strong><p id="session-email" class="muted" hidden></p></div>
+              <dl><dt>Identificador</dt><dd id="session-user"></dd><dt>Rol</dt><dd id="session-role"></dd><dt>Vencimiento</dt><dd id="session-expiry" aria-describedby="session-expiry-note"></dd></dl>
               <p id="session-expiry-note" class="muted">Vencimiento de la sesión por inactividad o límite máximo.</p>
+              <a id="own-profile-link" href="/identity-access" hidden>Mi perfil</a>
+              <button id="logout" class="secondary" type="button" disabled>Cerrar sesión</button>
             </div>
           </details>
-          <button id="logout" class="secondary" type="button" disabled>Cerrar sesión</button>
         </div>
       </header>
       <!-- Contenedor principal con vistas independientes según la ruta activa. -->

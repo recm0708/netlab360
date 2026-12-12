@@ -1472,3 +1472,22 @@ button.secondary, .topology-action {
 .nl-logout-dialog .dialog-actions button { width:100%; min-height:42px; }
 .nl-logout-dialog .nl-danger-button { color:var(--bg); background:var(--fault); }
 .nl-logout-dialog .nl-dialog-close:hover { background:var(--table-head); }
+
+/* Cabecera: iconos y desplegables accesibles sin modificar permisos ni sesión. */
+.header-popover { position:relative; }
+.header-icon { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; color:var(--text); border:1px solid var(--line); border-radius:7px; background:var(--surface); cursor:pointer; list-style:none; }
+.header-icon::-webkit-details-marker { display:none; }
+.header-icon::marker { content:""; }
+.header-icon:hover,.header-popover[open]>.header-icon { background:var(--bg); }
+.header-icon:focus-visible { outline:2px solid var(--muted); outline-offset:3px; }
+.appearance-menu [data-theme-icon] { display:none; }
+.appearance-menu[data-preference="auto"] [data-theme-icon="auto"],.appearance-menu[data-preference="light"] [data-theme-icon="light"],.appearance-menu[data-preference="dark"] [data-theme-icon="dark"] { display:inline-flex; }
+.header-popover-panel,.header-popover .account-details { position:absolute; right:0; top:100%; margin-top:8px; z-index:8; width:min(320px,85vw); box-shadow:0 12px 30px #0003; }
+.header-popover-panel { width:min(210px,85vw); }
+.header-popover-panel .theme-control { display:grid; gap:8px; }
+.own-profile-heading { padding-bottom:10px; margin-bottom:10px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.own-profile-heading p { margin:3px 0 0; }
+#session-panel .account-details dd { overflow-wrap:anywhere; }
+#session-panel .account-details>a,#session-panel .account-details>button { display:block; width:100%; margin-top:10px; }
+#session-panel .account-details>a[hidden] { display:none; }
+@media(max-width:700px){ .header-popover-panel,.header-popover .account-details { position:static; } }

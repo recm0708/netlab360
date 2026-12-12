@@ -188,6 +188,17 @@ class StructureTests(unittest.TestCase):
         self.assertIn("prefers-reduced-motion: reduce", css)
         self.assertIn("animation: selected-icon", css)
 
+    def test_header_own_profile_and_appearance(self):
+        html = (UI / "index.html").read_text(encoding="utf-8")
+        js = (UI / "static/app.js").read_text(encoding="utf-8")
+        for identifier in ("appearance-menu", "session-name", "session-email", "own-profile-link"):
+            self.assertEqual(html.count(f'id="{identifier}"'), 1)
+        self.assertIn('authRequest("/api/v1/identity/profile")', js)
+        self.assertIn("session.csrf !== owner.csrf", js)
+        self.assertIn("epoch !== profileEpoch", js)
+        self.assertIn("ownEmail.textContent = data.email", js)
+        self.assertIn("return formatPanama(date);", js)
+
     def test_theme_storage_is_enum_only(self):
         js = (UI / "static/app.js").read_text(encoding="utf-8")
         self.assertEqual(js.count("localStorage."), 4)
@@ -273,14 +284,14 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(html.count(destination), 1)
         self.assertNotRegex(html.replace(destination, '').lower(), r"\bfase\s*\d+|\bs0[1-9]\b|laboratorio académico")
         self.assertIn("CENTRO DE OPERACIONES DE RED", html)
-        self.assertIn("<dt>Fecha y hora</dt>", html)
+        self.assertIn("<dt>Vencimiento</dt>", html)
         self.assertIn("Vencimiento de la sesión por inactividad o límite máximo.", html)
         self.assertNotIn("Expiración (Panamá)", html)
         self.assertEqual(html.count("data-view="), 16)
         js = (UI / "static/app.js").read_text(encoding="utf-8")
         self.assertIn('timeZone: "America/Panama"', js)
         self.assertIn('hourCycle: "h12"', js)
-        self.assertIn('parts.month + "/" + parts.day + "/" + parts.year', js)
+        self.assertIn('parts.day + "/" + parts.month + "/" + parts.year', js)
         self.assertIn('parts.year + " · "', js)
         self.assertIn("parts.dayPeriod", js)
         self.assertIn("formatPanama(stamp)", js)
