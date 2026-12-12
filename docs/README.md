@@ -59,6 +59,8 @@ Organizamos la documentación vigente por responsabilidad. Cada documento descri
 - [Preflight privilegiado del orquestador](diseno/s07-preflight-orquestador.md)
 - [Runbooks y recomendaciones](diseno/s07-runbooks-y-recomendaciones.md)
 - [Consola interactiva y acciones](diseno/s08-consola-interactiva-y-acciones.md)
+- [Identidades, autenticación y perfiles](diseno/s08-identidades-y-autenticacion.md)
+- [Archivado definitivo de identidades](diseno/s08-archivado-identidades.md)
 
 - [Adquisición continua de sondas](diseno/s08-adquisicion-continua.md)
 - [Entrega y registro de alertas](diseno/s08-alertas-operacionales.md)
