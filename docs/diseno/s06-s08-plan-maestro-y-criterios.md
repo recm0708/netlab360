@@ -12,7 +12,7 @@ NETLAB360 estudia redes empresariales multisede dentro de una única VM Ubuntu s
 | Disponibilidad, LACP y SDN | Aceptados | [Integración HA, LACP y SDN](../validacion/s05-integracion-y-aceptacion.md) |
 | Diagnóstico inteligente | Aceptado | [Protocolo uniforme V2](s06-protocolo-uniforme-v2.md) |
 | AIOps supervisado | Aceptado; aceptación técnica y documental interna completa | [API controlada](s07-api-controlada.md) · [Ensayos](s07-ensayos-operacionales.md) |
-| Consola interactiva | Consola oficial, pruebas, observabilidad, ML/RCA, RAG y RFC aceptados; identidades/MFA, equivalencia, actualización y recuperación integral pendientes | [Consola interactiva](s08-consola-interactiva-y-acciones.md) |
+| Consola interactiva | Consola oficial, pruebas, observabilidad, ML/RCA, RAG, RFC e identidades/MFA desplegados; presentación aceptada, aceptación operacional por rol, retiro selectivo, actualización y recuperación integral pendientes | [Consola interactiva](s08-consola-interactiva-y-acciones.md) |
 | Ampliación tecnológica | Planificada; pendiente de implementación | [Issue maestra #212](https://github.com/recm0708/netlab360/issues/212) |
 | Evaluación y entrega | Planificada; pendiente de experimentación y entrega | [Issue maestra #218](https://github.com/recm0708/netlab360/issues/218) |
 
@@ -136,6 +136,10 @@ La entrega definitiva contempla un informe PDF acumulativo, un TAR técnico inde
 
 Los registros originales, datasets y entornos Python se mantienen fuera de Git en el área de ejecución de la VM. Los antecedentes de desarrollo se conservan en el historial ordinario de Git. Ninguna issue se cierra sin comprobar sus criterios; la milestone requiere todas sus issues y los entregables correspondientes. [Gestión de hitos](../gestion/gestion-milestones-s01-s08.md) · [Cobertura académica](../gestion/cobertura-academica-netlab360.md).
 
-## Estado de integración de la consola
+## Estado histórico de integración de la consola
 
 El backend y el diagnóstico técnico están aceptados; las vistas operacionales, históricos, topología resumida y detallada, temas y Swagger fueron validados con 204 pruebas específicas. Conservamos la equivalencia integral y retiro de interfaces independientes como pendientes. Las pruebas de red, sondas Blackbox y objetivos SLI/SLO constituyen el siguiente alcance prioritario. La administración avanzada de identidades sigue diferida.
+
+## Estado vigente de la plataforma interactiva
+
+Completamos el refinamiento visual, los formatos comunes, el perfil propio, el cambio de cuenta ADMIN, la sincronización desde el encabezado y el retorno autorizado desde seguridad. Verificamos 900 casos de regresión local, incluidos 172 de identidad, y los subconjuntos dirigidos posteriores de 65 y 54 casos; cotejamos el release de 17 recursos y las guardas de acceso. No sumamos regresiones superpuestas como casos únicos. Conservamos abiertas las condiciones de retiro de interfaces independientes, las pruebas operacionales por rol, la custodia externa y la recuperación. El siguiente alcance corresponde al inventario y mantenimiento tecnológico de #283, coordinado con #34 y #106.

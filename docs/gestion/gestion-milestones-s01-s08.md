@@ -44,6 +44,10 @@ Las ampliaciones tecnológicas se evaluarán conforme a su necesidad, viabilidad
 
 [Plan maestro](../diseno/s06-s08-plan-maestro-y-criterios.md) · [Cobertura académica](cobertura-academica-netlab360.md).
 
-## Corte de aceptación de la consola
+## Corte histórico de aceptación de la consola
 
 El backend (#204) y el explorador técnico (#243) están cerrados. La interfaz operacional (#205) conserva dos criterios de equivalencia integral pendientes; los PR funcionales hasta #253 se fusionaron. La regresión específica comprende 204 casos aprobados y la validación de Swagger en ambos temas. Las pruebas de red (#206) y sondas/SLI/SLO (#207) son el siguiente alcance. La administración avanzada (#242), recuperación (#106) y aceptación integral (#211) siguen abiertas.
+
+## Corte de refinamiento de interfaces — 12 de diciembre de 2026
+
+Aceptamos el alcance de presentación y navegación de la PR #291: regresión consolidada de 900 casos, incluidos 172 de identidad; regresiones dirigidas de 65 y 54 casos (subconjuntos, no casos únicos adicionales), CI de los respectivos candidatos y despliegue de 17 recursos con doce cotejos HTTP. Conservamos las fuentes independientes y la infraestructura. Mantenemos abiertas #205, #242 y #211 por equivalencia integral, retiro selectivo, aceptación operacional y custodia; #34, #106 y #283 por compatibilidad, recuperación y mantenimiento; #8 por la aceptación del conjunto. La revisión editorial de los 563 registros del inventario anterior fue conciliada con 8709 controles. Las fases 08–10 continúan abiertas.

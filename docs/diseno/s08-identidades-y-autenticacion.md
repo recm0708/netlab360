@@ -4,7 +4,7 @@
 
 Separamos la administración de la aplicación de los permisos operacionales y de las identidades Unix protegidas. Conservamos la autoría de trabajos, solicitudes y eventos; la retirada de una cuenta no implica eliminar su historial.
 
-## Arquitectura candidata
+## Arquitectura candidata (diseño histórico)
 
 Definimos seis perfiles de aplicación. El catálogo es explícito y deniega permisos desconocidos. La tabla candidata `identity_roles` conserva las asignaciones anteriores sin promover cuentas. El rol legado permanece intacto mientras integramos los consumidores HTTP y de persistencia.
 
@@ -120,3 +120,13 @@ Separamos la comprobación de sesión de lectura del broker RFC mediante un sock
 ## Importación del verificador en la instalación protegida
 
 Conservamos el árbol del broker bajo propiedad exclusiva de root. El servicio de verificación utiliza la copia de fuentes de la consola protegida, accesible a la identidad dedicada y no modificable por ella. Mantenemos el socket privado, las capacidades nulas y la consulta SQLite de solo lectura. Comprobamos el contrato de importación antes de activar la persistencia de identidades.
+
+## Estado desplegado y navegación de identidad
+
+Desplegamos la persistencia v5 y el acceso en dos pasos con seis identidades habilitadas con MFA; conservamos dos identidades RFC deshabilitadas y dos archivadas, sin eliminar su atribución histórica. Los apartados candidatos anteriores registran la evolución del diseño y no describen por sí solos el estado operativo actual.
+
+La consola consulta el perfil y fotografía propios mediante las rutas autenticadas, sin aceptar identificadores de terceros. Mostramos un PNG normalizado o la inicial del nombre, y descartamos respuestas tardías si cambia la identidad o vence el contexto de consulta. La CSP de consola admite imágenes data:; la de identidad permite self y data:, y la de observabilidad admite además blob: para su presentación gráfica. No ampliamos los orígenes de scripts ni de formularios.
+
+Ofrecemos el regreso lateral y superior a Inicio solo con sesión completa, rol distinto de ADMIN y autorización explícita de /home. La política de servidor sigue siendo determinante. En ADMIN con MFA verificado, Cambiar usuario revoca primero la sesión actual y reutiliza las ventanas de credenciales y segundo factor en una página de acceso sin contenido privado anterior. La cancelación no restaura la sesión revocada; una revocación no confirmada impide iniciar el cambio.
+
+Acreditamos las dos ventanas de cambio de cuenta, el perfil en ambos temas y el acceso superior de retorno en navegador con MASTER. Contrastamos sintéticamente el retorno de los cinco roles operacionales y la denegación de ADMIN, sesiones restringidas y anónimas. Conservamos como pendientes la fotografía real en navegador, la aceptación operacional positiva y negativa por cada identidad, la recuperación y la custodia externa autorizada de la clave MFA.

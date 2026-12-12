@@ -1,6 +1,6 @@
 # Consola interactiva y acciones
 
-**Estado:** implementamos y desplegamos la consola oficial con sesiones, vistas operacionales, diagnóstico activo, observabilidad, ML/RCA, Copilot RAG y solicitudes supervisadas. La autorización de intervención continúa exclusivamente en la frontera administrativa local. Permanecen pendientes la administración de identidades y MFA, la equivalencia completa de interfaces, el mantenimiento tecnológico, la recuperación en frío y la aceptación integral. Las secciones de diseño inicial conservan su alcance histórico; contrastamos los estados vigentes con las comprobaciones por componente.
+**Estado:** implementamos y desplegamos la consola oficial con sesiones, vistas operacionales, diagnóstico activo, observabilidad, ML/RCA, Copilot RAG y solicitudes supervisadas. La autorización de intervención continúa exclusivamente en la frontera administrativa local. Desplegamos la administración de identidades y MFA y completamos el refinamiento transversal de presentación. Permanecen pendientes la aceptación operacional por rol, la custodia externa, la equivalencia integral previa al retiro de interfaces independientes, el mantenimiento tecnológico y la recuperación en frío. Las secciones de diseño inicial conservan su alcance histórico; contrastamos los estados vigentes con las comprobaciones por componente.
 
 ## 1. Experiencia de usuario
 
@@ -257,7 +257,7 @@ Validamos 204 casos específicos, topología de 18 nodos y 21 enlaces (vista res
 
 El portal oficial permanece en 127.0.0.1:9140. Conservamos un único diagrama completo de 18 nodos y 21 enlaces, incluidos los tres servidores HA y cuatro enlaces WAN del grafo NOC. Retiramos los controles de vista resumida/detallada sin retirar el origen del grafo. Diferenciamos inventario, estado administrativo, FIB y observación HTTP en el inspector. Ampliamos la proyección visual a 26 nodos y 28 relaciones mediante el inventario S05 y las observaciones autenticadas de `/api/v1/sources`. Conservamos el contrato NOC de 18/21, con tres agregados LACP (dos miembros dibujados por agregado), tres accesos SDN y una relación OpenFlow. Las fuentes mantienen sus propios cortes; el estado de los hosts SDN y de los miembros individuales no se deduce de recuentos agregados. Las tablas permiten propagar la rueda al documento cuando no tienen recorrido interno.
 
-La observabilidad carga al entrar; su temporizador independiente actualiza las sondas y los SLI, no los históricos ni las notificaciones. Estos últimos consultan por selección. Los trabajos conservan su historial y exportaciones, con resultados expandibles sin desplazamiento deliberado y sondeo de lectura. Normalizamos la fecha visible como MM/DD/AAAA · hh:mm:ss AM/PM, hora de Panamá y formato de 12 horas. Conservamos los datos, los permisos y los contratos de ejecución; el retiro de las interfaces anteriores y la recuperación se acreditan mediante pruebas independientes.
+La observabilidad carga al entrar; su temporizador independiente actualiza las sondas y los SLI, no los históricos ni las notificaciones. Estos últimos consultan por selección. Los trabajos conservan su historial y exportaciones, con resultados expandibles sin desplazamiento deliberado y sondeo de lectura. Normalizamos la fecha visible como dd/mm/aaaa · hh:mm:ss AM/PM, hora de Panamá y formato de 12 horas mediante NetlabTime. Conservamos los datos, los permisos y los contratos de ejecución; el retiro de las interfaces anteriores y la recuperación se acreditan mediante pruebas independientes.
 
 
 ## Formato temporal y modo de actualización
@@ -273,8 +273,7 @@ registros técnicos y exportaciones de datos.
 
 Excluimos las consultas manuales cuando se encuentra
 habilitada la actualización automática. El controlador
-común mantiene deshabilitado el botón Actualizar hasta
-desactivar el modo automático. Conservamos las guardas
+común oculta el botón Actualizar mientras está activo el modo automático; al desactivarlo muestra la acción y deshabilita el selector de intervalo. Conservamos las guardas
 de sesión y la exclusión de consultas simultáneas.
 
 Las vistas exclusivamente manuales mantienen su
@@ -284,20 +283,11 @@ de actualización periódica.
 
 ### Accesibilidad durante el desplazamiento
 
-Mantenemos los controles de actualización en una barra
-persistente dentro del área de contenido. Utilizamos una
-única instancia para todas las vistas con adquisición
-periódica y conservamos su traslado al espacio de
-pantalla completa de topología.
+Ubicamos los controles de actualización en un menú de sincronización del encabezado, sin superponer una barra a las gráficas o tablas. Utilizamos una única instancia por documento y conservamos su traslado al espacio de pantalla completa de topología, con la reserva de espacio del inspector.
 
-Medimos la altura de la barra para reservar el espacio
-del inspector topológico y adaptamos la disposición a
-pantallas estrechas. Las vistas exclusivamente manuales
-conservan su ubicación y funcionamiento.
+Las vistas Inicio, Topología, WAN, LAN, HTTP/HA, LACP, SDN, Diagnóstico inteligente, Observabilidad e Incidentes/AIOps admiten la actualización global. En Observabilidad la adquisición periódica consulta las sondas, no los históricos ni las notificaciones; estos conservan sus disparadores propios. Diagnóstico técnico mantiene la consulta manual; trabajos y solicitudes conservan su seguimiento de lectura y sus acciones explícitas. No automatizamos el envío de pruebas, intervenciones, consultas RAG ni cambios de identidad.
 
-El modo automático excluye la actualización manual.
-La barra no crea temporizadores, no inicia mediciones
-adicionales ni modifica los permisos de ejecución.
+El control visual no crea temporizadores adicionales, no inicia mediciones ajenas ni modifica los permisos de ejecución.
 
 
 ### Uniformidad de los controles interactivos
@@ -319,3 +309,9 @@ visual de foco reduce su identificación mediante teclado.
 La presentación no modifica las acciones disponibles,
 la autorización, los estados semánticos ni el
 comportamiento del controlador de actualización.
+
+### Perfil propio, apariencia y navegación
+
+Agrupamos en la cabecera los iconos de sincronización, apariencia y perfil según la vista. El perfil propio presenta fotografía autorizada o inicial, nombre y correo opcional, rol, modalidad y vencimiento; no conserva datos de otra identidad. La consulta de perfil y fotografía está acotada a la sesión efectiva. Los menús de apariencia y actualización mantienen dimensiones compactas y controles accesibles por teclado. Los dos accesos de retorno desde seguridad comparten la autorización de /home; el flujo de cambio de cuenta ADMIN revoca primero la sesión y reutiliza el acceso existente. Consultamos el [diseño de identidades](s08-identidades-y-autenticacion.md) para sus límites.
+
+Acreditamos el refinamiento de presentación, sin retirar interfaces anteriores ni sustituir la comprobación operacional y de recuperación del conjunto.
