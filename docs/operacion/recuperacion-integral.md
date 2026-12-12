@@ -29,8 +29,8 @@ efectiva, sin instanciar servicios innecesariamente.
 Preservamos la retención configurada de Prometheus,
 bases SQLite, identidades, corpus documental y modelos.
 
-Los manifiestos particulares de cada instalación y los
-respaldos permanecen fuera del repositorio.
+Los registros de configuración particulares de cada
+instalación y los respaldos permanecen fuera del repositorio.
 
 Rechazamos recursos ajenos, identidades incompatibles
 y estados parciales no reconocidos.
