@@ -198,6 +198,10 @@ class StructureTests(unittest.TestCase):
         self.assertIn("epoch !== profileEpoch", js)
         self.assertIn("ownEmail.textContent = data.email", js)
         self.assertIn("return formatPanama(date);", js)
+        self.assertIn('id="session-photo"', html)
+        self.assertIn('authRequest("/api/v1/identity/photo")', js)
+        self.assertIn("profileStillCurrent(owner, epoch)", js)
+        self.assertLess(html.index('id="session-panel"'), html.index('id="console-mode"'))
 
     def test_theme_storage_is_enum_only(self):
         js = (UI / "static/app.js").read_text(encoding="utf-8")
@@ -555,26 +559,23 @@ class CompactConsoleTests(unittest.TestCase):
         self.assertIn('class="content-tools"', html)
         self.assertEqual(html.count('id="refresh-controls"'), 1)
         self.assertEqual(html.count('id="refresh-auto"'), 1)
-        self.assertIn(
-            "#main > .content-tools:has(#refresh-slot:not([hidden]) > #refresh-controls)",
-            css,
-        )
+        self.assertNotIn("#main > .content-tools:has(#refresh-slot", css)
+        self.assertIn('id="refresh-menu"', html.split("</header>")[0])
+        self.assertIn("refresh.hidden=automatic", js)
         self.assertIn(
             "#topology-workspace:fullscreen > #refresh-controls",
             css,
         )
         self.assertIn("function syncRefreshBarGeometry()", js)
         self.assertIn("new ResizeObserver(syncRefreshBarGeometry)", js)
-        self.assertIn("--refresh-bar-height", css)
+        self.assertNotIn("--refresh-bar-height", css)
         self.assertIn("--refresh-fullscreen-height", css)
-        self.assertIn(
-            "refreshControls.parentElement===slot", js
-        )
+        self.assertIn('refreshMenu.hidden=!autoPage', js)
         self.assertIn(
             'reason==="manual"&&manualRefreshBlocked(autoPage,refreshPreference)',
             js,
         )
-        self.assertNotIn('id="refresh-slot"', html.split("</header>")[0])
+        self.assertIn('id="refresh-slot"', html.split("</header>")[0])
         self.assertNotIn('id="history-refresh-slot"', html)
         self.assertNotIn('id="obs-refresh"', html)
         self.assertNotIn('id="obs-notify"', html)

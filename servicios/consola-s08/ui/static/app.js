@@ -837,10 +837,44 @@ function initializeConsole() {
   const ownName = document.getElementById("session-name");
   const ownEmail = document.getElementById("session-email");
   const ownLink = document.getElementById("own-profile-link");
+  const ownPhoto = document.getElementById("session-photo");
+  const ownInitial = document.getElementById("session-initial");
+
+  function resetOwnPhoto(name = "") {
+    ownPhoto.removeAttribute("src");
+    ownPhoto.hidden = true;
+    ownInitial.textContent = name.trim().charAt(0).toUpperCase() || "N";
+    ownInitial.hidden = false;
+  }
+  function profileStillCurrent(owner, epoch) {
+    return session && epoch === profileEpoch && sessionPanel.open &&
+      session.username === owner.username && session.role === owner.role &&
+      session.csrf === owner.csrf && serverNow() < session.expiresAt;
+  }
+  async function loadOwnPhoto(owner, epoch) {
+    try {
+      const response = await authRequest("/api/v1/identity/photo");
+      if (!response.ok || !profileStillCurrent(owner, epoch) ||
+          (response.headers.get("Content-Type") || "").split(";")[0] !== "image/png") return;
+      const blob = await response.blob();
+      if (!blob.size || blob.size > 2 * 1024 * 1024 || !profileStillCurrent(owner, epoch)) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (!profileStillCurrent(owner, epoch) || typeof reader.result !== "string" ||
+            !reader.result.startsWith("data:image/png;base64,")) return;
+        ownPhoto.src = reader.result;
+        ownPhoto.hidden = false;
+        ownInitial.hidden = true;
+      };
+      reader.readAsDataURL(blob);
+    } catch { /* Conservamos la inicial si no hay fotografía disponible. */ }
+  }
 
   function clearOwnProfile() {
     profileEpoch++;
     ownName.textContent = "";
+    resetOwnPhoto();
+    document.getElementById("console-mode").textContent = "Modo no confirmado";
     ownEmail.textContent = "";
     ownEmail.hidden = true;
     ownLink.hidden = true;
@@ -851,6 +885,7 @@ function initializeConsole() {
     const owner = session;
     const epoch = ++profileEpoch;
     ownName.textContent = owner?.username || "";
+    resetOwnPhoto(ownName.textContent);
     ownEmail.textContent = "";
     ownEmail.hidden = true;
     if (!identityV4 || !owner || serverNow() >= owner.expiresAt) return;
@@ -864,6 +899,8 @@ function initializeConsole() {
           data.role !== owner.role) return;
       if (typeof data.display_name === "string" && data.display_name.trim())
         ownName.textContent = data.display_name;
+      resetOwnPhoto(ownName.textContent);
+      if (data.has_photo === true) void loadOwnPhoto(owner, epoch);
       if (typeof data.email === "string" && data.email.trim()) {
         ownEmail.textContent = data.email;
         ownEmail.hidden = false;
@@ -877,6 +914,7 @@ function initializeConsole() {
       ownEmail.textContent = "";
       ownEmail.hidden = true;
       ownName.textContent = session?.username || "";
+      resetOwnPhoto(ownName.textContent);
     }
   });
 
@@ -924,7 +962,7 @@ function initializeConsole() {
       formatPanama(new Date(session.expiresAt * 1000));
     identityLabel.setAttribute("aria-label", "Mi perfil: " + session.username + " · " + session.role);
     identityLabel.title = "Mi perfil";
-    if (first || identityChanged) ownName.textContent = session.username;
+    if (first || identityChanged) { ownName.textContent = session.username; resetOwnPhoto(session.username); }
     ownLink.hidden = !identityV4;
     // La navegación procede del servidor; los endpoints vuelven a comprobar cada permiso.
     if (identityV4) {
@@ -2391,7 +2429,7 @@ function initializeConsole() {
     } catch {topologyStatus.textContent="El navegador no permitió cambiar a pantalla completa.";}
   });
   document.addEventListener("fullscreenchange",()=>{
-    if(document.fullscreenElement===topologyWorkspace)topologyWorkspace.prepend(refreshControls);
+    if(document.fullscreenElement===topologyWorkspace){ document.getElementById("refresh-menu").open=false; topologyWorkspace.prepend(refreshControls); }
     else document.getElementById("refresh-slot").append(refreshControls);
     topologyFull.textContent=document.fullscreenElement===topologyWorkspace?"Salir de pantalla completa":"Pantalla completa";
   });
@@ -2763,6 +2801,8 @@ function initializeConsole() {
   const slot=document.getElementById("refresh-slot");
   if(manualDebug)document.getElementById("debug-refresh-slot").append(refreshControls);
   slot.hidden=!autoPage;
+  const refreshMenu=document.getElementById("refresh-menu");
+  refreshMenu.hidden=!autoPage;
   document.getElementById("refresh-auto-label").hidden=!autoPage;
   document.getElementById("refresh-interval-label").hidden=!autoPage;
   // Conservamos un único control al desplazar el contenido.
@@ -2770,11 +2810,9 @@ function initializeConsole() {
   const refreshBar=slot.parentElement;
 
   function syncRefreshBarGeometry(){
-    const docked=autoPage&&!slot.hidden&&refreshControls.parentElement===slot;
     const fullscreen=document.fullscreenElement===topologyWorkspace;
 
-    const height=docked
-      ?Math.ceil(refreshBar.getBoundingClientRect().height):0;
+    const height=0;
 
     contentPanel.style.setProperty(
       "--refresh-bar-height",height+"px"
@@ -2808,6 +2846,7 @@ function initializeConsole() {
   // Sincronizamos los controles manuales y automáticos con el estado real de actualización.
   function syncRefreshControls(){
     const automatic=manualRefreshBlocked(autoPage,refreshPreference);
+    refresh.hidden=automatic;
     refresh.disabled=automatic||refreshBusy||!refreshAvailable()||!session||serverNow()>=session.warningAt;
     refresh.title=automatic
       ?"Desactive la actualización automática para actualizar manualmente."

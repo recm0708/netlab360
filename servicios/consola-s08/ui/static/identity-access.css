@@ -271,3 +271,14 @@
 
 /* Mostramos el rechazo sin desplazar la página de seguridad. */
 .identity-page[data-access-layout="full"] .identity-content #notice[data-error="true"]:not([hidden]) { position:fixed; top:78px; right:24px; z-index:100; max-width:min(480px,calc(100vw - 48px)); border-color:var(--fault); background:var(--surface); box-shadow:0 4px 16px #0004; }
+
+/* Cambio de cuenta exclusivo de ADMIN: reutilizamos el acceso y MFA existentes. */
+.identity-page #identity-nav #switch-user { display:flex; align-items:center; justify-content:center; gap:10px; width:calc(100% - 12px); min-height:42px; margin:.5rem 6px; padding:8px 10px; color:var(--text); background:var(--surface); border:1px solid var(--control-line); }
+.identity-page #identity-nav #switch-user:hover { color:var(--accent); background:var(--table-head); }
+.identity-page.identity-menu-collapsed #identity-nav #switch-user { width:42px; margin:.5rem auto; padding:8px 2px; }
+.switch-auth-dialog { width:min(470px,calc(100vw - 28px)); padding:22px; max-height:calc(100dvh - 32px); overflow:auto; }
+.switch-auth-dialog .panel { padding:0; border:0; box-shadow:none; background:transparent; }
+.switch-auth-dialog h2 { margin:0 0 12px; }
+.switch-auth-dialog form { display:grid; gap:12px; margin:12px 0; }
+.switch-auth-dialog label:not(.identity-check) { display:grid; gap:7px; }
+.switch-auth-dialog #signin>button,.switch-auth-dialog #switch-cancel { width:100%; }

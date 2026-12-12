@@ -1164,105 +1164,14 @@ button.secondary, .topology-action {
 }
 
 
-/* Barra operacional persistente: una sola instancia compartida. */
-#main > .content-tools:has(#refresh-slot:not([hidden]) > #refresh-controls) {
-  position:sticky;
-  top:0;
-  z-index:2;
-  background:var(--surface);
-  border:1px solid var(--line);
-  border-radius:8px;
-  padding:8px 12px;
-  gap:10px;
-  box-shadow:0 4px 10px #0002;
-}
-
-#main:has(> .content-tools #refresh-slot:not([hidden]) > #refresh-controls) {
-  scroll-padding-top:calc(var(--refresh-bar-height,64px) + 12px);
-}
-
-#refresh-slot {
-  margin-inline-start:auto;
-}
-
-#refresh-controls {
-  gap:10px;
-  max-width:100%;
-}
-
-#refresh-controls label {
-  white-space:nowrap;
-}
-
-#refresh-controls #refresh {
-  min-height:34px;
-  min-width:108px;
-  padding:6px 14px;
-  border:1px solid transparent;
-  border-radius:6px;
-}
-
-#refresh:disabled[aria-busy="false"] {
-  background:var(--bg);
-  color:var(--muted);
-  border-color:var(--control-line,var(--line));
-  opacity:1;
-  cursor:not-allowed;
-}
-
-#refresh-interval:disabled {
-  color:var(--muted);
-  opacity:.7;
-  cursor:not-allowed;
-}
-
-/* Conservamos la barra dentro del espacio de pantalla completa. */
-#topology-workspace:fullscreen > #refresh-controls {
-  position:sticky;
-  top:0;
-  z-index:2;
-  background:var(--surface);
-  padding:8px 12px;
-  border:1px solid var(--line);
-  border-radius:8px;
-  box-shadow:0 4px 10px #0002;
-}
-
+/* Conservamos el control en pantalla completa sin superponer las vistas normales. */
+#refresh-controls { gap:10px; max-width:100%; }
+#refresh-controls #refresh { min-height:34px; }
+#refresh-interval:disabled { opacity:.7; cursor:not-allowed; }
+#topology-workspace:fullscreen > #refresh-controls { position:sticky; top:0; z-index:2; background:var(--surface); padding:8px 12px; border:1px solid var(--line); border-radius:8px; }
 @media(min-width:1101px) {
-  #main:has(> .content-tools #refresh-slot:not([hidden]) > #refresh-controls)
-  .topology-inspector {
-    top:calc(var(--refresh-bar-height,64px) + 12px);
-    max-height:max(160px,calc(100dvh - 100px - var(--refresh-bar-height,64px)));
-  }
-
-  #topology-workspace:fullscreen .topology-inspector {
-    top:calc(var(--refresh-fullscreen-height,64px) + 12px);
-    max-height:max(160px,calc(100dvh - 36px - var(--refresh-fullscreen-height,64px)));
-  }
+  #topology-workspace:fullscreen .topology-inspector { top:calc(var(--refresh-fullscreen-height,64px) + 12px); max-height:max(160px,calc(100dvh - 36px - var(--refresh-fullscreen-height,64px))); }
 }
-
-/* Compactamos la barra operacional compartida en dispositivos móviles. */
-@media(max-width:700px) {
-  #main > .content-tools:has(#refresh-slot:not([hidden]) > #refresh-controls) {
-    padding:8px;
-    gap:6px;
-  }
-
-  #refresh-slot {
-    width:100%;
-    margin-inline-start:0;
-  }
-
-  #refresh-controls {
-    justify-content:flex-start;
-    gap:8px;
-  }
-
-  #refresh-controls label {
-    white-space:normal;
-  }
-}
-
 
 /* Copiloto documental: composición adaptable e historial limitado a la sesión. */
 #copilot-view { width:100%; max-width:900px; margin-inline:auto; }
@@ -1498,3 +1407,24 @@ button.secondary, .topology-action {
 #main label.nl-required-label { margin-block-end:.55rem; }
 #main .debug-actions>label { margin-block-end:.45rem; }
 .header-popover-panel .theme-control { row-gap:.55rem; }
+
+/* Presentamos perfil y cadencia en el encabezado, con acciones y metadatos separados. */
+#refresh-menu .header-popover-panel { width:min(300px,calc(100vw - 24px)); }
+#refresh-menu #refresh-controls { display:grid; justify-content:stretch; margin-top:12px; }
+#refresh-menu #refresh-controls label { justify-content:space-between; white-space:normal; }
+#refresh-menu #refresh-interval-label { align-items:center; gap:16px; }
+#refresh-menu #refresh { width:100%; }
+#session-panel .account-details { width:min(376px,calc(100vw - 24px)); padding:16px; }
+#session-panel .own-profile-heading { display:flex; gap:12px; align-items:center; padding-bottom:14px; margin-bottom:12px; }
+.own-avatar { flex:0 0 48px; width:48px; height:48px; display:grid; place-items:center; border-radius:50%; background:var(--table-head); color:var(--accent); border:1px solid var(--line); overflow:hidden; font-size:1.2rem; font-weight:700; }
+.own-avatar img { width:100%; height:100%; object-fit:cover; }
+.own-profile-copy { min-width:0; }
+#session-panel .own-profile-meta { grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); gap:10px 12px; margin:12px 0; }
+#session-panel .own-profile-meta dd { text-align:right; }
+#session-panel .mode { display:inline-block; padding:3px 7px; }
+.own-profile-expiry { border:1px solid var(--line); border-radius:8px; padding:10px 12px; display:grid; gap:5px; }
+.own-profile-expiry strong { font-variant-numeric:tabular-nums; white-space:nowrap; font-size:.9rem; }
+.own-profile-expiry p { margin:0; }
+#session-panel .account-details>.own-profile-action { display:flex; align-items:center; justify-content:flex-start; gap:9px; padding:8px 10px; text-decoration:none; }
+#session-panel #logout { color:var(--fault); }
+@media(max-width:400px) { .own-profile-expiry strong { white-space:normal; } }

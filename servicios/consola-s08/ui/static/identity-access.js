@@ -36,8 +36,11 @@ function identityNavigation(names) {
   nav.hidden = !full; toggle.hidden = !full;
   local.replaceChildren(); byId("return-console").hidden = !full || !allowedConsoleReturn();
   const logout = byId("logout");
-  if (!full) { summary.append(logout); intro.insertBefore(summary,nav); return; }
+  if (!full) { byId("switch-user").hidden = true; summary.append(logout); intro.insertBefore(summary,nav); return; }
   nav.append(logout);
+  const switchUser = byId("switch-user");
+  nav.append(switchUser);
+  switchUser.hidden = session?.scope !== "FULL" || session.role !== "ADMIN" || session.mfa_verified !== true;
   document.querySelector(".identity-content").prepend(summary);
   // Cada enlace corresponde a un panel autorizado; el menú no altera los permisos del servidor.
   for (const item of byId("identity-sections-template").content.children) {
@@ -76,6 +79,7 @@ function show(...names) {
   window.NETLAB360Forms.concealPasswords();
   for (const name of panels) byId(name + "-panel").hidden = !names.includes(name);
   identityNavigation(names);
+  syncSwitchDialogs(names);
 }
 // Eliminamos los valores sensibles al abandonar el documento.
 function clearSecrets() {
@@ -144,6 +148,43 @@ function submit(id, handler) {
 }
 // Asociamos los botones a operaciones explícitas.
 function action(id, handler) { byId(id).addEventListener("click", () => void perform(handler)); }
+// El indicador de navegación no contiene identidad, credenciales ni autorización.
+const switching = location.pathname === "/login" && new URLSearchParams(location.search).get("switch") === "1";
+const credentialsDialog = byId("switch-credentials-dialog"), verifyDialog = byId("switch-verify-dialog");
+function syncSwitchDialogs(names) {
+  if (!switching) return;
+  const login = names.includes("login"), verify = names.includes("verify");
+  const content = document.querySelector(".identity-content");
+  const active = login ? credentialsDialog : verify ? verifyDialog : null;
+  for (const d of [credentialsDialog, verifyDialog]) if (d !== active && d.open) d.close();
+  if (!active) {
+    content.prepend(byId("notice")); content.append(byId("login-panel"), byId("verify-panel"));
+    return;
+  }
+  byId("signin-heading").textContent = "Cambiar usuario";
+  byId("open-enroll").hidden = true;
+  const slot = byId(login ? "switch-credentials-slot" : "switch-verify-slot");
+  slot.append(byId("notice"), byId(login ? "login-panel" : "verify-panel"));
+  if (!active.open) active.showModal();
+}
+byId("switch-cancel").addEventListener("click", () => {
+  if (busy) return;
+  clearSecrets(); location.replace("/login");
+});
+credentialsDialog.addEventListener("cancel", event => {
+  event.preventDefault(); if (!busy) byId("switch-cancel").click();
+});
+verifyDialog.addEventListener("cancel", event => {
+  event.preventDefault(); if (!busy) byId("cancel-verify").click();
+});
+action("switch-user", async () => {
+  if (!session || session.scope !== "FULL" || session.role !== "ADMIN" || session.mfa_verified !== true) return;
+  const result = await request("/logout", "POST");
+  if (result.logged_out !== true) throw new Error("LOGOUT_NOT_CONFIRMED");
+  clearSecrets(); session = null; stopSecurityAudit();
+  if (expiryTimer !== null) clearInterval(expiryTimer);
+  location.replace("/login?switch=1");
+});
 // Destruimos el contexto cliente antes de volver a solicitar credenciales.
 function loginAgain(message) {
   window.NETLAB360Forms.cancelLogout();

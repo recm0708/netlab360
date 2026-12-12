@@ -35,6 +35,7 @@
       <nav id="identity-nav" aria-label="Navegación de acceso y seguridad" hidden>
         <h2>Acceso y seguridad</h2><div id="identity-section-links"></div>
         <button id="return-console" type="button" class="secondary" aria-label="Volver a la consola" title="Volver a la consola" hidden><svg class="nav-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 17l-5-5 5-5M5 12h14M14 4h7v16h-7"/></svg><span class="nav-text">Volver a la consola</span></button>
+        <button id="switch-user" class="secondary" type="button" aria-label="Cambiar usuario" title="Cambiar usuario: cierra la sesión actual" hidden><svg class="nav-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h15m-5-5 5 5-5 5M20 17H5m5-5-5 5 5 5"/></svg><span class="nav-text">Cambiar usuario</span></button>
       </nav>
     </section>
     <div class="identity-content">
@@ -42,7 +43,7 @@
       <noscript>El acceso requiere JavaScript local.</noscript>
       <!-- El acceso admite TOTP opcional y recuperación sin revelar el estado de una cuenta desconocida. -->
       <section id="login-panel" class="panel" hidden>
-        <h2>Iniciar sesión</h2>
+        <h2 id="signin-heading">Iniciar sesión</h2>
         <!-- El backend verifica todas las credenciales antes de emitir una cookie de sesión. -->
         <form id="signin" method="post">
           <label>Usuario<input name="username" autocomplete="username" required maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}"></label>
@@ -53,7 +54,7 @@
       </section>
       <!-- El segundo factor aparece solo tras comprobar las credenciales en el servidor. -->
       <section id="verify-panel" class="panel" hidden>
-        <h2>Verificación en dos pasos</h2>
+        <h2 id="verify-heading">Verificación en dos pasos</h2>
         <div class="identity-verify-info">
           <!-- Identificamos visualmente la verificación sin atribuirle una garantía adicional. -->
           <span class="identity-verify-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 3 4 6v6c0 4 3.5 7 8 9 4.5-2 8-5 8-9V6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-4.5"/></svg></span>
@@ -172,6 +173,11 @@
     </div>
   </main>
   <footer class="nl-copyright">© 2026 Ruben Enrique Cañizares Miranda · NETLAB360</footer>
+  <dialog id="switch-credentials-dialog" class="nl-logout-dialog switch-auth-dialog" aria-labelledby="signin-heading">
+    <div id="switch-credentials-slot"></div>
+    <button id="switch-cancel" type="button" class="secondary">Cancelar cambio</button>
+  </dialog>
+  <dialog id="switch-verify-dialog" class="nl-logout-dialog switch-auth-dialog" aria-labelledby="verify-heading"><div id="switch-verify-slot"></div></dialog>
   <!-- Confirmamos exclusivamente el cierre voluntario; el servidor conserva la autoridad de sesión. -->
   <dialog id="identity-idle-dialog" class="nl-logout-dialog" aria-labelledby="identity-idle-title" aria-describedby="identity-idle-description">
     <div class="nl-dialog-heading"><h2 id="identity-idle-title">¿Desea mantener su sesión?</h2></div>

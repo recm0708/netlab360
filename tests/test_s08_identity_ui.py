@@ -155,6 +155,13 @@ class IdentityUiTests(unittest.TestCase):
         js=(UI/'static/identity-access.js').read_text()
         self.assertIn('NETLAB360Forms.confirmLogout',js)
         self.assertIn('nav.append(logout)',js)
+        self.assertIn('nav.append(switchUser)',js)
+        self.assertIn('session.role !== "ADMIN"',js)
+        self.assertIn('id="switch-credentials-dialog"',html)
+        self.assertIn('id="switch-verify-dialog"',html)
+        flow=js.split('action("switch-user", async () => {',1)[1].split('});',1)[0]
+        self.assertLess(flow.index('request("/logout", "POST")'),flow.index('location.replace("/login?switch=1")'))
+        self.assertIn('result.logged_out !== true',flow)
         self.assertIn('summary.append(logout)',js)
         self.assertIn('session-expiry").hidden = full',js)
         self.assertIn('dialog.showModal()',js)
