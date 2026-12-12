@@ -178,6 +178,51 @@ def owned_bridge() -> bool:
     return True
 
 
+def build_and_validate_ports(*, reuse=False):
+    """Construimos los enlaces efímeros y validamos OpenFlow."""
+    for site, (host, peer, port, addr) in HOSTS.items():
+        ns = NS[site]
+        root("ip", "netns", "add", ns)
+        root("ip", "link", "add", host, "type", "veth", "peer", "name", peer)
+        root("ip", "link", "set", peer, "netns", ns)
+        root("ip", "-n", ns, "link", "set", peer, "name", "eth0")
+        root("ip", "-n", ns, "link", "set", "lo", "up")
+        root("ip", "-n", ns, "addr", "add", addr, "dev", "eth0")
+        root("ip", "-n", ns, "link", "set", "eth0", "up")
+        ovs(*(["--may-exist"] if reuse else []), "add-port", BRIDGE, host,
+            "--", "set", "Interface", host, f"ofport_request={port}")
+        root("ip", "link", "set", host, "up")
+        print(f"S05_SDN_HOST_{site.upper()}={ns}/{addr}/OFPORT_{port}", flush=True)
+    ovs("set-controller", BRIDGE, f"tcp:127.0.0.1:{CONTROL_PORT}")
+    print("S05_SDN_OVS_CONTROLLER_CONFIGURADO=LOCALHOST", flush=True)
+    for attempt in range(1, 16):
+        connected = ovs("--format=csv", "--data=bare",
+                        "--no-heading", "--columns=is_connected",
+                        "list", "Controller").lower()
+        if "true" in connected.splitlines():
+            print(f"S05_SDN_OPENFLOW_CONECTADO=OK_INTENTO_{attempt}", flush=True)
+            break
+        time.sleep(1)
+    else:
+        raise RuntimeError("Faucet/OVS no establecieron canal OpenFlow")
+    # El canal TCP puede estar conectado ANTES de instalarse el pipeline.
+    # Reintentar la aceptacion sin volver a crear ningun recurso.
+    last = None
+    for attempt in range(1, 4):
+        try:
+            status()
+            print(f"S05_SDN_ACEPTACION_INTENTO_{attempt}=OK", flush=True)
+            break
+        except (RuntimeError, subprocess.TimeoutExpired) as exc:
+            last = exc
+            print(f"S05_SDN_ACEPTACION_INTENTO_{attempt}=PENDIENTE",
+                  flush=True)
+            if attempt < 3:
+                time.sleep(3)
+    else:
+        raise RuntimeError(f"No se confirmo el flujo SDN: {last}")
+
+
 def up() -> None:
     before = precheck()
     state = {"owner": OWNER, "bridge": BRIDGE, "status": "provisioning",
@@ -200,47 +245,7 @@ def up() -> None:
             "other_config:disable-in-band=true", "fail_mode=secure",
             "protocols=OpenFlow13")
         print("S05_SDN_OVS_BRIDGE=CREADO_AISLADO", flush=True)
-        for site, (host, peer, port, addr) in HOSTS.items():
-            ns = NS[site]
-            root("ip", "netns", "add", ns)
-            root("ip", "link", "add", host, "type", "veth", "peer", "name", peer)
-            root("ip", "link", "set", peer, "netns", ns)
-            root("ip", "-n", ns, "link", "set", peer, "name", "eth0")
-            root("ip", "-n", ns, "link", "set", "lo", "up")
-            root("ip", "-n", ns, "addr", "add", addr, "dev", "eth0")
-            root("ip", "-n", ns, "link", "set", "eth0", "up")
-            ovs("add-port", BRIDGE, host,
-                "--", "set", "Interface", host, f"ofport_request={port}")
-            root("ip", "link", "set", host, "up")
-            print(f"S05_SDN_HOST_{site.upper()}={ns}/{addr}/OFPORT_{port}", flush=True)
-        ovs("set-controller", BRIDGE, f"tcp:127.0.0.1:{CONTROL_PORT}")
-        print("S05_SDN_OVS_CONTROLLER_CONFIGURADO=LOCALHOST", flush=True)
-        for attempt in range(1, 16):
-            connected = ovs("--format=csv", "--data=bare",
-                            "--no-heading", "--columns=is_connected",
-                            "list", "Controller").lower()
-            if "true" in connected.splitlines():
-                print(f"S05_SDN_OPENFLOW_CONECTADO=OK_INTENTO_{attempt}", flush=True)
-                break
-            time.sleep(1)
-        else:
-            raise RuntimeError("Faucet/OVS no establecieron canal OpenFlow")
-        # El canal TCP puede estar conectado ANTES de instalarse el pipeline.
-        # Reintentar la aceptacion sin volver a crear ningun recurso.
-        last = None
-        for attempt in range(1, 4):
-            try:
-                status()
-                print(f"S05_SDN_ACEPTACION_INTENTO_{attempt}=OK", flush=True)
-                break
-            except (RuntimeError, subprocess.TimeoutExpired) as exc:
-                last = exc
-                print(f"S05_SDN_ACEPTACION_INTENTO_{attempt}=PENDIENTE",
-                      flush=True)
-                if attempt < 3:
-                    time.sleep(3)
-        else:
-            raise RuntimeError(f"No se confirmo el flujo SDN: {last}")
+        build_and_validate_ports()
         state["status"] = "active"
         state_write(state)
         print("S05_SDN_DESPLIEGUE=OK", flush=True)
@@ -249,6 +254,201 @@ def up() -> None:
         state["error"] = str(exc)[:500]
         state_write(state)
         print("S05_SDN_UP=INTERRUMPIDO_REVISAR_ESTADO_NO_REPETIR", flush=True)
+        raise
+
+
+
+def recovery_precheck(expected_id):
+    """Verificamos identidades y ausencia de enlaces SDN activos."""
+
+    if not re.fullmatch(r"[0-9a-f]{64}", expected_id):
+        raise RuntimeError("RECOVERY_CONTAINER_ID_INVALID")
+
+    state = state_read()
+
+    if state.get("status") != "active":
+        raise RuntimeError("RECOVERY_STATE_NOT_ACTIVE")
+
+    if state.get("image") != IMAGE:
+        raise RuntimeError("RECOVERY_STATE_IMAGE_MISMATCH")
+
+    expected_hosts = {
+        key: list(value) for key, value in HOSTS.items()
+    }
+
+    if state.get("hosts") != expected_hosts:
+        raise RuntimeError("RECOVERY_HOSTS_MISMATCH")
+
+    check_image()
+
+    rows = json.loads(
+        root("docker", "inspect", CONTROLLER).stdout
+    )
+
+    if len(rows) != 1:
+        raise RuntimeError("RECOVERY_CONTAINER_UNKNOWN")
+
+    row = rows[0]
+
+    image_id = root(
+        "docker", "image", "inspect", IMAGE,
+        "--format", "{{.Id}}"
+    ).stdout.strip()
+
+    labels = row["Config"].get("Labels") or {}
+
+    if (
+        row["Id"] != expected_id
+        or row["Name"] != "/" + CONTROLLER
+        or row["Image"] != image_id
+        or labels.get("netlab360.owner") != OWNER
+    ):
+        raise RuntimeError("RECOVERY_CONTAINER_MISMATCH")
+
+    if (
+        row["State"]["Running"]
+        or row["State"].get("Paused")
+        or row["State"].get("Restarting")
+        or row["HostConfig"]["RestartPolicy"]["Name"] != "no"
+    ):
+        raise RuntimeError("RECOVERY_CONTAINER_NOT_STOPPED")
+
+    if set(NS.values()) & namespaces():
+        raise RuntimeError("RECOVERY_SDN_NAMESPACES_PRESENT")
+
+    devices = link_names()
+
+    reserved = {
+        value
+        for host, peer, _, _ in HOSTS.values()
+        for value in (host, peer)
+    }
+
+    if reserved & devices:
+        raise RuntimeError("RECOVERY_SDN_LINKS_PRESENT")
+
+    bridges = set(ovs("list-br").splitlines())
+
+    if bridges - {BRIDGE}:
+        raise RuntimeError("RECOVERY_FOREIGN_BRIDGE")
+
+    existing = BRIDGE in bridges
+
+    if existing:
+
+        if not owned_bridge():
+            raise RuntimeError("RECOVERY_BRIDGE_NOT_OWNED")
+
+        ports = set(ovs("list-ports", BRIDGE).splitlines())
+
+        interfaces = set(
+            ovs("list-ifaces", BRIDGE).splitlines()
+        )
+
+        expected_ports = {
+            value[0] for value in HOSTS.values()
+        }
+
+        if ports - expected_ports or interfaces != ports:
+            raise RuntimeError("RECOVERY_FOREIGN_PORT")
+
+        if ovs("get-controller", BRIDGE) != (
+            f"tcp:127.0.0.1:{CONTROL_PORT}"
+        ):
+            raise RuntimeError("RECOVERY_CONTROLLER_MISMATCH")
+
+        if ovs(
+            "get", "Bridge", BRIDGE,
+            "other_config:datapath-id"
+        ).strip('"') != DPID:
+            raise RuntimeError("RECOVERY_DPID_MISMATCH")
+
+        if ovs(
+            "get", "Bridge", BRIDGE, "fail_mode"
+        ).strip('"') != "secure":
+            raise RuntimeError("RECOVERY_FAIL_MODE_MISMATCH")
+
+        for host, _, port, _ in HOSTS.values():
+
+            if host in ports:
+
+                requested = ovs(
+                    "get", "Interface", host,
+                    "ofport_request"
+                )
+
+                if requested != str(port):
+                    raise RuntimeError(
+                        "RECOVERY_OFPORT_MISMATCH"
+                    )
+
+    elif BRIDGE in devices:
+
+        raise RuntimeError("RECOVERY_BRIDGE_NAME_OCCUPIED")
+
+    listen = root("ss", "-ltnH").stdout
+
+    if any(
+        re.search(rf":{CONTROL_PORT}\s", line)
+        for line in listen.splitlines()
+    ):
+        raise RuntimeError("RECOVERY_CONTROL_PORT_OCCUPIED")
+
+    return state, baseline(), existing
+
+
+def recover_existing(expected_id):
+    """Reutilizamos Faucet y reconstruimos únicamente enlaces SDN.
+
+    El orquestador debe acreditar previamente el nuevo arranque,
+    la custodia del marcador original y la salvaguarda de la VM.
+    Esta función no se expone como una acción CLI independiente.
+    """
+
+    state, before, existing = recovery_precheck(expected_id)
+
+    state["status"] = "provisioning"
+    state["before"] = before
+
+    state_write(state)
+
+    try:
+
+        root("docker", "start", expected_id, timeout=40)
+
+        if not existing:
+
+            ovs("add-br", BRIDGE)
+
+            ovs(
+                "set", "Bridge", BRIDGE,
+                "external_ids:netlab360-owner=" + OWNER,
+                "other_config:datapath-id=" + DPID,
+                "other_config:disable-in-band=true",
+                "fail_mode=secure",
+                "protocols=OpenFlow13",
+            )
+
+        build_and_validate_ports(reuse=existing)
+
+        state["status"] = "active"
+
+        state_write(state)
+
+        print("S05_SDN_RECUPERACION=OK", flush=True)
+
+    except BaseException as exc:
+
+        state["status"] = "needs_inspection"
+        state["error"] = str(exc)[:500]
+
+        state_write(state)
+
+        print(
+            "S05_SDN_RECUPERACION_INCOMPLETA=REVISAR",
+            flush=True,
+        )
+
         raise
 
 
