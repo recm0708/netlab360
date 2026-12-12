@@ -24,6 +24,12 @@ from recuperacion_red import (
     dispatch,
 )
 from reconstruir import wait_ready
+from recuperacion_runtime import (
+    ServiceRecovery,
+    verify_unit_manifest,
+    verify_quiescent,
+    wait_for,
+)
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -398,6 +404,12 @@ class GuidedRecovery:
             "ATTEMPT_ALREADY_EXISTS",
         )
 
+        verify_unit_manifest(
+            self.arm["unit_sha256"]
+        )
+
+        verify_quiescent()
+
         print("RECOVERY_COLD_BOOT_GUARD=OK")
 
     def preserve_state(self):
@@ -471,6 +483,18 @@ class GuidedRecovery:
             )
 
         verify_pin(self.expected)
+
+        def frr_ready():
+
+            return all(
+                "FRRouting" in root(
+                    "docker", "exec", name,
+                    "vtysh", "-c", "show version",
+                )
+                for name in ROUTERS
+            )
+
+        wait_for(frr_ready)
 
         print("RECOVERY_ROUTER_IDENTITIES=3/3")
 
@@ -592,23 +616,80 @@ class GuidedRecovery:
         print("RECOVERY_NETWORK=OK")
 
 
+
 def main():
-    """Exponemos únicamente la adquisición de referencia.
 
-    La aplicación permanece reservada a la integración
-    posterior del instalador y las guardas de arranque.
-    """
+    parser = argparse.ArgumentParser(
+        description=__doc__
+    )
 
-    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(
+        required=True
+    )
 
-    parser.add_argument(
-        "--check",
-        type=Path,
-        required=True,
+    mode.add_argument(
+        "--check", type=Path,
         metavar="REFERENCE_JSON",
     )
 
+    mode.add_argument(
+        "--check-services",
+        action="store_true",
+    )
+
+    mode.add_argument(
+        "--apply",
+        action="store_true",
+    )
+
+    parser.add_argument(
+        "--confirm-safeguard",
+        action="store_true",
+    )
+
     args = parser.parse_args()
+
+    require(
+        args.confirm_safeguard == args.apply,
+        "INVALID_SAFEGUARD_CONFIRMATION",
+    )
+
+    if args.check_services:
+
+        ServiceRecovery(None).check_live()
+
+        print("RECOVERY_APPLIED=NO")
+        return
+
+    if args.apply:
+
+        require(
+            os.geteuid() != 0,
+            "OPERATOR_REQUIRED",
+        )
+
+        subprocess.run(
+            ["sudo", "-v"],
+            check=True,
+            timeout=120,
+        )
+
+        arm = read_arm()
+
+        require(
+            arm.get("schema")
+            == "NETLAB360_S08_RECOVERY_ARM_V1",
+            "ARM_SCHEMA_INVALID",
+        )
+
+        recovery = GuidedRecovery(arm)
+
+        recovery.apply_network()
+
+        ServiceRecovery(recovery).apply()
+
+        print("RECOVERY_GUIDED_COMPLETE=OK")
+        return
 
     expected = json.loads(
         args.check.read_text(encoding="utf-8")

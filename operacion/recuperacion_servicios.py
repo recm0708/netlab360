@@ -75,3 +75,20 @@ def plan():
     )
 
     return tuple(result)
+
+
+def dispatch_services(handlers):
+    """Ejecutamos exclusivamente los manejadores del catálogo."""
+
+    actions = plan()
+
+    required = {action.kind for action in actions}
+
+    if required - set(handlers):
+        raise ValueError("SERVICE_HANDLERS_MISSING")
+
+    if any(not callable(handlers[k]) for k in required):
+        raise ValueError("SERVICE_HANDLER_INVALID")
+
+    for action in actions:
+        handlers[action.kind](*action.args)

@@ -1,0 +1,528 @@
+"""Recuperamos servicios sin ampliar sus privilegios."""
+
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import time
+
+from urllib.parse import urlencode
+from urllib.request import ProxyHandler, build_opener
+
+from recuperacion_servicios import STAGES, dispatch_services
+from recuperacion_unidades import TEMPLATE
+from reconstruir import OBSERVABILITY, HA_SERVICES
+
+
+UNITS_S08 = tuple(
+    unit for _, units in STAGES for unit in units
+)
+
+UNITS_ALL = (
+    *OBSERVABILITY,
+    *HA_SERVICES,
+    *UNITS_S08,
+    TEMPLATE,
+)
+
+PROBES = {
+    "hq-s1-icmp",
+    "hq-s2-icmp",
+    "s2-hq-icmp",
+    "s2-hq-tcp",
+    "s2-hq-http",
+}
+
+JOB = "netlab360-s08-blackbox"
+
+RUNTIME = (
+    (
+        "/run/netlab360-s08-observacion",
+        "root", "netlab360-s08-worker", "750",
+    ),
+    (
+        "/run/netlab360-s08-observacion/hq",
+        "netlab360-s08-worker",
+        "netlab360-s08-worker", "700",
+    ),
+    (
+        "/run/netlab360-s08-observacion/s2",
+        "netlab360-s08-worker",
+        "netlab360-s08-worker", "700",
+    ),
+)
+
+OPEN = build_opener(ProxyHandler({}))
+
+
+def require(condition, reason):
+    if not condition:
+        raise RuntimeError(reason)
+
+
+def read(*argv):
+    return subprocess.check_output(
+        argv, text=True, timeout=30
+    ).strip()
+
+
+def get_bytes(port, path):
+
+    with OPEN.open(
+        f"http://127.0.0.1:{port}{path}",
+        timeout=8,
+    ) as response:
+        raw = response.read(2_000_001)
+
+    require(
+        len(raw) <= 2_000_000,
+        "HTTP_RESPONSE_LIMIT",
+    )
+
+    return raw
+
+
+def get_json(port, path):
+    return json.loads(get_bytes(port, path))
+
+
+def wait_for(check, timeout=90):
+
+    deadline = time.monotonic() + timeout
+    last = "CONDITION_FALSE"
+
+    while time.monotonic() < deadline:
+
+        try:
+            if check():
+                return
+
+        except (
+            OSError,
+            ValueError,
+            RuntimeError,
+            KeyError,
+            subprocess.SubprocessError,
+        ) as exc:
+            last = type(exc).__name__
+
+        time.sleep(2)
+
+    raise RuntimeError(
+        "RECOVERY_READINESS_TIMEOUT:" + last
+    )
+
+
+def unit_active(unit):
+
+    return read(
+        "systemctl", "show", unit,
+        "-p", "ActiveState", "--value",
+    ) == "active"
+
+
+def prometheus_ready():
+
+    response = get_json(9091, "/api/v1/targets")
+
+    if response.get("status") != "success":
+        return False
+
+    rows = response["data"]["activeTargets"]
+
+    base = [
+        row for row in rows
+        if row["labels"].get("job")
+        == "netlab360-s04-multisede"
+    ]
+
+    probes = [
+        row for row in rows
+        if row["labels"].get("job") == JOB
+    ]
+
+    return (
+        len(base) == 1
+        and len(probes) == 5
+        and {
+            row["labels"].get("probe_id")
+            for row in probes
+        } == PROBES
+        and all(
+            row["health"] == "up"
+            for row in base + probes
+        )
+    )
+
+
+def prom_query(expression):
+
+    query = urlencode({"query": expression})
+
+    response = get_json(
+        9091, "/api/v1/query?" + query
+    )
+
+    require(
+        response.get("status") == "success",
+        "PROMETHEUS_QUERY_FAILED",
+    )
+
+    return response["data"]["result"]
+
+
+def valid_probe_rows(rows, predicate):
+
+    return (
+        len(rows) == 5
+        and {
+            row["metric"].get("probe_id")
+            for row in rows
+        } == PROBES
+        and all(
+            predicate(float(row["value"][1]))
+            for row in rows
+        )
+    )
+
+
+def probes_ready():
+
+    metric = (
+        'probe_success{job="' + JOB + '"}'
+    )
+
+    rows = prom_query(metric)
+
+    if not valid_probe_rows(
+        rows, lambda value: value == 1
+    ):
+        return False
+
+    stamps = prom_query(
+        "timestamp(" + metric + ")"
+    )
+
+    now = time.time()
+
+    return valid_probe_rows(
+        stamps,
+        lambda value: -5 <= now - value <= 45,
+    )
+
+
+def alerting_ready():
+
+    # El receptor utiliza texto plano, no JSON.
+    receiver = get_bytes(
+        9193, "/healthz"
+    ).strip()
+
+    response = get_json(
+        9091, "/api/v1/alertmanagers"
+    )
+
+    if response.get("status") != "success":
+        return False
+
+    targets = response["data"]["activeAlertmanagers"]
+
+    return (
+        receiver == b"OK"
+        and len(targets) == 1
+        and targets[0]["url"]
+        == "http://127.0.0.1:9093/api/v2/alerts"
+    )
+
+
+def effective_unit(unit):
+    """Diferenciamos plantillas de unidades concretas."""
+
+    path = Path("/etc/systemd/system") / unit
+
+    if unit == TEMPLATE:
+
+        raw = read(
+            "sudo", "-n", "systemctl",
+            "cat", unit,
+        )
+
+        headers = re.findall(
+            r"^# (/[^\n]+)$",
+            raw,
+            re.MULTILINE,
+        )
+
+        require(
+            headers == [str(path)],
+            "TEMPLATE_EFFECTIVE_PATH_INVALID",
+        )
+
+    else:
+
+        require(
+            read(
+                "systemctl", "show", unit,
+                "-p", "FragmentPath", "--value",
+            ) == str(path),
+            "EFFECTIVE_UNIT_MISMATCH:" + unit,
+        )
+
+        require(
+            not read(
+                "systemctl", "show", unit,
+                "-p", "DropInPaths", "--value",
+            ),
+            "UNREVIEWED_DROPINS:" + unit,
+        )
+
+    return path
+
+
+def verify_unit_manifest(manifest):
+
+    require(
+        set(manifest) == set(UNITS_ALL),
+        "UNIT_MANIFEST_INCOMPLETE",
+    )
+
+    for unit in UNITS_ALL:
+
+        path = effective_unit(unit)
+
+        metadata = path.lstat()
+
+        require(
+            path.is_file()
+            and not path.is_symlink()
+            and metadata.st_uid == 0
+            and metadata.st_gid == 0
+            and not metadata.st_mode & 0o022,
+            "UNIT_OWNERSHIP_INVALID:" + unit,
+        )
+
+        content = subprocess.check_output(
+            ["sudo", "-n", "cat", str(path)],
+            timeout=15,
+        )
+
+        actual = hashlib.sha256(content).hexdigest()
+
+        require(
+            actual == manifest[unit],
+            "UNIT_CONTENT_CHANGED:" + unit,
+        )
+
+
+def verify_quiescent():
+
+    for unit in UNITS_ALL:
+
+        if unit == TEMPLATE:
+            continue
+
+        state = read(
+            "systemctl", "show", unit,
+            "-p", "ActiveState", "--value",
+        )
+
+        require(
+            state == "inactive",
+            "UNEXPECTED_BOOT_UNIT_STATE:"
+            + unit + ":" + state,
+        )
+
+
+class ServiceRecovery:
+
+    def __init__(self, guided):
+        self.guided = guided
+
+    def verify_runtime(self, create=False):
+
+        for path, user, group, mode in RUNTIME:
+
+            exists = subprocess.run(
+                ["sudo", "-n", "test", "-e", path]
+            ).returncode == 0
+
+            symbolic = subprocess.run(
+                ["sudo", "-n", "test", "-L", path]
+            ).returncode == 0
+
+            require(
+                not symbolic,
+                "RUNTIME_SYMLINK:" + path,
+            )
+
+            if not exists and create:
+
+                subprocess.run([
+                    "sudo", "-n", "install", "-d",
+                    "-o", user, "-g", group,
+                    "-m", "0" + mode, path,
+                ], check=True, timeout=30)
+
+            metadata = read(
+                "sudo", "-n", "stat", "-c",
+                "%U:%G %a %F", path,
+            )
+
+            require(
+                metadata
+                == f"{user}:{group} {mode} directory",
+                "RUNTIME_PERMISSIONS_CHANGED:" + path,
+            )
+
+    def verify_installed_units(self):
+
+        verify_unit_manifest(
+            self.guided.arm["unit_sha256"]
+        )
+
+    def start_unit(self, unit):
+
+        require(
+            unit in UNITS_S08,
+            "UNIT_NOT_IN_CATALOG",
+        )
+
+        subprocess.run(
+            ["sudo", "-v"],
+            check=True,
+            timeout=120,
+        )
+
+        subprocess.run([
+            "sudo", "-n", "systemctl",
+            "start", unit,
+        ], check=True, timeout=120)
+
+        wait_for(lambda: unit_active(unit))
+
+        print("RECOVERY_UNIT_STARTED=" + unit)
+
+    def verify_stage(self, stage):
+
+        groups = dict(STAGES)
+
+        require(
+            stage in groups,
+            "UNKNOWN_SERVICE_STAGE",
+        )
+
+        wait_for(
+            lambda: all(
+                unit_active(unit)
+                for unit in groups[stage]
+            )
+        )
+
+        print("RECOVERY_UNITS_ACTIVE=" + stage)
+
+        if stage == "adquisicion":
+
+            wait_for(prometheus_ready)
+
+            wait_for(probes_ready)
+
+        elif stage == "alertas":
+
+            wait_for(alerting_ready)
+
+        elif stage == "proveedores":
+
+            wait_for(
+                lambda: get_json(
+                    3000, "/api/health"
+                ).get("database") == "ok"
+            )
+
+        elif stage == "consola":
+
+            wait_for(
+                lambda: get_json(
+                    9140, "/healthz"
+                ).get("healthy") is True
+            )
+
+        print("RECOVERY_STAGE_OK=" + stage)
+
+    def verify_endpoints(self):
+
+        health = get_json(9140, "/healthz")
+
+        require(
+            health.get("healthy") is True
+            and health.get(
+                "network_mutations_authorized"
+            ) is False
+            and health.get("infrastructure_state")
+            == "UNKNOWN",
+            "CONSOLE_HEALTH_CONTRACT_INVALID",
+        )
+
+        require(
+            prometheus_ready(),
+            "PROMETHEUS_TARGETS_INVALID",
+        )
+
+        require(
+            probes_ready(),
+            "PROBES_INVALID_OR_STALE",
+        )
+
+        require(
+            alerting_ready(),
+            "ALERTING_DESTINATION_INVALID",
+        )
+
+        require(
+            get_json(
+                3000, "/api/health"
+            ).get("database") == "ok",
+            "GRAFANA_DB_INVALID",
+        )
+
+        print("PROMETHEUS_TARGETS=6/6")
+        print("PROMETHEUS_PROBES_FRESH=5/5")
+        print("ALERT_RECEIVER=OK")
+        print("ALERTMANAGER_DESTINATION=OK")
+        print("GRAFANA_DATABASE=OK")
+        print("CONSOLE_HEALTH=OK")
+        print("RECOVERY_ENDPOINTS=OK")
+
+    def handlers(self):
+
+        return {
+            "verify_network":
+                self.guided.verify_management,
+            "verify_runtime_directories":
+                lambda: self.verify_runtime(create=True),
+            "verify_installed_units":
+                self.verify_installed_units,
+            "start_unit":
+                self.start_unit,
+            "verify_stage":
+                self.verify_stage,
+            "verify_endpoints":
+                self.verify_endpoints,
+        }
+
+    def apply(self):
+
+        dispatch_services(self.handlers())
+
+        print("RECOVERY_SERVICES=OK")
+
+    def check_live(self):
+
+        self.verify_runtime(create=False)
+
+        for stage, _ in STAGES:
+            self.verify_stage(stage)
+
+        self.verify_endpoints()
+
+        print("RECOVERY_LIVE_READ_ONLY=OK")
