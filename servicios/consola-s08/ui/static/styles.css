@@ -1500,3 +1500,13 @@ td:is([data-state="ok"],[data-state="normal"]) .nl-status-chip::before { backgro
   #main #home-view .nl-probe-table { min-width:620px; }
   #main #home-view .nl-service-table { min-width:340px; }
 }
+
+/* Compartimos estados compactos sin modificar la distribución específica de cada tabla. */
+#main .dashboard-table td[data-state]:has(> .nl-status-chip) { box-shadow:none; }
+/* Ayudas de encabezado: dejamos sitio al texto y mantenemos la activación por teclado. */
+.nl-metric-heading > :is(h1,h2,h3) { min-width:0; }
+#main .heading .nl-metric-heading { justify-content:flex-start; gap:10px; }
+#main .assistant-welcome .nl-metric-heading { justify-content:center; }
+#main .nl-context-help summary { border-color:var(--control-line); }
+/* Las tablas con identificadores largos conservan desplazamiento y sus controles originales. */
+#main .dashboard-table-wrap { max-width:100%; }

@@ -180,8 +180,7 @@
           </section>
           <!-- Historial de trabajos y selección del resultado registrado. -->
           <section class="panel">
-            <h2>Historial propio</h2>
-            <p class="muted">Últimas 50 pruebas propias, activas primero. Consulte resultados anteriores sin desplazamiento automático.</p>
+            <div class="nl-metric-heading"><h2>Historial propio</h2><details class="nl-context-help"><summary aria-label="Información: Historial propio">?</summary><div>Últimas 50 pruebas propias, activas primero. Consulte resultados anteriores sin desplazamiento automático.</div></details></div>
             <p id="jobs-history-status" class="muted" role="status">Historial actualizado automáticamente.</p>
             <div class="dashboard-table-wrap"><table class="dashboard-table jobs-table"><thead><tr><th>Fecha y hora</th><th>Tipo de prueba</th><th>Configuración</th><th>Ruta</th><th>Estado</th><th>Resultado</th></tr></thead><tbody id="jobs-history"></tbody></table></div>
           </section>
@@ -224,8 +223,7 @@
           <div class="assistant-workspace">
             <div id="copilot-welcome" class="assistant-welcome">
               <svg class="assistant-mark" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 14-4Z"/><path d="M9 11h6m-3-3v6"/></svg>
-              <h2>¿En qué puedo ayudarte?</h2>
-              <p class="muted">Consulta NETLAB360 o escribe «Consulta general:» para una explicación técnica. Usa «Continuar:» para seguir el último tema.</p>
+              <div class="nl-metric-heading"><h2>¿En qué puedo ayudarte?</h2><details class="nl-context-help"><summary aria-label="Información: ¿En qué puedo ayudarte?">?</summary><div>Consulta NETLAB360 o escribe «Consulta general:» para una explicación técnica. Usa «Continuar:» para seguir el último tema.</div></details></div>
             </div>
             <div id="copilot-thread" class="assistant-thread" aria-label="Historial de consultas" hidden></div>
             <div id="copilot-exchange" class="assistant-exchange" hidden>
@@ -262,7 +260,7 @@
           <div class="heading"><div><p class="eyebrow">Supervisión</p><h1 id="network-title"></h1><p id="network-scope" class="muted"></p></div></div>
           <p id="network-status" class="muted" role="status">Esperando observaciones autenticadas.</p>
           <div id="network-filter" class="filter-row" hidden><label for="network-site">Sede <select id="network-site"><option value="all">Todas las sedes</option><option value="HQ">HQ</option><option value="S1">S1</option><option value="S2">S2</option></select></label></div>
-          <section class="panel"><h2>Observaciones por recurso</h2><div class="dashboard-table-wrap"><table class="dashboard-table"><thead><tr><th>Fuente</th><th>Recurso</th><th>Vigencia</th><th>Estado</th><th>Observación</th><th>Fecha y hora</th></tr></thead><tbody id="network-rows"></tbody></table></div></section>
+          <section class="panel"><div class="nl-metric-heading"><h2>Observaciones por recurso</h2><details class="nl-context-help"><summary aria-label="Información: Observaciones por recurso">?</summary><div>La vigencia corresponde a cada fuente y recurso. Un estado sin información no acredita normalidad.</div></details></div><div class="dashboard-table-wrap"><table class="dashboard-table"><thead><tr><th>Fuente</th><th>Recurso</th><th>Vigencia</th><th>Estado</th><th>Observación</th><th>Fecha y hora</th></tr></thead><tbody id="network-rows"></tbody></table></div></section>
           <section id="rca-panel" class="panel" hidden aria-labelledby="rca-title">
             <h2 id="rca-title">Diagnóstico operacional RCA</h2>
             <p class="muted">Correlación de cuatro fuentes. Solo lectura; no confirma causas raíz.</p>
@@ -274,7 +272,7 @@
         <!-- Mapa, inspector y controles de presentación de la topología. -->
         <section id="topology-view" hidden>
           <div id="topology-workspace">
-            <div class="heading"><div><p class="eyebrow">Supervisión</p><h1 id="topology-title">Topología en vivo</h1><p class="muted">Inventario multisede y observaciones reales de red.</p></div>
+            <div class="heading"><div><p class="eyebrow">Supervisión</p><div class="nl-metric-heading"><h1 id="topology-title">Topología en vivo</h1><details class="nl-context-help"><summary aria-label="Información: Topología en vivo">?</summary><div>Inventario multisede y observaciones reales de red.</div></details></div></div>
               <div class="topology-controls"><button id="topology-fullscreen" type="button" hidden>Pantalla completa</button></div>
             </div>
             <p id="topology-status" role="status" aria-live="polite">Esperando sesión.</p>
@@ -322,7 +320,7 @@
         <section id="history-view" hidden>
           <div class="heading"><div><p class="eyebrow">Observabilidad</p><h1>Observabilidad</h1><p class="muted">Sondas reales, objetivos provisionales, notificaciones e históricos de supervisión.</p></div></div>
           <section class="panel" id="obs-panel">
-            <div class="heading"><div><h2>Sondas y calidad de observación</h2><p class="muted">FE-HQ: servicio frontal de HQ. Duración total Blackbox, no RTT. Hora de Panamá.</p></div></div>
+            <div class="heading"><div><div class="nl-metric-heading"><h2>Sondas y calidad de observación</h2><details class="nl-context-help"><summary aria-label="Información: Sondas y calidad de observación">?</summary><div>FE-HQ: servicio frontal de HQ. Duración total Blackbox, no RTT. Hora de Panamá.</div></details></div></div></div>
             <p id="obs-notice" role="status" aria-live="polite">Esperando observaciones autenticadas.</p>
             <p id="obs-source" class="muted">Sin observación vigente.</p>
             <div class="obs-summary-grid" aria-label="Resumen al corte consultado">

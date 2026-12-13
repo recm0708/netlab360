@@ -610,6 +610,15 @@ function preserveConsoleScroll(operation, doc = document) {
  * reconciliarse mediante esta función de presentación pasiva.
  */
 
+// Reutilizamos el marcador de estado sin alterar el atributo semántico de la celda.
+function presentStateCell(td) {
+  if (!td.dataset.state || !td.textContent.trim()) return;
+  const marker=document.createElement("span");
+  marker.className="nl-status-chip";
+  marker.textContent=td.textContent;
+  td.replaceChildren(marker);
+}
+
 function reconcileConsole(parent, ...incoming) {
   const desired = incoming.flatMap(item =>
     item.nodeType === 11 ? Array.from(item.childNodes) : [item]
@@ -2332,6 +2341,7 @@ function initializeConsole() {
         const td=document.createElement("td");td.textContent=value;
         if(i===2)td.dataset.state=row.quality==="VALID"?"ok":row.quality==="STALE"?"warn":"unknown";
         if(i===3)td.dataset.state=row.state.toLowerCase();
+        presentStateCell(td);
         tr.append(td);
       }
       fragment.append(tr);
@@ -2558,6 +2568,7 @@ function initializeConsole() {
         for(const [i,value] of values.entries()){
           const td=document.createElement("td");td.textContent=value;
           if(i===3)td.dataset.state={pending:"warn",firing:"fault",resolved:"ok"}[row.state];
+          presentStateCell(td);
           tr.append(td);
         }
         fragment.append(tr);
