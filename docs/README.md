@@ -83,6 +83,10 @@ Organizamos la documentación vigente por responsabilidad. Cada documento descri
 - [Sondas de servicio y presupuesto de errores](diseno/s08-sondas-y-presupuesto.md)
 - [Transferencias de rendimiento por tiempo y volumen](diseno/s08-transferencias-rendimiento.md)
 
+## Operación
+
+- [Recuperación integral de NETLAB360](operacion/recuperacion-integral.md)
+
 ## Validación
 
 - [Validación técnica de entorno, red y observabilidad](validacion/s01-s04-resultados.md)

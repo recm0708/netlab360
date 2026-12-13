@@ -303,5 +303,131 @@ class ServiceRuntimeTests(unittest.TestCase):
             self.assertFalse(runtime.probes_ready())
 
 
+
+class DropInContractTests(unittest.TestCase):
+
+    def test_console_known_dropin(self):
+
+        unit = runtime.CONSOLE_UNIT
+
+        with patch.object(
+            runtime,
+            "read",
+            side_effect=[
+                "/etc/systemd/system/" + unit,
+                runtime.CONSOLE_DROPIN,
+            ],
+        ):
+
+            self.assertEqual(
+                runtime.effective_unit(
+                    unit, (runtime.CONSOLE_DROPIN,)
+                ),
+                Path("/etc/systemd/system") / unit,
+            )
+
+    def test_unexpected_dropin_rejected(self):
+
+        unit = runtime.CONSOLE_UNIT
+
+        with patch.object(
+            runtime,
+            "read",
+            side_effect=[
+                "/etc/systemd/system/" + unit,
+                runtime.CONSOLE_DROPIN
+                + " /etc/systemd/system/foreign.conf",
+            ],
+        ):
+
+            with self.assertRaisesRegex(
+                RuntimeError, "UNREVIEWED_DROPINS"
+            ):
+
+                runtime.effective_unit(
+                    unit, (runtime.CONSOLE_DROPIN,)
+                )
+
+    def test_required_dropin_missing(self):
+
+        unit = runtime.CONSOLE_UNIT
+
+        with patch.object(
+            runtime,
+            "read",
+            side_effect=[
+                "/etc/systemd/system/" + unit,
+                "",
+            ],
+        ):
+
+            with self.assertRaisesRegex(
+                RuntimeError, "UNREVIEWED_DROPINS"
+            ):
+
+                runtime.effective_unit(
+                    unit, (runtime.CONSOLE_DROPIN,)
+                )
+
+    def test_missing_dropin_manifest(self):
+
+        manifest = {
+            unit: "a" * 64
+            for unit in runtime.UNITS_ALL
+        }
+
+        with self.assertRaisesRegex(
+            RuntimeError, "DROPIN_MANIFEST_INVALID"
+        ):
+
+            runtime.verify_unit_manifest(
+                manifest, {}
+            )
+
+    def test_complete_definition_manifest(self):
+
+        manifest = {
+            unit: "a" * 64
+            for unit in runtime.UNITS_ALL
+        }
+
+        dropins = {
+            runtime.CONSOLE_DROPIN: "b" * 64
+        }
+
+        def effective(unit, expected):
+
+            wanted = (
+                (runtime.CONSOLE_DROPIN,)
+                if unit == runtime.CONSOLE_UNIT else ()
+            )
+
+            self.assertEqual(expected, wanted)
+
+            return Path("/etc/systemd/system") / unit
+
+        with (
+            patch.object(
+                runtime, "effective_unit",
+                side_effect=effective,
+            ),
+            patch.object(
+                runtime, "verify_definition",
+            ) as verify,
+        ):
+
+            runtime.verify_unit_manifest(
+                manifest, dropins
+            )
+
+            self.assertEqual(verify.call_count, 26)
+
+            verify.assert_called_with(
+                Path(runtime.CONSOLE_DROPIN),
+                "b" * 64,
+            )
+
+
+
 if __name__ == "__main__":
     unittest.main()

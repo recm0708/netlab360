@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import stat
 import subprocess
 import time
 
@@ -236,23 +237,37 @@ def alerting_ready():
     )
 
 
-def effective_unit(unit):
-    """Diferenciamos plantillas de unidades concretas."""
+
+CONSOLE_UNIT = "netlab360-s08-console.service"
+
+CONSOLE_DROPIN = (
+    "/etc/systemd/system/"
+    "netlab360-s08-console.service.d/"
+    "50-supervised-rfc.conf"
+)
+
+
+def effective_unit(unit, expected_dropins=()):
+    """Contrastamos la definición y sus complementos autorizados."""
 
     path = Path("/etc/systemd/system") / unit
 
     if unit == TEMPLATE:
 
-        raw = read(
-            "sudo", "-n", "systemctl",
-            "cat", unit,
+        require(
+            not expected_dropins,
+            "TEMPLATE_DROPINS_NOT_ALLOWED",
         )
 
-        headers = re.findall(
-            r"^# (/[^\n]+)$",
-            raw,
-            re.MULTILINE,
+        raw = read(
+            "sudo", "-n", "systemctl", "cat", unit,
         )
+
+        headers = [
+            line[2:]
+            for line in raw.splitlines()
+            if line.startswith("# /")
+        ]
 
         require(
             headers == [str(path)],
@@ -269,50 +284,90 @@ def effective_unit(unit):
             "EFFECTIVE_UNIT_MISMATCH:" + unit,
         )
 
+        actual = read(
+            "systemctl", "show", unit,
+            "-p", "DropInPaths", "--value",
+        ).split()
+
         require(
-            not read(
-                "systemctl", "show", unit,
-                "-p", "DropInPaths", "--value",
-            ),
+            actual == list(expected_dropins),
             "UNREVIEWED_DROPINS:" + unit,
         )
 
     return path
 
 
-def verify_unit_manifest(manifest):
+def verify_definition(path, expected_hash):
+    """Verificamos contenido, propiedad y ubicación canónica."""
+
+    path = Path(path)
+    parent = path.parent
+
+    metadata = path.lstat()
+    directory = parent.lstat()
+
+    require(
+        path.resolve() == path
+        and stat.S_ISREG(metadata.st_mode)
+        and metadata.st_uid == 0
+        and metadata.st_gid == 0
+        and not metadata.st_mode & 0o022,
+        "UNIT_OWNERSHIP_INVALID:" + str(path),
+    )
+
+    require(
+        stat.S_ISDIR(directory.st_mode)
+        and directory.st_uid == 0
+        and directory.st_gid == 0
+        and not directory.st_mode & 0o022,
+        "UNIT_PARENT_INSECURE:" + str(parent),
+    )
+
+    require(
+        isinstance(expected_hash, str)
+        and re.fullmatch(r"[0-9a-f]{64}", expected_hash),
+        "UNIT_HASH_INVALID",
+    )
+
+    content = subprocess.check_output(
+        ["sudo", "-n", "cat", str(path)],
+        timeout=15,
+    )
+
+    require(
+        hashlib.sha256(content).hexdigest() == expected_hash,
+        "UNIT_CONTENT_CHANGED:" + str(path),
+    )
+
+
+def verify_unit_manifest(manifest, dropins=None):
 
     require(
         set(manifest) == set(UNITS_ALL),
         "UNIT_MANIFEST_INCOMPLETE",
     )
 
+    require(
+        isinstance(dropins, dict)
+        and set(dropins) == {CONSOLE_DROPIN},
+        "DROPIN_MANIFEST_INVALID",
+    )
+
     for unit in UNITS_ALL:
 
-        path = effective_unit(unit)
-
-        metadata = path.lstat()
-
-        require(
-            path.is_file()
-            and not path.is_symlink()
-            and metadata.st_uid == 0
-            and metadata.st_gid == 0
-            and not metadata.st_mode & 0o022,
-            "UNIT_OWNERSHIP_INVALID:" + unit,
+        expected = (
+            (CONSOLE_DROPIN,)
+            if unit == CONSOLE_UNIT else ()
         )
 
-        content = subprocess.check_output(
-            ["sudo", "-n", "cat", str(path)],
-            timeout=15,
-        )
+        path = effective_unit(unit, expected)
 
-        actual = hashlib.sha256(content).hexdigest()
+        verify_definition(path, manifest[unit])
 
-        require(
-            actual == manifest[unit],
-            "UNIT_CONTENT_CHANGED:" + unit,
-        )
+    verify_definition(
+        Path(CONSOLE_DROPIN),
+        dropins[CONSOLE_DROPIN],
+    )
 
 
 def verify_quiescent():
@@ -378,7 +433,8 @@ class ServiceRecovery:
     def verify_installed_units(self):
 
         verify_unit_manifest(
-            self.guided.arm["unit_sha256"]
+            self.guided.arm["unit_sha256"],
+            self.guided.arm["dropin_sha256"],
         )
 
     def start_unit(self, unit):

@@ -72,3 +72,10 @@ aisladas no acredita por sí misma una recuperación real.
 Quedan sujetas a validación independiente la instalación
 protegida, recuperación en frío, arranque desatendido,
 instalación desde cero y aceptación funcional integral.
+
+
+## Documentación relacionada
+
+- [Instalación y operación de NETLAB360](../../operacion/README.md).
+- [Convenciones de contribución](../../.github/CONTRIBUTING.md).
+- [Reglas de aceptación de GitHub](../gestion/reglas-aceptacion-github.md).

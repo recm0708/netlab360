@@ -405,7 +405,8 @@ class GuidedRecovery:
         )
 
         verify_unit_manifest(
-            self.arm["unit_sha256"]
+            self.arm["unit_sha256"],
+            self.arm["dropin_sha256"],
         )
 
         verify_quiescent()
