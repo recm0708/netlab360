@@ -1891,6 +1891,10 @@ function initializeConsole() {
 
       const scroll=document.createElement("div");
       scroll.className="dashboard-table-wrap";
+      // Permitimos acceder a las tablas de respuesta con el teclado.
+      scroll.tabIndex=0;
+      scroll.setAttribute("role","region");
+      scroll.setAttribute("aria-label","Tabla de la respuesta del copiloto");
 
       const table=document.createElement("table");
       const head=document.createElement("thead");

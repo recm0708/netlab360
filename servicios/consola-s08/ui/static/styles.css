@@ -1517,3 +1517,6 @@ td:is([data-state="ok"],[data-state="normal"]) .nl-status-chip::before { backgro
 .nl-status-chip { overflow-wrap:anywhere; }
 /* El teclado conserva una señal de foco en los nuevos controles de ayuda. */
 .nl-context-help summary:focus-visible { border-color:var(--accent); }
+
+/* Conservamos un foco visible incluso cuando la tabla desborda su panel. */
+.dashboard-table-wrap:focus-visible { outline:2px solid var(--text); outline-offset:-2px; }
