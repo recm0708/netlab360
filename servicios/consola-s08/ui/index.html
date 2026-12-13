@@ -66,9 +66,9 @@
           <details id="notification-menu" class="header-popover" hidden>
             <summary id="notification-bell" class="header-icon" aria-label="Notificaciones operacionales" title="Notificaciones operacionales"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="notification-badge" hidden></span></summary>
             <section class="header-popover-panel panel notification-panel" aria-labelledby="notification-heading">
-              <h2 id="notification-heading">Notificaciones operacionales</h2>
+              <h2 id="notification-heading">Notificaciones</h2>
               <p id="notification-counts" class="muted" role="status">Sin consulta.</p>
-              <div class="notification-controls"><label for="notification-filter">Mostrar <select id="notification-filter"><option value="current">Alertas actuales</option><option value="history">Recepciones históricas</option></select></label><button id="notification-refresh" class="secondary" type="button">Actualizar</button></div>
+              <div class="notification-controls"><label for="notification-filter">Mostrar <select id="notification-filter"><option value="current">Alertas actuales</option><option value="history">Recepciones históricas</option><option id="notification-security-option" value="security" hidden disabled>Seguridad</option><option value="context">Estado y diagnóstico</option></select></label><button id="notification-refresh" class="secondary" type="button">Actualizar</button></div>
               <p id="notification-status" role="status" class="muted"></p>
               <div id="notification-list" role="region" aria-label="Eventos operacionales" tabindex="0"></div>
             </section>

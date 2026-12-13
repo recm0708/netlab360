@@ -122,7 +122,7 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
         from .alerts_http import register_alerts
         register_alerts(app, directory)
         from .notification_center_http import register_notification_center
-        register_notification_center(app, directory)
+        register_notification_center(app, directory, rfc_transport)
         # Seleccionamos las rutas y navegación correspondientes a la generación de identidad.
         if identity_key is None:
             from .ui_http import register_ui

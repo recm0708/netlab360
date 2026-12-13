@@ -40,6 +40,8 @@ def owner(directory, actor):
 
 def event_key(kind, row):
     # La transición de pendiente a activa genera un aviso distinto; el historial no prueba vigencia.
+    if kind == 'security':
+        return digest([kind,row['id'],row['rule'],row['started_at_utc']])
     return digest([kind, row['rule'], row['resource'], row['started_at_utc'],
                    row.get('state'), row.get('event'), row.get('ended_at_utc')])
 
@@ -82,7 +84,9 @@ def personalize(directory, identity, role, data):
             (identity, now-RETENTION))}
     count = 0
     complete = True
-    for kind in ('current', 'history'):
+    for kind in ('current', 'history', 'security'):
+        if kind not in data:
+            continue
         section = data[kind]
         complete &= section['transport']=='OK' and not section.get('truncated', False)
         for row in section['records']:
@@ -92,8 +96,10 @@ def personalize(directory, identity, role, data):
                        can_acknowledge=kind=='current' and row.get('state')=='firing' and role in ACK_ROLES)
             count += read is None
     data.update(unread_count=count if complete else None,
-                acknowledgement_available=role in ACK_ROLES,
-                unread_scope='VISIBLE_CATALOG_CURRENT_AND_RECEPTIONS')
+                acknowledgement_available='current' in data and role in ACK_ROLES,
+                unread_scope=('VISIBLE_CATALOG_SECURITY' if 'current' not in data else
+                              'VISIBLE_CATALOG_CURRENT_RECEPTIONS_AND_SECURITY' if 'security' in data else
+                              'VISIBLE_CATALOG_CURRENT_AND_RECEPTIONS'))
     return data
 
 
