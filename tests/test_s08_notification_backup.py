@@ -1,4 +1,5 @@
 """Comprobar copias SQLite privadas con datos sintéticos, sin leer bases operacionales."""
+from contextlib import closing
 import os
 from pathlib import Path
 import runpy
@@ -21,7 +22,7 @@ class BackupTests(unittest.TestCase):
         path=self.source/name
         fd=os.open(path,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600);os.close(fd)
         app,tables=B['DATABASES'][name]
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db, db:
             for table in tables: db.execute('CREATE TABLE '+table+'(value TEXT)');db.execute('INSERT INTO '+table+' VALUES (?)',('synthetic',))
             db.execute(f'PRAGMA application_id={app}');db.execute('PRAGMA user_version=1')
         return path
@@ -38,7 +39,7 @@ class BackupTests(unittest.TestCase):
         self.assertNotEqual(a,b)
         for row in result['records']:
             path=a/row['database'];self.assertEqual(row['status'],'COPIED');self.assertEqual(path.stat().st_mode&0o777,0o600)
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db, db:
                 for table in B['DATABASES'][row['database']][1]:self.assertEqual(db.execute('SELECT value FROM '+table).fetchall(),[('synthetic',)])
 
     def test_symlink_and_bad_schema(self):
@@ -46,7 +47,7 @@ class BackupTests(unittest.TestCase):
         path.symlink_to(self.dest/'missing')
         with self.assertRaises(ValueError): B['backup'](self.source,self.dest)
         path.unlink();self.make(name)
-        with sqlite3.connect(path) as db:db.execute('PRAGMA user_version=999')
+        with closing(sqlite3.connect(path)) as db, db:db.execute('PRAGMA user_version=999')
         with self.assertRaises(ValueError):B['backup'](self.source,self.dest)
         self.assertFalse(any(p.name=='manifest.json' for p in self.dest.rglob('manifest.json')))
 
