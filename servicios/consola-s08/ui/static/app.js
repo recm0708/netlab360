@@ -865,6 +865,7 @@ function initializeConsole() {
   }
 
   function controls() {
+    if(!notificationAllowed()&&!notificationMenu.hidden)resetNotifications();
     syncRefreshControls();
     jobsView.controls();
     rfcView.controls();
@@ -883,6 +884,7 @@ function initializeConsole() {
     activityTimer = null;
     lastActivitySent = -Infinity;
     session = null;
+    resetNotifications();
     rfcView.reset();
     clearCopilot();
     observationInitialized=false;
@@ -927,6 +929,71 @@ function initializeConsole() {
     });
   }
 
+  // Consultamos notificaciones con la identidad activa; descartamos respuestas de sesiones anteriores.
+  const notificationMenu = document.getElementById("notification-menu");
+  const notificationBell = document.getElementById("notification-bell");
+  const notificationBadge = document.getElementById("notification-badge");
+  const notificationCounts = document.getElementById("notification-counts");
+  const notificationFilter = document.getElementById("notification-filter");
+  const notificationStatus = document.getElementById("notification-status");
+  const notificationList = document.getElementById("notification-list");
+  let notificationEpoch=0, notificationBusy=false, notificationData=null, notificationLast=-Infinity;
+  function notificationAllowed(){return session!==null && session.role!=="ADMIN" && serverNow()<session.warningAt;}
+  function resetNotifications(){
+    notificationEpoch++;notificationBusy=false;notificationData=null;notificationLast=-Infinity;
+    notificationMenu.open=false;notificationMenu.hidden=true;notificationBadge.hidden=true;
+    notificationCounts.textContent="Sin consulta.";notificationStatus.textContent="";notificationList.replaceChildren();
+  }
+  function drawNotifications(){
+    if(!notificationAllowed()||!notificationData)return;
+    const data=notificationData, section=data[notificationFilter.value];
+    const count=n=>Number.isSafeInteger(n)&&n>=0?String(n):"Sin información";
+    notificationCounts.textContent="Activas: "+count(data.current.firing_count)+" · No leídas: "+count(data.unread_count);
+    notificationBadge.hidden=!Number.isSafeInteger(data.unread_count)||data.unread_count<=0;
+    notificationBadge.textContent=notificationBadge.hidden?"":String(data.unread_count);
+    notificationBell.setAttribute("aria-label","Notificaciones operacionales · No leídas: "+count(data.unread_count));
+    notificationList.replaceChildren();
+    notificationStatus.textContent=section.transport!=="OK"?"Fuente no disponible.":section.truncated?"Cobertura parcial; se muestran hasta 200 eventos.":section.records.length?"":"No hay eventos en esta consulta.";
+    for(const row of section.records){
+      if(!/^[a-f0-9]{64}$/.test(row.key)||!["/wan","/lan","/observability"].includes(row.route))continue;
+      const article=document.createElement("article"), title=document.createElement("strong"), detail=document.createElement("p"), actions=document.createElement("div");
+      title.textContent=row.title+" · "+row.resource;
+      const states={firing:row.state?"Activa":"Activación recibida",pending:"Pendiente",resolved:"Resolución recibida"};
+      detail.textContent=(states[row.state||row.event]||"Sin información")+" · "+formatPanama(new Date(row.received_at_utc||row.started_at_utc))+" · "+(row.read?"Leída":"No leída")+(row.acknowledged?" · Reconocida personalmente":"");
+      detail.className="muted";actions.className="notification-actions";
+      const link=document.createElement("a");link.href=row.route;link.textContent="Ver recurso";actions.append(link);
+      for(const [action,label,enabled] of [["read","Marcar leída",!row.read],["acknowledge","Reconocer",row.can_acknowledge&&!row.acknowledged]]){
+        if(!enabled)continue;
+        const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=label;
+        button.addEventListener("click",()=>void queryNotifications(row.key,action));actions.append(button);
+      }
+      article.append(title,detail,actions);notificationList.append(article);
+    }
+  }
+  async function queryNotifications(key=null,action=null){
+    if(!notificationAllowed()||notificationBusy)return;
+    if(!key&&performance.now()-notificationLast<2200)return;
+    const epoch=notificationEpoch, csrf=session.csrf;
+    notificationBusy=true;notificationLast=performance.now();
+    const current=()=>epoch===notificationEpoch&&notificationAllowed()&&session.csrf===csrf;
+    try{
+      const url="/api/v1/notification-center"+(key?"/"+key+"/"+action:"");
+      const response=await authRequest(url,key?{method:"POST",headers:{"X-CSRF-Token":csrf},signal:AbortSignal.timeout(20000)}:{signal:AbortSignal.timeout(20000)});
+      if(!current())return;
+      if(response.status===401||response.status===403){resetNotifications();return;}
+      if(response.status===429){notificationStatus.textContent="Consulta reciente. Intente nuevamente.";return;}
+      if(!response.ok)throw new Error("NOTIFICATIONS_UNAVAILABLE");
+      const data=await response.json();if(!current())return;
+      if(data.schema!=="NETLAB360_NOTIFICATION_CENTER_V1"||data.network_mutations_authorized!==false||![data.current,data.history].every(x=>x&&Array.isArray(x.records)&&x.records.length<=200))throw new Error("NOTIFICATIONS_CONTRACT");
+      notificationData=data;drawNotifications();
+    }catch(error){if(current()){notificationData=null;notificationBadge.hidden=true;notificationCounts.textContent="Sin información.";notificationList.replaceChildren();notificationStatus.textContent="Consulta no disponible.";}}
+    finally{if(epoch===notificationEpoch)notificationBusy=false;}
+  }
+  notificationMenu.addEventListener("toggle",()=>{if(notificationMenu.open)void queryNotifications();});
+  notificationFilter.addEventListener("change",drawNotifications);
+  document.getElementById("notification-refresh").addEventListener("click",()=>void queryNotifications());
+  setInterval(()=>{if(!notificationAllowed()){if(!notificationMenu.hidden)resetNotifications();}else if(!document.hidden)void queryNotifications();},30000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&notificationAllowed())void queryNotifications();});
   // Proyectamos únicamente el perfil autorizado, sin persistir nombre ni correo.
   const sessionPanel = document.getElementById("session-panel");
   const ownName = document.getElementById("session-name");
@@ -1043,6 +1110,7 @@ function initializeConsole() {
     const first = session === null;
     const identityChanged = session !== null && (session.username !== data.username || session.role !== data.role || session.csrf !== data.csrf_token);
     if (identityChanged) {
+      resetNotifications();
       clearOwnProfile();
       rfcView.reset();
       clearCopilot();
@@ -1082,6 +1150,8 @@ function initializeConsole() {
     accessState.dataset.state = "ok";
     shell.hidden = false;
     recoveryPanel.hidden = true;
+    notificationMenu.hidden=!notificationAllowed();
+    if(first||identityChanged)void queryNotifications();
     if (first || identityChanged) {
       restorePresentation();
       if(location.pathname==="/rfcs")void rfcView.sync(true);

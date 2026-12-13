@@ -87,7 +87,7 @@ class HttpTests(unittest.TestCase):
                 url='/api/v1/notification-center'
                 self.assertEqual(client.get(url).status_code,401)
                 client.cookies.set('netlab360_session',sessions.issue(directory,'viewer')['token'])
-                with patch.object(C,'collect',return_value={'schema':C.SCHEMA}) as collect:
+                with patch.object(C,'collect',return_value={'schema':C.SCHEMA,'current':C.project_current(active(),NOW,'OK'),'history':C.project_history(historical())}) as collect:
                     self.assertEqual(client.get(url+'?scope=validation').status_code,400)
                     self.assertEqual(client.get(url).status_code,200)
                     self.assertEqual(client.get(url).status_code,429)
