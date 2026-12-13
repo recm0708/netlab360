@@ -1005,9 +1005,11 @@ function initializeConsole() {
       title.textContent=row.title+" · "+row.resource;
       const states={firing:row.state?"Activa":"Activación recibida",pending:"Pendiente",resolved:"Resolución recibida",security:"Evento de seguridad"};
       detail.textContent=(states[row.state||row.event]||"Sin información")+" · "+formatPanama(new Date(row.received_at_utc||row.started_at_utc))+" · "+(row.read?"Leída":"No leída")+(row.acknowledged?" · Reconocida personalmente":"");
+      const attentionLabels={QUEUED:"Atención solicitada",OWNED:"Atención a mi cargo",ASSIGNED:"Atención asignada"};
+      if(Object.hasOwn(attentionLabels,row.attention_state))detail.textContent+=" · "+attentionLabels[row.attention_state];
       detail.className="muted";actions.className="notification-actions";
       const link=document.createElement("a");link.href=row.route;link.textContent="Ver recurso";actions.append(link);
-      for(const [action,label,enabled] of [["read","Marcar leída",!row.read],["acknowledge","Reconocer",row.can_acknowledge&&!row.acknowledged]]){
+      for(const [action,label,enabled] of [["read","Marcar leída",!row.read],["acknowledge","Reconocer",row.can_acknowledge&&!row.acknowledged],["request-attention","Solicitar atención",row.can_request_attention===true],["claim-attention","Tomar atención",row.can_claim_attention===true],["release-attention","Liberar atención",row.can_release_attention===true]]){
         if(!enabled)continue;
         const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=label;
         button.addEventListener("click",()=>void queryNotifications(row.key,action));actions.append(button);
@@ -1027,6 +1029,7 @@ function initializeConsole() {
       if(!current())return;
       if(response.status===401||response.status===403){resetNotifications();return;}
       if(response.status===429){notificationStatus.textContent="Consulta reciente. Intente nuevamente.";return;}
+      if(response.status===409){notificationStatus.textContent="La atención cambió o la alerta ya no está activa. Actualice la consulta.";return;}
       if(!response.ok)throw new Error("NOTIFICATIONS_UNAVAILABLE");
       const data=await response.json();if(!current())return;
       if(data.schema!=="NETLAB360_NOTIFICATION_CENTER_V1"||data.network_mutations_authorized!==false||![data.current,data.history,...(data.security?[data.security]:[])].every(x=>x&&Array.isArray(x.records)&&x.records.length<=200))throw new Error("NOTIFICATIONS_CONTRACT");

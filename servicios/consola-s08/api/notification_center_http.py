@@ -7,6 +7,7 @@ from fastapi import HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 from . import identity_access, notification_center as C, notification_preferences as P
 from . import notification_context as X, sessions
+from . import notification_attention as T
 
 
 def register_notification_center(app, directory, rfc_transport=None):
@@ -41,6 +42,7 @@ def register_notification_center(app, directory, rfc_transport=None):
             raise HTTPException(403)
         try:
             result=await run_in_threadpool(P.personalize,directory,identity,actor['role'],result)
+            result=await run_in_threadpool(T.decorate,directory,identity,actor['role'],result)
         except (ValueError,OSError,KeyError,TypeError,sqlite3.Error):
             raise HTTPException(503) from None
         if await authorize(request,write,permission)!=before:
@@ -72,9 +74,9 @@ def register_notification_center(app, directory, rfc_transport=None):
         permission='security:audit' if security_only else 'alerts:read'
         before=await authorize(request,True,permission)
         actor,identity=before
-        if request.query_params or not P.KEY.fullmatch(key) or action not in ('read','acknowledge'):
+        if request.query_params or not P.KEY.fullmatch(key) or action not in ({'read','acknowledge'} | T.ACTIONS):
             raise HTTPException(400)
-        if action=='acknowledge' and (security_only or actor['role'] not in P.ACK_ROLES):
+        if action!='read' and (security_only or actor['role'] not in P.ACK_ROLES):
             raise HTTPException(403)
         if gate.locked() or time.monotonic()-last<2:
             raise HTTPException(429,headers={'Retry-After':'2'})
@@ -85,13 +87,19 @@ def register_notification_center(app, directory, rfc_transport=None):
                   for row in result[kind]['records'] if row['key']==key]
             if len(rows)!=1:
                 raise HTTPException(404)
-            if action=='acknowledge' and not rows[0]['can_acknowledge']:
+            if action!='read' and not rows[0]['can_acknowledge']:
                 raise HTTPException(409)
             if await authorize(request,True,permission)!=before:
                 raise HTTPException(403)
             try:
-                await run_in_threadpool(P.mark,directory,identity,key,action)
+                if action in T.ACTIONS:
+                    await run_in_threadpool(T.change,directory,identity,actor['role'],key,action)
+                else:
+                    await run_in_threadpool(P.mark,directory,identity,key,action)
                 result=await run_in_threadpool(P.personalize,directory,identity,actor['role'],result)
+                result=await run_in_threadpool(T.decorate,directory,identity,actor['role'],result)
+            except T.Conflict:
+                raise HTTPException(409) from None
             except (ValueError,OSError,sqlite3.Error):
                 raise HTTPException(503) from None
             if await authorize(request,True,permission)!=before:
