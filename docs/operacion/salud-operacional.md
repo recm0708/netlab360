@@ -48,7 +48,7 @@ Reutilizamos los indicadores de estado en pruebas, observabilidad, solicitudes s
 
 El temporizador de salud se integra como consumidor posterior a la recuperación autónoma mediante una dependencia de orden y requisito sin iniciar el ejecutor de reconstrucción. Se vincula a `multi-user.target`, no a `timers.target`, y conserva las relaciones de apagado explícitas. Reutilizamos sin cambios la configuración tmpfiles instalada en el despliegue anterior, que recrea únicamente el directorio efímero de cortes con propiedad administrativa y lectura de grupo. Conservamos la copia protegida de recuperación previamente aceptada; la prueba de arranque en frío, la funcionalidad de productores y la aceptación integral siguen pendientes. No se aumenta ninguna ventana de vigencia.
 
-La matriz de compatibilidad utiliza Chromium, Firefox y WebKit en entornos aislados, con resultados separados por motor, dos temas y cinco resoluciones de componentes. No exigimos un navegador comercial específico. Los motores de Playwright no equivalen a certificar cada versión comercial ni Safari nativo; quedan pendientes las vistas autenticadas y las comprobaciones reales de plataforma. Si faltan bibliotecas del sistema, registramos el bloqueo sin instalar paquetes del anfitrión.
+La matriz de compatibilidad utiliza Chromium, Firefox y WebKit en entornos aislados, con resultados separados por motor, dos temas y cinco resoluciones de componentes. No exigimos un navegador comercial específico. Los motores de Playwright no equivalen a certificar cada versión comercial ni Safari nativo; quedan pendientes las vistas autenticadas y las comprobaciones reales de plataforma. Las bibliotecas indispensables de validación pueden instalarse con autorización administrativa, mediante una transacción aditiva y un inventario reproducible. No se deshabilitan las protecciones globales del anfitrión.
 
 ## Lectura conjunta de métricas binarias
 
@@ -59,3 +59,23 @@ Las consultas separadas de `up` y `probe_success` pueden observar incorporacione
 El lector de métricas binarias se instaló en el publicador protegido. Las tres ventanas de aceptación de ese despliegue registraron 963 consultas normales vigentes de 963; conservamos la API anterior y su PID. Integramos después el temporizador con multi-user.target y la recuperación autónoma: 423 consultas normales de 423 en tres ventanas, sin omisiones de turno en las mediciones finales. El temporizador quedó activo y habilitado; la prueba de arranque en frío sigue pendiente. No ampliamos vigencias ni modificamos la topología.
 
 La auditoría aislada con Firefox completó 10 comprobaciones de diseño de 10 y 14 ejecuciones axe. Identificó una región desplazable sin foco en el fixture, en ambos temas, y seis resultados incompletos de contraste; estos últimos no constituyen infracciones confirmadas. Chromium quedó bloqueado por sandbox y WebKit por bibliotecas del anfitrión. Incorporamos foco de teclado, nombre accesible y foco visible en las tablas desplazables reales y en el fixture; no desactivamos el sandbox, instalamos paquetes del sistema ni alteramos el degradado del acceso. Pendientes: contraste manual, vistas autenticadas, motores en entorno aislado compatible, activación del lector en FastAPI y arranque en frío coordinado.
+
+## Dependencias de validación y compatibilidad
+
+El entorno de auditoría reutiliza Playwright 1.66.0, Playwright Core 1.66.0 y axe-core 4.14.1, con Node.js v24.22.3 y npm 11.19.1. Son herramientas de validación, no dependencias del publicador ni de la API operacional. El inventario [de dependencias de navegador](../../inventario/dependencias-validacion-navegador.json) registra versiones, procedencia, paquetes transitivos y resultados.
+
+| Dependencia | Versión instalada | Finalidad |
+|---|---|---|
+| `libavif16` | 1.3.0-1ubuntu4 | Decodificación y codificación de imágenes AVIF para WebKit |
+| `libmanette-0.2-0` | 0.2.13-1 | Biblioteca de acceso a mandos y dispositivos de entrada utilizada por WebKit |
+| `libgav1-2:amd64` | 0.20.0-2build1 | Dependencia transitiva: AV1 decoder developed by Google -- runtime library |
+| `libhidapi-hidraw0:amd64` | 0.15.0-2 | Dependencia transitiva: Multi-Platform library for communication with HID devices (hidraw backend) |
+| `libyuv0:amd64` | 0.0.1922.20260106-1 | Dependencia transitiva: Library for YUV scaling (shared library) |
+
+| Motor | Versión efectiva | Diseño | Auditorías | Infracciones | Incompletos | Estado |
+|---|---|---:|---:|---:|---:|---|
+| chromium | No verificada | 0/10 | 0/14 | 0 | 0 | PENDIENTE |
+| firefox | 162.0 | 10/10 | 14/14 | 0 | 6 | APROBADO_EN_ALCANCE |
+| webkit | 27.2 | 10/10 | 14/14 | 0 | 6 | APROBADO_EN_ALCANCE |
+
+Las pruebas abarcan el acceso real sin sesión y un fixture sintético. Un error de arranque no acredita incompatibilidad; cero infracciones en una auditoría no ejecutada tampoco acredita conformidad. Los resultados incompletos requieren comprobación manual. Conservamos el sandbox de Chromium y las restricciones del anfitrión. No se reinician servicios ni se modifica la red. La activación del lector de FastAPI y el arranque frío se reservan para la aceptación coordinada.
