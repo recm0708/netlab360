@@ -1,0 +1,105 @@
+"""Consolidamos evidencia de red vigente y separamos el estado de los procesos."""
+from datetime import datetime, timedelta, timezone
+import math
+from . import network_health as N
+from .slo_contract import PROBES
+
+SCHEMA = 'NETLAB360_OPERATIONAL_HEALTH_V1'
+STATES = ('NORMAL', 'DEGRADED', 'FAULT', 'OFFLINE', 'UNKNOWN', 'RECOVERY', 'MAINTENANCE')
+UNITS = (
+    'docker.service', 'openvswitch-switch.service', 'netlab360-recovery-autonomous.service',
+    'netlab360-s04-exporter.service', 'netlab360-s04-prometheus.service',
+    'netlab360-s05-noc.service', 'netlab360-s05-ha-backend-hq.service',
+    'netlab360-s05-ha-backend-s1.service', 'netlab360-s05-ha-frontal-hq.service',
+    'netlab360-s05-ha-monitor-s2.service', 'netlab360-s08-alert-am.service',
+    'netlab360-s08-alert-read.socket', 'netlab360-s08-alert-receiver.service',
+    'netlab360-s08-console.service', 'netlab360-s08-grafana.service',
+    'netlab360-s08-inference.service', 'netlab360-s08-inference.timer',
+    'netlab360-s08-observe-bb-hq.service', 'netlab360-s08-observe-bb-s2.service',
+    'netlab360-s08-observe-gateway.service', 'netlab360-s08-observe-relay-hq.service',
+    'netlab360-s08-observe-relay-s2.service', 'netlab360-s08-probe.socket',
+    'netlab360-s08-rag.service', 'netlab360-s08-rag.socket', 'netlab360-s08-rca.service',
+    'netlab360-s08-rca.timer', 'netlab360-s08-rfc-verify.socket', 'netlab360-s08-rfc.service',
+)
+PERIODIC = {'netlab360-s08-inference.service', 'netlab360-s08-rca.service'}
+
+
+def unit_state(name, row):
+    """La condición systemd no equivale a una comprobación funcional del servicio."""
+    if not isinstance(row, dict) or row.get('LoadState') != 'loaded':
+        return 'UNKNOWN'
+    active, sub, result = (row.get(k) for k in ('ActiveState', 'SubState', 'Result'))
+    if active == 'failed' or result not in (None, '', 'success'):
+        return 'FAILED'
+    if active in ('activating', 'deactivating', 'reloading'):
+        return 'TRANSITION'
+    if active == 'active':
+        if name.endswith('.timer') or name.endswith('.socket'):
+            return 'WAITING' if sub in ('waiting', 'listening') else 'ACTIVE'
+        return 'COMPLETED' if sub == 'exited' else 'ACTIVE'
+    if active == 'inactive':
+        return 'WAITING' if name in PERIODIC else 'STOPPED'
+    return 'UNKNOWN'
+
+
+def build(cut, observations, probes, units, now, boot):
+    """Relacionamos cada prueba con su alcance; el silencio no es un éxito general."""
+    deadline = now + timedelta(seconds=25)
+    states = {}
+    def remember(key, state, stamp, ttl):
+        nonlocal deadline
+        if state not in STATES or not N.fresh(stamp, now, ttl):
+            states[key] = 'UNKNOWN'
+            return
+        states[key] = state
+        if state != 'UNKNOWN':
+            deadline = min(deadline, datetime.fromisoformat(stamp) + timedelta(seconds=ttl))
+
+    started = cut.get('started_at_utc')
+    # La hora inicial acota la vigencia del ciclo completo, no solo su publicación.
+    for site in N.SITES:
+        value = cut['routers'].get(site)
+        remember('router:'+site, 'NORMAL' if value is True else 'FAULT' if value is False else 'UNKNOWN', started, 60)
+    for site in ('S1', 'S2'):
+        remember('wan:'+site, cut['wan_redundancy'].get(site), started, 60)
+    for vid in N.VLAN:
+        remember('vlan:'+vid, cut['vlans'].get(vid, {}).get('state'), started, 60)
+    remember('sdn', cut['sdn']['state'], started, 60)
+    for key in ('LACP-HQ', 'LACP-S1', 'LACP-S2', 'FRONTAL_HQ'):
+        rows = [r for r in observations if r.get('source') == 'NOC_S05' and r.get('resource') == key]
+        row = rows[0] if len(rows) == 1 and rows[0].get('quality') == 'VALID' else {}
+        remember('noc:'+key, row.get('state'), row.get('observed_at_utc'), 60)
+    for key in PROBES:
+        rows = [r for r in probes.get('probes', []) if r.get('probe', {}).get('id') == key]
+        row = rows[0] if len(rows) == 1 and rows[0].get('quality') == 'VALID' else {}
+        sample = row.get('latest') or {}
+        ts = sample.get('timestamp_unix')
+        valid = type(ts) in (int, float) and math.isfinite(ts) and 0 < ts <= now.timestamp()
+        stamp = datetime.fromtimestamp(ts, timezone.utc).isoformat() if valid else None
+        v = sample.get('probe_success') if sample.get('scrape_up') == 1 else None
+        remember('probe:'+key, 'NORMAL' if v == 1 else 'FAULT' if v == 0 else 'UNKNOWN', stamp, 20)
+    router_states = [states['router:'+s] for s in N.SITES]
+    state = 'OFFLINE' if all(s == 'FAULT' for s in router_states) else N.summarize(states.values())
+    # Separamos datos de procesos, métricas históricas y estado de red.
+    return {'schema': SCHEMA, 'boot_id': boot, 'observed_at_utc': now.isoformat(),
+            'valid_until_utc': deadline.isoformat(), 'state': state, 'checks': states,
+            'network': cut, 'services': {u: unit_state(u, units.get(u)) for u in UNITS},
+            'probes': [{'id': r['probe']['id'], 'latest': r.get('latest'), 'quality': r.get('quality'),
+                        'windows': r.get('windows', [])} for r in probes.get('probes', [])],
+            'network_mutations_authorized': False}
+
+
+def public(snapshot, now, boot):
+    """Proyectamos solo estado agregado; descartamos cortes de otro boot o vencidos."""
+    empty = {'schema': SCHEMA, 'state': 'UNKNOWN', 'observed_at_utc': None}
+    try:
+        if (snapshot['schema'] != SCHEMA or snapshot['boot_id'] != boot
+                or snapshot['state'] not in STATES or snapshot['network_mutations_authorized'] is not False
+                or not N.fresh(snapshot['observed_at_utc'], now, 25)):
+            return empty
+        deadline = datetime.fromisoformat(snapshot['valid_until_utc'])
+        if not now <= deadline <= now + timedelta(seconds=25):
+            return empty
+        return {'schema': SCHEMA, 'state': snapshot['state'], 'observed_at_utc': snapshot['observed_at_utc']}
+    except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
+        return empty

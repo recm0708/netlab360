@@ -1,0 +1,14 @@
+# Ejecutamos cortes separados, sin solapar adquisiciones.
+[Unit]
+Description=NETLAB360 - Actualización de salud operacional
+After=netlab360-recovery-autonomous.service
+Requires=netlab360-recovery-autonomous.service
+
+[Timer]
+OnActiveSec=2s
+OnUnitInactiveSec=10s
+AccuracySec=1s
+Unit=netlab360-s08-health.service
+
+[Install]
+WantedBy=timers.target
