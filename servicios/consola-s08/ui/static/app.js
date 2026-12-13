@@ -75,7 +75,87 @@ window.addEventListener("storage", event => {
   }
 });
 
+/* Presentación compartida de salud: ninguna consulta concede permisos ni prolonga sesiones. */
+const NetlabHealthUI = (() => {
+  const schema = "NETLAB360_OPERATIONAL_HEALTH_V1";
+  const states = Object.freeze({NORMAL:["En línea","normal"],DEGRADED:["Degradada","degraded"],FAULT:["En fallo","fault"],OFFLINE:["Fuera de línea","fault"],RECOVERY:["En recuperación","recovery"],MAINTENANCE:["En mantenimiento","maintenance"],UNKNOWN:["Sin información","unknown"]});
+  const processes = Object.freeze({ACTIVE:["Activo","normal"],COMPLETED:["Completado","normal"],WAITING:["En espera","unknown"],TRANSITION:["En transición","recovery"],FAILED:["En fallo","fault"],STOPPED:["Detenido","fault"],UNKNOWN:["Sin información","unknown"]});
+  const sites=["HQ","S1","S2"], links=["HQ-S1-P","HQ-S1-B","HQ-S2-P","HQ-S2-B"], vlans=["110","120","130","210","220","230","310","320","330"];
+  const probes=["hq-s1-icmp","hq-s2-icmp","s2-hq-icmp","s2-hq-tcp","s2-hq-http"];
+  const units=Object.freeze({
+    "docker.service":"Docker", "openvswitch-switch.service":"Open vSwitch", "netlab360-recovery-autonomous.service":"Recuperación autónoma",
+    "netlab360-s04-exporter.service":"Exportador de red", "netlab360-s04-prometheus.service":"Prometheus", "netlab360-s05-noc.service":"NOC",
+    "netlab360-s05-ha-backend-hq.service":"HTTP principal HQ", "netlab360-s05-ha-backend-s1.service":"HTTP respaldo S1", "netlab360-s05-ha-frontal-hq.service":"Frontal HTTP", "netlab360-s05-ha-monitor-s2.service":"Supervisor HA",
+    "netlab360-s08-alert-am.service":"Alertmanager", "netlab360-s08-alert-read.socket":"Consulta de alertas", "netlab360-s08-alert-receiver.service":"Receptor de alertas", "netlab360-s08-console.service":"FastAPI", "netlab360-s08-grafana.service":"Grafana", "netlab360-s08-inference.service":"Inferencia ML", "netlab360-s08-inference.timer":"Temporizador ML", "netlab360-s08-observe-bb-hq.service":"Blackbox HQ", "netlab360-s08-observe-bb-s2.service":"Blackbox S2", "netlab360-s08-observe-relay-hq.service":"Relé HQ", "netlab360-s08-observe-relay-s2.service":"Relé S2", "netlab360-s08-observe-gateway.service":"Gateway de sondas", "netlab360-s08-probe.socket":"Broker de pruebas", "netlab360-s08-rag.service":"Proveedor RAG", "netlab360-s08-rag.socket":"Acceso RAG", "netlab360-s08-rca.service":"RCA e Intent", "netlab360-s08-rca.timer":"Temporizador RCA", "netlab360-s08-rfc-verify.socket":"Verificador RFC", "netlab360-s08-rfc.service":"Broker RFC"
+  });
+  function state(value){return Object.hasOwn(states,value)?value:"UNKNOWN";}
+  function status(value){return states[state(value)];}
+  // La vigencia se calcula en servidor y se consume con reloj monotónico del navegador.
+  function remaining(value){
+    if(value?.schema!==schema || !Object.hasOwn(states,value.state) || !Number.isFinite(Date.parse(value.observed_at_utc)) || !Number.isInteger(value.valid_for_ms) || value.valid_for_ms<1 || value.valid_for_ms>25000) return 0;
+    return value.valid_for_ms;
+  }
+  function accept(data,started,now){
+    const value=data?.status, snapshot=data?.snapshot;
+    if(data?.network_mutations_authorized!==false || snapshot?.network_mutations_authorized!==false || snapshot?.schema!==schema || snapshot?.state!==value?.state || snapshot?.observed_at_utc!==value?.observed_at_utc || !snapshot?.checks || !snapshot?.network || !snapshot?.services || !Array.isArray(snapshot?.probes)) return null;
+    const until=started+remaining(value);
+    return now<until?{snapshot,until}:null;
+  }
+  function aggregate(values){
+    if(!values.length)return "UNKNOWN";
+    const normalized=values.map(state);
+    return ["FAULT","OFFLINE","DEGRADED","RECOVERY","MAINTENANCE","UNKNOWN"].find(s=>normalized.includes(s))||"NORMAL";
+  }
+  function count(values){
+    const known=values.filter(v=>v!=="UNKNOWN").length;
+    return {text:known?`${values.filter(v=>v==="NORMAL").length} / ${values.length}`:"— / "+values.length,state:aggregate(values)};
+  }
+  function model(snapshot){
+    const candidate=snapshot?.network, age=Date.parse(snapshot?.observed_at_utc)-Date.parse(candidate?.started_at_utc);
+    const network=Number.isFinite(age)&&age>=0&&age<=60000?candidate:null, checks=snapshot?.checks;
+    const observed=key=>state(checks?.[key]);
+    // Los recuentos WAN y OSPF usan los extremos del catálogo, no el número de filas recibido.
+    const wan=links.map(key=>state(network?.wan?.[key]?.state));
+    const ospf=links.flatMap(key=>[network?.wan?.[key]?.hq_full,network?.wan?.[key]?.branch_full]).map(v=>v===true?"NORMAL":v===false?"FAULT":"UNKNOWN");
+    const coverage=[...sites.map(s=>"router:"+s),"wan:S1","wan:S2",...vlans.map(v=>"vlan:"+v),"sdn",...sites.map(s=>"noc:LACP-"+s),"noc:FRONTAL_HQ",...probes.map(p=>"probe:"+p)].map(observed);
+    const rows=coverage.filter(v=>v!=="UNKNOWN").length;
+    return {global:state(snapshot?.state),coverage:{text:`${rows} / ${coverage.length}`,state:rows===coverage.length?"NORMAL":rows?"DEGRADED":"UNKNOWN"},routers:count(sites.map(s=>observed("router:"+s))),wan:count(wan),ospf:count(ospf),vlan:count(vlans.map(v=>observed("vlan:"+v))),lacp:count(sites.map(s=>observed("noc:LACP-"+s))),probe:count(probes.map(p=>observed("probe:"+p))),ha:observed("noc:FRONTAL_HQ"),sdn:observed("sdn"),observed,network};
+  }
+  function apply(node, value, label){
+    const [text,css]=status(value);
+    const shown=label??text;if(node.textContent!==shown)node.textContent=shown;if(node.dataset.state!==css)node.dataset.state=css;
+  }
+  // El indicador de acceso recibe únicamente la proyección pública; no usa cookie ni datos privados.
+  function setupHelp(){
+    document.addEventListener("pointerdown",event=>{for(const help of document.querySelectorAll(".nl-context-help[open]"))if(!help.contains(event.target))help.open=false;});
+    document.addEventListener("keydown",event=>{if(event.key!=="Escape")return;const help=document.activeElement?.closest(".nl-context-help[open]");if(help){help.open=false;help.querySelector("summary")?.focus();}});
+  }
+  function login(){
+    const box=document.getElementById("public-network-health");
+    if(!box||location.pathname!=="/login")return;
+    box.hidden=false;
+    const target=box.querySelector("[data-health-value]");
+    let busy=false,until=0;
+    async function refresh(){
+      if(busy||document.hidden)return;
+      busy=true;const started=performance.now();
+      try{
+        const response=await fetch("/api/v1/network-status",{credentials:"omit",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});
+        if(!response.ok)throw new Error("STATUS");
+        const data=await response.json();until=started+remaining(data);
+        apply(target,performance.now()<until?data.state:"UNKNOWN");
+      }catch{until=0;apply(target,"UNKNOWN");}finally{busy=false;}
+    }
+    document.addEventListener("visibilitychange",()=>{until=0;apply(target,"UNKNOWN");if(!document.hidden)void refresh();});
+    setInterval(()=>{if(performance.now()>=until)apply(target,"UNKNOWN");},500);
+    setInterval(refresh,5000);void refresh();
+  }
+  return Object.freeze({states,processes,sites,links,vlans,probes,units,status,remaining,accept,aggregate,count,model,apply,login,setupHelp});
+})();
+
 document.addEventListener("DOMContentLoaded", () => {
+  NetlabHealthUI.setupHelp();
+  NetlabHealthUI.login();
   const selector = document.getElementById("theme-select");
   if (selector) {
     applyTheme();
@@ -722,7 +802,7 @@ function initializeConsole() {
       observed.textContent = "Respuesta del proceso (Panamá): " + formatPanama(stamp);
       showCapabilities(caps);
       document.getElementById("console-mode").textContent = identityV4 && pageIdentityRole === "SUPPORT" ? "Pruebas limitadas" : (identityV4 && ["VIEWER","AUDITOR"].includes(pageIdentityRole) ? "Solo lectura" : (health.mode === "AUTHENTICATED_JOBS" ? "Pruebas autorizadas" : "Solo lectura"));
-      notice.textContent = "Metadatos recibidos. La salud global de red sigue siendo desconocida.";
+      notice.textContent = "Metadatos del proceso actualizados.";
     } catch {
       apiState.textContent = "Desconocido";
       apiState.dataset.state = "unknown";
@@ -1530,128 +1610,90 @@ function initializeConsole() {
   const dashboardTable = document.getElementById("dashboard-rows");
   const dashboardSite = document.getElementById("dashboard-site");
   const siteOverview = document.getElementById("site-overview");
-  const dashboardPaths = {
-    sources:"/api/v1/sources",metrics:"/api/v1/metrics",
-    diagnostics:"/api/v1/diagnostics",advisory:"/api/v1/advisory"
-  };
+  // El tablero tiene su propio contrato; las vistas de dominio conservan sus rutas de lectura fijas.
+  const dashboardPaths = Object.freeze({
+    sources:"/api/v1/sources", metrics:"/api/v1/metrics",
+    diagnostics:"/api/v1/diagnostics"
+  });
   const qualityLabels = {VALID:"Vigente",STALE:"Vencida",MISSING:"Ausente",INVALID:"Inválida",
     FUTURE:"Fecha futura",PENDING:"Sin consultar",ERROR:"No disponible",LIMITED:"Ocupada"};
   const stateLabels = {NORMAL:"Normal",DEGRADED:"Degradado",FAULT:"Falla",RECOVERY:"Recuperación",UNKNOWN:"Desconocido"};
-  let dashboardBatches = {};
-  let dashboardEpoch = 0, dashboardBusy = false, dashboardSignature = "";
-
-  // Comprobamos la vista y vigencia de la sesión antes de actualizar el tablero.
-  function dashboardAllowed() {
-    return location.pathname === "/home" && session !== null && serverNow() < session.expiresAt;
-  }
-
-  // Reconciliamos la presentación del tablero sin perder la posición de lectura.
-  function renderDashboard(force=false) {
-    return preserveConsoleScroll(()=>renderDashboardContent(force));
-  }
-
-  // Presentamos las observaciones y sus estados de calidad en las tarjetas y filas correspondientes.
-  function renderDashboardContent(force=false) {
-    const rows=dashboardRows(dashboardBatches,performance.now());
-    const signature=JSON.stringify([dashboardSite.value,rows.map(r=>[r.resource,r.quality,r.state,r.stamp,r.details])]);
-    if(!force && signature===dashboardSignature) return;
-    dashboardSignature=signature;
-    const summary=dashboardSummary(rows);
-    for(const [id,value] of Object.entries(summary)) {
-      const node=document.getElementById("dash-"+id);
-      node.textContent=value.text;
-      node.dataset.state=value.state;
-      document.getElementById("dash-"+id+"-detail").textContent=value.detail;
+  let dashboardEpoch=0,dashboardBusy=false,dashboardSignature="",healthCut=null,diagnosticCut=null,aiopsCut=null;
+  // La renovación del tablero no equivale a actividad humana ni prolonga la sesión.
+  function dashboardAllowed(){return location.pathname==="/home"&&session!==null&&serverNow()<session.expiresAt;}
+  function renderDashboard(force=false){return preserveConsoleScroll(()=>renderDashboardContent(force));}
+  function renderDashboardContent(force=false){
+    const H=NetlabHealthUI,now=performance.now(),snapshot=healthCut&&now<healthCut.until?healthCut.snapshot:null;
+    const m=H.model(snapshot),selected=dashboardSite.value;
+    const diag=dashboardRows(diagnosticCut?{diagnostics:diagnosticCut}:{},now).filter(r=>r.source==="IA_S06"&&r.quality==="VALID");
+    const rca=aiopsCut&&now<aiopsCut.until, intent=aiopsCut&&now<aiopsCut.intentUntil;
+    const signature=JSON.stringify([snapshot?.observed_at_utc,selected,diag.map(r=>r.stamp),!!rca,!!intent]);
+    if(!force&&signature===dashboardSignature)return;dashboardSignature=signature;
+    H.apply(document.getElementById("network-health-state"),m.global);
+    for(const key of ["coverage","routers","wan","ospf","vlan","lacp","probe"]){const v=m[key];H.apply(document.getElementById("dash-"+key),v.state,v.text);}
+    for(const key of ["ha","sdn"])H.apply(document.getElementById("dash-"+key),m[key]);
+    H.apply(document.getElementById("dash-inference"),diag.length===2?"NORMAL":diag.length?"DEGRADED":"UNKNOWN",`${diag.length} / 2 vigentes`);
+    H.apply(document.getElementById("dash-advisory"),rca&&intent?"NORMAL":rca||intent?"DEGRADED":"UNKNOWN",rca||intent?`RCA ${rca?"vigente":"—"} · Intent ${intent?"vigente":"—"}`:"Sin información");
+    dashboardStatus.textContent=snapshot?"Último corte: "+formatPanama(new Date(snapshot.observed_at_utc)):"Sin corte vigente.";
+    // El selector afecta únicamente el inventario por sede y las filas del dominio multisede.
+    const visible=selected==="all"?H.sites:[selected],cards=document.createDocumentFragment();
+    function row(parent,columns){const tr=document.createElement("tr");for(const column of columns){const td=document.createElement("td");if(Array.isArray(column)){td.textContent=column[0];td.dataset.state=column[1];}else td.textContent=column;tr.append(td);}parent.append(tr);}
+    const resources=document.createDocumentFragment();
+    for(const site of visible){
+      const card=document.createElement("article"),title=document.createElement("h3");card.className="site-card";title.textContent=site;card.append(title);
+      const router=m.observed("router:"+site),l=m.observed("noc:LACP-"+site),ids=H.vlans.filter(v=>v.startsWith(String(H.sites.indexOf(site)+1))),vs=H.count(ids.map(v=>m.observed("vlan:"+v)));
+      const ws=site==="HQ"?H.links:H.links.filter(k=>k.includes("-"+site+"-"));
+      const w=H.count(ws.map(k=>m.network?.wan?.[k]?.state||"UNKNOWN"));
+      for(const [label,state,value] of [["Router",router,H.status(router)[0]],["WAN",w.state,w.text],["VLAN",vs.state,vs.text],["LACP",l,H.status(l)[0]]]){const p=document.createElement("p");p.textContent=label+" · "+value;p.dataset.state=H.status(state)[1];card.append(p);}
+      cards.append(card);row(resources,["Router "+site,H.status(router),"Identidad y ejecución"]);
+      for(const id of ids)row(resources,["VLAN "+id,H.status(m.observed("vlan:"+id)),"ICMP cliente → gateway"]);
+      row(resources,["LACP "+site,H.status(l),"Miembros de agregación"]);
     }
-    const selected=dashboardSite.value;
-    const sites=selected==="all"?["HQ","S1","S2"]:[selected];
-    const cards=document.createDocumentFragment();
-    for(const site of sites){
-      const inventory=siteInventory(rows,site);
-      const card=document.createElement("article"),title=document.createElement("h3"),router=document.createElement("p");
-      card.className="site-card";title.textContent=site;
-      router.textContent=inventory.running===null?"Router · Sin datos":inventory.running?"Router · Contenedor activo":"Router · Contenedor detenido";
-      router.dataset.state=inventory.running===null?"unknown":inventory.running?"ok":"fault";
-      card.append(title,router);
-      for(const [name,counts] of [["WAN",inventory.wan],["VLAN",inventory.vlan]]){
-        const line=document.createElement("p");
-        line.textContent=name+" · "+NetlabNumbers.format(counts.up,"count")+"/"+NetlabNumbers.format(counts.total,"count")+" administrativamente activas · "+NetlabNumbers.format(counts.known,"count")+" observadas";
-        card.append(line);
-      }
-      cards.append(card);
+    for(const key of H.links.filter(k=>selected==="all"||selected==="HQ"||k.includes("-"+selected+"-")))row(resources,[key,H.status(m.network?.wan?.[key]?.state),"Adyacencia OSPF bilateral"]);
+    if(selected==="all"){row(resources,["Frontal HTTP",H.status(m.ha),"Servicio desde S2"]);row(resources,["SDN independiente",H.status(m.sdn),"Controlador, puertos y pruebas de tráfico"]);}
+    reconcileConsole(siteOverview,cards);reconcileConsole(dashboardTable,resources);
+    // Separamos duración actual de disponibilidad observada en una ventana móvil.
+    const measurements=document.createDocumentFragment();
+    for(const id of H.probes){
+      const status=m.observed("probe:"+id),matches=snapshot?.probes?.filter(p=>p.id===id)||[],p=matches.length===1&&matches[0].quality==="VALID"&&status!=="UNKNOWN"?matches[0]:null;
+      const duration=p?.latest?.duration_seconds,w=p?.windows?.find(x=>x.window_minutes===5),availability=w?.observed_availability_pct;
+      row(measurements,[id,H.status(status),typeof duration==="number"&&Number.isFinite(duration)&&duration>=0?(duration*1000).toFixed(3):"—",typeof availability==="number"&&Number.isFinite(availability)&&availability>=0&&availability<=100?availability.toFixed(2)+" %":"—",w?.quality==="OBSERVED"?"Completa":w?.quality==="PARTIAL"?"Parcial":"—"]);
     }
-    reconcileConsole(siteOverview,cards);
-    const fragment=document.createDocumentFragment();
-    for(const row of rows.filter(row=>selected==="all"||observationSite(row)===selected)) {
-      const tr=document.createElement("tr");
-      const date=row.stamp?formatPanama(new Date(row.stamp)):"—";
-      for(const [i,value] of [row.label,row.name,qualityLabels[row.quality],stateLabels[row.state],
-                              dashboardDetail(row),date].entries()) {
-        const td=document.createElement("td");
-        td.textContent=value;
-        if(i===2) td.dataset.state=row.quality==="VALID"?"ok":row.quality==="STALE"?"warn":"unknown";
-        if(i===3) td.dataset.state=row.state.toLowerCase();
-        tr.append(td);
-      }
-      fragment.append(tr);
-    }
-    reconcileConsole(dashboardTable,fragment);
+    reconcileConsole(document.getElementById("health-probe-rows"),measurements);
+    const services=document.createDocumentFragment();
+    for(const [unit,label] of Object.entries(H.units))row(services,[label,H.processes[snapshot?.services?.[unit]]||H.processes.UNKNOWN]);
+    reconcileConsole(document.getElementById("health-service-rows"),services);
   }
-
-  // Retiramos los cortes de la sesión anterior e invalidamos respuestas todavía en tránsito.
-  function clearDashboard() {
-    dashboardEpoch++;
-    dashboardBatches={};
-    dashboardBusy=false;
-
-    dashboardSignature="";
-    dashboardStatus.textContent="Sin observaciones autenticadas.";
-    renderDashboard(true);
-  }
-
-  // Adquirimos los datos del tablero y descartamos respuestas que ya no pertenecen al corte activo.
-  async function updateDashboard() {
-    if(!dashboardAllowed()||dashboardBusy||serverNow()>=session.warningAt) return;
-    const epoch=dashboardEpoch;
-    dashboardBusy=true;
-
-    dashboardStatus.textContent="Consultando fuentes independientes…";
-    const requests=Object.entries(dashboardPaths).map(async ([key,path])=>{
-      const started=performance.now();
-      let batch;
-      try {
-        const {status,data}=await debugRead(path);
-        if(status===401||status===403) {
-          if(epoch===dashboardEpoch) {
-            clearDashboard();
-            recover();
-          }
-          return;
-        }
-        batch=status===200?{rows:dashboardBatch(key,data,started)}:{error:status===429?"LIMITED":"ERROR"};
-      } catch {
-        batch={error:"ERROR"};
+  // Invalidamos inmediatamente datos de una sesión anterior y solicitudes pendientes.
+  function clearDashboard(){dashboardEpoch++;dashboardBusy=false;dashboardSignature="";healthCut=null;diagnosticCut=null;aiopsCut=null;renderDashboard(true);}
+  async function updateDashboard(){
+    if(!dashboardAllowed()||dashboardBusy||serverNow()>=session.warningAt)return;
+    const epoch=dashboardEpoch;dashboardBusy=true;
+    const canAiops=!identityV4||(document.documentElement.getAttribute("data-allowed-pages")||"").split(" ").includes("/incidents");
+    async function get(key,path){
+      const started=performance.now();let result;
+      try{result=await debugRead(path,key==="aiops"?2097152:524288);}catch{result={status:0,data:null};}
+      if(epoch!==dashboardEpoch||!dashboardAllowed())return;
+      const {status,data}=result;
+      if(status===401||(status===403&&key==="health")){clearDashboard();void recover();return;}
+      if(key==="health"){healthCut=status===200?NetlabHealthUI.accept(data,started,performance.now()):null;}
+      if(key==="diagnostics"){
+        try{diagnosticCut=status===200?{rows:dashboardBatch(key,data,started)}:null;}catch{diagnosticCut=null;}
       }
-      if(epoch!==dashboardEpoch||!dashboardAllowed()) return;
-      dashboardBatches[key]=batch;
-    });
-    try {
-      await Promise.allSettled([update(),...requests]);
-      if(epoch===dashboardEpoch&&dashboardAllowed()) {
-        renderDashboard(true);
-        dashboardStatus.textContent="Última consulta: "+formatPanama(new Date(serverNow()*1000))+
-          " · La vigencia se calcula por muestra.";
-      }
-    } finally {
-      if(epoch===dashboardEpoch) {
-        dashboardBusy=false;
-
+      if(key==="aiops"){
+        const ttl=(v,max)=>Number.isInteger(v)&&v>0&&v<=max?v:0;
+        aiopsCut=status===200&&data?.schema==="NETLAB360_S08_AIOPS_RESPONSE_V1"&&data.network_mutations_authorized===false?{until:started+(data.status==="RECENT_WINDOW"&&data.cut?ttl(data.valid_for_ms,60000):0),intentUntil:started+(data.intent_status==="RECENT_WINDOW"&&data.intent?ttl(data.intent_valid_for_ms,30000):0)}:null;
       }
     }
+    try{
+      const pending=[update(),get("health","/api/v1/operational-health"),get("diagnostics","/api/v1/diagnostics")];
+      if(canAiops)pending.push(get("aiops","/api/v1/aiops"));else aiopsCut=null;
+      await Promise.allSettled(pending);
+      if(epoch===dashboardEpoch&&dashboardAllowed())renderDashboard(true);
+    }finally{if(epoch===dashboardEpoch)dashboardBusy=false;}
   }
-
   dashboardSite.addEventListener("change",()=>{if(dashboardAllowed())renderDashboard(true);});
-  setInterval(() => { if(dashboardAllowed()) renderDashboard(); },1000);
+  setInterval(()=>{if(dashboardAllowed())renderDashboard();},1000);
 
   // Vistas de dominio: reutilizamos los contratos validados del panel inicial.
   const networkConfig=Object.freeze({

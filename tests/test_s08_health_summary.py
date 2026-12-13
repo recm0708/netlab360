@@ -42,7 +42,7 @@ class HealthSummaryTests(unittest.TestCase):
         self.probes['probes'][0]['latest']['timestamp_unix']-=21
         self.assertEqual(self.build()['state'], 'UNKNOWN')
     def test_public_minimum(self):
-        self.assertEqual(set(H.public(self.build(),self.now,'boot')), {'schema','state','observed_at_utc'})
+        self.assertEqual(set(H.public(self.build(),self.now,'boot')), {'schema','state','observed_at_utc','valid_for_ms'})
     def test_wrong_boot(self):
         self.assertEqual(H.public(self.build(),self.now,'other')['state'],'UNKNOWN')
     def test_expiry(self):

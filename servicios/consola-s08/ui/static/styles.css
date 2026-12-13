@@ -1433,3 +1433,19 @@ button.secondary, .topology-action {
 #session-panel .account-details>.own-profile-action { display:flex; align-items:center; justify-content:flex-start; gap:9px; padding:8px 10px; text-decoration:none; }
 #session-panel #logout { color:var(--fault); }
 @media(max-width:400px) { .own-profile-expiry strong { white-space:normal; } }
+
+/* Componentes compartidos de salud y ayuda contextual, con contraste en ambos temas. */
+.nl-network-status { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 14px; border:1px solid var(--line); border-radius:8px; background:var(--surface); margin-block:16px; }
+.nl-network-status[hidden] { display:none; }
+.nl-network-status strong,.nl-state-dot { display:flex; align-items:center; gap:8px; }
+.nl-network-status strong::before,.nl-state-dot::before { content:""; display:inline-block; flex:0 0 8px; width:8px; height:8px; border-radius:50%; background:currentColor; }
+.nl-metric-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.nl-metric-heading h2 { margin-block:0 8px; }
+.nl-context-help { position:relative; flex:none; margin:0; }
+.nl-context-help summary { display:grid; place-items:center; width:22px; height:22px; border:1px solid var(--line); border-radius:50%; color:var(--muted); cursor:pointer; list-style:none; font-size:.78rem; font-weight:700; }
+.nl-context-help summary::-webkit-details-marker { display:none; }
+.nl-context-help div { position:absolute; z-index:15; inset-inline-end:0; top:calc(100% + 6px); width:min(240px,72vw); padding:12px; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:7px; font-size:.82rem; box-shadow:0 8px 24px #0003; }
+.nl-context-help summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+[data-state="maintenance"] { color:#ba9af7; }
+:root[data-theme="light"] [data-state="maintenance"] { color:#592b91; }
+@media (prefers-color-scheme: light) { :root:not([data-theme]) [data-state="maintenance"] { color:#592b91; } }

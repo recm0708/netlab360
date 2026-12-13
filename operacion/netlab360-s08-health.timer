@@ -1,8 +1,6 @@
 # Ejecutamos cortes separados, sin solapar adquisiciones.
 [Unit]
 Description=NETLAB360 - Actualización de salud operacional
-After=netlab360-recovery-autonomous.service
-Requires=netlab360-recovery-autonomous.service
 
 [Timer]
 OnActiveSec=2s

@@ -121,7 +121,10 @@ class StructureTests(unittest.TestCase):
         self.assertIn("dashboardEpoch++", js)
         self.assertIn('if(reason==="auto"&&(!autoPage||!refreshPreference.auto))return', js)
         self.assertIn("scheduler.configure({...refreshPreference,auto:autoPage&&refreshPreference.auto})", js)
-        self.assertIn("await debugRead(path)", js)
+        self.assertIn('await debugRead(path,key==="aiops"?2097152:524288)', js)
+        self.assertIn('get("health","/api/v1/operational-health")', js)
+        self.assertIn('await debugRead(dashboardPaths[key])', js)
+        self.assertIn('const dashboardPaths = Object.freeze({', js)
         self.assertIn("clearDashboard();", js)
 
     # Comprobamos rutas de diagnóstico permitidas, límites de respuesta y exportaciones controladas.

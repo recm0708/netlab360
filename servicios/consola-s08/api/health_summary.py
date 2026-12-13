@@ -91,7 +91,7 @@ def build(cut, observations, probes, units, now, boot):
 
 def public(snapshot, now, boot):
     """Proyectamos solo estado agregado; descartamos cortes de otro boot o vencidos."""
-    empty = {'schema': SCHEMA, 'state': 'UNKNOWN', 'observed_at_utc': None}
+    empty = {'schema': SCHEMA, 'state': 'UNKNOWN', 'observed_at_utc': None, 'valid_for_ms': 0}
     try:
         if (snapshot['schema'] != SCHEMA or snapshot['boot_id'] != boot
                 or snapshot['state'] not in STATES or snapshot['network_mutations_authorized'] is not False
@@ -100,6 +100,10 @@ def public(snapshot, now, boot):
         deadline = datetime.fromisoformat(snapshot['valid_until_utc'])
         if not now <= deadline <= now + timedelta(seconds=25):
             return empty
-        return {'schema': SCHEMA, 'state': snapshot['state'], 'observed_at_utc': snapshot['observed_at_utc']}
+        remaining = int((deadline - now).total_seconds() * 1000)
+        if remaining <= 0:
+            return empty
+        return {'schema': SCHEMA, 'state': snapshot['state'],
+                'observed_at_utc': snapshot['observed_at_utc'], 'valid_for_ms': remaining}
     except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
         return empty

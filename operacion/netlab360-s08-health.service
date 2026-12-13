@@ -2,7 +2,7 @@
 [Unit]
 Description=NETLAB360 - Adquisición de salud operacional
 After=netlab360-recovery-autonomous.service
-Requires=netlab360-recovery-autonomous.service
+Requisite=netlab360-recovery-autonomous.service
 
 [Service]
 Type=oneshot
@@ -10,6 +10,7 @@ User=root
 Group=root
 UMask=0077
 Environment=LC_ALL=C.UTF-8
+ExecCondition=/usr/bin/systemctl is-active --quiet netlab360-s08-console.service
 ExecStart=/usr/bin/python3 -I -B /opt/netlab360-s08-health/scripts/s08/publicar_salud_operacional.py
 TimeoutStartSec=120
 NoNewPrivileges=yes
