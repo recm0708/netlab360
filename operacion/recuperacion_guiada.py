@@ -117,6 +117,7 @@ def boot_id():
     ).read_text().strip()
 
 
+# Contrastamos la interfaz de gestión y la única ruta por defecto con la referencia; no modificamos la red del anfitrión.
 def management(expected):
 
     addresses = json.loads(read(
@@ -236,6 +237,7 @@ def observe(expected):
     }
 
 
+# Exigimos el registro root protegido y las tres identidades originales; no reinscribimos routers durante la recuperación.
 def verify_pin(expected):
 
     meta = root(
@@ -412,6 +414,7 @@ class GuidedRecovery:
 
         print("RECOVERY_COLD_BOOT_GUARD=OK")
 
+    # Creamos una custodia exclusiva por boot ID y comprobamos cada copia antes de retirar marcadores en las acciones siguientes.
     def preserve_state(self):
 
         self.attempt.mkdir(
@@ -442,6 +445,7 @@ class GuidedRecovery:
 
         print("RECOVERY_MARKERS_CUSTODY=7/7")
 
+    # Reclasificamos justo antes del inicio y usamos exclusivamente los identificadores existentes, sin crear contenedores nuevos.
     def start_existing_routers(self, *names):
 
         require(
@@ -466,6 +470,7 @@ class GuidedRecovery:
             "sudo", "-n", "docker", "start", *ids
         ])
 
+    # Comprobamos ID, imagen y estado de cada router, el pin protegido y la disponibilidad de FRR antes de reconstruir enlaces.
     def verify_router_identity(self):
 
         state = observe(self.expected)
@@ -528,6 +533,7 @@ class GuidedRecovery:
             "SDN_MARKER_CHANGED",
         )
 
+    # Cargamos el constructor SDN del repositorio seleccionado; reutilizamos el controlador fijado por la referencia en lugar de crearlo.
     def recover_sdn(self):
 
         source = (
@@ -559,6 +565,7 @@ class GuidedRecovery:
             self.expected["containers"][FAUCET]["id"]
         )
 
+    # El preflight debe confirmar identidad y configuración MET sin autorizar ejecución RFC ni mutaciones de red.
     def verify_router_pin(self):
 
         verify_pin(self.expected)
@@ -591,6 +598,7 @@ class GuidedRecovery:
 
         print("RECOVERY_INFRASTRUCTURE=4/21")
 
+    # Vinculamos el catálogo cerrado con los manejadores de custodia, ejecución y lectura; el dispatcher rechaza los faltantes.
     def handlers(self):
 
         return {
@@ -617,6 +625,7 @@ class GuidedRecovery:
 
 
 
+# Separamos las consultas de la aplicación: solo esta última admite confirmación de salvaguarda y exige autorización del operador.
 def main():
 
     parser = argparse.ArgumentParser(

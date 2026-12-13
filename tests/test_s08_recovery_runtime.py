@@ -16,8 +16,10 @@ import recuperacion_servicios as services
 import recuperacion_unidades as units
 
 
+# Contrastamos la transformación de unidades y sus restricciones sin instalar definiciones reales.
 class PersistentUnitTests(unittest.TestCase):
 
+    # Solo se elimina Transient=yes; la identidad, capacidades y aislamiento deben permanecer idénticos.
     def test_preserves_security_properties(self):
 
         source = (
@@ -58,6 +60,7 @@ class PersistentUnitTests(unittest.TestCase):
                 "[Socket]\n",
             )
 
+    # La preparación exclusiva no puede sobrescribir una copia anterior de la unidad.
     def test_refuses_overwrite(self):
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -82,6 +85,7 @@ class PersistentUnitTests(unittest.TestCase):
                 destination.read_text(), "original"
             )
 
+    # Una plantilla se consulta mediante cat y no requiere una instancia concreta del servicio.
     def test_template_uses_cat_not_show(self):
 
         path = (
@@ -106,6 +110,7 @@ class PersistentUnitTests(unittest.TestCase):
                 "cat", units.TEMPLATE,
             )
 
+    # Una definición adicional no autorizada debe impedir la aceptación de la plantilla.
     def test_template_rejects_dropins(self):
 
         source = (
@@ -127,6 +132,7 @@ class PersistentUnitTests(unittest.TestCase):
                 runtime.effective_unit(units.TEMPLATE)
 
 
+# Simulamos los contratos de arranque, sondas, alertas y comprobaciones negativas de los servicios.
 class ServiceRuntimeTests(unittest.TestCase):
 
     def test_complete_catalog(self):
@@ -225,6 +231,7 @@ class ServiceRuntimeTests(unittest.TestCase):
                 runtime.prometheus_ready()
             )
 
+    # El receptor devuelve texto OK; contrastamos además el destino exacto publicado por Prometheus.
     def test_receiver_plain_text(self):
 
         with (
@@ -304,8 +311,10 @@ class ServiceRuntimeTests(unittest.TestCase):
 
 
 
+# Exigimos el complemento previsto de la consola y rechazamos faltantes o adicionales.
 class DropInContractTests(unittest.TestCase):
 
+    # Aceptamos la ruta efectiva de consola solo con su complemento RFC autorizado.
     def test_console_known_dropin(self):
 
         unit = runtime.CONSOLE_UNIT
@@ -326,6 +335,7 @@ class DropInContractTests(unittest.TestCase):
                 Path("/etc/systemd/system") / unit,
             )
 
+    # Incluso con el complemento esperado presente, rechazamos una segunda definición no revisada.
     def test_unexpected_dropin_rejected(self):
 
         unit = runtime.CONSOLE_UNIT
@@ -348,6 +358,7 @@ class DropInContractTests(unittest.TestCase):
                     unit, (runtime.CONSOLE_DROPIN,)
                 )
 
+    # La ausencia del complemento previsto invalida la definición efectiva.
     def test_required_dropin_missing(self):
 
         unit = runtime.CONSOLE_UNIT
@@ -384,6 +395,7 @@ class DropInContractTests(unittest.TestCase):
                 manifest, {}
             )
 
+    # Contrastamos las 25 unidades y el complemento con sus hashes, sin acceder al systemd del anfitrión.
     def test_complete_definition_manifest(self):
 
         manifest = {
@@ -430,8 +442,10 @@ class DropInContractTests(unittest.TestCase):
 
 
 
+# Simulamos metadatos privilegiados para verificar el contrato sin cambiar permisos ni ejecutar sudo real.
 class ProtectedMetadataTests(unittest.TestCase):
 
+    # La consulta stat devuelve modo completo hexadecimal y UID/GID numéricos; se conserva la ruta protegida.
     def test_privileged_metadata(self):
 
         with patch.object(
@@ -452,6 +466,7 @@ class ProtectedMetadataTests(unittest.TestCase):
                 runtime.CONSOLE_DROPIN,
             )
 
+    # Una denegación lstat al operador no impide la lectura autorizada de metadatos y contenido.
     def test_protected_directory_without_operator_access(self):
 
         import hashlib
@@ -486,6 +501,7 @@ class ProtectedMetadataTests(unittest.TestCase):
                 path, hashlib.sha256(data).hexdigest()
             )
 
+    # Una definición con propietario no administrativo debe rechazarse antes de leer su contenido.
     def test_foreign_owner_rejected(self):
 
         path = Path(runtime.CONSOLE_DROPIN)
@@ -525,6 +541,7 @@ class ProtectedMetadataTests(unittest.TestCase):
                     "a" * 64,
                 )
 
+    # Un directorio padre escribible por terceros invalida la definición aunque el archivo sea root.
     def test_writable_parent_rejected(self):
 
         path = Path(runtime.CONSOLE_DROPIN)

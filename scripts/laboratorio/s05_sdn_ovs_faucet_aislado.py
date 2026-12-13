@@ -223,6 +223,7 @@ def build_and_validate_ports(*, reuse=False):
         raise RuntimeError(f"No se confirmo el flujo SDN: {last}")
 
 
+# En una instalación nueva registramos la propiedad antes de crear recursos; si falla la provisión conservamos el estado para inspección.
 def up() -> None:
     before = precheck()
     state = {"owner": OWNER, "bridge": BRIDGE, "status": "provisioning",

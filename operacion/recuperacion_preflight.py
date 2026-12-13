@@ -4,6 +4,7 @@ La clasificación no autoriza acciones de red ni sustituye
 la validación funcional posterior a la recuperación.
 """
 
+# Rechazamos gestión o identidades incompatibles y recursos ajenos; solo un boot nuevo con contenedores detenidos y sin namespaces es candidato frío.
 def classify(expected, observed):
 
     if not observed["management_ok"]:

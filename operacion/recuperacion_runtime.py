@@ -88,6 +88,7 @@ def get_json(port, path):
     return json.loads(get_bytes(port, path))
 
 
+# Acotamos la espera con reloj monotónico; solo repetimos comprobaciones de disponibilidad, no las acciones que crean recursos.
 def wait_for(check, timeout=90):
 
     deadline = time.monotonic() + timeout
@@ -123,6 +124,7 @@ def unit_active(unit):
     ) == "active"
 
 
+# Exigimos un objetivo base y cinco sondas con identidades exactas y salud UP; una API disponible no basta.
 def prometheus_ready():
 
     response = get_json(9091, "/api/v1/targets")
@@ -188,6 +190,7 @@ def valid_probe_rows(rows, predicate):
     )
 
 
+# Verificamos éxito de cada sonda y antigüedad de su muestra; rechazamos datos históricos o excesivamente futuros.
 def probes_ready():
 
     metric = (
@@ -362,6 +365,7 @@ def verify_definition(path, expected_hash):
     )
 
 
+# Exigimos las 25 unidades y el único complemento de consola autorizado; contrastamos rutas efectivas y contenido.
 def verify_unit_manifest(manifest, dropins=None):
 
     require(
@@ -392,6 +396,7 @@ def verify_unit_manifest(manifest, dropins=None):
     )
 
 
+# Antes de aplicar exigimos inactividad de las unidades concretas; la plantilla no se inicia ni se instancia para verificarla.
 def verify_quiescent():
 
     for unit in UNITS_ALL:
@@ -411,11 +416,13 @@ def verify_quiescent():
         )
 
 
+# Orquestamos servicios después de recuperar la red y validar sus dependencias; los modos de lectura no inician unidades.
 class ServiceRecovery:
 
     def __init__(self, guided):
         self.guided = guided
 
+    # Solo la aplicación crea directorios ausentes del catálogo; rechazamos enlaces y propietarios o modos divergentes.
     def verify_runtime(self, create=False):
 
         for path, user, group, mode in RUNTIME:
@@ -459,6 +466,7 @@ class ServiceRecovery:
             self.guided.arm["dropin_sha256"],
         )
 
+    # Limitamos el inicio a las unidades S08 previstas y comprobamos su disponibilidad antes de continuar.
     def start_unit(self, unit):
 
         require(
@@ -481,6 +489,7 @@ class ServiceRecovery:
 
         print("RECOVERY_UNIT_STARTED=" + unit)
 
+    # Cada etapa exige sus unidades activas y, cuando corresponde, disponibilidad efectiva de sondas, alertas, Grafana o consola.
     def verify_stage(self, stage):
 
         groups = dict(STAGES)
@@ -527,6 +536,7 @@ class ServiceRecovery:
 
         print("RECOVERY_STAGE_OK=" + stage)
 
+    # Contrastamos la salud publicada y los contratos de adquisición; UNKNOWN no autoriza mutaciones ni acredita salud integral.
     def verify_endpoints(self):
 
         health = get_json(9140, "/healthz")
@@ -571,6 +581,7 @@ class ServiceRecovery:
         print("CONSOLE_HEALTH=OK")
         print("RECOVERY_ENDPOINTS=OK")
 
+    # Separamos la preparación de runtime y las comprobaciones de la acción de inicio; check_live no consume este plan mutador.
     def handlers(self):
 
         return {

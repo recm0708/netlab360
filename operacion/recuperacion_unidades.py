@@ -71,6 +71,7 @@ def persistent_definition(name, text):
 
     return output
 
+# Creamos una copia exclusiva de la definición preparada; rechazamos fuentes simbólicas y no sustituimos un destino existente.
 def prepare(name, source, destination):
 
     source = Path(source)

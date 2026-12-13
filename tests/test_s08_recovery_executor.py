@@ -15,6 +15,7 @@ import recuperacion_red as network
 import recuperacion_servicios as services
 
 
+# Aislamos los marcadores en un directorio temporal para comprobar custodia sin acceder al estado operacional.
 class RecoveryCustodyTests(unittest.TestCase):
 
     def setUp(self):
@@ -58,6 +59,7 @@ class RecoveryCustodyTests(unittest.TestCase):
 
         self.assertFalse(self.dest.exists())
 
+    # Una custodia anterior debe permanecer intacta y el origen no debe retirarse si el destino ya existe.
     def test_existing_archive_not_overwritten(self):
 
         self.dest.write_text("original archive")
@@ -91,6 +93,7 @@ class RecoveryCustodyTests(unittest.TestCase):
         self.assertTrue(self.source.exists())
 
 
+# Simulamos el despacho de acciones y verificamos que las guardas impiden iniciar recursos no autorizados.
 class RecoveryExecutionTests(unittest.TestCase):
 
     def test_handlers_cover_catalog(self):
@@ -122,6 +125,7 @@ class RecoveryExecutionTests(unittest.TestCase):
 
         dispatch.assert_called_once()
 
+    # Una guarda de arranque fallida debe impedir que se invoque el inicio de los routers.
     def test_guard_abort_prevents_other_actions(self):
 
         recovery = guided.GuidedRecovery({
@@ -166,6 +170,7 @@ class RecoveryExecutionTests(unittest.TestCase):
         self.assertEqual(root.call_count, 1)
 
 
+# Contrastamos el catálogo y las dependencias sin llamar a systemd ni alterar servicios reales.
 class RecoveryServiceTests(unittest.TestCase):
 
     def test_all_units_unique(self):
@@ -191,6 +196,7 @@ class RecoveryServiceTests(unittest.TestCase):
             ],
         )
 
+    # Fijamos las precedencias entre receptores, relays, sockets y proveedores; la consola se inicia al final.
     def test_dependencies_ordered(self):
 
         units = [

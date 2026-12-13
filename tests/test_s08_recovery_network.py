@@ -26,6 +26,7 @@ sdn = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(sdn)
 
 
+# Probamos el plan declarativo, su orden y su interrupción ante errores sin ejecutar acciones reales.
 class RecoveryPlanTests(unittest.TestCase):
 
     def test_guards_precede_mutations(self):
@@ -42,6 +43,7 @@ class RecoveryPlanTests(unittest.TestCase):
             ],
         )
 
+    # El catálogo no debe crear, eliminar o reinscribir contenedores ni ejecutar el constructor SDN de instalación nueva.
     def test_existing_containers_preserved(self):
 
         actions = recovery.plan()
@@ -64,6 +66,7 @@ class RecoveryPlanTests(unittest.TestCase):
 
                 self.assertNotIn(value, command)
 
+    # Seis marcadores se retiran bajo custodia y el marcador SDN se conserva para validar la propiedad existente.
     def test_markers_archived_once(self):
 
         actions = recovery.plan()
@@ -84,6 +87,7 @@ class RecoveryPlanTests(unittest.TestCase):
             1,
         )
 
+    # La observabilidad base debe estar disponible antes de HA y HA antes de la construcción LACP.
     def test_ha_dependencies_ordered(self):
 
         actions = recovery.plan()
@@ -139,6 +143,7 @@ class RecoveryPlanTests(unittest.TestCase):
 
         handler.assert_not_called()
 
+    # Una guarda negativa debe impedir incluso la custodia y el inicio de routers.
     def test_guard_failure_stops_sequence(self):
 
         handlers = {
@@ -159,6 +164,7 @@ class RecoveryPlanTests(unittest.TestCase):
             "start_existing_routers"
         ].assert_not_called()
 
+    # Un fallo al archivar un marcador se propaga una sola vez y no inicia la recuperación SDN.
     def test_partial_failure_stops_without_retry(self):
 
         handlers = {
@@ -181,6 +187,7 @@ class RecoveryPlanTests(unittest.TestCase):
             "recover_existing_sdn"
         ].assert_not_called()
 
+    # Registramos acciones simuladas para comparar la secuencia ejecutada con el catálogo exacto.
     def test_simulated_complete_sequence(self):
 
         seen = []
@@ -202,8 +209,10 @@ class RecoveryPlanTests(unittest.TestCase):
         self.assertEqual(tuple(seen), recovery.plan())
 
 
+# Usamos estados sintéticos para distinguir arranque frío, detención en el mismo boot e identidades o namespaces ajenos.
 class ClassifierTests(unittest.TestCase):
 
+    # Preparamos una referencia mínima y un estado frío válido, que cada prueba altera de manera independiente.
     def setUp(self):
 
         self.expected = {
@@ -268,6 +277,7 @@ class ClassifierTests(unittest.TestCase):
         )
 
 
+# Simulamos Docker y OVS para comprobar reutilización, creación condicional y rechazo de estados incompatibles.
 class SDNRecoveryTests(unittest.TestCase):
 
     def test_invalid_container_id_is_rejected(self):
@@ -281,6 +291,7 @@ class SDNRecoveryTests(unittest.TestCase):
 
             root.assert_not_called()
 
+    # Con puente existente se inicia el mismo controlador y se reconstruyen enlaces sin crear otro puente.
     def test_reuses_controller_and_bridge(self):
 
         state = {"status": "active"}
@@ -315,6 +326,7 @@ class SDNRecoveryTests(unittest.TestCase):
 
             self.assertEqual(write.call_count, 2)
 
+    # Cuando falta el puente autorizado, se crea únicamente ese recurso y se conserva el controlador.
     def test_creates_only_missing_bridge(self):
 
         identity = "b" * 64
@@ -345,6 +357,7 @@ class SDNRecoveryTests(unittest.TestCase):
 
             build.assert_called_once_with(reuse=False)
 
+    # Un fallo del pipeline conserva el marcador en needs_inspection y no repite ni elimina recursos.
     def test_failure_preserves_inspection_state(self):
 
         state = {"status": "active"}
@@ -386,6 +399,7 @@ class SDNRecoveryTests(unittest.TestCase):
 
             ovs.assert_not_called()
 
+    # Una identidad incompatible impide escrituras de estado y llamadas mutadoras a Docker u OVS.
     def test_precheck_failure_has_no_mutations(self):
 
         with (
@@ -407,6 +421,7 @@ class SDNRecoveryTests(unittest.TestCase):
             ovs.assert_not_called()
             write.assert_not_called()
 
+    # Simulamos un controlador con ID distinto para exigir el rechazo antes de modificar el marcador.
     def test_replaced_controller_id_rejected(self):
 
         state = {

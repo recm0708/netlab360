@@ -50,6 +50,20 @@ class AutonomousTests(unittest.TestCase):
             recovery.command('python3', script, 'up', flag)
         recovery.publish_marker.assert_called_once_with(name)
 
+    def test_diagnostic_tmpfiles_contract(self):
+        """Conservamos permisos y no restauramos estados experimentales."""
+        config = ROOT / 'operacion/netlab360-s08-recovery-runtime.conf'
+        rows = [line.split() for line in config.read_text().splitlines()
+                if line.strip() and not line.lstrip().startswith('#')]
+        self.assertEqual(rows, [
+            ['d', '/run/netlab360-s06-hq', '0700', 'root', 'root', '-', '-'],
+            ['f', '/run/netlab360-s06-hq/lock', '0600', 'root', 'root', '-', '-'],
+            ['d', '/run/netlab360-s08-broker', '0755', 'root', 'root', '-', '-'],
+            ['f', '/run/netlab360-s08-broker/active.lock', '0600', 'root', 'root', '-', '-'],
+            ['d', '/run/netlab360-s08-inference', '0750', 'root', 'netlab360-s08-api', '-', '-'],
+            ['d', '/run/netlab360-s08-rca', '0750', 'root', 'netlab360-s08-api', '-', '-'],
+        ])
+
     def test_unit_uses_protected_isolated_entrypoint(self):
         unit = (ROOT / 'operacion/netlab360-recovery-autonomous.service').read_text()
         self.assertIn('ExecStart=/usr/bin/python3 -I -B /var/lib/netlab360/s08-recovery/autonomous/source/', unit)

@@ -142,6 +142,7 @@ def dispatch(handlers: dict[str, Callable]):
         handlers[action.kind](*action.args)
 
 
+# La interfaz CLI solo enumera el catálogo; no invoca manejadores ni aplica la recuperación.
 def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
