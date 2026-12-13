@@ -561,17 +561,19 @@ button.secondary, .topology-action {
 /* Adaptamos las tarjetas de inferencia a una sola columna y compactamos sus métricas en móvil. */
 @media(max-width:1100px){ .inference-routes { grid-template-columns:1fr; } }
 @media(max-width:480px){ .inference-route.panel { padding:12px; } .inference-method { grid-template-columns:1fr; gap:5px; min-height:0; } .inference-method .inference-pill { justify-self:start; } .inference-metric strong { font-size:1.2rem; } }
-/* Inicio: columnas estables sin cortar palabras ni ocultar observaciones. */
-#main #home-view .dashboard-table { table-layout:fixed; min-width:1200px; max-width:none; }
-#main #home-view .dashboard-table :is(th,td) { padding:7px 10px; overflow-wrap:normal; word-break:normal; }
-#main #home-view .dashboard-table :is(th,td):nth-child(1) { width:11%; }
-#main #home-view .dashboard-table :is(th,td):nth-child(2) { width:16%; }
-#main #home-view .dashboard-table :is(th,td):nth-child(3) { width:8%; }
-#main #home-view .dashboard-table :is(th,td):nth-child(4) { width:11%; }
-#main #home-view .dashboard-table :is(th,td):nth-child(5) { width:38%; overflow-wrap:break-word; }
-#main #home-view .dashboard-table :is(th,td):nth-child(6) { width:16%; }
-#main #home-view .dashboard-table :is(th,td):is(:nth-child(1),:nth-child(3),:nth-child(4),:nth-child(6)) { white-space:nowrap; }
-#main #home-view .dashboard-table td:nth-child(2) { overflow-wrap:break-word; }
+/* Inicio usa el esquema de cada tabla, no la distribución histórica de seis columnas. */
+#main #home-view .dashboard-table { table-layout:fixed; min-width:0; max-width:100%; }
+#main #home-view .dashboard-table :is(th,td) { padding:6px 12px; overflow-wrap:anywhere; word-break:normal; white-space:normal; }
+#main #home-view .nl-resource-table :is(th,td):nth-child(1) { width:29%; }
+#main #home-view .nl-resource-table :is(th,td):nth-child(2) { width:18%; }
+#main #home-view .nl-resource-table :is(th,td):nth-child(3) { width:53%; }
+#main #home-view .nl-probe-table :is(th,td):nth-child(1) { width:26%; }
+#main #home-view .nl-probe-table :is(th,td):nth-child(2) { width:18%; }
+#main #home-view .nl-probe-table :is(th,td):nth-child(3) { width:17%; }
+#main #home-view .nl-probe-table :is(th,td):nth-child(4) { width:22%; }
+#main #home-view .nl-probe-table :is(th,td):nth-child(5) { width:17%; }
+#main #home-view .nl-service-table :is(th,td):nth-child(1) { width:72%; }
+#main #home-view .nl-service-table :is(th,td):nth-child(2) { width:28%; }
 #main #home-view .dashboard-table-wrap { overflow:auto; }
 
 /* Diagnóstico RCA: presentación independiente y compatible con ambos temas. */
@@ -1453,3 +1455,40 @@ button.secondary, .topology-action {
 :root[data-theme="light"] [data-state="maintenance"] { color:#592b91; }
 /* Aplicamos el mismo contraste cuando el tema claro procede del sistema. */
 @media (prefers-color-scheme: light) { :root:not([data-theme]) [data-state="maintenance"] { color:#592b91; } }
+
+/* Acceso: el estado usa el fondo de cabecera de cada tema, no el panel institucional. */
+.nl-network-status { justify-content:flex-start; gap:10px; padding:5px 9px; margin:0; min-height:32px; color:var(--text); font-size:.8rem; }
+.nl-network-status > span { color:var(--text); white-space:nowrap; }
+.nl-network-status strong { white-space:nowrap; font-weight:700; }
+.login-appearance { align-items:center; flex-wrap:wrap; gap:8px; }
+.identity-header:has(#public-network-health:not([hidden])) .identity-header-actions { flex-wrap:wrap; justify-content:flex-end; min-width:0; }
+@media(max-width:560px) {
+  .identity-header:has(#public-network-health:not([hidden])) { flex-wrap:wrap; }
+  .identity-header:has(#public-network-health:not([hidden])) .identity-header-actions { margin-inline-start:auto; }
+  .nl-network-status { gap:7px; }
+}
+/* Rejillas de Inicio: cuatro pistas iguales en escritorio, sin estirar la última fila. */
+#home-view :is(.status-grid,.dashboard-grid,.site-grid) { grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+#home-view :is(.status-grid,.dashboard-grid) .panel { padding:10px 12px; min-height:78px; margin:0; }
+#home-view .nl-metric-heading h2 { margin:0; font-size:.9rem; line-height:1.3; }
+#home-view .metric { font-size:1.18rem; line-height:1.3; margin:9px 0 0; }
+#home-view #dash-advisory { font-size:1rem; }
+#home-view .dashboard-toolbar { margin:8px 0; gap:12px; }
+#home-view .site-card { padding:9px 12px; }
+#home-view .site-card p { margin:3px 0; }
+#home-view > .panel { padding:12px; margin-bottom:8px; }
+#main #home-view .dashboard-table-wrap { margin-block:8px 0; max-height:42vh; }
+/* El color indica estado sin formar franjas horizontales de ancho completo. */
+#main .dashboard-table td[data-state], #main #network-view td[data-state] { background:transparent; box-shadow:inset 2px 0 0 currentColor; }
+#main #home-view .dashboard-table td[data-state] { box-shadow:none; }
+.nl-status-chip { display:inline-flex; align-items:center; gap:6px; padding:3px 8px; border-radius:5px; max-width:100%; background:var(--state-bg,transparent); font-size:.85rem; line-height:1.3; }
+.nl-status-chip::before { content:""; width:6px; height:6px; flex:0 0 6px; border-radius:50%; background:currentColor; }
+/* Ayuda operable por teclado incluso con las reglas generales de foco. */
+.nl-context-help summary:focus-visible { outline:2px solid var(--accent) !important; outline-offset:2px !important; }
+@media(max-width:1250px) { #home-view :is(.status-grid,.dashboard-grid,.site-grid) { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:650px) {
+  #home-view :is(.status-grid,.dashboard-grid,.site-grid) { grid-template-columns:minmax(0,1fr); }
+  #main #home-view .nl-resource-table { min-width:490px; }
+  #main #home-view .nl-probe-table { min-width:620px; }
+  #main #home-view .nl-service-table { min-width:340px; }
+}

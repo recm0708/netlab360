@@ -1646,7 +1646,22 @@ function initializeConsole() {
     dashboardStatus.textContent=snapshot?"Último corte: "+formatPanama(new Date(snapshot.observed_at_utc)):"Sin corte vigente.";
     // El selector afecta únicamente el inventario por sede y las filas del dominio multisede.
     const visible=selected==="all"?H.sites:[selected],cards=document.createDocumentFragment();
-    function row(parent,columns){const tr=document.createElement("tr");for(const column of columns){const td=document.createElement("td");if(Array.isArray(column)){td.textContent=column[0];td.dataset.state=column[1];}else td.textContent=column;tr.append(td);}parent.append(tr);}
+    // Reutilizamos indicadores compactos dentro de celdas, sin colorear toda la columna.
+    function row(parent,columns){
+      const tr=document.createElement("tr");
+      for(const column of columns){
+        const td=document.createElement("td");
+        if(Array.isArray(column)){
+          const marker=document.createElement("span");
+          td.dataset.state=column[1];
+          marker.className="nl-status-chip";
+          marker.textContent=column[0];
+          td.append(marker);
+        }else td.textContent=column;
+        tr.append(td);
+      }
+      parent.append(tr);
+    }
     const resources=document.createDocumentFragment();
     for(const site of visible){
       const card=document.createElement("article"),title=document.createElement("h3");card.className="site-card";title.textContent=site;card.append(title);

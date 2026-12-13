@@ -26,6 +26,23 @@ class HealthPresentationTests(unittest.TestCase):
         self.assertIn('get("health","/api/v1/operational-health")', js)
         self.assertIn('get("aiops","/api/v1/aiops")', js)
 
+    def test_compact_health_presentation(self):
+        """Verificamos ubicación, pistas de rejilla y esquemas independientes de tabla."""
+        for name, before in (('login.html', '<main class="login-layout">'),
+                             ('identity-access.html', '</header>')):
+            html = (UI / name).read_text()
+            self.assertEqual(html.count('id="public-network-health"'), 1)
+            self.assertLess(html.index('id="public-network-health"'), html.index(before))
+        css = (UI / 'static/styles.css').read_text()
+        self.assertIn('grid-template-columns:repeat(4,minmax(0,1fr))', css)
+        self.assertIn('.nl-network-status > span { color:var(--text)', css)
+        self.assertIn('.nl-status-chip { display:inline-flex', css)
+        self.assertNotIn('#main #home-view .dashboard-table { table-layout:fixed; min-width:1200px', css)
+        html = (UI / 'index.html').read_text()
+        for name in ('nl-resource-table', 'nl-probe-table', 'nl-service-table'):
+            self.assertEqual(html.count('dashboard-table ' + name), 1)
+        self.assertIn('marker.className="nl-status-chip"', (UI / 'static/app.js').read_text())
+
     @unittest.skipUnless(shutil.which('node'), 'Node requerido')
     def test_model_and_expiry(self):
         """No se renderiza un corte ausente, vencido o con autoridad mutadora."""
