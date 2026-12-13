@@ -603,6 +603,7 @@ class RcaHttpTests(unittest.TestCase):
             result.headers["cache-control"], "no-store"
         )
 
+    # Comprobamos que el operador autenticado pueda consultar un resultado RCA reciente, sin ejecutar acciones de red.
     def test_operator_read(self):
 
         self.login("operator")

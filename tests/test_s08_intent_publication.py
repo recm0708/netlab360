@@ -120,6 +120,7 @@ class IntentPublicationTests(unittest.TestCase):
 
         check.assert_not_called()
 
+    # Rechazamos una proyección que atribuye aprobación antes de comprobar siquiera el directorio de publicación.
     def test_invalid_contract_not_published(self):
 
         altered = dict(self.value)
@@ -185,6 +186,7 @@ class IntentPublicationTests(unittest.TestCase):
 
         collect.assert_not_called()
 
+    # Verificamos que un plazo agotado impida consultar la propiedad de los recursos y realizar lecturas privilegiadas.
     def test_acquisition_deadline_before_privileged_reads(self):
 
         with (

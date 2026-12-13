@@ -50,6 +50,7 @@ class TestS05LacpHQ(unittest.TestCase):
         for name in ("ens33", "br0", "tr-sw", "ha-hq21", "ha-hq23"):
             self.assertTrue(name == "ens33" or name in lab.PROTECTED)
 
+    # Revisamos estáticamente que el procedimiento no modifique la red administrativa, los contenedores ni los puertos compartidos.
     def test_no_host_network_or_container_mutation(self):
         src = SCRIPT.read_text(encoding="utf-8")
         self.assertNotIn("docker compose", src)
@@ -75,6 +76,7 @@ class TestS05LacpHQ(unittest.TestCase):
                     write.assert_not_called()
                     cmd.assert_not_called()
 
+    # Verificamos que una identidad ajena bloquee la limpieza antes de ejecutar cualquier eliminación.
     def test_cleanup_refuses_unknown_resource_before_any_delete(self):
         record = {
             "status": "active", "alias": "S05_HQ_0123456789abcdef",
