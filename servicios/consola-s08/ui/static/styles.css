@@ -1510,3 +1510,10 @@ td:is([data-state="ok"],[data-state="normal"]) .nl-status-chip::before { backgro
 #main .nl-context-help summary { border-color:var(--control-line); }
 /* Las tablas con identificadores largos conservan desplazamiento y sus controles originales. */
 #main .dashboard-table-wrap { max-width:100%; }
+
+/* Los estados de AIOps reutilizan el mismo fondo localizado que las tablas operacionales.
+   No modificamos los anchos especializados ni la semántica de los datos. */
+#main .aiops-table td[data-state]:has(> .nl-status-chip) { background:transparent; box-shadow:none; }
+.nl-status-chip { overflow-wrap:anywhere; }
+/* El teclado conserva una señal de foco en los nuevos controles de ayuda. */
+.nl-context-help summary:focus-visible { border-color:var(--accent); }

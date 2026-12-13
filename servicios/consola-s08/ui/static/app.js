@@ -612,13 +612,14 @@ function preserveConsoleScroll(operation, doc = document) {
 
 // Reutilizamos el marcador de estado sin alterar el atributo semántico de la celda.
 function presentStateCell(td) {
-  if (!td.dataset.state || !td.textContent.trim()) return;
+  if (!td.dataset.state || td.childElementCount || !td.textContent.trim()) return;
   const marker=document.createElement("span");
   marker.className="nl-status-chip";
   marker.textContent=td.textContent;
   td.replaceChildren(marker);
 }
 
+// Conciliamos el DOM por identidad para conservar controles, foco y desplazamiento.
 function reconcileConsole(parent, ...incoming) {
   const desired = incoming.flatMap(item =>
     item.nodeType === 11 ? Array.from(item.childNodes) : [item]
