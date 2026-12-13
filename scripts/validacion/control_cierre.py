@@ -131,6 +131,7 @@ class Api:
         self.token = token
 
     def request(self, path, method='GET', payload=None):
+        """Limitamos rutas, credenciales, tamaño y tiempo de las consultas a GitHub."""
         if not path.startswith('/') or path.startswith('//'):
             raise ValueError('INVALID_API_PATH')
         data = None if payload is None else json.dumps(payload).encode()

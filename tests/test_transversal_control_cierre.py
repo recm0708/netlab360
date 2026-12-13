@@ -36,6 +36,7 @@ class FakeApi:
             yield from self.followups
 
     def request(self, path, method='GET', payload=None):
+        """Simulamos respuestas y mutaciones autorizadas sin conectar con GitHub."""
         self.calls.append((path, method, payload))
         if path == '/pulls/7':
             if method == 'PATCH':
@@ -60,6 +61,7 @@ class FakeApi:
 
 
 class ChecklistTests(unittest.TestCase):
+    """Comprobamos tareas reales y distinguimos ejemplos, citas y texto no confiable."""
     def test_checked_and_nested(self):
         self.assertEqual(C.checklist('- [x] uno\n  * [X] dos\n  1. [ ] tres'), C.Checklist(3, 1))
         self.assertTrue(C.checklist('- [x] comprobado').complete)
@@ -79,6 +81,7 @@ class ChecklistTests(unittest.TestCase):
 
 
 class EventTests(unittest.TestCase):
+    """Contrastamos estados, metadatos, reaperturas e idempotencia con una API sintética."""
     def test_pr_status(self):
         a = FakeApi()
         self.assertFalse(C.gate_pr(a, 7)); self.assertEqual(a.states(), ['pending', 'failure'])

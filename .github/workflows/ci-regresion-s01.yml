@@ -33,6 +33,9 @@ jobs:
     steps:
       - name: Obtener codigo
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Configurar Python
         uses: actions/setup-python@v6
@@ -67,6 +70,13 @@ jobs:
 
       - name: Auditar comentarios y estructura editorial
         run: python scripts/validacion/auditar_estilo_repositorio.py
+
+      # Exigimos propósito y bloques Python documentados en cambios nuevos, sin ocultar deuda heredada.
+      - name: Validar cobertura de comentarios del cambio
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_COMENTARIOS: ${{ github.event.pull_request.base.sha }}
+        run: python -B scripts/validacion/auditar_comentarios.py --policy-base "$BASE_COMENTARIOS"
 
       - name: Validar sintaxis Bash
         shell: bash

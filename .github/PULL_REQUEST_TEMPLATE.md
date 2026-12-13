@@ -15,7 +15,7 @@ Describimos el propósito, los componentes modificados, las issues relacionadas 
 - [ ] Confirmar CI satisfactoria sobre la última revisión, o justificar con evidencia que no aplica.
 - [ ] Validar localmente los cambios operacionales o visuales cuando corresponda.
 - [ ] Revisar la redacción del equipo, el alcance documental y los enlaces de todos los archivos nuevos o modificados.
-- [ ] Documentar los bloques funcionales, controles y familias de pruebas; justificar las excepciones por formato o integridad conforme a [CONTRIBUTING](./CONTRIBUTING.md).
+- [ ] Revisar el inventario de comentarios y documentar los bloques funcionales e instrucciones complejas de cada fuente modificada; justificar las excepciones por formato o integridad conforme a [CONTRIBUTING](./CONTRIBUTING.md).
 - [ ] Verificar que no se incluyen credenciales, claves privadas ni estados personales.
 - [ ] Registrar resultados, limitaciones y evidencia de aceptación.
 
