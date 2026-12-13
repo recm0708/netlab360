@@ -88,7 +88,9 @@ const NetlabHealthUI = (() => {
     "netlab360-s05-ha-backend-hq.service":"HTTP principal HQ", "netlab360-s05-ha-backend-s1.service":"HTTP respaldo S1", "netlab360-s05-ha-frontal-hq.service":"Frontal HTTP", "netlab360-s05-ha-monitor-s2.service":"Supervisor HA",
     "netlab360-s08-alert-am.service":"Alertmanager", "netlab360-s08-alert-read.socket":"Consulta de alertas", "netlab360-s08-alert-receiver.service":"Receptor de alertas", "netlab360-s08-console.service":"FastAPI", "netlab360-s08-grafana.service":"Grafana", "netlab360-s08-inference.service":"Inferencia ML", "netlab360-s08-inference.timer":"Temporizador ML", "netlab360-s08-observe-bb-hq.service":"Blackbox HQ", "netlab360-s08-observe-bb-s2.service":"Blackbox S2", "netlab360-s08-observe-relay-hq.service":"Relé HQ", "netlab360-s08-observe-relay-s2.service":"Relé S2", "netlab360-s08-observe-gateway.service":"Gateway de sondas", "netlab360-s08-probe.socket":"Broker de pruebas", "netlab360-s08-rag.service":"Proveedor RAG", "netlab360-s08-rag.socket":"Acceso RAG", "netlab360-s08-rca.service":"RCA e Intent", "netlab360-s08-rca.timer":"Temporizador RCA", "netlab360-s08-rfc-verify.socket":"Verificador RFC", "netlab360-s08-rfc.service":"Broker RFC"
   });
+  // Normalizamos estados fuera del catálogo sin asumir normalidad.
   function state(value){return Object.hasOwn(states,value)?value:"UNKNOWN";}
+  // Usamos una única etiqueta y clase semántica por estado.
   function status(value){return states[state(value)];}
   // La vigencia se calcula en servidor y se consume con reloj monotónico del navegador.
   function remaining(value){
@@ -106,10 +108,13 @@ const NetlabHealthUI = (() => {
     const normalized=values.map(state);
     return ["FAULT","OFFLINE","DEGRADED","RECOVERY","MAINTENANCE","UNKNOWN"].find(s=>normalized.includes(s))||"NORMAL";
   }
+  // Contamos resultados normales únicamente entre observaciones reconocidas.
   function count(values){
+    values=values.map(state);
     const known=values.filter(v=>v!=="UNKNOWN").length;
     return {text:known?`${values.filter(v=>v==="NORMAL").length} / ${values.length}`:"— / "+values.length,state:aggregate(values)};
   }
+  // Proyectamos el corte autenticado sobre un inventario de alcance fijo.
   function model(snapshot){
     const candidate=snapshot?.network, age=Date.parse(snapshot?.observed_at_utc)-Date.parse(candidate?.started_at_utc);
     const network=Number.isFinite(age)&&age>=0&&age<=60000?candidate:null, checks=snapshot?.checks;
@@ -926,11 +931,13 @@ function initializeConsole() {
     ownInitial.textContent = name.trim().charAt(0).toUpperCase() || "N";
     ownInitial.hidden = false;
   }
+  // Rechazamos respuestas que ya no pertenecen a la sesión y panel vigentes.
   function profileStillCurrent(owner, epoch) {
     return session && epoch === profileEpoch && sessionPanel.open &&
       session.username === owner.username && session.role === owner.role &&
       session.csrf === owner.csrf && serverNow() < session.expiresAt;
   }
+  // Leemos solo la foto propia y validamos identidad, tipo y tamaño antes de mostrarla.
   async function loadOwnPhoto(owner, epoch) {
     try {
       const response = await authRequest("/api/v1/identity/photo");
@@ -950,6 +957,7 @@ function initializeConsole() {
     } catch { /* Conservamos la inicial si no hay fotografía disponible. */ }
   }
 
+  // Invalidamos peticiones en tránsito y retiramos datos personales al cerrar el panel.
   function clearOwnProfile() {
     profileEpoch++;
     ownName.textContent = "";
@@ -961,6 +969,7 @@ function initializeConsole() {
     sessionPanel.open = false;
   }
 
+  // Revalidamos identidad, rol y vigencia antes de presentar el perfil recibido.
   async function loadOwnProfile() {
     const owner = session;
     const epoch = ++profileEpoch;

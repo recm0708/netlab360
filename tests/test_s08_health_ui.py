@@ -45,6 +45,7 @@ a.equal(H.model(null).global,'UNKNOWN');a.equal(H.model(null).wan.text,'— / 4'
 a.equal(H.model(snapshot).coverage.text,'0 / 24');
 a.equal(H.aggregate(['NORMAL','FAULT']),'FAULT');a.equal(H.aggregate(['NORMAL','UNKNOWN']),'UNKNOWN');
 a.equal(H.aggregate(['NORMAL','INVALID']),'UNKNOWN');
+a.equal(H.count(['INVALID']).text,'— / 1');
 '''
         result = subprocess.run(['node','-e',code,str(UI/'static/app.js')],capture_output=True,text=True,timeout=15)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)

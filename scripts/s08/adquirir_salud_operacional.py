@@ -74,9 +74,9 @@ def identities():
 
 
 def measure(namespace, target):
-    """Dos paquetes por destino fijo; no generamos carga ni modificamos configuración."""
+    """Dos paquetes espaciados 200 ms, con espera acotada y sin cambios de configuración."""
     p = run("/usr/sbin/ip", "netns", "exec", namespace, "/usr/bin/ping",
-            "-n", "-c", "2", "-W", "1", target)
+            "-n", "-c", "2", "-i", "0.2", "-W", "1", target)
     return H.ping_result(p.returncode, p.stdout)
 
 
@@ -126,10 +126,14 @@ def collect():
         for site, number in zip("abc", (1,2,3)):
             port = safe(lambda: read("/usr/bin/ovs-vsctl", "--timeout=5", "get", "Interface", "sdn"+site+"0", "ofport"))
             sdn["ports"][site] = None if port is None else port == str(number)
-        for key, (site, target, allowed) in H.SDN_PROBES.items():
+        # Las rutas fijas no comparten procesos ping; limitamos a dos pruebas simultáneas.
+        def sdn_probe(item):
+            key, (site, target, allowed) = item
             result = safe(lambda: measure("nl360-s05-sdn-"+site, target))
-            sdn["probes"][key] = {"expected_reachability": allowed,
+            return key, {"expected_reachability": allowed,
                 "measurement": result, "state": H.sample_state(result, allowed)}
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            sdn["probes"].update(pool.map(sdn_probe, H.SDN_PROBES.items()))
         connected = sdn["controller_connected"]
         sdn["state"] = H.summarize(["NORMAL" if connected is True else "FAULT" if connected is False else "UNKNOWN", H.summarize(["NORMAL" if p is True else "FAULT" if p is False else "UNKNOWN" for p in sdn["ports"].values()]),
             *[p["state"] for p in sdn["probes"].values()]])

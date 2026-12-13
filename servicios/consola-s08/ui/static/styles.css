@@ -1401,6 +1401,7 @@ button.secondary, .topology-action {
 #session-panel .account-details dd { overflow-wrap:anywhere; }
 #session-panel .account-details>a,#session-panel .account-details>button { display:block; width:100%; margin-top:10px; }
 #session-panel .account-details>a[hidden] { display:none; }
+/* En pantallas estrechas, evitamos paneles flotantes fuera de la cabecera. */
 @media(max-width:700px){ .header-popover-panel,.header-popover .account-details { position:static; } }
 
 /* Uniformamos la separación de campos apilados sin alterar filtros en línea. */
@@ -1432,6 +1433,7 @@ button.secondary, .topology-action {
 .own-profile-expiry p { margin:0; }
 #session-panel .account-details>.own-profile-action { display:flex; align-items:center; justify-content:flex-start; gap:9px; padding:8px 10px; text-decoration:none; }
 #session-panel #logout { color:var(--fault); }
+/* Permitimos el salto de línea de la caducidad en anchos reducidos. */
 @media(max-width:400px) { .own-profile-expiry strong { white-space:normal; } }
 
 /* Componentes compartidos de salud y ayuda contextual, con contraste en ambos temas. */
@@ -1447,5 +1449,7 @@ button.secondary, .topology-action {
 .nl-context-help div { position:absolute; z-index:15; inset-inline-end:0; top:calc(100% + 6px); width:min(240px,72vw); padding:12px; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:7px; font-size:.82rem; box-shadow:0 8px 24px #0003; }
 .nl-context-help summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 [data-state="maintenance"] { color:#ba9af7; }
+/* Conservamos contraste del estado de mantenimiento con tema claro explícito. */
 :root[data-theme="light"] [data-state="maintenance"] { color:#592b91; }
+/* Aplicamos el mismo contraste cuando el tema claro procede del sistema. */
 @media (prefers-color-scheme: light) { :root:not([data-theme]) [data-state="maintenance"] { color:#592b91; } }

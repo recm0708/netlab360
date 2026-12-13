@@ -3,6 +3,7 @@ from datetime import datetime, timezone, timedelta
 import importlib.util
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 P = Path(__file__).resolve().parents[1] / "servicios/consola-s08/api/network_health.py"
 S = importlib.util.spec_from_file_location("network_health", P)
@@ -52,3 +53,16 @@ class NetworkHealthTests(unittest.TestCase):
         self.assertFalse(H.fresh((now-timedelta(seconds=61)).isoformat(),now))
         self.assertFalse(H.fresh((now+timedelta(seconds=1)).isoformat(),now))
         self.assertFalse(H.fresh("invalid",now))
+
+    def test_acquisition_ping_budget(self):
+        """Conservamos dos paquetes y la espera de un segundo; acotamos su separación."""
+        path = P.parents[3] / "scripts/s08/adquirir_salud_operacional.py"
+        spec = importlib.util.spec_from_file_location("health_acquisition_test", path)
+        collector = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(collector)
+        from types import SimpleNamespace
+        with patch.object(collector, "run", return_value=SimpleNamespace(
+                returncode=0, stdout="2 packets transmitted, 2 received")) as run:
+            self.assertEqual(collector.measure("fixed-test", "192.0.2.1")["received"], 2)
+        run.assert_called_once_with("/usr/sbin/ip", "netns", "exec", "fixed-test",
+                                    "/usr/bin/ping", "-n", "-c", "2", "-i", "0.2", "-W", "1", "192.0.2.1")

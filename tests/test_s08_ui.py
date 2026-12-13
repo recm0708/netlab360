@@ -110,6 +110,7 @@ class StructureTests(unittest.TestCase):
             js
         )
 
+    # Verificamos estructura, actualización sin mutaciones y rutas compartidas de lectura.
     def test_dashboard_structure_and_read_only_polling(self):
         html = (UI / "index.html").read_text(encoding="utf-8")
         for key in ("coverage", "routers", "wan", "vlan", "ha", "lacp", "sdn", "inference", "advisory"):
