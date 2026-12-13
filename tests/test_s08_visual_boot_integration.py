@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / 'servicios/consola-s08/ui/static'
 
 
+# Contrastamos las dependencias declarativas de arranque y el consumo visual de estados sin activar unidades del sistema.
 class VisualBootTests(unittest.TestCase):
     def test_timer_order_without_reconstruction(self):
         """El temporizador no solicita iniciar la recuperación ni se ordena antes de timers.target."""

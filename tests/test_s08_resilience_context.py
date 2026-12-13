@@ -13,6 +13,7 @@ module=importlib.util.module_from_spec(spec);sys.modules[spec.name]=module;spec.
 from netlab_resilience_test import resilience_catalog as C,rfc_contract as R
 
 
+# Verificamos que el contexto informativo conserva el catálogo ejecutable histórico y distingue extensiones no autorizadas.
 class ContextTests(unittest.TestCase):
     def test_fixed_catalog(self):
         before=R.catalog();result=C.project()
@@ -46,8 +47,10 @@ class ContextTests(unittest.TestCase):
 
 
 AVAILABLE=all(importlib.util.find_spec(n) is not None for n in ('fastapi','httpx','pydantic','uvicorn'))
+# Contrastamos la entrega autenticada del contexto mediante una aplicación y persistencia sintéticas.
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0,'API con dependencias y usuario no root')
 class HttpTests(unittest.TestCase):
+    # Exigimos sesión de lectura y comprobamos que el catálogo contextual no altere escenarios ni conceda autoridad de intervención.
     def test_catalog_context_and_anonymous(self):
         import tempfile
         from fastapi.testclient import TestClient

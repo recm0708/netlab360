@@ -33,11 +33,13 @@ class Conflict(ValueError):
     """La solicitud cambió, caducó o pertenece a otra identidad."""
 
 
+# Abrimos la persistencia privada de atención sin crearla al leer; al escribir comprobamos propiedad, versión y tablas.
 @contextmanager
 def database(directory, *, write=False):
     path=storage._directory(directory,create=False).with_name(NAME)
     try:
         storage._owned_database(path)
+    # Una consulta de solo lectura sobre una instalación nueva no crea archivos de persistencia.
     except FileNotFoundError:
         if not write:
             yield None
@@ -49,6 +51,7 @@ def database(directory, *, write=False):
         else:
             os.close(fd)
             with closing(storage._connect(path,readonly=False)) as db:
+                # Adquirimos la transacción de escritura antes de inicializar el esquema o modificar la coordinación.
                 db.execute('BEGIN IMMEDIATE')
                 for ddl in DDL:
                     db.execute(ddl)
@@ -103,16 +106,19 @@ def change(directory, identity, role, key, action):
         raise ValueError('ATTENTION_ACTION')
     now=int(time.time())
     with database(directory,write=True) as db:
+        # Adquirimos la transacción de escritura antes de inicializar el esquema o modificar la coordinación.
         db.execute('BEGIN IMMEDIATE')
         db.execute('DELETE FROM attention WHERE requested_at<?',(now-RETENTION,))
         row=db.execute('SELECT requested_by,requested_at,claimant,claim_until FROM attention WHERE event_key=?',(key,)).fetchone()
         status=state(row,identity,now)
+        # Las solicitudes existentes se conservan; una nueva queda en espera sin asignación automática.
         if action=='request-attention':
             if status!='NONE':
                 db.commit(); return
             if db.execute('SELECT count(*) FROM attention').fetchone()[0]>=5000:
                 raise ValueError('ATTENTION_CAPACITY')
             db.execute('INSERT INTO attention VALUES (?,?,?,NULL,NULL)',(key,identity,now))
+        # La toma se limita a una solicitud disponible y caduca mediante una concesión temporal.
         elif action=='claim-attention':
             if status=='OWNED':
                 db.commit(); return
@@ -123,6 +129,7 @@ def change(directory, identity, role, key, action):
             if status!='OWNED':
                 raise Conflict('ATTENTION_NOT_OWNED')
             db.execute('UPDATE attention SET claimant=NULL,claim_until=NULL WHERE event_key=?',(key,))
+        # La trazabilidad y su límite se verifican dentro de la misma transacción que modifica la solicitud.
         if db.execute('SELECT count(*) FROM attention_events').fetchone()[0]>=50000:
             raise ValueError('ATTENTION_EVENT_CAPACITY')
         db.execute('INSERT INTO attention_events(event_key,actor,role,action,observed_at) VALUES (?,?,?,?,?)',(key,identity,role,action,now))

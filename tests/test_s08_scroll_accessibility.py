@@ -19,6 +19,7 @@ class TableRegions(HTMLParser):
             self.regions.append(attributes)
 
 
+# Contrastamos regiones desplazables estáticas y dinámicas, foco visible y consistencia del entorno sintético de accesibilidad.
 class ScrollAccessibilityTests(unittest.TestCase):
     def test_real_regions(self):
         parser = TableRegions()

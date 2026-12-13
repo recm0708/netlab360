@@ -23,6 +23,7 @@ def data():
     return {'schema':C.SCHEMA,'current':{'transport':'OK','records':[row],'firing_count':1},'history':{'transport':'OK','records':[]},'network_mutations_authorized':False}
 
 
+# Contrastamos coordinación e idempotencia sobre SQLite temporal sin modificar el estado operacional de las alertas.
 @unittest.skipIf(os.geteuid()==0,'Persistencia bajo identidad no root')
 class AttentionTests(unittest.TestCase):
     def setUp(self):
@@ -72,8 +73,10 @@ class AttentionTests(unittest.TestCase):
 
 AVAILABLE=all(importlib.util.find_spec(n) is not None for n in ('fastapi','httpx','pydantic','uvicorn'))
 
+# Ejercitamos las rutas HTTP de atención con sesiones sintéticas y permisos diferentes, sin usar las cuentas instaladas.
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0,'API con dependencias y usuario no root')
 class HttpTests(unittest.TestCase):
+    # Comprobamos la denegación al perfil de lectura, el requisito CSRF y los conflictos entre dos operadores por la misma alerta.
     def test_shared_actions_and_csrf(self):
         from fastapi.testclient import TestClient
         from netlab_attention_test import sessions

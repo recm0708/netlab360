@@ -46,11 +46,13 @@ def event_key(kind, row):
                    row.get('state'), row.get('event'), row.get('ended_at_utc')])
 
 
+# Conservamos las preferencias en una base auxiliar privada, con creación exclusiva de escritura y validación de esquema.
 @contextmanager
 def database(directory, *, write=False):
     path = storage._directory(directory, create=False).with_name(NAME)
     try:
         storage._owned_database(path)
+    # El modo lectura no crea la base auxiliar si todavía no existen preferencias.
     except FileNotFoundError:
         if not write:
             yield None
@@ -84,6 +86,7 @@ def personalize(directory, identity, role, data):
             (identity, now-RETENTION))}
     count = 0
     complete = True
+    # Contabilizamos únicamente los catálogos presentes y conservamos la incertidumbre de fuentes parciales.
     for kind in ('current', 'history', 'security'):
         if kind not in data:
             continue
@@ -112,6 +115,7 @@ def mark(directory, identity, key, action):
         db.execute('BEGIN IMMEDIATE')
         db.execute('DELETE FROM preferences WHERE read_at<?', (now-RETENTION,))
         exists = db.execute('SELECT 1 FROM preferences WHERE owner=? AND event_key=?',(identity,key)).fetchone()
+        # Los límites por identidad y global se aplican a registros nuevos, no a una marca ya existente.
         if not exists and (db.execute('SELECT count(*) FROM preferences WHERE owner=?',(identity,)).fetchone()[0]>=5000
                            or db.execute('SELECT count(*) FROM preferences').fetchone()[0]>=100000):
             raise ValueError('NOTIFICATION_PREFERENCES_LIMIT')

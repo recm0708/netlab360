@@ -8,6 +8,7 @@ AUDIT = runpy.run_path(str(ROOT / 'scripts/validacion/auditar_paleta_ui.py'))
 UI = ROOT / 'servicios/consola-s08/ui/static'
 
 
+# Verificamos el cálculo sRGB, los pares cromáticos declarados de ambos temas y la detección de un contraste insuficiente.
 class PaletteTests(unittest.TestCase):
     def test_reference_ratios(self):
         """Contrastamos extremos, simetría y rechazo de entradas fuera del contrato."""

@@ -11,6 +11,7 @@ ROOT=Path(__file__).resolve().parents[1]
 B=runpy.run_path(str(ROOT/'scripts/s08/respaldo_notificaciones.py'))
 
 
+# Construimos bases privadas sintéticas para comprobar copias independientes, ausencia de sobrescritura y rechazo de esquemas o rutas inválidos.
 @unittest.skipIf(os.geteuid()==0,'Respaldo bajo identidad no root')
 class BackupTests(unittest.TestCase):
     def setUp(self):
