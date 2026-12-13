@@ -1,5 +1,7 @@
 """Contrastes de la proyección de salud, sus guardas HTTP y la caducidad visual."""
 from pathlib import Path
+import importlib.util
+import os
 import shutil
 import subprocess
 import sys
@@ -86,6 +88,12 @@ const expected={
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
+# Las pruebas de presentación siguen activas offline; HTTP requiere el entorno API.
+API_AVAILABLE = all(importlib.util.find_spec(name) is not None
+                    for name in ('fastapi', 'httpx', 'pydantic', 'uvicorn'))
+
+
+@unittest.skipUnless(API_AVAILABLE and os.geteuid() != 0, 'API S08 con dependencias y sin root')
 class HealthHttpTests(unittest.TestCase):
     def test_public_minimum_and_protected_detail(self):
         """La consulta pública no entrega el detalle; las denegaciones se resuelven en servidor."""
