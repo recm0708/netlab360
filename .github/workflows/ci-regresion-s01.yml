@@ -1,6 +1,6 @@
 # Regresión offline: valida sintaxis, IPAM y pruebas sin desplegar la topología.
 # Se ejecuta también cuando cambian los documentos o la licencia.
-name: NETLAB360 - CI regresion B1 B2 B3 IaC B4
+name: "CI · Regresión integral"
 
 on:
   workflow_dispatch:
