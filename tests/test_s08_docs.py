@@ -122,7 +122,25 @@ class AssetTests(unittest.TestCase):
         css = (static / "swagger-theme.css").read_text()
         js = (static / "app.js").read_text()
         self.assertIn("#main #home-view .dashboard-table { table-layout:fixed", shared)
-        self.assertIn("white-space:nowrap", shared.split("/* Inicio:")[1])
+        # Comprobamos las reglas efectivas de cada esquema, sin depender de comentarios CSS.
+        import re
+        rule = r"#main #home-view \.dashboard-table \{([^}]+)\}"
+        common = re.findall(rule, shared)
+        self.assertEqual(len(common), 1)
+        self.assertIn("min-width:0", common[0])
+        self.assertIn("max-width:100%", common[0])
+        self.assertNotIn("min-width:1200px", common[0])
+        for name, expected in (("nl-resource-table", (29, 18, 53)),
+                               ("nl-probe-table", (26, 18, 17, 22, 17)),
+                               ("nl-service-table", (72, 28))):
+            selector = re.escape(f"#main #home-view .{name} :is(th,td):nth-child(")
+            matches = re.findall(selector + r"(\d+)\)\s*\{\s*width:(\d+)%;\s*\}", shared)
+            widths = [(int(index), int(width)) for index, width in matches]
+            self.assertEqual(widths, list(enumerate(expected, 1)))
+            self.assertEqual(sum(width for _, width in widths), 100)
+        self.assertIn(".nl-status-chip { display:inline-flex", shared)
+        self.assertIn("#main #home-view .dashboard-table td[data-state] { box-shadow:none; }", shared)
+        self.assertIn('marker.className="nl-status-chip"', js)
         self.assertIn(".netlab-docs-grid > .netlab-docs-servers", css)
         self.assertIn(".opblock .opblock-section-header { min-height:0", css)
         self.assertIn('"Try it out":"Probar consulta"', js)
