@@ -59,6 +59,25 @@ arranque y comprobación de las unidades instaladas.
 Este modo depende de una sesión administrativa autorizada.
 No concedemos acceso sudo general sin contraseña.
 
+## Arranque autónomo protegido
+
+Preparamos una modalidad administrativa separada de la ejecución guiada.
+La unidad candidata depende de la red de gestión, Docker y Open vSwitch.
+El código y el estado de recuperación residen en una copia administrativa,
+con verificación de propiedad, rutas, revisión e integridad de archivos.
+
+Los constructores conservan sus guardas de operador fuera de esa copia.
+Publicamos los marcadores reconstruidos con la identidad del operador,
+comprobando sus valores previos antes de sustituirlos. No escribimos en
+el directorio del operador con privilegios de root. Rechazamos operaciones
+RFC pendientes, diarios no resueltos y recursos incompatibles; no hay
+reintentos automáticos de una reconstrucción parcial.
+
+El modo candidato requiere autorización administrativa y salvaguarda
+vigentes. La instalación, el contraste de las unidades derivadas, la
+prueba en frío y la conciliación del siguiente arranque son independientes.
+No ampliamos la política sudo ni almacenamos contraseñas administrativas.
+
 ## Validación y aceptación
 
 Ejecutamos las regresiones desde la raíz del repositorio.

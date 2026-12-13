@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 
+from recuperacion_contexto import protected_context, protected_revision
 from recuperacion_preflight import classify
 from recuperacion_red import (
     MARKERS,
@@ -339,26 +340,24 @@ class GuidedRecovery:
 
     def cold_boot_guard(self):
 
-        require(
-            os.geteuid() != 0,
-            "OPERATOR_REQUIRED",
-        )
-
-        require(
-            REPO == Path.home() / "proyectos/netlab360",
-            "REPOSITORY_PATH_INVALID",
-        )
-
-        require(
-            read("git", "rev-parse", "HEAD")
-            == self.arm["revision"],
-            "REVISION_MISMATCH",
-        )
-
-        require(
-            not read("git", "status", "--porcelain"),
-            "REPOSITORY_DIRTY",
-        )
+        # El modo ordinario sigue exigiendo operador, Git limpio y revisión exacta.
+        # El modo administrativo solo acepta la fuente protegida y su inventario.
+        if protected_context(REPO):
+            require(
+                protected_revision(REPO) == self.arm["revision"],
+                "PROTECTED_REVISION_MISMATCH",
+            )
+        else:
+            require(os.geteuid() != 0, "OPERATOR_REQUIRED")
+            require(
+                REPO == Path.home() / "proyectos/netlab360",
+                "REPOSITORY_PATH_INVALID",
+            )
+            require(
+                read("git", "rev-parse", "HEAD") == self.arm["revision"],
+                "REVISION_MISMATCH",
+            )
+            require(not read("git", "status", "--porcelain"), "REPOSITORY_DIRTY")
 
         require(
             self.arm["safeguard_confirmed"] is True

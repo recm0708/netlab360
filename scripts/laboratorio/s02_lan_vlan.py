@@ -20,6 +20,10 @@ import yaml
 
 # Repo relativo al script: funciona tanto en la VM como en GitHub Actions.
 ROOT = Path(__file__).resolve().parents[2]
+# El contexto autónomo solo admite la copia administrativa protegida.
+sys.path.insert(0, str(ROOT / "operacion"))
+from recuperacion_contexto import protected_context
+
 IPAM = ROOT / "inventario/ipam/topologia-s02.yaml"
 STATE = Path.home() / "netlab360-bootstrap/s02/lan-vlan-state.json"
 WAN_STATE = Path.home() / "netlab360-bootstrap/s02/wan-links-state.json"
@@ -169,7 +173,7 @@ def check(plan_data: dict, routers: dict) -> dict:
             dev = f"trunk0.{v['vid']}"
             if router_ns(routers, site, "ip", "link", "show", "dev", dev, allow=True):
                 raise RuntimeError(f"Subinterfaz ya existe {site}/{dev}")
-    if run("git", "-C", str(ROOT), "status", "--porcelain").strip():
+    if not protected_context(ROOT) and run("git", "-C", str(ROOT), "status", "--porcelain").strip():
         raise RuntimeError("Git tiene cambios locales")
     for site, target, dev in (("HQ", "10.79.0.2", "s1p"),
                               ("HQ", "10.79.0.3", "s2p"),
@@ -319,7 +323,7 @@ def main() -> None:
     d = plan()
     if args.action == "plan":
         return
-    if os.geteuid() == 0:
+    if (os.geteuid() == 0 and not protected_context(ROOT)):
         raise RuntimeError("Ejecutar como usuario normal")
     if args.snapshot_confirmado != (args.action == "up"):
         raise RuntimeError("up requiere --snapshot-confirmado; otros modos no")

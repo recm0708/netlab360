@@ -20,6 +20,10 @@ from urllib.request import urlopen
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+# El contexto autónomo solo admite la copia administrativa protegida.
+sys.path.insert(0, str(ROOT / "operacion"))
+from recuperacion_contexto import protected_context
+
 STATE = Path.home() / "netlab360-bootstrap/s05/lacp-multisede/state.json"
 IPAM = ROOT / "inventario/ipam/topologia-s02.yaml"
 SITES = {
@@ -165,11 +169,11 @@ def main() -> None:
     if args.action == "plan":
         print("S05_LACP_PLAN_SOLO_LECTURA=OK")
         return
-    if os.geteuid() == 0:
+    if (os.geteuid() == 0 and not protected_context(ROOT)):
         raise RuntimeError("No ejecutar como root: usar usuario normal y sudo -v")
     if run("hostname").stdout.strip() != "netlab360-lab":
         raise RuntimeError("Hostname no corresponde a NETLAB360")
-    if run("git", "-C", str(ROOT), "status", "--porcelain").stdout.strip():
+    if not protected_context(ROOT) and run("git", "-C", str(ROOT), "status", "--porcelain").stdout.strip():
         raise RuntimeError("Git tiene cambios locales")
     if STATE.exists() or STATE.is_symlink():
         raise RuntimeError("Ya hay estado LACP multisede; revisar su propiedad sin sobrescribir")

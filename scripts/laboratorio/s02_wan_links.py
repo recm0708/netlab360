@@ -24,6 +24,10 @@ import yaml
 
 # Repo relativo al script: funciona tanto en la VM como en GitHub Actions.
 ROOT = Path(__file__).resolve().parents[2]
+# El contexto autónomo solo admite la copia administrativa protegida.
+sys.path.insert(0, str(ROOT / "operacion"))
+from recuperacion_contexto import protected_context
+
 BASE = Path.home() / "netlab360-bootstrap/s02"
 STATE = BASE / "wan-links-state.json"
 IPAM = ROOT / "inventario/ipam/topologia-s02.yaml"
@@ -180,7 +184,7 @@ def precheck(records: list[dict], current: dict) -> dict:
             for dev in (v["nic"], temp):
                 if ns(current, site, "ip", "link", "show", "dev", dev, allow_failure=True):
                     raise RuntimeError(f"Interfaz preexistente: {site}/{dev}")
-    if execute("git", "-C", str(ROOT), "status", "--porcelain").strip():
+    if not protected_context(ROOT) and execute("git", "-C", str(ROOT), "status", "--porcelain").strip():
         raise RuntimeError("Git tiene cambios locales pendientes")
     privilege("docker", "image", "inspect", "quay.io/frrouting/frr:10.7.1")
     print("S02_WAN_PRECHECK=OK")
@@ -320,7 +324,7 @@ def main() -> None:
     if args.action == "plan":
         print("S02_SIN_CAMBIOS=SI")
         return
-    if os.geteuid() == 0:
+    if (os.geteuid() == 0 and not protected_context(ROOT)):
         raise RuntimeError("Ejecutar como usuario normal; sudo -v previamente")
     current = containers()
     if args.action == "precheck":
