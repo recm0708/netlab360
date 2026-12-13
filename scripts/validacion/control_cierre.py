@@ -205,7 +205,7 @@ def followup(api, pr, result):
     for item in api.pages('/issues', state='all', labels='tipo:automatización'):
         if 'pull_request' not in item and marker in (item.get('body') or ''):
             return number(item['number'])
-    # Heredar el hito y la clasificación cuando estén presentes; el trabajo transversal queda identificado.
+    # Heredamos fase, hito y responsable solo cuando satisfacen el contrato de una issue.
     phases = sorted({label['name'] for label in pr.get('labels', [])
                      if re.fullmatch(r'fase:[0-9]{2}', label['name'])})
     prefix = '[S' + phases[0][-2:] + ']' if len(phases) == 1 else '[CI]'
@@ -220,6 +220,18 @@ def followup(api, pr, result):
     }
     if pr.get('milestone'):
         payload['milestone'] = number(pr['milestone']['number'])
+    # La representación de lectura permite validar el payload con el contrato existente.
+    item = dict(payload, labels=[{'name': label} for label in payload['labels']],
+                assignees=[{'login': login} for login in payload['assignees']],
+                milestone=pr.get('milestone'), type={'name': 'Task'})
+    errors = structure(item, pr=False)
+    if len(phases) != 1 or errors:
+        # No inventamos una fase ni creamos registros que la propia guarda rechazaría.
+        manual = f'<!-- netlab360-cierre-manual:{n} -->'
+        if not any(manual in (row.get('body') or '') for row in api.pages(f'/issues/{n}/comments')):
+            comment(api, n, manual + '\n\nControl de cierre: detectamos una fusión o cierre no acreditado. ' +
+                    message(result) + ' Falta conciliar los metadatos del seguimiento; debemos abrirlo manualmente sin inventar fase, hito ni responsable.')
+        return None
     created = api.request('/issues', 'POST', payload)
     tracking = number(created['number'])
     comment(api, n, f'Control de cierre: seguimiento abierto en #{tracking}. No se revierte ni se modifica código automáticamente.')

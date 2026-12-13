@@ -21,6 +21,7 @@ class FakeApi:
         self.issue = dict(meta, number=8, body=body, state=state, type={'name': 'Task'})
         self.calls = []
         self.followups = []
+        self.comments = []
         self.duplicate = False
         self.deny_reopen = False
 
@@ -31,7 +32,7 @@ class FakeApi:
                 if self.duplicate:
                     yield dict(self.pr, number=9)
         elif path.endswith('/comments'):
-            yield from ()
+            yield from self.comments
         else:
             yield from self.followups
 
@@ -52,7 +53,11 @@ class FakeApi:
             row = dict(payload, number=99)
             self.followups.append(row)
             return row
-        if path.startswith('/statuses/') or path.endswith('/comments'):
+        if path.endswith('/comments'):
+            if method == 'POST':
+                self.comments.append(dict(payload))
+            return {}
+        if path.startswith('/statuses/'):
             return {}
         raise AssertionError(path)
 
@@ -142,6 +147,23 @@ class EventTests(unittest.TestCase):
         self.assertFalse(C.gate_pr(a, 7)); self.assertFalse(C.gate_pr(a, 7))
         self.assertEqual(len(a.followups), 1)
         self.assertFalse(any(m == 'PATCH' for _, m, _ in a.calls))
+
+    def test_transversal_followup_does_not_invent_metadata(self):
+        # Un PR transversal sin fase ni hito requiere seguimiento manual y aviso único.
+        a = FakeApi(state='closed', merged=True)
+        a.pr.update(title='[CI] Prueba', labels=[{'name': 'tipo:automatización'}], milestone=None)
+        self.assertFalse(C.gate_pr(a, 7)); self.assertFalse(C.gate_pr(a, 7))
+        self.assertEqual(a.followups, [])
+        self.assertEqual(len(a.comments), 1)
+        self.assertIn('netlab360-cierre-manual:7', a.comments[0]['body'])
+
+    def test_followup_requires_responsible(self):
+        # Conservamos el aviso sin crear una issue carente de responsable.
+        a = FakeApi(state='closed', merged=True)
+        a.pr['assignees'] = []
+        self.assertFalse(C.gate_pr(a, 7))
+        self.assertEqual(a.followups, [])
+        self.assertEqual(len(a.comments), 1)
 
     def test_reopen_denied(self):
         a = FakeApi(state='closed'); a.deny_reopen = True
