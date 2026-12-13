@@ -71,6 +71,36 @@ def fetch(metric, end):
         return "INVALID", {}
 
 
+def fetch_pair(end):
+    """Leemos ambas series binarias en una evaluación, conservando su identidad y calidad."""
+    metrics = ("up", "probe_success")
+    query = '{__name__=~"up|probe_success",job="' + JOB + '"}[60m]'
+    path = "/api/v1/query?" + urlencode({"query": query, "time": str(end)})
+    payload, _, transport = readers._fetch_fixed(9091, path, MAX_BYTES)
+    if transport != "OK":
+        return {metric: (transport, {}) for metric in metrics}
+    try:
+        root = readers.obj(payload)
+        data = readers.obj(root.get("data"))
+        if (root.get("status") != "success" or root.get("warnings") or root.get("infos")
+                or data.get("resultType") != "matrix" or not isinstance(data.get("result"), list)):
+            raise ValueError("INVALID_OBSERVATION_RESPONSE")
+        grouped = {metric: [] for metric in metrics}
+        for item in data["result"]:
+            name = item["metric"]["__name__"]
+            if name not in grouped:
+                raise ValueError("UNKNOWN_OBSERVATION_METRIC")
+            grouped[name].append(item)
+        result = {}
+        # Aplicamos el mismo parser estricto a cada métrica; no completamos ni desplazamos muestras.
+        for metric in metrics:
+            view = {"status": "success", "data": {"resultType": "matrix", "result": grouped[metric]}}
+            result[metric] = ("OK", series(view, metric, end))
+        return result
+    except (ValueError, TypeError, KeyError, OverflowError, AttributeError):
+        return {metric: ("INVALID", {}) for metric in metrics}
+
+
 def stamp(unix):
     return datetime.fromtimestamp(unix, timezone.utc).isoformat()
 
@@ -80,7 +110,8 @@ def collect(end=None):
     end = round(time.time(), 3) if end is None else end
     if type(end) not in (int, float) or not math.isfinite(end) or end <= 3600:
         raise ValueError("INVALID_OBSERVATION_END")
-    sources = {metric: fetch(metric, end) for metric in METRICS}
+    sources = fetch_pair(end)
+    sources.update({metric: fetch(metric, end) for metric in METRICS[2:]})
     transport = {metric: row[0] for metric, row in sources.items()}
     rows = []
     for key in S.PROBES:
