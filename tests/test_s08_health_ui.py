@@ -34,7 +34,7 @@ class HealthPresentationTests(unittest.TestCase):
             self.assertEqual(html.count('id="public-network-health"'), 1)
             self.assertLess(html.index('id="public-network-health"'), html.index(before))
         css = (UI / 'static/styles.css').read_text()
-        self.assertIn('grid-template-columns:repeat(4,minmax(0,1fr))', css)
+        self.assertIn('#home-view :is(.status-grid,.dashboard-grid,.site-grid) { grid-template-columns:repeat(5,minmax(0,1fr))', css)
         self.assertIn('.nl-network-status > span { color:var(--text)', css)
         self.assertIn('.nl-status-chip { display:inline-flex', css)
         self.assertNotIn('#main #home-view .dashboard-table { table-layout:fixed; min-width:1200px', css)

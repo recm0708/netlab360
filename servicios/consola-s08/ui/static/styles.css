@@ -9,7 +9,10 @@
   --text: #f1f5f9;
   --muted: #b8c4cf;
   --accent: #8acfff;
-  --ok: #79e6a1;
+  --ok: #58d68b;
+  --ok-dot: #58d68b;
+  --maintenance: #c6aaf9;
+  --maintenance-bg: #282033;
   --warn: #ffd08a;
   --fault: #ffa1a7;
   --recovery: #91caff;
@@ -86,9 +89,9 @@ footer { color: var(--muted); padding: 16px 28px; border-top: 1px solid var(--li
   main, .topbar, footer { padding: 18px; }
 }
 /* El tema explícito tiene prioridad sobre la preferencia del sistema. */
-:root[data-theme="light"] { color-scheme: light; --button-text: #ffffff; --bg: #d9edf9; --surface: #eaf6ff; --sidebar: #cbe5f5; --line: #87abc3; --text: #10283d; --muted: #29445b; --accent: #06436e; --ok: #00441f; --warn: #713000; --fault: #8b1020; --recovery: #153d82; --unknown: #354353; --control-line: #52778f; --table-head: #d2eafa; --ok-bg: #d7efdf; --warn-bg: #fcebd0; --fault-bg: #f9dfe5; --recovery-bg: #d7e9fc; --unknown-bg: #dce7f0; --state-weight: 700; }
+:root[data-theme="light"] { color-scheme: light; --button-text: #ffffff; --bg: #d9edf9; --surface: #eaf6ff; --sidebar: #cbe5f5; --line: #87abc3; --text: #10283d; --muted: #29445b; --accent: #06436e; --ok: #005319; --ok-dot: #12843b; --maintenance: #592b91; --maintenance-bg: #ece2fa; --warn: #713000; --fault: #8b1020; --recovery: #153d82; --unknown: #354353; --control-line: #52778f; --table-head: #d2eafa; --ok-bg: #d7efdf; --warn-bg: #fcebd0; --fault-bg: #f9dfe5; --recovery-bg: #d7e9fc; --unknown-bg: #dce7f0; --state-weight: 700; }
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme]) { color-scheme: light; --button-text: #ffffff; --bg: #d9edf9; --surface: #eaf6ff; --sidebar: #cbe5f5; --line: #87abc3; --text: #10283d; --muted: #29445b; --accent: #06436e; --ok: #00441f; --warn: #713000; --fault: #8b1020; --recovery: #153d82; --unknown: #354353; --control-line: #52778f; --table-head: #d2eafa; --ok-bg: #d7efdf; --warn-bg: #fcebd0; --fault-bg: #f9dfe5; --recovery-bg: #d7e9fc; --unknown-bg: #dce7f0; --state-weight: 700; }
+  :root:not([data-theme]) { color-scheme: light; --button-text: #ffffff; --bg: #d9edf9; --surface: #eaf6ff; --sidebar: #cbe5f5; --line: #87abc3; --text: #10283d; --muted: #29445b; --accent: #06436e; --ok: #005319; --ok-dot: #12843b; --maintenance: #592b91; --maintenance-bg: #ece2fa; --warn: #713000; --fault: #8b1020; --recovery: #153d82; --unknown: #354353; --control-line: #52778f; --table-head: #d2eafa; --ok-bg: #d7efdf; --warn-bg: #fcebd0; --fault-bg: #f9dfe5; --recovery-bg: #d7e9fc; --unknown-bg: #dce7f0; --state-weight: 700; }
 }
 
 /* El panel de acceso mantiene el foco visible y se adapta al ancho disponible. */
@@ -1450,11 +1453,9 @@ button.secondary, .topology-action {
 .nl-context-help summary::-webkit-details-marker { display:none; }
 .nl-context-help div { position:absolute; z-index:15; inset-inline-end:0; top:calc(100% + 6px); width:min(240px,72vw); padding:12px; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:7px; font-size:.82rem; box-shadow:0 8px 24px #0003; }
 .nl-context-help summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
-[data-state="maintenance"] { color:#ba9af7; }
-/* Conservamos contraste del estado de mantenimiento con tema claro explícito. */
-:root[data-theme="light"] [data-state="maintenance"] { color:#592b91; }
-/* Aplicamos el mismo contraste cuando el tema claro procede del sistema. */
-@media (prefers-color-scheme: light) { :root:not([data-theme]) [data-state="maintenance"] { color:#592b91; } }
+/* El mantenimiento usa los mismos tokens en ambos temas y en el modo automático. */
+[data-state="maintenance"] { color:var(--maintenance); }
+td[data-state="maintenance"] { --state-bg:var(--maintenance-bg); }
 
 /* Acceso: el estado usa el fondo de cabecera de cada tema, no el panel institucional. */
 .nl-network-status { justify-content:flex-start; gap:10px; padding:5px 9px; margin:0; min-height:32px; color:var(--text); font-size:.8rem; }
@@ -1467,8 +1468,8 @@ button.secondary, .topology-action {
   .identity-header:has(#public-network-health:not([hidden])) .identity-header-actions { margin-inline-start:auto; }
   .nl-network-status { gap:7px; }
 }
-/* Rejillas de Inicio: cuatro pistas iguales en escritorio, sin estirar la última fila. */
-#home-view :is(.status-grid,.dashboard-grid,.site-grid) { grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+/* Rejillas de Inicio: cinco pistas iguales en escritorio amplio, sin estirar la última fila. */
+#home-view :is(.status-grid,.dashboard-grid,.site-grid) { grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; }
 #home-view :is(.status-grid,.dashboard-grid) .panel { padding:10px 12px; min-height:78px; margin:0; }
 #home-view .nl-metric-heading h2 { margin:0; font-size:.9rem; line-height:1.3; }
 #home-view .metric { font-size:1.18rem; line-height:1.3; margin:9px 0 0; }
@@ -1482,10 +1483,17 @@ button.secondary, .topology-action {
 #main .dashboard-table td[data-state], #main #network-view td[data-state] { background:transparent; box-shadow:inset 2px 0 0 currentColor; }
 #main #home-view .dashboard-table td[data-state] { box-shadow:none; }
 .nl-status-chip { display:inline-flex; align-items:center; gap:6px; padding:3px 8px; border-radius:5px; max-width:100%; background:var(--state-bg,transparent); font-size:.85rem; line-height:1.3; }
-.nl-status-chip::before { content:""; width:6px; height:6px; flex:0 0 6px; border-radius:50%; background:currentColor; }
+.nl-status-chip::before { content:""; width:8px; height:8px; flex:0 0 8px; border-radius:50%; background:currentColor; }
+/* El punto positivo usa un verde visible; el texto conserva el umbral más exigente. */
+.nl-network-status strong:is([data-state="ok"],[data-state="normal"])::before,
+.nl-state-dot:is([data-state="ok"],[data-state="normal"])::before,
+td:is([data-state="ok"],[data-state="normal"]) .nl-status-chip::before { background:var(--ok-dot); }
 /* Ayuda operable por teclado incluso con las reglas generales de foco. */
 .nl-context-help summary:focus-visible { outline:2px solid var(--accent) !important; outline-offset:2px !important; }
-@media(max-width:1250px) { #home-view :is(.status-grid,.dashboard-grid,.site-grid) { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+/* Reducimos progresivamente las pistas para conservar anchura legible con el menú abierto. */
+@media(max-width:1500px) { #home-view :is(.status-grid,.dashboard-grid,.site-grid) { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media(max-width:1200px) { #home-view :is(.status-grid,.dashboard-grid,.site-grid) { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:950px) { #home-view :is(.status-grid,.dashboard-grid,.site-grid) { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:650px) {
   #home-view :is(.status-grid,.dashboard-grid,.site-grid) { grid-template-columns:minmax(0,1fr); }
   #main #home-view .nl-resource-table { min-width:490px; }
