@@ -1,0 +1,32 @@
+name: Defecto reproducible y corrección verificable
+description: Registrar alcance, criterios verificables y clasificación.
+title: "[SNN] "
+type: Bug
+body:
+  - type: textarea
+    id: alcance
+    attributes:
+      label: Objetivo y alcance
+      description: Describa el problema, la capacidad y los límites. Enlace los registros relacionados.
+    validations:
+      required: true
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Criterios de aceptación
+      description: Sustituya los ejemplos por tareas verificables. No marque una tarea sin evidencia.
+      value: |
+        - [ ] Definir e implementar el alcance concreto.
+        - [ ] Verificar resultados y documentar límites.
+    validations:
+      required: true
+  - type: textarea
+    id: verificacion
+    attributes:
+      label: Evidencia y validación prevista
+      description: Indique pruebas, dependencias, riesgos y comprobaciones necesarias; no publique datos privados.
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: Seleccione la etiqueta temática y fase pertinentes, el responsable y el hito. Sustituya SNN por la fase real. No se asignan etiquetas por defecto.

@@ -21,20 +21,7 @@ on:
       - 'LICENSE'
       - '.github/workflows/ci-regresion-s01.yml'
   pull_request:
-    paths:
-      - 'scripts/**'
-      - 'operacion/**'
-      - 'requirements-cientifico.txt'
-      - 'requirements-identidad.txt'
-      - 'servicios/**'
-      - 'inventario/**'
-      - 'ansible/**'
-      - 'iac/**'
-      - 'tests/**'
-      - '**/*.md'
-      - 'CITATION.cff'
-      - 'LICENSE'
-      - '.github/workflows/ci-regresion-s01.yml'
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read

@@ -25,3 +25,15 @@ Consultamos metadatos antes de fusionar o cerrar. La plantilla y la auditoría a
 ## Revisión editorial y comentarios
 
 Aplicamos las [convenciones de contribución](../../.github/CONTRIBUTING.md) a todos los cambios, incluidos código, pruebas y configuración. Revisamos comentarios por bloque funcional y la redacción de las decisiones y resultados desde la perspectiva del equipo. La comprobación estructural apoya la revisión del diff; no acredita por sí sola la calidad de los comentarios. Conservamos las excepciones documentadas de formato, integridad y procedencia.
+
+## Guarda automatizada de cierre
+
+El workflow CI · Control de cierre reevalúa las listas de tareas de la descripción de cada solicitud abierta y registra el contexto de commit `netlab360/cierre`. Los ejemplos cercados, comentarios HTML y citas no cuentan como tareas; una descripción sin tareas, una tarea pendiente o vacía, o un borrador no supera el control. El resultado no acredita la ejecución de una prueba: la revisión técnica y la regresión siguen siendo obligatorias. No retiramos criterios sin documentar su traslado o cancelación y conservar el seguimiento abierto.
+
+En un cierre incorrecto, la guarda intenta reabrir una issue o una solicitud no fusionada. Si la fusión ya ocurrió o no puede reabrirse, registra una incidencia de seguimiento sin revertir cambios. La validación se ejecuta con código de la rama principal y no ejecuta contenido del solicitante. La revisión manual contrasta las solicitudes abiertas sin modificar registros históricos en masa. El control es eventual: un cambio de descripción o cierre puede ocurrir antes de que Actions procese el evento. La validación inmediatamente anterior a la fusión sigue siendo necesaria.
+
+Para imponer el bloqueo desde GitHub se requiere una protección efectiva sin excepciones administrativas, con el contexto de cierre y los jobs de regresión integral obligatorios. La regresión integral se ejecuta para todos los PR; los filtros de push se conservan. La protección y sus fuentes se comprobarán en el repositorio real antes de declarar el mecanismo activo. Si la configuración del plan o los permisos no permite imponerla, conservaremos la revisión previa obligatoria y registraremos esa limitación. Las ramas dependientes requieren la versión de la automatización correspondiente; una comprobación del candidato no acredita que sus eventos ya estén habilitados en producción.
+
+## Estructura desde la creación
+
+Los formularios Feature, Task y Bug solicitan alcance, criterios y evidencia prevista. La plantilla de PR conserva la lista de implementación y aceptación. La guarda contrasta tareas presentes, etiquetas temáticas del catálogo, fase, responsable, hito y Type nativo según corresponda; informa carencias en registros abiertos y rechaza cierres incompletos. No exige terminar las tareas para abrir una issue. No asigna etiquetas por palabras clave ni acredita la pertinencia semántica automáticamente. Los formularios orientan la creación en la interfaz; la API y CLI requieren validación adicional. El control es posterior al evento y no impide por sí mismo una creación incorrecta.
