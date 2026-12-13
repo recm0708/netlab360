@@ -1,6 +1,6 @@
 # Comprueba la numeración, nombres y catálogos de las capturas versionadas.
 # No genera ni modifica imágenes.
-name: NETLAB360 - Catalogo de capturas
+name: "CI · Evidencias y capturas"
 
 on:
   workflow_dispatch:

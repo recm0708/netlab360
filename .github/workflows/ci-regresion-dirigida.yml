@@ -1,0 +1,83 @@
+# Ejecutamos dominios acotados sin reducir la CI integral ni conectar con la VM.
+name: "CI · Regresión dirigida"
+
+on:
+  workflow_dispatch:
+    inputs:
+      dominio:
+        description: Dominio de validación
+        type: choice
+        required: true
+        default: observabilidad
+        options:
+          - observabilidad
+          - presentacion
+          - identidad
+          - rfc
+          - integral-s08
+  pull_request:
+    paths:
+      - '.github/workflows/ci-regresion-dirigida.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dirigida-${{ github.ref }}-${{ inputs.dominio || 'observabilidad' }}
+  cancel-in-progress: true
+
+jobs:
+  regresion-dirigida:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Configurar Python de referencia
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - name: Instalar dependencias de pruebas
+        run: |
+          python -m pip install --disable-pip-version-check -c requirements-cientifico.txt fastapi uvicorn pydantic httpx plotly pillow cryptography==46.0.5
+          python -m pip install --disable-pip-version-check --no-deps --require-hashes -r requirements-identidad.txt
+          python -m pip check
+      - name: Ejecutar catálogo dirigido
+        env:
+          DOMINIO: ${{ inputs.dominio || 'observabilidad' }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import unittest
+          domains = {
+              'observabilidad': ['test_s08_observability.py','test_s08_history.py','test_s08_history_visual.py','test_s08_slo_contract.py'],
+              'presentacion': ['test_s08_ui.py','test_s08_identity_ui.py','test_s08_history_visual.py','test_s08_rca_visual.py','test_s08_scroll_visual.py','test_s08_topology_visual.py'],
+              'identidad': ['test_s08_identity_*.py','test_s08_identity.py'],
+              'rfc': ['test_s08_identity_rfc.py','test_s08_rfc_*.py'],
+              'integral-s08': ['test_s08_*.py'],
+          }
+          domain = os.environ['DOMINIO']
+          if domain not in domains:
+              raise SystemExit('Dominio no autorizado')
+          paths = set()
+          for pattern in domains[domain]:
+              found = set(Path('tests').glob(pattern))
+              if not found:
+                  raise SystemExit(f'Catálogo vacío: {pattern}')
+              paths.update(found)
+          suite = unittest.TestSuite()
+          for path in sorted(paths):
+              part = unittest.defaultTestLoader.discover('tests', pattern=path.name)
+              if not part.countTestCases():
+                  raise SystemExit(f'Módulo sin pruebas: {path}')
+              suite.addTests(part)
+              print(f'MODULO={path.name} | CASOS={part.countTestCases()}')
+          expected = suite.countTestCases()
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          identity_skipped = [c.id() for c, _ in result.skipped if c.id().startswith('test_s08_identity')]
+          print(f'DOMINIO={domain} | MODULOS={len(paths)} | CASOS={expected} | EJECUTADOS={result.testsRun} | OMISIONES={len(result.skipped)} | IDENTIDAD_OMITIDA={len(identity_skipped)}')
+          raise SystemExit(0 if result.wasSuccessful() and result.testsRun == expected and not identity_skipped else 1)
+          PY
