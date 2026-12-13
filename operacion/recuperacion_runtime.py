@@ -297,31 +297,53 @@ def effective_unit(unit, expected_dropins=()):
     return path
 
 
+def protected_metadata(path):
+    """Consultamos metadatos sin modificar los permisos de acceso."""
+
+    raw = read(
+        "sudo", "-n", "/usr/bin/stat",
+        "-c", "%f %u %g", "--", str(path),
+    )
+
+    mode, uid, gid = raw.split()
+
+    return int(mode, 16), int(uid), int(gid)
+
+
 def verify_definition(path, expected_hash):
-    """Verificamos contenido, propiedad y ubicación canónica."""
+    """Verificamos rutas, propietarios, permisos y contenido protegido."""
 
     path = Path(path)
-    parent = path.parent
-
-    metadata = path.lstat()
-    directory = parent.lstat()
 
     require(
-        path.resolve() == path
-        and stat.S_ISREG(metadata.st_mode)
-        and metadata.st_uid == 0
-        and metadata.st_gid == 0
-        and not metadata.st_mode & 0o022,
+        read(
+            "sudo", "-n", "/usr/bin/realpath",
+            "-e", "--", str(path),
+        ) == str(path),
+        "UNIT_PATH_NOT_CANONICAL:" + str(path),
+    )
+
+    mode, uid, gid = protected_metadata(path)
+
+    require(
+        stat.S_ISREG(mode)
+        and uid == gid == 0
+        and not mode & 0o022,
         "UNIT_OWNERSHIP_INVALID:" + str(path),
     )
 
-    require(
-        stat.S_ISDIR(directory.st_mode)
-        and directory.st_uid == 0
-        and directory.st_gid == 0
-        and not directory.st_mode & 0o022,
-        "UNIT_PARENT_INSECURE:" + str(parent),
-    )
+    # Comprobamos también los directorios que contienen la definición.
+    # No concedemos acceso directo al usuario operador.
+    for parent in path.parents:
+
+        mode, uid, gid = protected_metadata(parent)
+
+        require(
+            stat.S_ISDIR(mode)
+            and uid == gid == 0
+            and not mode & 0o022,
+            "UNIT_PARENT_INSECURE:" + str(parent),
+        )
 
     require(
         isinstance(expected_hash, str)

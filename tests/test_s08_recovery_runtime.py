@@ -429,5 +429,129 @@ class DropInContractTests(unittest.TestCase):
 
 
 
+
+class ProtectedMetadataTests(unittest.TestCase):
+
+    def test_privileged_metadata(self):
+
+        with patch.object(
+            runtime, "read",
+            return_value="81a4 0 0",
+        ) as read:
+
+            self.assertEqual(
+                runtime.protected_metadata(
+                    Path(runtime.CONSOLE_DROPIN)
+                ),
+                (0o100644, 0, 0),
+            )
+
+            read.assert_called_once_with(
+                "sudo", "-n", "/usr/bin/stat",
+                "-c", "%f %u %g", "--",
+                runtime.CONSOLE_DROPIN,
+            )
+
+    def test_protected_directory_without_operator_access(self):
+
+        import hashlib
+
+        path = Path(runtime.CONSOLE_DROPIN)
+        data = b"protected configuration"
+
+        with (
+            patch.object(
+                Path, "lstat",
+                side_effect=PermissionError,
+            ),
+            patch.object(
+                runtime, "read",
+                return_value=str(path),
+            ),
+            patch.object(
+                runtime, "protected_metadata",
+                side_effect=[
+                    (0o100644, 0, 0),
+                    *[(0o40700, 0, 0)
+                      for _ in path.parents],
+                ],
+            ),
+            patch.object(
+                runtime.subprocess, "check_output",
+                return_value=data,
+            ),
+        ):
+
+            runtime.verify_definition(
+                path, hashlib.sha256(data).hexdigest()
+            )
+
+    def test_foreign_owner_rejected(self):
+
+        path = Path(runtime.CONSOLE_DROPIN)
+
+        with (
+            patch.object(
+                runtime, "read",
+                return_value=str(path),
+            ),
+            patch.object(
+                runtime, "protected_metadata",
+                return_value=(0o100644, 1000, 1000),
+            ),
+        ):
+
+            with self.assertRaisesRegex(
+                RuntimeError, "UNIT_OWNERSHIP_INVALID"
+            ):
+
+                runtime.verify_definition(
+                    path, "a" * 64
+                )
+
+    def test_symbolic_path_rejected(self):
+
+        with patch.object(
+            runtime, "read",
+            return_value="/tmp/foreign.conf",
+        ):
+
+            with self.assertRaisesRegex(
+                RuntimeError, "UNIT_PATH_NOT_CANONICAL"
+            ):
+
+                runtime.verify_definition(
+                    Path(runtime.CONSOLE_DROPIN),
+                    "a" * 64,
+                )
+
+    def test_writable_parent_rejected(self):
+
+        path = Path(runtime.CONSOLE_DROPIN)
+
+        with (
+            patch.object(
+                runtime, "read",
+                return_value=str(path),
+            ),
+            patch.object(
+                runtime, "protected_metadata",
+                side_effect=[
+                    (0o100644, 0, 0),
+                    (0o40777, 0, 0),
+                ],
+            ),
+        ):
+
+            with self.assertRaisesRegex(
+                RuntimeError, "UNIT_PARENT_INSECURE"
+            ):
+
+                runtime.verify_definition(
+                    path, "a" * 64
+                )
+
+
+
 if __name__ == "__main__":
     unittest.main()
