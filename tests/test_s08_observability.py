@@ -131,7 +131,7 @@ class ProjectionTests(unittest.TestCase):
     def test_real_contract_shape_and_plot(self):
         with patch.object(R, "fetch", side_effect=sources):
             data = R.collect(END)
-        self.run_node("""
+        self.run_node(r"""
 const assert=require("node:assert/strict");
 require(process.argv[1]);
 const M=globalThis.NetlabObservation, d=JSON.parse(require("node:fs").readFileSync(0,"utf8"));

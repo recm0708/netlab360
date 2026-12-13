@@ -21,6 +21,10 @@ from urllib.request import urlopen
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+# El contexto autónomo solo admite la copia administrativa protegida.
+sys.path.insert(0, str(ROOT / "operacion"))
+from recuperacion_contexto import protected_context
+
 BASE = Path.home() / "netlab360-bootstrap"
 WAN = BASE / "s02/wan-links-state.json"
 LAN = BASE / "s02/lan-vlan-state.json"
@@ -103,11 +107,11 @@ def main() -> None:
     parser.add_argument("--check", action="store_true", required=True)
     args = parser.parse_args()
     assert args.check
-    if os.geteuid() == 0:
+    if (os.geteuid() == 0 and not protected_context(ROOT)):
         raise RuntimeError("Ejecutar como usuario normal, no como root")
     if command("hostname").strip() != "netlab360-lab":
         raise RuntimeError("Hostname ajeno a NETLAB360")
-    if command("git", "-C", str(ROOT), "status", "--porcelain").strip():
+    if not protected_context(ROOT) and command("git", "-C", str(ROOT), "status", "--porcelain").strip():
         raise RuntimeError("Git tiene cambios locales sin revisar")
 
     print("========== S05 HA PRECHECK SOLO LECTURA ==========")

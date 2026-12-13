@@ -17,6 +17,10 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+# El contexto autónomo solo admite la copia administrativa protegida.
+sys.path.insert(0, str(ROOT / "operacion"))
+from recuperacion_contexto import protected_context
+
 BASE = Path.home() / "netlab360-bootstrap/s05/ha"
 STATE = BASE / "state.json"
 PRECHECK = ROOT / "scripts/validacion/s05_ha_precheck.py"
@@ -64,11 +68,11 @@ def mgmt() -> dict:
 
 
 def check_identity() -> None:
-    if os.geteuid() == 0:
+    if (os.geteuid() == 0 and not protected_context(ROOT)):
         raise RuntimeError("Ejecutar como usuario normal; sudo -v antes")
     if cmd("hostname").strip() != "netlab360-lab":
         raise RuntimeError("Hostname diferente a netlab360-lab")
-    if cmd("git", "-C", str(ROOT), "status", "--porcelain").strip():
+    if not protected_context(ROOT) and cmd("git", "-C", str(ROOT), "status", "--porcelain").strip():
         raise RuntimeError("Git con cambios locales pendientes")
     mgmt()
 

@@ -17,6 +17,9 @@ sin duplicar sus implementaciones.
 | [preparar-runtime.sh](preparar-runtime.sh) | Preparar configuraciones y binarios de ejecución |
 | [instalar_servicios.py](instalar_servicios.py) | Instalar unidades y política de observación revisadas |
 | [reconstruir.py](reconstruir.py) | Reconstruir la topología de referencia en una VM nueva preparada |
+| [recuperacion_guiada.py](recuperacion_guiada.py) | Comprobar y recuperar una instalación existente bajo autorización administrativa |
+| [recuperacion_autonoma.py](recuperacion_autonoma.py) | Recuperar la instalación histórica desde la copia administrativa autorizada |
+| [Reglas tmpfiles](netlab360-s08-recovery-runtime.conf) | Inicializar directorios y bloqueos volátiles del diagnóstico |
 | [desplegar.sh](desplegar.sh) | Consultar la secuencia de reconstrucción |
 | [estado.sh](estado.sh) | Comprobar el estado operacional de referencia |
 | [ciclo_vida.py](ciclo_vida.py) | Organizar las dependencias del despliegue y la detención |
@@ -324,8 +327,31 @@ El procedimiento genera identidades nuevas, no restaura
 autorizaciones RFC anteriores ni reproduce los conjuntos
 de datos y modelos históricos de aprendizaje automático.
 
-La ejecución completa desde una VM limpia y la recuperación
-después de un arranque en frío requieren validación independiente.
+La ejecución completa desde una VM limpia requiere validación
+independiente. La recuperación de la instalación histórica fue
+acreditada por separado mediante apagado completo y encendido.
+
+
+### Recuperación de una instalación existente
+
+El recuperador guiado conserva las identidades de los
+contenedores y los registros persistentes de la instalación.
+
+El modo de comprobación permite contrastar la referencia
+operacional sin modificar recursos de red.
+
+La aplicación requiere una autorización administrativa
+protegida, un arranque nuevo, una salvaguarda comprobada
+y la validación de las unidades instaladas.
+
+La preparación del procedimiento no acredita por sí sola
+la recuperación efectiva. En la instalación histórica comprobamos
+por separado la recuperación guiada y autónoma desde apagado completo.
+La modalidad autónoma utiliza una copia administrativa y un contrato
+vigente, no las fuentes editables del operador.
+
+Consultar [Recuperación integral de NETLAB360](../docs/operacion/recuperacion-integral.md).
+
 
 ### Consulta del estado operacional
 
