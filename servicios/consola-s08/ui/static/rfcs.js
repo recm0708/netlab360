@@ -7,6 +7,8 @@ function createRfcView(identity, request) {
   const detail = document.getElementById("rfc-selection");
   const rows = document.getElementById("rfc-rows");
   let catalog = [], current = [], busy = false, epoch = 0, enabled = false, pending = null, lastRead = -Infinity;
+  let resilience = null;
+  const context = document.getElementById("rfc-context"), ordinary = document.getElementById("rfc-ordinary-tests"), extensions = document.getElementById("rfc-extension-list");
   const auditPanel=document.getElementById('rfc-audit-panel'),auditRows=document.getElementById('rfc-audit-rows'),auditHead=document.getElementById('rfc-audit-head'),auditStatus=document.getElementById('rfc-audit-status'),auditPrev=document.getElementById('rfc-audit-prev'),auditNext=document.getElementById('rfc-audit-next');
   let auditOffset=0,auditMore=null,auditBusy=false;
   const labels = {PENDING:"Pendiente de autorización", CLAIMED:"Autorización consumida", LINKED:"Vinculada al ejecutor", VERIFIED:"Restauración verificada", CANCELLED:"Cancelada", EXPIRED:"Expirada", FAILED_NO_STIMULUS:"Fallida sin estímulo", FAILED_BASELINE_VERIFIED:"Fallida; línea base verificada", REVIEW_REQUIRED:"Revisión requerida"};
@@ -28,11 +30,18 @@ function createRfcView(identity, request) {
   function describe() {
     const s = catalog.find(r=>r.action===select.value);
     detail.textContent = s ? `${s.resource} · ${s.stimulus}. Retorno: ${s.restoration}.` : "Seleccione un escenario del catálogo.";
+    context.replaceChildren();
+    const info = s && resilience?.scenarios?.[s.action];
+    if (!info || info.execution_enabled !== false) return;
+    for (const [title,value] of [["Objetivo",info.goal],["Impacto",info.impact],["Watchdog de referencia",`${info.watchdog_seconds_reference} s (no duración garantizada)`],["Precondiciones",info.preconditions],["Evidencia requerida",info.evidence_required],["Restauración",info.restoration],["Resultado",info.result]]) {
+      const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=title;dd.textContent=String(value);context.append(dt,dd);
+    }
   }
   // Invalidamos respuestas en vuelo y eliminamos la información de la sesión anterior.
   function reset() {
     epoch++; busy=false; catalog=[]; current=[]; pending=null; enabled=false;lastRead=-Infinity;
     select.replaceChildren(); rows.replaceChildren(); detail.textContent=""; notice.textContent="Sin solicitudes cargadas.";
+    resilience=null;context.replaceChildren();ordinary.replaceChildren();extensions.replaceChildren();
     auditOffset=0;auditMore=null;auditBusy=false;auditPanel.hidden=true;auditRows.replaceChildren();auditHead.replaceChildren();auditStatus.textContent='';auditPrev.disabled=true;auditNext.disabled=true;controls();
   }
   function cell(row, value) { const c=document.createElement("td"); c.textContent=value; row.append(c); return c; }
@@ -91,6 +100,14 @@ function createRfcView(identity, request) {
     const data=await res.json();if(!still())return;
     if(!Array.isArray(data.scenarios)||data.network_mutations_authorized!==false)throw Error("CATALOG_INVALID");
     catalog=data.scenarios; enabled=data.supervised_requests_enabled===true;
+    // No convertimos contexto o extensiones en opciones de actuación.
+    resilience=null;ordinary.replaceChildren();extensions.replaceChildren();
+    const extra=data.resilience;
+    if(extra?.schema==="NETLAB360_RESILIENCE_CONTEXT_V1"&&extra.network_mutations_authorized===false&&Array.isArray(extra.ordinary_tests)&&Array.isArray(extra.extensions)&&extra.ordinary_tests.length<=7&&extra.extensions.length<=4){
+      resilience=extra;
+      for(const row of extra.ordinary_tests){const li=document.createElement("li");li.textContent=`${row.title} · ${row.selections} selecciones del catálogo`;ordinary.append(li);}
+      for(const row of extra.extensions){if(row.status!=="DESIGN_ONLY"||row.execution_enabled!==false)continue;const li=document.createElement("li");li.textContent=`${row.title}: ${row.limit}`;extensions.append(li);}
+    }
     const prior=select.value;select.replaceChildren();
     for(const s of catalog){const op=document.createElement("option");op.value=s.action;op.textContent=s.family+" · "+s.stimulus;select.append(op);}
     if(catalog.some(s=>s.action===prior))select.value=prior;describe();

@@ -6,6 +6,7 @@ from starlette.concurrency import run_in_threadpool
 from . import sessions, identity_access, rfc_trace
 from .auth_http import COOKIE, MAX_BODY, require_origin
 from .rfc_contract import catalog, preview
+from . import resilience_catalog
 
 
 def unique_object(pairs):
@@ -33,7 +34,7 @@ def register_rfc(app: FastAPI, directory, transport=None):
         if request.query_params:
             raise HTTPException(400)
         return {"schema": "NETLAB360_S08_RFC_CATALOG_V1", "mode": "PREVIEW_ONLY",
-                "scenarios": catalog(), "supervised_requests_enabled": transport is not None and (not identity_access.v4_enabled(request) or actor["role"] in ("OPERATOR", "MASTER")), "approval_granted": False,
+                "scenarios": catalog(), "resilience": resilience_catalog.project(), "supervised_requests_enabled": transport is not None and (not identity_access.v4_enabled(request) or actor["role"] in ("OPERATOR", "MASTER")), "approval_granted": False,
                 "network_mutations_authorized": False}
 
     # Exigimos operador, CSRF y una solicitud JSON válida para la vista previa sin ejecución.

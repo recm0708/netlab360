@@ -1,0 +1,19 @@
+# Resiliencia supervisada y recuperación
+
+## Alcance de los escenarios
+
+Reutilizamos el catálogo y los ejecutores de la intervención supervisada previamente aceptada. El contexto adicional de `GET /api/v1/rfcs/catalog` describe objetivo, impacto, referencia del watchdog, precondiciones, evidencia y retorno sin modificar el contrato de selección de una RFC. Una referencia del watchdog no representa una duración garantizada de la interrupción. La nueva presentación no acredita ejecución ni crea permisos. Conservamos la solicitud web, la aprobación administrativa local, el consumo único, el preflight protegido y el retorno verificado como fronteras independientes.
+
+Separamos las pruebas ordinarias de conectividad, RTT, pérdida, trazado, HTTP y transferencia limitada del estímulo sobre la configuración. El catálogo de trabajos indica combinaciones definidas, no disponibilidad efectiva de una prueba en una sesión. La validación de disponibilidad y permisos se conserva en el ejecutor original. Relacionamos WAN, costo OSPF, HA HTTP, LACP, SDN y retardo NETEM con las evidencias antes, durante y después; no asumimos cero pérdidas ni continuidad de transferencia. Los resultados anteriores se conservan y no se presentan como ensayos del candidato actual.
+
+Evaluamos como diseños separados la pérdida del enlace de respaldo, la interrupción de router o sede, la interrupción de un servicio o dominio y el mantenimiento de topología o VM. No incorporamos sus nombres al catálogo ejecutable. La sede con un solo router no dispone de redundancia de router. Antes de habilitar un alcance nuevo debemos identificar sus recursos, disponer de un canal de administración independiente, verificar su guarda y retorno, comprobar exclusión y autorización, probar límites y conservar evidencia externa. El mantenimiento no se solicita como una RFC ordinaria ni admite apagar el host desde la web.
+
+## Persistencia y respaldo previo al mantenimiento
+
+El auxiliar `scripts/s08/respaldo_notificaciones.py` realiza copias consistentes individuales de las bases privadas de preferencias y atención mediante la API de respaldo SQLite. Requiere la identidad propietaria no root, directorios separados privados, archivos regulares sin enlaces, versión e identidad del esquema correctas, y comprobaciones de integridad y referencias. Una base todavía inexistente se registra como ausente, sin crearla. Cada ejecución crea un destino nuevo; solo la ejecución completa publica el manifiesto. No se publican contenidos de las bases ni se implementa una restauración automática.
+
+Antes del despliegue verificaremos la quiescencia de las operaciones y la consistencia entre bases, la copia de la base principal y los datos protegidos según el procedimiento de mantenimiento. No confundimos la consistencia de una copia individual con la de todas las bases. El piloto de este incremento usa datos sintéticos y no accede a la persistencia operacional. SQLite y la biblioteca estándar de Python ya forman parte del entorno; no incorporamos dependencias adicionales.
+
+## Recuperación imprevista observada
+
+El 13 de diciembre de 2026 se produjo una interrupción imprevista de la máquina virtual. La causa no se confirmó. Después del nuevo arranque, la recuperación autónoma terminó en 206 segundos, reconstruyó cuatro contenedores y veintiún espacios de nombres, y comprobó las fuentes y servicios previstos. El diagnóstico posterior registró integridad SQLite principal correcta, tres repositorios con conectividad Git comprobada, temporizador habilitado y dieciséis respuestas vigentes de salud: cuatro UNKNOWN iniciales y doce NORMAL posteriores. Conservamos la evidencia privada de este episodio; no sustituye las pruebas planificadas del candidato final. Las fallas históricas de inferencia y RCA requieren revisión dirigida antes del cierre.
