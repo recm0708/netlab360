@@ -38,19 +38,24 @@ class ContextTests(unittest.TestCase):
         self.assertTrue(X.security_projection([event(i) for i in range(1,101)],NOW)['truncated'])
 
     def test_security_pagination_complete_and_bounded(self):
-        from netlab_context_test import identity_audit
+        from types import SimpleNamespace
+        from unittest.mock import Mock
         now=datetime.now(timezone.utc)
         pages=[[event(i,when=now) for i in range(150,50,-1)],
                [event(i,when=now) for i in range(50,0,-1)]]
-        with patch.object(identity_audit,'read',side_effect=pages) as read:
-            result=X.collect_security(None,'synthetic')
-            self.assertEqual(len(result['records']),150);self.assertFalse(result['truncated'])
-            self.assertEqual(read.call_args.kwargs['before'],51)
-        with patch.object(identity_audit,'read',return_value=pages[0]),patch.object(X,'SECURITY_MAX_PAGES',1):
-            result=X.collect_security(None,'synthetic')
-            self.assertTrue(result['truncated']);self.assertEqual(len(result['records']),100)
-        with patch.object(identity_audit,'read',side_effect=[pages[0],pages[0]]):
-            self.assertEqual(X.collect_security(None,'synthetic')['transport'],'INVALID')
+        # Aislamos el proveedor de auditoría en el paquete de prueba: la paginación no necesita MFA ni criptografía.
+        # Las pruebas HTTP e identidad independientes conservan el proveedor real y sus controles de autorización.
+        identity_audit=SimpleNamespace(read=Mock())
+        with patch.object(module,'identity_audit',identity_audit,create=True):
+            with patch.object(identity_audit,'read',side_effect=pages) as read:
+                result=X.collect_security(None,'synthetic')
+                self.assertEqual(len(result['records']),150);self.assertFalse(result['truncated'])
+                self.assertEqual(read.call_args.kwargs['before'],51)
+            with patch.object(identity_audit,'read',return_value=pages[0]),patch.object(X,'SECURITY_MAX_PAGES',1):
+                result=X.collect_security(None,'synthetic')
+                self.assertTrue(result['truncated']);self.assertEqual(len(result['records']),100)
+            with patch.object(identity_audit,'read',side_effect=[pages[0],pages[0]]):
+                self.assertEqual(X.collect_security(None,'synthetic')['transport'],'INVALID')
 
     def test_services_waiting_not_failure(self):
         status={'observed_at_utc':NOW.isoformat(),'valid_for_ms':1500}
