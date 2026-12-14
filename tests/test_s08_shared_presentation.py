@@ -7,7 +7,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / "servicios/consola-s08/ui"
 
+# Contrastamos el formato horario de Panamá y la reutilización de los controles de apariencia y reloj de las vistas principales.
 class SharedPresentationTests(unittest.TestCase):
+    # Ejecutamos el formateador JavaScript con fechas sintéticas para contrastar los límites de día y los intervalos de actualización.
     @unittest.skipUnless(shutil.which("node"), "Node requerido")
     def test_panama_time_and_tick_boundaries(self):
         script = r"""

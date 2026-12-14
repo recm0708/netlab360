@@ -13,6 +13,7 @@ else:
 SCHEMA="NETLAB360_S07_INTENT_V1"
 
 
+# El dictamen de intención combina observaciones correlacionadas con una auditoría de configuración acotada y no causal.
 def evaluate(acquisition,audit):
     corr=correlate(acquisition)
     end=utc(audit["ended_at_utc"])

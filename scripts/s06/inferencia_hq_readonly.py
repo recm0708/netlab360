@@ -126,6 +126,7 @@ def _score(row: tuple[float, ...], route: str,
     }
 
 
+# Representamos la abstención de inferencia con ruta y escenario opcionales, predicciones ausentes y ninguna autorización de despliegue o mutación.
 def _unknown(reason: str, *, route: str | None = None,
              scenario: str | None = None) -> dict:
     return {
@@ -262,6 +263,7 @@ def audit_errors() -> dict:
     """Reproducir FP/FN a nivel ventana y contrastarlos con S06-044."""
     report = verified_report()
     result = {}
+    # La auditoría histórica carga modelos por ruta y exige el inventario exacto de ventanas antes de comparar resultados.
     for route in PROBES:
         models = _load_models(route)
         by_class = {scenario: _historical_rows(route, scenario)
@@ -270,6 +272,7 @@ def audit_errors() -> dict:
                 "NORMAL": 20, "DEGRADED": 4, "RECOVERY": 6}:
             raise ValueError("audit_window_count_mismatch")
         route_summary = {}
+        # Contabilizamos falsos positivos normales, falsos negativos degradados y alertas de recuperación por cada modelo.
         for model in MODEL_NAMES:
             fp = [i for i, row in enumerate(by_class["NORMAL"], 1)
                   if _score(row, route, report, models)[model] == "DEGRADED"]

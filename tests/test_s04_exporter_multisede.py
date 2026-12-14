@@ -69,6 +69,7 @@ class S04Tests(unittest.TestCase):
         with self.assertRaises(mod.ObserveError):
             mod.management_guard(runner, hostname="another-host")
 
+    # Simulamos routers ausentes para distinguir la indisponibilidad de un error de adquisición.
     def test_absent_routers_offline_not_failure(self):
         def runner(argv):
             if argv[-2:] == ["show", "ens33"]:
@@ -133,6 +134,7 @@ class S04Tests(unittest.TestCase):
         self.assertIn('netlab360_s04_wan_admin_up{site="S1",interface="s1b"} 1',
                       mod.prometheus_metrics(state))
 
+    # Simulamos una topología parcialmente disponible y comprobamos que la proyección no la declare completamente activa.
     def test_partially_running_does_not_claim_full(self):
         def runner(argv):
             if argv[-2:] == ["show", "ens33"]:

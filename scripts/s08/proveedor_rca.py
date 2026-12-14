@@ -39,6 +39,7 @@ def assemble(
     raw = {"FRR_S02": frr_records}
     sources = {"FRR_S02": "LOCAL_READ"}
 
+    # Cada proveedor aporta su observación original, estado de transporte y eventos proyectados; así se conserva la procedencia para correlación.
     for source, observation, projector in (
         ("NOC_S05", graph, noc.graph_events),
         ("IA_S06", inference, noc.ia_events),

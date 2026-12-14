@@ -98,6 +98,7 @@ def provision(root, admin):
     print("CUENTA_VIEWER_PREEXISTENTE=NO", flush=True)
     password = password_prompt(admin)
     created_id = None
+    # La creación del lector Grafana conserva el identificador confirmado para poder retirar exclusivamente la cuenta nueva si falla la aceptación.
     try:
         result = fetch(BASE + "/api/admin/users", admin, {
             "name": "NETLAB360 Viewer", "email": "netlab360-viewer@example.invalid",

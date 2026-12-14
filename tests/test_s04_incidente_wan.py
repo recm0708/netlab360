@@ -50,6 +50,7 @@ class IncidentTests(unittest.TestCase):
     def test_restauracion_aun_si_falla_corte(self):
         calls = []
 
+        # Simulamos el corte WAN interrumpido y registramos llamadas del adaptador S02 para verificar la recuperación sin tocar interfaces reales.
         class FakeS02:
             def ns(self, _pid, *args):
                 calls.append(args)

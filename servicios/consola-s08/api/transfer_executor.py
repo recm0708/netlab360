@@ -186,6 +186,7 @@ def execute(profile, route):
               "observed_at_utc": datetime.now(timezone.utc).isoformat(),
               "transport": "ERROR", "measurement": None, "error": None}
     started = time.monotonic()
+    # Validamos identidades y puertos antes de crear el receptor de transferencia y mantenemos sus salidas en archivos temporales.
     try:
         verify_identity(src, dst, invoke)
         if not port_free(src) or not port_free(dst):

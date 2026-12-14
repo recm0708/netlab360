@@ -118,6 +118,7 @@ def inspect_session(session: str, label: str, role: str) -> dict:
         raise ValueError("session_rows_count_invalid")
     effective = Counter()
     missing = 0
+    # Contrastamos el número de paquetes realmente enviados con los metadatos y exigimos etiquetas verificadas y cobertura completa de sondas.
     for index, record in enumerate(lines, 1):
         if (record.get("session_id") != session
                 or record.get("window_index") != index

@@ -69,6 +69,7 @@ def analyze_csv(path: Path) -> dict:
                                   "stable_fib_mismatches": 0})
     seen = set()
     last_elapsed = -1.0
+    # Leemos CSV con BOM y validamos columnas, secuencia y tiempos monotónicos antes de acumular muestras por fase.
     with path.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
         assert reader.fieldnames is not None
@@ -109,6 +110,7 @@ def analyze_csv(path: Path) -> dict:
         raise ValueError("CSV sin sondeos")
 
     result = {}
+    # Calculamos disponibilidad y estadística RTT por fase; las fases sin RTT conservan métricas nulas.
     for name in sorted(phases):
         v = phases[name]
         rtt = v["rtt"]

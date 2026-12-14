@@ -43,6 +43,7 @@ def sudo(*argv: str, **kwargs) -> str:
     return run("sudo", "-n", *argv, **kwargs)
 
 
+# Derivamos la LAN de prueba del inventario S02, comprobando VLAN únicas, gateway y dirección de host dentro de cada subred.
 def plan() -> dict:
     d = yaml.safe_load(IPAM.read_text(encoding="utf-8"))
     if d.get("schema_version") != "0.2" or set(d["sites"]) != set(ROUTERS):
@@ -221,6 +222,7 @@ def cleanup(d: dict, routers: dict) -> None:
     print("S02_LAN_DOWN=OK")
 
 
+# Registramos la propiedad de los recursos antes de construir las LAN; cualquier fallo conduce a una retirada selectiva.
 def up(d: dict, routers: dict) -> None:
     before = check(d, routers)
     STATE.parent.mkdir(parents=True, exist_ok=True)
@@ -230,7 +232,9 @@ def up(d: dict, routers: dict) -> None:
              "host": before, "router_ids": {s: routers[s]["id"] for s in ROUTERS},
              "namespaces": reserved}
     STATE.write_text(json.dumps(value, indent=2))
+    # Creamos switches y hosts exclusivamente en namespaces del inventario; si la validación falla, conservamos el estado necesario para recuperar.
     try:
+        # Un troncal por sede transporta las VLAN autorizadas; se retira la pertenencia por defecto antes de asignarlas.
         for site, entry in d.items():
             sw = entry["switch"]
             sudo("ip", "netns", "add", sw)
@@ -249,6 +253,7 @@ def up(d: dict, routers: dict) -> None:
             ip_ns(sw, "link", "set", "tr-sw", "up")
             router_ns(routers, site, "ip", "link", "set", "trunk0", "up")
 
+            # Cada host usa un puerto de acceso sin etiqueta, mientras que el router termina la VLAN en una subinterfaz del troncal.
             for v in entry["vlans"]:
                 vid = v["vid"]
                 host = v["host"]

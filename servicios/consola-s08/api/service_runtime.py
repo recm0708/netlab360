@@ -20,6 +20,7 @@ def dedicated_app(directory, port=9145, *, identity_v4=False):
         storage.inspect(directory)
     lock_path = directory / "web-instance.lock"
     fd = os.open(lock_path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    # Comprobamos propietario, modo y enlaces del archivo de bloqueo antes de adquirir exclusión mutua para inicializar el servicio web.
     try:
         info = os.fstat(fd)
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()

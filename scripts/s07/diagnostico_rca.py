@@ -12,6 +12,7 @@ UNKNOWN = {"UNAVAILABLE", "INCONSISTENT", "ADMIN_UNKNOWN", "ICMP_UNKNOWN",
            "HTTP_UNKNOWN", "ROUTER_UNKNOWN", "TOPOLOGY_UNKNOWN"}
 
 
+# Las hipótesis se fundamentan en referencias utilizables y pares correlacionados, conservando oposición, brechas e incertidumbre.
 def diagnose(acquisition):
     corr = correlate(acquisition)
     ev = {e["event_id"]: e for e in corr["evidence"]}
@@ -57,7 +58,9 @@ def diagnose(acquisition):
     def unknown(rows):
         return [r for r in rows if r["classification"] in UNKNOWN or not r["usable"]]
 
+    # No se generan hipótesis de una ventana que no supera la compuerta temporal.
     if corr["temporal_gate"]:
+        # Cada contexto registra sus brechas antes de evaluar las reglas correspondientes; las observaciones de otros contextos no las sustituyen.
         for name,g in sorted(groups.items()):
             rows=group_rows(name)
             missing=unknown(rows)

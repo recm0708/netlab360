@@ -155,6 +155,7 @@ def ip_set(source: str) -> set[str]:
     return addresses
 
 
+# Plan y precheck comparten el catálogo cerrado de sedes; no habilitan despliegues ni aceptan objetivos arbitrarios.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("plan", "precheck"))
@@ -210,6 +211,7 @@ def main() -> None:
         raise RuntimeError("IP candidata ya observada en inventario: " + ",".join(sorted(collisions)))
     print(f"S05_LACP_IPS_INVENTARIO_AUDITADO={len(all_ips)}_DIRECCIONES_DISTINTAS")
 
+    # Comprobamos que los espacios de red del switch y del host existan antes de inspeccionar sus puertos de integración.
     for site in selected:
         row = SITES[site]
         sw = row["sw"]

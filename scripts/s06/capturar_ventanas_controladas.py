@@ -60,6 +60,7 @@ def read_guard() -> dict:
     raise RuntimeError("no_guard_state_available")
 
 
+# Contrastamos cada destino de sonda con la interfaz, dirección origen y gateway previstos antes de aceptar la ruta observada.
 def route_check() -> dict:
     values = {}
     for ident, _, dst in PROBES:
@@ -109,6 +110,7 @@ def classify(expected: str, before: dict, after: dict,
         and all(m.get("result", {}).get("measurement_valid") is True
                 for m in measures)
     )
+    # La etiqueta degradada exige guardas APPLIED y netem propio antes y después; el retorno exige su estado de expiración y qdisc basal.
     if expected == "DEGRADED":
         verified = (
             bool(common)
@@ -167,8 +169,10 @@ def capture(expected: str, rounds: int, packets: int) -> dict:
     }
     meta_file.write_text(json.dumps(meta, indent=2)+"\n", encoding="utf-8")
     records = []
+    # Conservamos los metadatos y la huella de ventanas capturadas aunque la verificación de calidad quede incompleta.
     try:
         with stream_file.open("x", encoding="utf-8") as stream:
+            # Delimitamos cada medición ICMP con instantáneas anterior y posterior; las etiquetas se derivan de esas guardas independientes.
             for index in range(1, rounds+1):
                 before = snapshot()
                 measured = [measure_ping(probe, packets) for probe in PROBES]

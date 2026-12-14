@@ -34,6 +34,7 @@ def render(data: dict) -> dict[str, str]:
     if len(by_router) != 3:
         raise ValueError("Nombre de router duplicado")
     out = {}
+    # Construimos la configuración OSPF de cada router desde las VLAN y WAN del inventario, con interfaces pasivas por defecto.
     for router in sorted(by_router):
         site = by_router[router]
         lines = [
@@ -56,6 +57,7 @@ def render(data: dict) -> dict[str, str]:
                 "!",
             ])
         active_wans = []
+        # Solo añadimos WAN que pertenecen al router actual y cuyos identificadores tienen interfaz asignada.
         for link in data["wan_links"]:
             if router not in (link["a"]["router"], link["b"]["router"]):
                 continue
@@ -85,6 +87,7 @@ def render(data: dict) -> dict[str, str]:
     return out
 
 
+# Renderizamos el inventario en un destino autorizado, sin sobrescribir referencias B1 ni seguir enlaces simbólicos.
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--inventory", type=pathlib.Path, default=DEFAULT_INVENTORY)

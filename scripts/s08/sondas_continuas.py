@@ -45,6 +45,7 @@ def metric(raw, name):
     return value
 
 
+# La proyección conserva solo métricas de sonda verificadas, valida duración y código HTTP y elimina etiquetas externas.
 def checked_metrics(raw, item):
     if not 0 < len(raw) <= LIMIT or metric(raw, "probe_success") not in (0, 1):
         raise ValueError("INVALID_PROBE_BODY")

@@ -68,6 +68,7 @@ def read_self(directory, actor):
 def update_self(directory, actor, *, display_name, email):
     """Actualizar exclusivamente el perfil del actor; auditar sin datos personales."""
     name, address = _validated(display_name, email)
+    # La escritura del perfil usa una transacción inmediata para comprobar identidad y actualizar datos junto con su auditoría.
     with closing(storage._connect(_path(directory), readonly=False)) as db:
         db.execute("BEGIN IMMEDIATE")
         try:

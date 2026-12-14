@@ -91,6 +91,7 @@ class AssetTests(unittest.TestCase):
         self.assertEqual(variables(css, ':root[data-theme="light"]'),
                          variables(css, ":root:not([data-theme])"))
 
+    # Comprobamos el icono de copia de Swagger, controles select nativos y foco visible sin ocultar la acción original.
     def test_copy_icon_and_native_select(self):
         css = (ROOT / "servicios/consola-s08/ui/static/swagger-theme.css").read_text()
         self.assertIn(".copy-to-clipboard button::before", css)
@@ -122,7 +123,25 @@ class AssetTests(unittest.TestCase):
         css = (static / "swagger-theme.css").read_text()
         js = (static / "app.js").read_text()
         self.assertIn("#main #home-view .dashboard-table { table-layout:fixed", shared)
-        self.assertIn("white-space:nowrap", shared.split("/* Inicio:")[1])
+        # Comprobamos las reglas efectivas de cada esquema, sin depender de comentarios CSS.
+        import re
+        rule = r"#main #home-view \.dashboard-table \{([^}]+)\}"
+        common = re.findall(rule, shared)
+        self.assertEqual(len(common), 1)
+        self.assertIn("min-width:0", common[0])
+        self.assertIn("max-width:100%", common[0])
+        self.assertNotIn("min-width:1200px", common[0])
+        for name, expected in (("nl-resource-table", (29, 18, 53)),
+                               ("nl-probe-table", (26, 18, 17, 22, 17)),
+                               ("nl-service-table", (72, 28))):
+            selector = re.escape(f"#main #home-view .{name} :is(th,td):nth-child(")
+            matches = re.findall(selector + r"(\d+)\)\s*\{\s*width:(\d+)%;\s*\}", shared)
+            widths = [(int(index), int(width)) for index, width in matches]
+            self.assertEqual(widths, list(enumerate(expected, 1)))
+            self.assertEqual(sum(width for _, width in widths), 100)
+        self.assertIn(".nl-status-chip { display:inline-flex", shared)
+        self.assertIn("#main #home-view .dashboard-table td[data-state] { box-shadow:none; }", shared)
+        self.assertIn('marker.className="nl-status-chip"', js)
         self.assertIn(".netlab-docs-grid > .netlab-docs-servers", css)
         self.assertIn(".opblock .opblock-section-header { min-height:0", css)
         self.assertIn('"Try it out":"Probar consulta"', js)
@@ -155,7 +174,76 @@ class AssetTests(unittest.TestCase):
                      and os.geteuid() != 0, "API autenticada sin root")
 # Comprobamos acceso exclusivo del operador y documentación de rutas realmente registradas.
 class DocsTests(unittest.TestCase):
+    def test_catalog_covers_all_registered_modes(self):
+        # Instanciamos las dos generaciones sobre bases temporales, sin sockets ni ejecutores reales.
+        from netlab360_s08_docs import storage, identity_storage, docs_http
+        from netlab360_s08_docs.main import create_app
+        methods = {"get", "post", "put", "patch", "delete", "head", "options"}
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "estado"
+            storage.initialize(directory)
+            storage.migrate(directory)
+            def forbidden_transport(*args, **kwargs):
+                raise AssertionError("No se permiten ejecuciones en esta prueba")
+            # Aislamos la configuración ambiental y habilitamos los transportes
+            # exclusivamente mediante sustitutos que prohíben cualquier ejecución.
+            with patch.dict(os.environ, {"NETLAB360_S08_SUPERVISED_RFC": "0"}):
+                legacy = create_app(directory, job_transport=forbidden_transport)
+                legacy_rfc = create_app(
+                    directory, job_transport=forbidden_transport,
+                    rfc_transport=forbidden_transport
+                )
+                storage.migrate_v3(directory)
+                identity_storage.migrate_v4(directory)
+                key = os.urandom(32)
+                modern = create_app(
+                    directory, identity_key=key,
+                    job_transport=forbidden_transport
+                )
+                modern_rfc = create_app(
+                    directory, identity_key=key,
+                    job_transport=forbidden_transport,
+                    rfc_transport=forbidden_transport
+                )
+
+            def operations(app):
+                return {
+                    (method, path)
+                    for path, entries in app.openapi()["paths"].items()
+                    for method in entries if method in methods
+                }
+
+            # El catálogo debe cubrir las rutas opcionales sin simular su ejecución.
+            optional = {
+                ("get", "/api/v1/rfcs/audit"),
+                ("get", "/api/v1/rfcs/requests"),
+                ("post", "/api/v1/rfcs/requests"),
+                ("get", "/api/v1/rfcs/requests/{rid}"),
+                ("post", "/api/v1/rfcs/requests/{rid}/cancel")
+            }
+
+            for base_app, supervised_app in (
+                (legacy, legacy_rfc), (modern, modern_rfc)
+            ):
+                base_routes = operations(base_app)
+                supervised_routes = operations(supervised_app)
+                self.assertTrue(optional.isdisjoint(base_routes))
+                self.assertEqual(supervised_routes - base_routes, optional)
+                self.assertFalse(base_routes - supervised_routes)
+
+            observed = set().union(
+                *(operations(app) for app in (
+                    legacy, legacy_rfc, modern, modern_rfc
+                ))
+            )
+            self.assertEqual(observed, set(docs_http.OPERATION_SUMMARIES))
+            self.assertEqual(len(observed), 74)
+            for summary in docs_http.OPERATION_SUMMARIES.values():
+                self.assertTrue(summary.strip())
+                self.assertNotIn(summary, ("Detail", "Center", "Security Center", "Context"))
+
     def test_operator_only_and_actual_routes(self):
+        # Verificamos el esquema HTTP autorizado y las restricciones del explorador de consultas.
         from fastapi.testclient import TestClient
         from netlab360_s08_docs import storage, security, sessions
         from netlab360_s08_docs.main import create_app
@@ -185,6 +273,13 @@ class DocsTests(unittest.TestCase):
                 self.assertIn("frame-src 'self'", shell.headers["content-security-policy"])
                 self.assertNotIn("frame-src", client.get("/home").headers["content-security-policy"])
                 schema = client.get("/openapi.json").json()
+                from netlab360_s08_docs.docs_http import OPERATION_SUMMARIES
+                for path, operations in schema["paths"].items():
+                    for method, operation in operations.items():
+                        if method in ("get", "post", "put", "patch", "delete", "head", "options"):
+                            self.assertEqual(operation["summary"], OPERATION_SUMMARIES[(method, path)])
+                            for response in operation.get("responses", {}).values():
+                                self.assertNotIn(response.get("description"), ("Successful Response", "Validation Error"))
                 self.assertIn("get", schema["paths"]["/api/v1/alerts"])
                 self.assertIn("post", schema["paths"]["/api/v1/auth/login"])
                 self.assertNotIn("delete", schema["paths"]["/api/v1/alerts"])

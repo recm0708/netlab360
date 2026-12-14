@@ -84,6 +84,7 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
                             advisory_enabled=directory is not None,
                             frontend_enabled=directory is not None)
 
+    # El registro de rutas de autenticación selecciona un único esquema según el material de identidad disponible; no mezcla login legado y V4.
     if directory is not None:
         if identity_key is None:
             from .auth_http import register
@@ -99,6 +100,8 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
             async def invalid_identity_request(request, exc):
                 # No reflejar valores de entrada ni mensajes que puedan incluir secretos.
                 return JSONResponse(ApiError(error="BAD_REQUEST").model_dump(mode="json"),status_code=400)
+        from .health_http import register_health
+        register_health(app, directory)
         from .source_http import register_sources
         acquire = register_sources(app, directory)
         from .rca_http import register_rca
@@ -119,6 +122,8 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
         register_topology(app, directory)
         from .alerts_http import register_alerts
         register_alerts(app, directory)
+        from .notification_center_http import register_notification_center
+        register_notification_center(app, directory, rfc_transport)
         # Seleccionamos las rutas y navegación correspondientes a la generación de identidad.
         if identity_key is None:
             from .ui_http import register_ui

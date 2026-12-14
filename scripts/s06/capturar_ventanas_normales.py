@@ -190,8 +190,10 @@ def capture(rounds: int, packets: int, pause: float) -> tuple[dict, list[dict]]:
     }
     meta_file.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     observations = []
+    # La captura normal conserva metadatos, huella y resultados de salud incluso cuando se interrumpe el conjunto de ventanas.
     try:
         with records_file.open("x", encoding="utf-8") as stream:
+            # Verificamos la condición normal alrededor de cada medición; la observación no ejecuta intervenciones de qdisc.
             for n in range(1, rounds + 1):
                 before = evidence_snapshot()
                 measurements = [measure_ping(x, packets) for x in PROBES]

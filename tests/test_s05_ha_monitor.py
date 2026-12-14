@@ -118,6 +118,7 @@ class NOCServiceObservationTests(unittest.TestCase):
             data, _ = noc.ha_observation(path)
         self.assertIsNone(data)
 
+    # Contrastamos la extensión de topología HA y selección del respaldo HTTP con el estado de nodos y los cuatro enlaces WAN.
     def test_graph_realized_nodes_status_and_app_selected(self):
         ext = noc.extensions()
         self.assertEqual(len(ext["nodes"]), 3)

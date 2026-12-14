@@ -29,6 +29,7 @@ def end(t):
 def broker(p,section):
     d=read(p,"estado-broker-final");j=read(p,"journal-protegido")["transaction"]
     check(d["status"]==j["status"]=="VERIFIED" and j["baseline"]==j["final_observation"])
+    # La presentación contrasta los rechazos de política y las aprobaciones consumidas, distinguiendo separación de privilegios de separación de personas.
     if section=="BROKER":
         title("BROKER RFC OPERACIONAL - POLITICAS")
         for name,reason in (("accion_arbitraria","ACTION_OR_ARGUMENT_DENIED"),("autoaprobacion","ROLE_DENIED"),
@@ -58,6 +59,7 @@ def broker(p,section):
 def api(p,section):
     s=read(p,"summary");j=read(p,"journal-protegido")["transaction"]
     check(s["status"]==j["status"]=="VERIFIED" and s["cycle"]==[100,150,100] and j["baseline"]==j["final_observation"])
+    # La aceptación API verifica tanto las consultas permitidas como códigos y razones de rechazo antes de presentar éxito.
     if section=="API":
         title("API VERSIONADA Y CONTROL DE ACCESO")
         for n in ("health","incidents","hypotheses","runbooks","audit"):
@@ -69,6 +71,7 @@ def api(p,section):
             http(p,n,c,r);print(f"{n.upper():22} HTTP {c} | "+color(r,Y))
         print("TRANSPORTE: HTTP UNIX | UID AJENO DENEGADO EN ACEPTACION")
         end("S07-008A-C | API CONTROLADA VALIDADA")
+    # Un replay conserva la respuesta histórica, pero no sustituye la consulta del estado cancelado actual.
     elif section=="IDEMPOTENCIA":
         title("API - IDEMPOTENCIA Y CANCELACION")
         a=http(p,"solicitud_cancelable",200)["result"]
@@ -96,6 +99,7 @@ def api(p,section):
             print(f"OSPF FULL={a['ospf_full']}/8 | FIB PRINCIPAL={a['fib_primary']}/6 | ICMP={a['icmp_samples']}/6 | HTTP={a['http']}")
         print("AUTORIZACION AUTOMATICA: NO | DISPONIBILIDAD CONTINUA: NO MEDIDA")
         end("S07-008A-C | INTENCION VERIFICADA")
+    # El ciclo supervisado se acredita mediante dos aprobaciones consumidas y sus eventos de auditoría asociados al RFC.
     elif section=="CICLO":
         title("API - CICLO SUPERVISADO Y AUDITORIA")
         print("RFC: "+s["rfc_id"]);rule()

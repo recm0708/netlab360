@@ -39,6 +39,7 @@ def fixture():
                       for route in ("HQ_A_S1","HQ_A_S2")}}
 
 
+# Validamos la proyección de inferencia exploratoria, su alcance de solo lectura y el tratamiento de instantáneas inválidas.
 class InferenceTests(unittest.TestCase):
     def test_scope(self):
         rows = m.project(fixture(),NOW,"OK")

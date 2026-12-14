@@ -71,6 +71,7 @@ def review(services,network,compound,watchdog,human,denial):
     for case,directory in (("HTTP",services),("LACP",services),("WAN",network),("SDN",network),("COMPOUND",compound)):
         summary=load(directory/(case.lower()+"-summary.json"))
         require(summary["restored"] is True,"RESTORATION_NOT_VERIFIED")
+        # Recalculamos diagnóstico y recomendación desde cada ventana histórica y exigimos igualdad con lo registrado.
         for stage in STAGES:
             name=summary[stage.lower()]
             if isinstance(name,dict): name=name["file"]

@@ -32,6 +32,7 @@ def run(*cmd: str, root: bool = False) -> str:
     return r.stdout
 
 
+# El precheck HTTP se limita a la inspección de la VM y del repositorio limpio antes de validar el estado registrado.
 def main() -> None:
     if sys.argv != [sys.argv[0], "--check"]:
         raise RuntimeError("Uso: --check, sin otras acciones")

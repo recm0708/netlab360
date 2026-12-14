@@ -92,6 +92,7 @@ def percentile(values):
     return round(ordered[lo] + (rank - lo) * (ordered[hi] - ordered[lo]), 3)
 
 
+# El resumen ICMP debe concordar con el número esperado de paquetes y el código de retorno antes de calcular pérdida.
 def parse_ping(raw, expected, rc):
     summary = re.search(r"(\d+) packets transmitted, (\d+) (?:packets )?received, "
                         r"(?:\+\d+ errors, )?([\d.]+)% packet loss", raw)
@@ -131,6 +132,7 @@ def parse_trace(raw, destination, maximum, rc):
     if rc != 0:
         raise ValueError("TRACE_OUTPUT_INVALID")
     hops = []
+    # Exigimos saltos consecutivos dentro del límite contratado y representamos los asteriscos como observaciones sin dirección ni RTT.
     for line in raw.splitlines():
         match = re.match(r"^\s*(\d+)\s+(.+)$", line)
         if not match:
@@ -188,6 +190,7 @@ def execute(action, route, runner=invoke):
               "observed_at_utc": datetime.now(timezone.utc).isoformat(),
               "transport": "ERROR", "measurement": None, "error": None}
     start = time.monotonic()
+    # Revalidamos la identidad de los extremos antes de ejecutar la sonda y diferenciamos timeout de resultado de red.
     try:
         verify_identity(src, dst, runner)
         response = runner(src.namespace, args, profile.timeout_s)

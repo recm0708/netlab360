@@ -1,0 +1,20 @@
+# Ejecutamos cortes separados, sin solapar adquisiciones.
+[Unit]
+Description=NETLAB360 - Actualización de salud operacional
+
+# Ordenamos después de la recuperación sin adelantarla a timers.target.
+# Requisite no inicia el ejecutor autónomo; conservamos el orden de apagado.
+DefaultDependencies=no
+Requisite=netlab360-recovery-autonomous.service
+After=netlab360-recovery-autonomous.service systemd-tmpfiles-setup.service
+Before=shutdown.target
+Conflicts=shutdown.target
+
+[Timer]
+OnActiveSec=2s
+OnUnitInactiveSec=3s
+AccuracySec=500ms
+Unit=netlab360-s08-health.service
+
+[Install]
+WantedBy=multi-user.target

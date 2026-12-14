@@ -95,6 +95,7 @@ def handler(role: str):
     class Handler(BaseHTTPRequestHandler):
         server_version = "NETLAB360-HA/1"
 
+        # Limitamos las rutas GET del servicio HA al catálogo fijo y devolvemos el estado y selección del backend mediante JSON y cabeceras.
         def do_GET(self):
             if self.path not in ("/", "/healthz", "/api/v1/service"):
                 self.send_error(404, "Ruta no registrada")

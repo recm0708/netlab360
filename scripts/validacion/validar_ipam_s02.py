@@ -56,6 +56,7 @@ def load(path: Path) -> dict:
     return data
 
 
+# El candidato IPAM se contrasta con la versión original para garantizar que no sustituye la red administrativa protegida.
 def check_static() -> list[tuple[str, ipaddress.IPv4Network]]:
     base = load(B1)
     spec = load(S02)
@@ -76,6 +77,7 @@ def check_static() -> list[tuple[str, ipaddress.IPv4Network]]:
     used = [("GESTION_VMNET8", network(mg["network"], "gestion"))]
     vlan_ids = set()
     router_names = set()
+    # Las sedes candidatas deben conservar sus routers, loopbacks y VLAN de referencia antes de evaluar nuevas WAN.
     for name in ("HQ", "S1", "S2"):
         site = sites[name]
         old = base["sites"][name]
@@ -102,6 +104,7 @@ def check_static() -> list[tuple[str, ipaddress.IPv4Network]]:
     require(len(links) == 4, "S02 requiere exactamente 4 enlaces WAN")
     seen = set()
     existing_links = {link["id"]: link for link in base["wan_links"]}
+    # Comparamos los extremos y las subredes WAN con el catálogo esperado, sin admitir enlaces adicionales o duplicados.
     for link in links:
         name = link["id"]
         require(name in EXPECTED_LINKS and name not in seen, f"WAN no esperada/duplicada: {name}")

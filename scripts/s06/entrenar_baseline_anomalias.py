@@ -55,6 +55,7 @@ def read_session(session: str) -> dict[str, list[tuple[float, ...]]]:
             if line.strip()]
     if len(rows) != meta.get("samples_recorded") or len(rows) != meta.get("verified"):
         raise ValueError("El total de ventanas no coincide con metadata")
+    # La línea base admite exclusivamente ventanas normales verificadas, sin intervención qdisc y con observaciones válidas en ambos límites.
     for row in rows:
         number = row.get("window_index")
         if (row.get("schema") != SCHEMA or row.get("session_id") != session
@@ -122,6 +123,7 @@ def analyze(train_a: str, train_b: str, test_id: str) -> tuple[dict, dict]:
 
     models = {}
     metrics = {}
+    # Ajustamos un estimador independiente por ruta con datos de entrenamiento; la sesión de prueba se utiliza después del ajuste.
     for probe in PROBES:
         train_rows = a[probe] + b[probe]
         test_rows = t[probe]

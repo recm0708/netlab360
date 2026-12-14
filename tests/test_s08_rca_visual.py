@@ -392,6 +392,7 @@ class RcaVisualTests(unittest.TestCase):
         self.assertIn("white-space:normal", rca)
         self.assertIn("overflow-wrap:anywhere", rca)
 
+    # Comprobamos que el cliente RCA no contiene APIs de ejecución dinámica, almacenamiento de sesión ni mecanismos de escritura no previstos.
     def test_no_active_operations(self):
 
         js = (UI / "static/rca.js").read_text()

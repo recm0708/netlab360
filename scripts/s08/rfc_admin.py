@@ -26,10 +26,10 @@ TTL = 120_000_000_000
 TERMINAL = {'VERIFIED', 'CANCELLED', 'EXPIRED', 'FAILED_BASELINE_VERIFIED'}
 ID = re.compile(r'[0-9a-f]{32}')
 HASHES = {
-    's07-ospf-trial.py': 'c9fe8f397cd460572707ce13ae8f11bb62cb4c5a29c49d86f72ae40726ce8de0',
-    's07-preflight.py': 'e75c5bc9ab60303d5cd64a52017be391a6fb974006fc90cc69046e79af451299',
-    's07-wan-trial.py': '59663c122886c843ef00409276cee13a4bee165f5afb477028727514eda47cd2',
-    's06-hq-controlador.py': 'c23d7ee28a8f6aff8dfc937947d4c28ed26083a16c7540e345c3c97552b81078',
+    's07-ospf-trial.py': '9e8f5622f86b9af7e466659507d12cedd83225ee07ff54f3fc0dfa117f422f34',
+    's07-preflight.py': 'a2ed2ddab87371030cb1d7358a80ca0de16925e5711d1c99a5324b7ee050b2a7',
+    's07-wan-trial.py': '270388b2897afa3255c0b6eb75477570d07c368ca7bc8065e7c386a040c6d8b1',
+    's06-hq-controlador.py': '23ab9893788f20bf48ae983c5682cbd91abe267558cae5194764a13ad293d8b5',
 }
 
 
@@ -91,9 +91,11 @@ class AdminJournal:
         require(type(rid) is str and ID.fullmatch(rid), 'INVALID_ID')
         return self.directory/(rid+'.json')
 
+    # Guardamos el journal RFC con archivo privado exclusivo, fsync y reemplazo atómico; sincronizamos el directorio antes de considerar persistido el estado.
     def save(self, row):
         path = self.path(row['binding']['id'])
         temp = self.directory/('.tmp-'+secrets.token_hex(16))
+        # La escritura del diario crea un temporal exclusivo, sincroniza su contenido y reemplaza el registro de forma atómica.
         try:
             fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
             with os.fdopen(fd, 'w') as f:
@@ -132,6 +134,7 @@ class AdminJournal:
         b = row['binding']
         return b['boot'] == self.boot() and b['created'] <= self.clock() < b['expires']
 
+    # Rechazamos transacciones sin resolver antes de preparar una RFC; fijamos línea base, acción, arranque y caducidad en su vinculación.
     def prepare(self, action):
         require(action in AVAILABLE, 'EXECUTOR_UNAVAILABLE')
         with self.lock():
@@ -160,6 +163,7 @@ class AdminJournal:
 
     def reconcile_wan(self, rid, confirm):
         """Cerrar un fallo consumido únicamente por línea base comprobada; nunca como éxito."""
+        # La conciliación administrativa verifica retorno de línea base sin convertir un ciclo incierto en ensayo aceptado.
         with self.lock():
             row = self.load(rid)
             binding = row['binding']
@@ -181,6 +185,7 @@ class AdminJournal:
             self.event(row, 'FAILED_BASELINE_VERIFIED', 'ADMIN_RECONCILED_WITHOUT_CYCLE_ACCEPTANCE')
             return row
 
+    # Conciliamos un fallo SDN solo con historia, arranque y línea base comprobados antes y después de confirmar; no lo convertimos en ciclo exitoso.
     def reconcile_sdn(self, rid, resource_id, confirm):
         with self.lock():
             row=self.load(rid); b=row['binding']
@@ -202,7 +207,9 @@ class AdminJournal:
             self.event(row,'FAILED_BASELINE_VERIFIED','ADMIN_RECONCILED_WITHOUT_CYCLE_ACCEPTANCE')
             return row
 
+    # La ejecución consume la autorización administrativa vinculada y solo declara éxito después de contrastar la restauración y la línea base.
     def execute(self, rid, confirm):
+        # El bloqueo del diario mantiene vinculados la confirmación, el consumo de autorización y las transiciones de estado.
         with self.lock():
             row = self.load(rid)
             require(row['state'] == 'PENDING', 'NOT_PENDING')
@@ -299,9 +306,11 @@ def ovs(*args):
     return output('/usr/bin/ovs-vsctl','--timeout=8',*args,timeout=12)
 
 
+# Vinculamos cada recurso HTTP, LACP o SDN a su identidad real y catálogo fijo, incluyendo pares veth y controlador cuando corresponde.
 def resource_identity(action):
     if action == 'HTTP_HA':
         return unit_identity()
+    # La identidad LACP exige alias común de propiedad y pares veth recíprocos conectados a los agregadores previstos.
     if action == 'LACP_MEMBER':
         rows = {}
         for ns, names in ((CLIENT_NS,('bond0','s5c1','s5c2')),(SW_NS,('s5bond0','s5p1','s5p2'))):
@@ -347,6 +356,7 @@ def http_probe(backend, phase):
                     'status':'available','active_backend':backend,'selected_path':phase}.items()) and ns_identity(source)==inode, 'HTTP_OBSERVATION_MISMATCH')
 
 
+# El sondeo ICMP contrasta el resultado esperado según el recurso y comprueba los contadores, no solo el código de retorno.
 def ping(ns, ip, allowed):
     if ns not in ('nl360-s05-sdn-a','nl360-s05-sdn-b','nl360-s05-sdn-c'):
         p=fixed_run('/usr/sbin/ip','netns','exec',ns,'/usr/bin/ping','-n','-c','2','-W','1',ip,allowed=(0,1),timeout=6)
@@ -375,9 +385,11 @@ def ping(ns, ip, allowed):
     raise ValueError('ICMP_COUNT_MISMATCH')
 
 
+# Verificamos el estado solicitado y la conectividad específica de cada recurso; repetimos la identidad al final para detectar cambios durante la observación.
 def observe_resource(action, up):
     identity, actual=resource_identity(action)
     require(actual is up,'RESOURCE_STATE_MISMATCH')
+    # Las observaciones funcionales dependen del recurso: retorno HTTP, miembros LACP y conectividad SDN con aislamiento conservado.
     if action=='HTTP_HA':
         http_probe('BACKEND_HQ' if up else 'BACKEND_S1','PRINCIPAL' if up else 'RESPALDO')
     elif action=='LACP_MEMBER':
@@ -495,6 +507,7 @@ class ResourceGuard:
                 raise
             return row
 
+    # El ciclo de recursos protegidos registra el estímulo bajo watchdog y restaura en finally antes de acreditar el estado final.
     def cycle(self,action,identity):
         require(action in RESOURCE_ACTIONS,'RESOURCE_ACTION_DENIED')
         trusted(self.directory,directory=True)
@@ -549,6 +562,7 @@ def ospf_snapshot():
         return backend.snapshot()
 
 
+# El ciclo OSPF conserva la línea base y verifica que el watchdog produjo la restauración antes de aceptar el ensayo.
 def ospf_cycle(expected):
     m,pf,backend=ospf_objects()
     rid=secrets.token_hex(16)
@@ -604,6 +618,7 @@ def validate_sdn_recovery(row,resource,rid):
 
 class RealBackend:
     """Invocar solo controladores fijos, cotejados y administrados por root."""
+    # Verificamos propietario, ruta y huella del controlador antes de ejecutarlo con entorno fijo; propagamos errores identificados sin declarar éxito.
     def call(self, name, *args, timeout=60):
         path = trusted(LIB/name)
         require(hashlib.sha256(path.read_bytes()).hexdigest() == HASHES[name], 'CONTROLLER_CHANGED')
@@ -673,6 +688,7 @@ class RealBackend:
             require(digest(guard.read(resource_id))==r_digest and not guard.active(resource_id),'RECONCILIATION_RESOURCE_CHANGED')
         return {'baseline':baseline,'resource_digest':r_digest}
 
+    # La línea base rechaza transacciones sin resolver y fija la identidad del recurso correspondiente a cada acción autorizada.
     def snapshot(self, action):
         require(action in AVAILABLE, 'EXECUTOR_UNAVAILABLE')
         base = self.preflight()
@@ -713,8 +729,10 @@ class RealBackend:
             base['resource_identity'] = [ns.st_dev,ns.st_ino]
         return base
 
+    # El ciclo selecciona el ejecutor por acción y exige evidencia de estímulo y retorno, sin ampliar el alcance de cobertura declarado.
     def cycle(self, action, baseline):
         require(action in AVAILABLE, 'EXECUTOR_UNAVAILABLE')
+        # El ensayo WAN requiere observar el estado administrativo down y confirmar el retorno antes de cerrar; no acredita tráfico por sí solo.
         if action == 'WAN_PRIMARY':
             d = self.wan('start')
             rid = d.get('id')
@@ -773,6 +791,7 @@ def bound_confirmation(verb, rid, approved_digest):
     return lambda phrase: hmac.compare_digest(phrase, expected)
 
 
+# Despachamos exclusivamente las acciones administrativas RFC catalogadas y exigimos los identificadores y confirmaciones previstos para ejecución o conciliación.
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest='op', required=True)

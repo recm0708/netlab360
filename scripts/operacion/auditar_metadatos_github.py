@@ -59,6 +59,7 @@ def plan(item, types, milestones):
     return changes, review
 
 
+# Auditamos metadatos del propietario autorizado y solo aplicamos cambios cuando se solicita explícitamente, verificando que el inventario siga vigente.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true")
@@ -76,6 +77,7 @@ def main():
         print("TYPE_API=NO_DISPONIBLE_O_SIN_PERMISOS")
     print("TYPES_DISPONIBLES=" + ",".join(sorted(types.values())))
     totals = Counter()
+    # Comparamos el plan con los metadatos actuales antes de actualizar y exigimos confirmar cada campo devuelto por GitHub.
     for item in sorted(items, key=lambda x: x["number"]):
         number = item["number"]
         kind = "PR" if "pull_request" in item else "ISSUE"

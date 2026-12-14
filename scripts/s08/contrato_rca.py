@@ -108,6 +108,7 @@ def verify_inference(acquisition):
     ):
         raise ValueError("INFERENCE_TRANSPORT_MISMATCH")
 
+    # Un transporte correcto no basta: la inferencia debe cumplir el esquema, el alcance de solo lectura y el catálogo de rutas autorizado.
     if transport == "OK":
         if (
             not isinstance(payload, dict)

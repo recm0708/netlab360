@@ -16,6 +16,7 @@ from . import identity_accounts as accounts, identity_audit as audit, identity_a
 from . import identity_mfa as mfa, identity_profiles as profiles, identity_rotation as rotation
 from . import identity_sessions as sessions, identity_storage as persistence
 from . import security, identity_admin as admin, identity_qr as qr, identity_passwords as passwords
+from . import identity_idle as idle
 from .auth_http import require_origin
 
 COOKIE = 'netlab360_identity'
@@ -84,6 +85,11 @@ class Enabled(Reauth):
 
 class Assign(Reauth):
     role: str
+
+
+class IdlePolicy(Reauth):
+    """Plazo entero en segundos; el dominio verifica límites y granularidad."""
+    idle_seconds: int
 
 
 class Profile(Input):
@@ -435,6 +441,17 @@ def register_identity(app, directory, key):
         result_or_deny(await invoke(accounts.assign_role, directory, actor['username'], data.password,
                        data.code, key, target, data.role, _binding=(cookie(request), csrf(request)), expensive=True))
         return {'updated': True}
+
+    @app.post('/api/v1/identity/accounts/{target}/idle-policy', summary='Modificar política de inactividad')
+    async def account_idle_policy(request: Request, target: str):
+        """Reautenticar dentro de la transacción y recalcular la vigencia sin reactivar sesiones."""
+        actor, data = await delegated(request, 'accounts:assign', IdlePolicy)
+        if not idle.valid(data.idle_seconds):
+            raise HTTPException(400)
+        result_or_deny(await invoke(idle.set_policy, directory, actor['username'], data.password,
+                       data.code, key, target, data.idle_seconds,
+                       _binding=(cookie(request), csrf(request)), expensive=True))
+        return {'updated': True, 'idle_seconds': data.idle_seconds}
 
     @app.post('/api/v1/identity/accounts/{target}/sessions/revoke')
     async def account_revoke(request: Request, target: str):

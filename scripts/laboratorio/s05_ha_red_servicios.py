@@ -144,6 +144,7 @@ def read_state() -> dict:
     return data
 
 
+# Incorporamos el servidor al switch mediante un puerto de acceso nuevo, sin modificar las VLAN de otros puertos existentes.
 def attach(row: dict) -> None:
     sw, ns, port, peer = row["sw"], row["ns"], row["port"], row["peer"]
     vid = str(row["vid"])
@@ -246,6 +247,7 @@ def up() -> None:
         "management_before": before,
     }
     write_state(data)
+    # La red HA solo pasa a activa después de verificar conectividad y gestión; el fallo conserva la información de limpieza pendiente.
     try:
         for row in ROWS:
             attach(row)

@@ -124,6 +124,7 @@ def active_alerts(payload, received, transport):
     result = {"transport": transport, "queried_at_utc": received, "records": [], "truncated": False}
     if transport != "OK":
         return result
+    # El listado de alertas debe cumplir el contrato del proveedor y el catálogo local antes de incorporarse a observabilidad.
     try:
         incoming = payload["data"]["alerts"]
         if payload["status"] != "success" or not isinstance(incoming, list) or len(incoming) > 1000:

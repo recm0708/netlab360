@@ -320,6 +320,7 @@ def serve(port: int) -> None:
             elif path == "/api/v1/overview":
                 self.send_body(200, json.dumps(overview(), ensure_ascii=False).encode(),
                                "application/json; charset=utf-8")
+            # Las exportaciones JSON y CSV comparten los filtros de sede y límite del historial; no se consulta un origen arbitrario.
             elif path in ("/api/v1/incidents", "/api/v1/incidents.csv"):
                 qs = parse_qs(urlsplit(self.path).query)
                 try:

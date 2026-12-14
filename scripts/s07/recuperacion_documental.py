@@ -31,6 +31,7 @@ def cite(doc_id):
     return {**row,"source_revision":data["source_revision"]}
 
 
+# Validamos longitud de consulta y límite de resultados, ordenamos coincidencias léxicas del corpus y no invocamos modelo generativo ni autorizamos cambios.
 def retrieve(query,limit=4):
     if type(query) is not str or not 0<len(query.strip())<=MAX_QUERY or type(limit) is not int or not 1<=limit<=5:
         raise ValueError("QUERY_CONTRACT")

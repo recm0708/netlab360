@@ -18,6 +18,7 @@ SPEC.loader.exec_module(mod)
 UNIT = "netlab360-s06-wd-probe-1234abcd"
 
 
+# Verificamos que el temporizador de prueba del watchdog solo escriba su marcador autorizado y rechace rutas y opciones ajenas.
 class WatchdogPreflightTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

@@ -66,6 +66,7 @@ def _details(value: dict | None) -> dict:
     if not isinstance(value, dict) or len(value) > 24:
         raise ValueError("INVALID_DETAILS")
     out = {}
+    # El detalle de cada evento admite únicamente tipos y tamaños acotados, sin valores no finitos ni caracteres de control.
     for key, item in value.items():
         if not isinstance(key, str) or not DETAIL_KEY.fullmatch(key):
             raise ValueError("INVALID_DETAIL_KEY")
@@ -114,6 +115,7 @@ def make_event(*, source: str, subject: str, resource_id: str,
     received = utc(received_at_utc)
     observed = None
     age = None
+    # La disponibilidad y la edad determinan la calidad de evidencia; una marca futura nunca se presenta como válida.
     if not available:
         quality = "MISSING"
     elif observed_at_utc is None:
@@ -175,6 +177,7 @@ def normalize_batch(events: list[dict]) -> dict:
     latest = {}
     duplicate_count = 0
     out_of_order_count = 0
+    # Desduplicamos por identidad de evento y contamos llegadas fuera de orden por flujo sin alterar su instante observado.
     for event in events:
         if event.get("schema") != SCHEMA or not event.get("event_id"):
             raise ValueError("INVALID_EVENT_CONTRACT")

@@ -230,6 +230,7 @@ def up() -> None:
              "before": before, "image": IMAGE, "hosts": HOSTS}
     state_write(state, exclusive=True)
     print("S05_SDN_STATE=CREADO_ANTES_DE_MODIFICACIONES", flush=True)
+    # Tras registrar la propiedad, desplegamos Faucet y el bridge OVS aislado; un error deja el estado para inspección en lugar de repetir el alta.
     try:
         root("docker", "run", "-d", "--name", CONTROLLER,
              "--restart", "no", "--cap-drop", "ALL",
@@ -335,6 +336,7 @@ def recovery_precheck(expected_id):
 
     existing = BRIDGE in bridges
 
+    # Un bridge existente solo se reutiliza si coinciden propietario, puertos, controlador, DPID, modo seguro y ofports solicitados.
     if existing:
 
         if not owned_bridge():
@@ -413,6 +415,7 @@ def recover_existing(expected_id):
 
     state_write(state)
 
+    # La recuperación reutiliza exclusivamente los recursos verificados y conserva el estado de inspección si no puede validar los puertos.
     try:
 
         root("docker", "start", expected_id, timeout=40)
@@ -453,6 +456,7 @@ def recover_existing(expected_id):
         raise
 
 
+# Validamos tanto conectividad permitida como aislamiento esperado mediante dos intentos ICMP; un error de ejecución no acredita aislamiento.
 def ping(site: str, target: str, *, expect_success: bool) -> None:
     ns = NS[site]
     last = None

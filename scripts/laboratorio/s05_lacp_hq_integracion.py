@@ -125,6 +125,7 @@ def links(ns: str) -> dict[str, dict]:
     return {item["ifname"]: item for item in items}
 
 
+# Conservamos la identidad y pertenencia VLAN de los puertos preexistentes de HQ, excluyendo los nuevos puertos del agregado.
 def protected_snapshot() -> dict:
     devices = links(SW)
     if not set(PROTECTED).issubset(devices):
@@ -317,6 +318,7 @@ def ping_verified(ns: str, target: str, *,
     if attempts < 1 or attempts > 3:
         raise ValueError("Número de intentos fuera del contrato 1..3")
     last: Exception | None = None
+    # Acotamos los reintentos ICMP y distinguimos un timeout del proceso de un fallo de conectividad o del comando.
     for attempt in range(1, attempts + 1):
         try:
             ns_exec(ns, "ping", "-n", "-c", "2", "-W", "2",
@@ -370,6 +372,7 @@ def status(data: dict, ping: bool = True) -> None:
     print("S05_LACP_HQ_STATUS=OK")
 
 
+# La retirada de LACP HQ exige comprobar todas las identidades y la ausencia de procesos del cliente antes de eliminar recursos.
 def cleanup(data: dict) -> None:
     if data.get("status") not in ("creating", "active", "cleanup_pending"):
         raise RuntimeError("Estado de LACP HQ no autoriza limpieza")
@@ -405,6 +408,7 @@ def cleanup(data: dict) -> None:
     print("S05_LACP_HQ_S02_CONSERVADO=SI")
 
 
+# Creamos el agregado HQ con identidad propia y puerto único hacia br0; el estado provisional permite validar o revertir selectivamente.
 def up() -> None:
     before = precheck()
     data = {

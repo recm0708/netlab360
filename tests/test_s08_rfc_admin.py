@@ -229,6 +229,7 @@ class RealBackendTests(unittest.TestCase):
 
 class ResourceGuardTests(unittest.TestCase):
     """Ensayamos el journal de recuperación con recursos y temporizadores simulados."""
+    # Preparamos la persistencia temporal y los sustitutos del backend para probar las guardas sin intervenir recursos reales.
     def setUp(self):
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -417,6 +418,7 @@ class NewExecutorTests(unittest.TestCase):
 
 class OspfCycleTests(unittest.TestCase):
     """La secuencia OSPF reutiliza el contrato de la transacción histórica."""
+    # Preparamos la persistencia temporal y los sustitutos del backend para probar las guardas sin intervenir recursos reales.
     def setUp(self):
         from unittest.mock import MagicMock
         from contextlib import nullcontext
@@ -459,6 +461,7 @@ class OspfCycleTests(unittest.TestCase):
 
 class SdnNamespaceTests(unittest.TestCase):
     """Los extremos de cliente se llaman eth0 tras el despliegue SDN."""
+    # Simulamos el inventario OVS y sus extremos para contrastar la identidad del puerto y del controlador esperados.
     def test_sdn_identity_uses_final_peer_name(self):
         answers = {
             ('get','Bridge','br-s05-sdn','external_ids:netlab360-owner'): 'NETLAB360_S05_SDN_V1',
@@ -568,6 +571,7 @@ class ReconciliationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'RECONCILIATION_DENIED'):
             self.j.reconcile_wan(rid,lambda _:True)
 
+# Contrastamos la conservación del motivo estructurado del controlador y el rechazo de una conciliación con watchdog activo.
 class ControllerDiagnosisTests(unittest.TestCase):
     def test_structured_reason_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:

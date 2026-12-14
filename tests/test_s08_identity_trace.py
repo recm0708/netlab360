@@ -77,6 +77,17 @@ class TraceTests(unittest.TestCase):
         self.assertTrue(sessions.logout(self.directory,grant['token'],grant['csrf_token']))
         self.assertFalse(self.store.dispatch(997,msg)['ok'])
 
+    def test_v6_trace_scope_and_revocation(self):
+        """El verificador de trazabilidad conserva la separación entre resumen y alcance completo."""
+        from netlab360_accounts_candidate import identity_archive as archive, identity_idle as idle
+        archive.migrate_v5(self.directory)
+        idle.migrate_v6(self.directory)
+        self.test_broker_independent_scope()
+        auditor = self.grant('AUDITOR',name='v6-auditor')
+        digest = hashlib.sha256(auditor['token'].encode()).hexdigest()
+        self.assertTrue(self.verify(auditor['username'],digest,'full'))
+        self.assertFalse(self.verify(auditor['username'],digest,'summary'))
+
     def test_projection_and_readonly(self):
         self.seed_requests()
         # Consultar no expira ni modifica registros, incluso cuando el TTL haya pasado.

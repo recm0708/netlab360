@@ -6,6 +6,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 PLAY = ROOT/"ansible/s03/compliance-frr.yml"
 
+# Contrastamos las tareas del playbook de compliance con su contrato de lectura y rechazamos módulos de cambio de configuración o servicios.
 class TestS03AnsibleCompliance(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -122,6 +122,7 @@ def interrupt(signum: int, _frame: object) -> None:
     raise InterruptedError(f"Señal recibida: {signum}; iniciar restauración")
 
 
+# Ensayamos la transición LACP 2-1-2 de S1 con rescate independiente y comprobaciones de disponibilidad antes de cancelarlo.
 def exercise() -> None:
     data = precheck()
     rescue = None

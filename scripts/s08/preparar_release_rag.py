@@ -26,6 +26,7 @@ def tree_identity(root):
     if not root.is_dir():
         raise ValueError('ORIGEN_NO_DIRECTORIO')
     rows = []
+    # El manifiesto de release distingue directorios, archivos y enlaces; rechaza enlaces que escapen del árbol de distribución.
     for path in sorted(root.rglob('*')):
         name = path.relative_to(root).as_posix()
         mode = path.lstat().st_mode
@@ -86,6 +87,7 @@ def prepare(repo, revision, motor, models, destination, digest=DIGEST):
     root = destination / 'opt/netlab360-s08-rag'
     state = destination / 'var/lib/netlab360-s08-rag'
     conf = destination / 'etc/netlab360-s08-rag'
+    # La preparación construye una copia separada del corpus y del motor, conservando su estructura antes de validar el release.
     try:
         for path in (root, state, conf, destination / 'etc/systemd/system'):
             path.mkdir(parents=True, exist_ok=True)

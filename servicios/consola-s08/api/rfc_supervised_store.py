@@ -43,6 +43,7 @@ def bound_digest(row):
 
 class SupervisedStore:
     """El broker solo propone/consulta/cancela; la CLI root reclama y ejecuta aparte."""
+    # La persistencia supervisada verifica la identidad del solicitante y serializa la inicialización entre la CLI y el broker.
     def __init__(self, directory, uid, *, clock=time.monotonic_ns, boot=None, audit_verify=None):
         require(type(uid) is int and uid > 0, 'INVALID_REQUESTER_UID')
         self.directory = Path(directory)
@@ -132,6 +133,7 @@ class SupervisedStore:
             require(valid(msg['actor'],USER) and valid(msg['session'],HEX_DIGEST),'INVALID_OWNER')
             if 'id' in msg: require(valid(msg['id'],HEX_ID),'INVALID_ID')
             if op=='supervised_request': preview({'action':msg['action']})
+            # Cada operación expira solicitudes antiguas y restringe la lectura y los cambios al actor y sesión propietarios.
             with self.transaction() as db:
                 self.expire(db)
                 owner=(msg['actor'],msg['session'])
@@ -198,6 +200,7 @@ class SupervisedStore:
     def reconcile_linked(self,rid,digest,read_admin):
         """Solo reconciliar por journal administrativo terminal coincidente; sin actuar de nuevo."""
         require(valid(rid,HEX_ID) and valid(digest,HEX_DIGEST),'INVALID_APPROVAL')
+        # La reconciliación vincula ambos registros y exige evidencia de restauración o de ausencia de estímulo antes de determinar el estado terminal.
         with self.transaction() as db:
             row=self.get(db,rid)
             require(row is not None and row['state'] in ('LINKED','REVIEW_REQUIRED') and row['admin_id'] is not None,'RECONCILIATION_LINK_REQUIRED')

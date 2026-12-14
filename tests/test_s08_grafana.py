@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "servicios/observabilidad/grafana"
 
 
+# Verificamos el contrato de Grafana de solo lectura, los diez paneles y el origen Prometheus, sin consultar un servicio real.
 class GrafanaTests(unittest.TestCase):
     def test_dashboard_contract(self):
         dashboard = json.loads((CONFIG / "dashboards/sondas.json").read_text())
@@ -58,6 +59,7 @@ class GrafanaTests(unittest.TestCase):
                         "User=netlab360-s08-grafana", "CapabilityBoundingSet="):
             self.assertIn(setting, unit)
 
+    # Contrastamos la unidad Grafana y su instalador con el prefijo privado, configuración y permisos esperados del servicio.
     def test_private_installation_prefix(self):
         prefix = "/opt/netlab360-grafana"
         unit = (ROOT / "operacion/plantillas/netlab360-s08-grafana.service").read_text()

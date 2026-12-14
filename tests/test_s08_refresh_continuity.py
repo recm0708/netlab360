@@ -194,6 +194,7 @@ console.log("CONTINUIDAD_DOM=OK");
 
 class RefreshContinuityTests(unittest.TestCase):
 
+    # Ejecutamos el fixture Node sobre app.js para verificar conservación de identidad DOM durante actualizaciones incrementales.
     @unittest.skipUnless(shutil.which("node"), "Node requerido")
     def test_incremental_dom_identity(self):
 

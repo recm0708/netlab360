@@ -72,6 +72,7 @@ def protected_entries(repo):
 
     destinations = set()
 
+    # Validamos destinos únicos de libexec, propietario, modo y sintaxis antes de aceptar cada fila del manifiesto.
     for row in rows:
         destination = row["destino"]
 

@@ -59,6 +59,7 @@ class Broker:
                   if d["status"]!="VERIFIED" else d["final_observation"]["costs"]["S1/s1b"],
                 "watchdog_armed":self.b.timer_active(d["rfc_id"])}
 
+    # La transición RFC vincula operación, identidad, etapa y aprobación; el resultado no autoriza remediación automática.
     def handle(self,uid,msg):
         rid=None; op="INVALID"; approval_id=None
         try:
@@ -66,6 +67,7 @@ class Broker:
             demand(type(msg) is dict,"MESSAGE_INVALID")
             op=msg.get("op")
             demand(type(op) is str,"OPERATION_DENIED")
+            # Solo el solicitante autorizado puede crear la etapa de ensayo con la acción y los argumentos fijados por el catálogo.
             if op=="request":
                 demand(uid==self.uid,"ROLE_DENIED")
                 demand(set(msg)=={"op","action_id","arguments"},"ACTION_OR_ARGUMENT_DENIED")
@@ -90,6 +92,7 @@ class Broker:
                 t=self.trial(msg["rfc_id"]); rid=t.rid
                 d=t.load()
                 demand("broker_rfc" in d and d["requester_uid"]==self.uid,"BROKER_RFC_REQUIRED")
+                # La restauración solicitada requiere deriva comprobada, watchdog activo y coincidencia con la observación registrada.
                 if op=="request_restore":
                     demand(uid==self.uid,"ROLE_DENIED")
                     demand(d["status"]=="DRIFT_VERIFIED" and "RESTORE" not in d["broker_rfc"],"RFC_STATE_DENIED")
@@ -97,6 +100,7 @@ class Broker:
                     demand(self.b.snapshot()==d["drift_observation"],"EXPECTED_STATE_CHANGED")
                     d["broker_rfc"]["RESTORE"]={"binding":self.binding(t,d,"RESTORE"),"status":"PENDING","approver_uid":None}
                     self.m.save(t.path,d)
+                # La aprobación o cancelación se vincula a una etapa y cuerpo exactos antes de consumir la autorización de un solo uso.
                 elif op in ("approve","cancel"):
                     demand(type(msg["binding"]) is dict,"RFC_BINDING_MISMATCH")
                     stage=msg["binding"].get("stage")
@@ -105,6 +109,7 @@ class Broker:
                     demand(canonical(msg["binding"])==canonical(body),"RFC_BINDING_MISMATCH")
                     expected_status="PENDING" if stage=="EXPERIMENT" else "DRIFT_VERIFIED"
                     demand(d["status"]==expected_status and slot["status"]=="PENDING","RFC_STATE_DENIED")
+                    # Cancelar la etapa de restauración no desarma el watchdog que protege el ensayo pendiente de retorno.
                     if op=="cancel":
                         demand(uid==self.uid,"ROLE_DENIED")
                         slot["status"]="CANCELLED"
@@ -173,6 +178,7 @@ def call(msg):
         return read_message(conn)
 
 
+# El broker operativo inicia con custodia root, valida el ejecutor y serializa cada solicitud mediante el lock de preflight.
 def serve():
     demand(os.geteuid()==0,"ROOT_REQUIRED")
     os.umask(0o077)
@@ -203,6 +209,7 @@ def serve():
                     except (OSError,ValueError): pass
 
 
+# Separamos solicitud, restauración, aprobación y cancelación OSPF en mensajes del broker, sin ejecutar comandos arbitrarios desde el CLI.
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("op",choices=("serve","request","show","request_restore","approve","cancel"))

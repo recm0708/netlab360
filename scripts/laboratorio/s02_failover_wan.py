@@ -139,6 +139,7 @@ def main() -> None:
     print(f"S02_{args.branch}_BASELINE_SUCURSAL={peer_first}")
     failure = None
     down_attempted = False
+    # Contrastamos el respaldo en ambos routers y la estabilidad de la otra sede; la restitución del enlace se intenta incluso tras un fallo del corte.
     try:
         down_attempted = True
         ns(h, "ip", "link", "set", x["interface"], "down")
@@ -163,6 +164,7 @@ def main() -> None:
         failure = e
         print(f"S02_{args.branch}_FALLO_DURANTE_CORTE={type(e).__name__}: {e}", file=sys.stderr)
     finally:
+        # Solo restauramos si se intentó bajar la interfaz; exigimos comprobar FIB, ICMP y gestión antes de declarar el retorno.
         if down_attempted:
             try:
                 ns(h, "ip", "link", "set", x["interface"], "up")

@@ -160,6 +160,7 @@ def confirm_master(directory, username, password, code, key):
     """Confirmar el bootstrap pendiente con contraseña y TOTP; habilitar y revocar atómicamente."""
     security.validate_username(username)
     now = _now()
+    # La confirmación de MASTER activa cuenta y factor, emite recuperación y revoca sesiones en la misma transacción.
     with transaction(directory) as db:
         row = db.execute('SELECT u.password_salt,u.password_digest,u.enabled,m.encrypted_seed,m.confirmed,m.last_counter,m.pending_until FROM users u JOIN identity_roles r USING(username) JOIN identity_mfa m USING(username) WHERE u.username=? AND r.application_role=\'MASTER\'', (username,)).fetchone()
         if row is None or row[2] or row[4] or now >= row[6] or not _attempt(db, username, now):
@@ -188,6 +189,7 @@ def verify_factor(directory, username, password, code, key, *, recovery=False):
     """
     security.validate_username(username)
     now = _now()
+    # La verificación consume el código de recuperación o avanza el contador TOTP en la misma escritura que la auditoría.
     with transaction(directory) as db:
         row = db.execute('SELECT u.password_salt,u.password_digest,m.encrypted_seed,m.last_counter FROM users u JOIN identity_mfa m USING(username) WHERE u.username=? AND u.enabled=1 AND m.confirmed=1', (username,)).fetchone()
         if row is None or not _attempt(db, username, now):

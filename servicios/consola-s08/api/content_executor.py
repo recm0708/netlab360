@@ -69,13 +69,16 @@ def execute(profile, route):
               "origin": src.address, "destination": dst.address,
               "observed_at_utc": datetime.now(timezone.utc).isoformat(),
               "transport": "ERROR", "measurement": None, "error": None}
+    # La transferencia de contenido valida identidades y disponibilidad antes de crear el proceso y sus archivos temporales.
     try:
         verify_identity(src, dst, invoke)
         if listener(src) or listener(dst):
             raise ValueError("PORT_NOT_FREE")
+        # Los descriptores temporales acotan la captura de salida a la vida del proceso de prueba.
         with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
             process = subprocess.Popen(server_argv(dst.namespace, rx, deadline + 10),
                                        stdout=out, stderr=err, env=ENV)
+            # El envío se habilita únicamente después de comprobar que el receptor sigue activo y escucha en la dirección y puerto autorizados.
             try:
                 for _ in range(30):
                     if process.poll() is not None:

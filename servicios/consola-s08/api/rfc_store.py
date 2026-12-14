@@ -47,6 +47,7 @@ class Store:
     El UID solicitante se configura fuera del mensaje. La simulación usa
     identidades inyectadas por pruebas; el transporte obtiene UID del kernel.
     """
+    # La base no-op queda vinculada al solicitante y al arranque, con directorio privado y validación de su identidad persistente.
     def __init__(self, directory, requester_uid, *, boot_id=None, clock=time.monotonic_ns):
         if type(requester_uid) is not int or requester_uid <= 0:
             raise ValueError("INVALID_REQUESTER_UID")
@@ -144,6 +145,7 @@ class Store:
                 db.execute("UPDATE requests SET state='EXPIRED' WHERE id=?", (rid,))
                 self.record(db, rid, uid, "EXPIRED", tick)
                 row = db.execute("SELECT * FROM requests WHERE id=?", (rid,)).fetchone()
+            # La solicitud es idempotente para la misma acción e identificador; una nueva reserva queda vinculada al catálogo y a su caducidad.
             if op == "request":
                 if row is not None:
                     result = self.view(row) if row["action"] == message["action"] else denied("ID_CONFLICT")
@@ -158,6 +160,7 @@ class Store:
                                (rid, uid, message["action"], self.boot, tick, expiry, digest, "PENDING"))
                     self.record(db, rid, uid, "REQUESTED", tick)
                     result = self.view(db.execute("SELECT * FROM requests WHERE id=?", (rid,)).fetchone())
+            # La aprobación no-op exige una solicitud pendiente y el digest correspondiente; una acción consumida no puede repetirse.
             elif row is None:
                 result = denied("NOT_FOUND")
             elif op == "get":

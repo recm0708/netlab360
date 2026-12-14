@@ -26,7 +26,7 @@ def transaction(directory):
         db.execute("BEGIN IMMEDIATE")
         try:
             if (db.execute("PRAGMA application_id").fetchone()[0] != storage.APPLICATION_ID
-                    or db.execute("PRAGMA user_version").fetchone()[0] not in (3, 4, 5)):
+                    or db.execute("PRAGMA user_version").fetchone()[0] not in (3, 4, 5, 6)):
                 raise ValueError("UNSUPPORTED_STORAGE_SCHEMA")
             yield db
             db.execute("COMMIT")
@@ -50,7 +50,7 @@ def operator(db, actor, *, auth=None, selection=None, write=False):
         if db.execute('SELECT role,enabled FROM users WHERE username=?', (actor,)).fetchone() != ('OPERATOR', 1):
             raise ValueError('OPERATOR_REQUIRED')
         return 'OPERATOR'
-    if version not in (4, 5) or type(auth) is not tuple or len(auth) != 2:
+    if version not in (4, 5, 6) or type(auth) is not tuple or len(auth) != 2:
         raise ValueError('OPERATOR_REQUIRED')
     from . import identity_sessions
     token, csrf = auth
@@ -118,6 +118,7 @@ def get(directory, actor, job_id, *, auth=None):
 
 def claim(directory, job_id, *, auth=None):
     """Transición interna; no se expone al navegador ni inicia tráfico."""
+    # Solo un trabajo QUEUED puede iniciar la transición a ejecución dentro de la transacción.
     with transaction(directory) as db:
         job = record(db, job_id)
         if job["status"] != "QUEUED":
@@ -127,7 +128,7 @@ def claim(directory, job_id, *, auth=None):
         except ValueError:
             # Si la autorización v4 caduca antes de reclamar, cerramos solo la reserva QUEUED.
             # No se ha llamado al broker; no atribuimos limpieza ni resultado de ejecución.
-            if db.execute("PRAGMA user_version").fetchone()[0] not in (4, 5):
+            if db.execute("PRAGMA user_version").fetchone()[0] not in (4, 5, 6):
                 raise
             now = stamp()
             db.execute("UPDATE jobs SET status='CANCELLED',finished_at_utc=? WHERE job_id=?", (now, job_id))
@@ -165,6 +166,7 @@ def finish(directory, job_id, result, *, cleanup_verified):
         raise ValueError("INVALID_JOB_RESULT")
     if len(encode(result).encode()) > MAX_RESULT:
         raise ValueError("JOB_RESULT_TOO_LARGE")
+    # La finalización exige un trabajo RUNNING y utiliza su selección persistida para validar el resultado.
     with transaction(directory) as db:
         job = record(db, job_id)
         if job["status"] != "RUNNING":
@@ -214,6 +216,7 @@ def note_uncertain(directory, job_id, reason):
 def history(directory, actor, *, auth=None):
     """Consultar metadatos propios acotados; priorizar trabajos activos."""
     path = storage._directory(directory, create=False)
+    # La lectura de trabajos aplica el alcance del actor dentro de una instantánea de SQLite.
     with closing(storage._connect(path, readonly=True)) as db:
         db.execute("BEGIN")
         role = operator(db, actor, auth=auth)
@@ -259,6 +262,7 @@ def cancellation_requested(directory, job_id):
 
 def request_cancel(directory, actor, job_id, *, auth=None):
     """Cancelar en cola o registrar una petición activa de transferencia, no su éxito."""
+    # La modificación de un trabajo requiere permiso de escritura y pertenencia al actor que lo solicitó.
     with transaction(directory) as db:
         operator(db, actor, auth=auth, write=True)
         job = record(db, job_id)
@@ -300,6 +304,7 @@ def finish_cancelled(directory, job_id, *, cleanup_verified):
 
 def recover_interrupted(directory):
     """Solo bajo la exclusión del servicio al arrancar: nunca reintentar tráfico."""
+    # Recuperamos trabajos interrumpidos QUEUED o RUNNING sin tratarlos como ejecuciones terminadas correctamente.
     with transaction(directory) as db:
         rows = db.execute("SELECT job_id FROM jobs WHERE status IN ('QUEUED','RUNNING')").fetchall()
         recovered = []

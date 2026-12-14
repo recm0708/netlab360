@@ -77,6 +77,7 @@ def main():
     progress = report if args.progress else None
     if os.geteuid() == 0:
         parser.error("ROOT_FORBIDDEN")
+    # El rol determina el extremo de conexión y el socket usa un timeout para impedir una espera indefinida.
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.settimeout(10)
         if args.role == "sender":

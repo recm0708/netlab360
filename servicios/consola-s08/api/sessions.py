@@ -34,6 +34,7 @@ def _now(now):
     return int(time.time()) if now is None else now
 
 
+# Consultamos únicamente sesiones vigentes de cuentas habilitadas mediante el digest del token, no mediante el token en claro.
 def _lookup(db, token, now):
     key = digest(token)
     if key is None:
@@ -67,6 +68,7 @@ def issue(directory, username: str, *, now: int | None = None) -> dict:
     token = secrets.token_urlsafe(32)
     csrf = csrf_for(token)
     expiry = timestamp+IDLE+GRACE
+    # La emisión invalida las sesiones anteriores del usuario y comprueba que la cuenta sigue habilitada dentro de la transacción.
     with closing(storage._connect(security._path(directory), readonly=False)) as db:
         db.execute("BEGIN IMMEDIATE")
         try:
@@ -112,6 +114,7 @@ def resume(directory, token, *, now=None):
 def touch(directory, token, csrf, *, confirmed=False, now=None):
     """Actualizar actividad autenticada; durante el aviso exigimos confirmación."""
     timestamp = _now(now)
+    # La renovación verifica el digest CSRF y la ventana de gracia antes de extender la sesión dentro del límite absoluto.
     with closing(storage._connect(security._path(directory), readonly=False)) as db:
         db.execute("BEGIN IMMEDIATE")
         try:
@@ -134,6 +137,7 @@ def touch(directory, token, csrf, *, confirmed=False, now=None):
 
 def revoke(directory, token: str | None, csrf: str | None) -> bool:
     """Revocar una sesión vigente y su comprobante de forma transaccional."""
+    # El cierre valida sesión y CSRF antes de eliminar exclusivamente el token correspondiente.
     with closing(storage._connect(security._path(directory), readonly=False)) as db:
         db.execute("BEGIN IMMEDIATE")
         try:

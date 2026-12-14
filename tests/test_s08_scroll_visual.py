@@ -142,6 +142,7 @@ pending.then(()=>{
 class ScrollVisualTests(unittest.TestCase):
     """Comprobaciones estructurales y de conservación de coordenadas."""
 
+    # Ejecutamos el fixture de desplazamiento sobre app.js y exigimos su marca de conservación del scroll antes de aceptar la prueba.
     @unittest.skipUnless(shutil.which("node"), "Node requerido")
     def test_scroll_preservation(self):
         result = subprocess.run(

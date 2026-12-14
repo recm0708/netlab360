@@ -54,12 +54,17 @@ DDL = (
 
 def validate(db):
     """Validamos versión, tablas, guardas e invariantes sin exponer verificadores."""
+    version = db.execute('PRAGMA user_version').fetchone()[0]
     if (db.execute('PRAGMA application_id').fetchone()[0] != storage.APPLICATION_ID or
-            db.execute('PRAGMA user_version').fetchone()[0] != VERSION):
+            version not in (VERSION, 6)):
         raise ValueError('ARCHIVE_SCHEMA_REQUIRED')
     tables = {r[0] for r in db.execute(
         "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
-    if tables != previous.TABLES | {TABLE}:
+    expected_tables = previous.TABLES | {TABLE}
+    if version == 6:
+        from . import identity_idle
+        expected_tables |= identity_idle.TABLES
+    if tables != expected_tables:
         raise ValueError('ARCHIVE_TABLES_INVALID')
     expected = {statement.split()[2] for statement in _triggers()}
     actual = {r[0] for r in db.execute(
@@ -69,7 +74,7 @@ def validate(db):
     if (db.execute('PRAGMA integrity_check').fetchall() != [('ok',)] or
             db.execute('PRAGMA foreign_key_check').fetchall() or
             db.execute('SELECT version FROM schema_migrations ORDER BY version').fetchall() !=
-            [(n,) for n in range(1, VERSION + 1)]):
+            [(n,) for n in range(1, version + 1)]):
         raise ValueError('ARCHIVE_INTEGRITY_INVALID')
     if db.execute("""SELECT 1 FROM users u LEFT JOIN identity_roles r USING(username)
                     WHERE r.username IS NULL LIMIT 1""").fetchone():
@@ -85,11 +90,14 @@ def validate(db):
     for table in AUTH_TABLES:
         if db.execute(f'SELECT 1 FROM {table} JOIN identity_archive USING(username) LIMIT 1').fetchone():
             raise ValueError('ARCHIVE_AUTH_MATERIAL_PRESENT')
+    if version == 6:
+        identity_idle.validate_rows(db)
 
 
 def migrate_v5(directory):
     """Creamos el esquema sin archivar automáticamente ninguna identidad."""
     path = storage._directory(directory, create=False)
+    # La migración de archivado usa una transacción exclusiva de escritura para validar versión y esquema antes de confirmar.
     with closing(storage._connect(path, readonly=False)) as db:
         db.execute('BEGIN IMMEDIATE')
         try:
@@ -116,7 +124,8 @@ def _archive(db, actor, actor_role, target):
     """Aplicar el retiro tras reautenticar al actor en la misma transacción."""
     if not db.in_transaction:
         raise ValueError('ARCHIVE_TRANSACTION_REQUIRED')
-    if db.execute('PRAGMA user_version').fetchone()[0] != VERSION:
+    version = previous.current_version(db)
+    if version not in (VERSION, 6):
         raise ValueError('ARCHIVE_SCHEMA_REQUIRED')
     security.validate_username(target)
     row = db.execute("""SELECT u.created_at_utc,r.application_role
@@ -138,6 +147,8 @@ def _archive(db, actor, actor_role, target):
         db.execute(f'DELETE FROM {table} WHERE username=?', (target,))
     db.execute("UPDATE profiles SET display_name='',email='',updated_at_utc=? WHERE username=?",
                (stamp, target))
+    if version == 6:
+        db.execute('DELETE FROM identity_idle_policy WHERE username=?',(target,))
     db.execute('INSERT INTO identity_archive VALUES (?,?,?,?,?)',
                (target, row[1], row[0], stamp, actor))
     db.execute('INSERT INTO audit_events(event_type,observed_at_utc,details_json) VALUES (?,?,?)',
@@ -148,11 +159,12 @@ def _archive(db, actor, actor_role, target):
 def archive_account(directory, actor, password, code, key, target, *, _binding=None):
     """Retirar de forma irreversible con revalidación de sesión y MFA en la escritura."""
     path = storage._directory(directory, create=False)
+    # La operación de archivado habilita borrado seguro y comprueba el esquema admitido antes de modificar los registros.
     with closing(storage._connect(path, readonly=False)) as db:
         db.execute('PRAGMA secure_delete=ON')
         db.execute('BEGIN IMMEDIATE')
         try:
-            if previous.current_version(db) != VERSION or not accounts._session_bound(db, actor, 'accounts:enable', _binding):
+            if previous.current_version(db) not in (VERSION, 6) or not accounts._session_bound(db, actor, 'accounts:enable', _binding):
                 db.execute('ROLLBACK')
                 return False
             validate(db)

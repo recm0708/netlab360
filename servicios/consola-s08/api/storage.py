@@ -98,6 +98,7 @@ def _connect(path: Path, *, readonly: bool) -> sqlite3.Connection:
 def inspect(directory: Path) -> dict:
     """Comprobar identidad, versión, integridad y cantidades sin escribir."""
     path = _directory(directory, create=False)
+    # Inspeccionamos la identidad y el catálogo de tablas en modo lectura antes de considerar compatible la base.
     with closing(_connect(path, readonly=True)) as db:
         app_id = db.execute("PRAGMA application_id").fetchone()[0]
         version = db.execute("PRAGMA user_version").fetchone()[0]
@@ -193,6 +194,7 @@ def migrate(directory: Path) -> dict:
     if before["schema_version"] >= 2:
         return before
     path = _directory(directory, create=False)
+    # La migración de versión 1 a 2 obtiene una reserva de escritura y vuelve a verificar el esquema para evitar cambios concurrentes.
     with closing(_connect(path, readonly=False)) as db:
         db.execute("BEGIN IMMEDIATE")
         try:
@@ -251,6 +253,7 @@ def migrate_v3(directory: Path) -> dict:
     if before["schema_version"] != 2:
         raise ValueError("STORAGE_V2_REQUIRED")
     path = _directory(directory, create=False)
+    # La migración de versión 2 a 3 exige la identidad y versión exactas de origen antes de aplicar el DDL.
     with closing(_connect(path, readonly=False)) as db:
         db.execute("BEGIN IMMEDIATE")
         try:

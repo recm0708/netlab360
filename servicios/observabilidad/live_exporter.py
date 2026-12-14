@@ -111,6 +111,7 @@ def collect():
         "mode": "live",
         "poll_interval_note": "Sondeo discreto; no garantiza deteccion instantanea"
     }
+    # La observación de FRR se aborta si la red administrativa no satisface la guardia; no sustituimos una lectura fallida por una medición válida.
     try:
         if not management_guard():
             raise RuntimeError("Red administrativa fuera de guardia; detener observacion")
@@ -330,6 +331,7 @@ class Handler(BaseHTTPRequestHandler):
         print(f"{now()} HTTP {format % args}", flush=True)
 
 
+# Separamos la comprobación de telemetría del modo servidor mediante opciones mutuamente excluyentes.
 def main():
     p = argparse.ArgumentParser(description="Telemetria FRRouting en loopback")
     actions = p.add_mutually_exclusive_group(required=True)

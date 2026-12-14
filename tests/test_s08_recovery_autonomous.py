@@ -11,6 +11,7 @@ import recuperacion_contexto as context
 import recuperacion_autonoma as auto
 
 
+# Contrastamos el contexto protegido de recuperación autónoma, la separación de usuarios y la unidad systemd sin ejecutar reconstrucción real.
 class AutonomousTests(unittest.TestCase):
     def test_normal_operator_not_administrative(self):
         with patch.object(context.os, 'geteuid', return_value=1000):

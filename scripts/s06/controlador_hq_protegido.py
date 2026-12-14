@@ -94,6 +94,7 @@ def private_dir() -> None:
         raise RuntimeError("runtime_untrusted")
 
 
+# Serializamos operaciones del controlador con un descriptor privado; el watchdog puede esperar el bloqueo y las demás operaciones pueden rechazar concurrencia.
 @contextmanager
 def exclusive(*, wait: bool = False):
     private_dir()
@@ -129,6 +130,7 @@ def load() -> dict | None:
     return value
 
 
+# Persistimos el estado en un temporal privado sincronizado y lo sustituimos atómicamente tras validar el estado previo.
 def save(d: dict) -> None:
     private_dir()
     load()
@@ -161,6 +163,7 @@ def check_management() -> None:
         raise RuntimeError("host_management_changed")
 
 
+# Contrastamos inventario de namespaces, identidad de interfaz y rutas del cliente HQ; cuando se exige, comprobamos además salud y topología del NOC.
 def check_network(*, strict_noc: bool) -> dict:
     names = [x.split()[0] for x in run("ip", "netns", "list").splitlines()
              if x.strip()]
@@ -185,6 +188,7 @@ def check_network(*, strict_noc: bool) -> dict:
                 or rows[0].get("prefsrc", rows[0].get("src")) != CLIENT_IP
                 or rows[0].get("gateway") != CLIENT_GW):
             raise RuntimeError("client_route_unexpected_" + target)
+    # En modo estricto exigimos servicios activos y NOC coherente con la topología, el backend principal y la ausencia de advertencias.
     if strict_noc:
         for svc in SERVICE_NAMES:
             if run("systemctl", "is-active", svc).strip() != "active":
@@ -204,6 +208,7 @@ def check_network(*, strict_noc: bool) -> dict:
             "peer": PEER, "routes": list(DESTS), "namespace_count": 21}
 
 
+# Distinguimos la disciplina base de netem propio mediante raíz única, handle y retardo esperado; cualquier otra configuración permanece ajena.
 def qdisc() -> str:
     arr = json.loads(run("ip", "netns", "exec", NS,
                          "tc", "-j", "qdisc", "show", "dev", DEV))
@@ -258,6 +263,7 @@ def audit() -> dict:
         return target
 
 
+# La intervención autorizada exige exclusión mutua y línea base sana; el temporizador de rescate debe quedar activo antes de aplicar netem.
 def start(approval: str) -> dict:
     authorize(approval)
     with exclusive():
@@ -383,6 +389,7 @@ def status() -> dict:
         }
 
 
+# Separamos auditoría, inicio aprobado, expiración por token y restauración manual en el despachador protegido del cliente HQ.
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     cmds = p.add_subparsers(dest="action", required=True)
@@ -399,6 +406,7 @@ def main() -> None:
     args = p.parse_args()
     os.umask(0o077)
     trusted_install()
+    # El despacho CLI mantiene diferenciadas la auditoría de solo lectura, la intervención autorizada, la expiración y la restauración manual.
     if args.action == "audit":
         data = audit()
         print("S06_042_GUARD_AUDIT=OK_READONLY")

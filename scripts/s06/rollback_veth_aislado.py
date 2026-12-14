@@ -85,6 +85,7 @@ def private_directory() -> None:
         raise RuntimeError("runtime_permissions_untrusted")
 
 
+# Serializamos el ensayo veth y su watchdog mediante un lock privado, con espera opcional para no perder la recuperación por concurrencia.
 @contextmanager
 def exclusive(*, wait: bool = False):
     private_directory()
@@ -159,6 +160,7 @@ def identity(name: str) -> list[int]:
     return [s.st_dev, s.st_ino]
 
 
+# Clasificamos únicamente una raíz noqueue o netem con el handle del ensayo; rechazamos estructuras ambiguas o ajenas.
 def qdisc_state(value: object) -> str:
     if not isinstance(value, list):
         raise ValueError("qdisc_invalid_json")
@@ -183,6 +185,7 @@ def current_qdisc() -> str:
     return qdisc_state(raw)
 
 
+# Comprobamos cada extremo veth contra el catálogo, enlaces permitidos, dirección exclusiva y ausencia de ruta por defecto; devolvemos sus índices de enlace.
 def inspect_end(name: str, interface: str, address: str) -> dict:
     if (name, interface) not in ((NSA, IFA), (NSB, IFB)):
         raise ValueError("veth_end_not_in_catalog")
@@ -214,6 +217,7 @@ def inspect_end(name: str, interface: str, address: str) -> dict:
     }
 
 
+# Comparamos las identidades de ambos extremos veth, sin exigir ifindexes distintos entre namespaces independientes.
 def inspect_both() -> dict:
     a = inspect_end(NSA, IFA, IPA)
     b = inspect_end(NSB, IFB, IPB)
@@ -247,6 +251,7 @@ def probe() -> str:
                "-c", "3", "-i", "0.2", "-W", "2", IPB)
 
 
+# Registramos la preparación antes de crear el par aislado y guardamos sus identidades, qdisc inicial y conectividad base antes de declararlo preparado.
 def prepare() -> dict:
     with exclusive():
         management()
@@ -297,6 +302,7 @@ def timer_args(token: str) -> tuple[str, ...]:
     )
 
 
+# Armamos y verificamos el watchdog antes de instalar netem; el estado persistido permite recuperar incluso una pérdida simulada del controlador.
 def start(crash: bool = False) -> dict:
     with exclusive():
         data = read_state()
@@ -361,6 +367,7 @@ def expire(token: str) -> dict:
             "ARMED", "APPLY_PENDING", "APPLIED", "APPLY_UNKNOWN"
         ):
             raise RuntimeError("expiration_from_wrong_state")
+        # El rollback del par veth verifica su propiedad y evita borrar una disciplina que no pertenece al ensayo.
         try:
             management()
             verify_owned_pair(data)
@@ -384,6 +391,7 @@ def expire(token: str) -> dict:
         return data
 
 
+# Retiramos exclusivamente el par cuya restauración fue verificada y comprobamos el inventario original antes de eliminar el estado.
 def cleanup() -> None:
     with exclusive():
         data = read_state()
@@ -403,6 +411,7 @@ def cleanup() -> None:
         STATE.unlink()
 
 
+# Consultamos el estado del par veth bajo exclusión y distinguimos qdisc no verificable de namespace ausente sin modificar recursos.
 def status() -> None:
     with exclusive():
         data = read_state()
@@ -423,6 +432,7 @@ def status() -> None:
             print("S06_040_FAILURE=" + data["failure"])
 
 
+# Limitamos el CLI veth a las operaciones del ensayo aislado, incluida la simulación explícita de pérdida del controlador, sin etiquetar datos de producción.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)

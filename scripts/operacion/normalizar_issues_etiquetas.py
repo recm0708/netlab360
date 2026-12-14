@@ -199,6 +199,7 @@ def check_baseline(items: list[dict]) -> list[dict]:
         raise ValueError(f"issue_inventory_changed expected={len(ALL_IDS)} "
                          f"actual={len(issues)} extra={sorted(ids-ALL_IDS)} "
                          f"missing={sorted(ALL_IDS-ids)}")
+    # Contrastamos cada issue con fase, estado y título esperados, y rechazamos discrepancias entre su estado y las casillas pendientes.
     for x in issues:
         n = x["number"]
         phase = phase_for(n)
@@ -299,6 +300,7 @@ def set_issue_assignments(issues: list[dict]) -> None:
             print(f"ISSUE_#{n}_ETIQUETAS={','.join(desired)}")
 
 
+# Las etiquetas antiguas se retiran únicamente después de transferir sus referencias de PR y verificar que ningún elemento todavía las utilice.
 def remove_aliases_safely(items: list[dict]) -> None:
     labels = label_inventory()
     for old, new in ALIASES.items():
@@ -357,6 +359,7 @@ def audit_current(items, labels):
 
     findings = []
 
+    # Registramos hallazgos de título, fase, hito, categoría y criterios pendientes sin interpretar su ausencia como aceptación.
     for item in issues:
         n = item["number"]
 
@@ -430,6 +433,7 @@ def run(apply: bool) -> None:
 
     before = current_signature(items)
 
+    # Actualizamos exclusivamente la descripción obsoleta y comprobamos que el nombre y el color de la etiqueta se conserven.
     for name in report["outdated_phase_descriptions"]:
         description = DEFINITIONS[name][1]
 

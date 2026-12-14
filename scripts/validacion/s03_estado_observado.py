@@ -73,6 +73,7 @@ def audit() -> dict:
         "devices": {},
     }
     vlan_ok = wan_ok = loop_ok = 0
+    # Verificamos el aislamiento y la pertenencia del contenedor al proyecto antes de leer su espacio de red.
     for logical, device in sorted(sot["devices"].items()):
         cname = device["container"]
         meta = json.loads(run("sudo", "-n", "docker", "inspect", cname))[0]

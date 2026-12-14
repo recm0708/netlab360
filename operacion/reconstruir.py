@@ -145,6 +145,7 @@ def check_images():
         "IMAGE_MANIFEST_INVALID",
     )
 
+    # Contrastamos las referencias inmutables y observadas de Docker, incluida la arquitectura amd64.
     for row in rows:
         reference = read(
             "sudo", "-n", "docker", "image", "inspect",
@@ -218,6 +219,7 @@ def check_protected_components():
     lines = path.read_text(encoding="utf-8").splitlines()
     checked = 0
 
+    # Verificamos correspondencia byte a byte y permisos root de los ejecutores del manifiesto.
     for line in lines:
         fields = line.split("\t")
 
@@ -264,6 +266,7 @@ def check_protected_components():
 
     require(checked == 13, "PROTECTED_COUNT_INVALID")
 
+    # Los estados protegidos deben ser directorios privados vacíos antes de reconstruir.
     for name in PROTECTED_STATES:
         path = f"/var/lib/netlab360/{name}"
 
@@ -288,6 +291,7 @@ def check_protected_components():
 
 def check_units():
     """Las unidades deben estar instaladas, pero aún no iniciadas."""
+    # Exigimos unidades preparadas e inactivas, sin drop-ins ajenos al contrato.
     for unit in UNITS:
         raw = read(
             "systemctl", "show", unit,
@@ -435,6 +439,7 @@ def wait_ready(phase):
     """Esperamos observaciones válidas, no solamente procesos activos."""
     deadline = time.monotonic() + 90
 
+    # Esperamos observaciones válidas del NOC y del exporter dentro del plazo monotónico, no solo procesos activos.
     while time.monotonic() < deadline:
         try:
             graph = read_http(
@@ -461,6 +466,7 @@ def wait_ready(phase):
     raise RuntimeError(f"READINESS_TIMEOUT: {phase}")
 
 
+# Mostramos los pasos de reconstrucción y las esperas de telemetría sin ejecutar ninguna acción.
 def plan():
     print("MODO=PLAN")
 
@@ -489,6 +495,7 @@ def run_steps(executor=execute, waiter=wait_ready):
             raise ValueError("UNKNOWN_STEP_KIND")
 
 
+# La reconstrucción toma exclusión mutua y vuelve a verificar el entorno limpio antes de ejecutar las etapas.
 def apply():
     check_clean()
 
@@ -499,6 +506,7 @@ def apply():
         0o600,
     )
 
+    # La segunda comprobación de limpieza se hace dentro del bloqueo para evitar una carrera con otra ejecución.
     with os.fdopen(fd, "w") as handle:
         fcntl.flock(
             handle.fileno(),

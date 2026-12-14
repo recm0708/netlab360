@@ -152,6 +152,7 @@ class PerformanceObservationalTests(unittest.TestCase):
         self.assertEqual(obs["quality_warnings"], ["http_measurement_unavailable"])
         self.assertEqual(obs["ground_truth_label"], "UNKNOWN")
 
+    # Validamos la referencia histórica a partir de una sesión temporal sin atribuirle etiquetas de verdad de terreno no acreditadas.
     def test_sesion_referencia_sin_inventar_ground_truth(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)

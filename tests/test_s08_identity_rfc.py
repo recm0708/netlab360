@@ -71,6 +71,23 @@ class RfcIdentityTests(unittest.TestCase):
         self.assertFalse(self.check(grant))
         self.assertEqual(self.submit(grant).status_code,401)
 
+    def test_protected_v6_preserves_scope_expiry_and_revocation(self):
+        """El comprobador aislado admite v6 sin aceptar roles, sesiones o plazos inválidos."""
+        from netlab360_accounts_candidate import identity_archive as archive, identity_idle as idle
+        archive.migrate_v5(self.directory)
+        idle.migrate_v6(self.directory)
+        grant = self.grant('OPERATOR',name='v6-op')
+        self.assertTrue(self.check(grant))
+        self.assertFalse(self.check(grant,actor='wrong-op'))
+        self.clock.return_value = grant['expires_at']
+        self.assertFalse(self.check(grant))
+        self.clock.return_value = grant['server_now']
+        self.assertTrue(sessions.logout(self.directory,grant['token'],grant['csrf_token']))
+        self.assertFalse(self.check(grant))
+        support = self.grant('SUPPORT',name='v6-support')
+        self.assertFalse(self.check(support))
+        self.assertEqual(self.calls,[])
+
     def test_assembled_v4_no_legacy_auth_or_ui(self):
         self.assertEqual(self.client.get('/healthz').status_code,200)
         self.assertEqual(self.client.post('/api/v1/auth/login',json={}).status_code,404)

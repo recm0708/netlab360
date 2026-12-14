@@ -32,6 +32,7 @@ def normalize_photo(data):
     """Decodificar JPEG/PNG acotado; reconstruir PNG RGB sin EXIF, SVG ni contenido animado."""
     if type(data) is not bytes or not 0 < len(data) <= MAX_UPLOAD:
         raise ValueError('INVALID_PHOTO')
+    # La decodificación de avatar trata avisos de descompresión como errores y restringe formatos y dimensiones.
     try:
         with warnings.catch_warnings():
             warnings.simplefilter('error', Image.DecompressionBombWarning)
@@ -78,6 +79,7 @@ def read_self(directory, token):
 def update_self(directory, token, csrf, *, display_name, email, theme):
     """Actualizar el perfil y la preferencia dentro de la autorización de escritura."""
     name, address = _validated(display_name, email, theme)
+    # Los cambios de perfil se aplican solo a la identidad autorizada con CSRF y se auditan sin copiar valores personales.
     with mfa.transaction(directory) as db:
         actor = sessions.authorized(db, token, 'profile:write:self', csrf=csrf, require_csrf=True)
         if actor is None:

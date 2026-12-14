@@ -51,6 +51,7 @@ def login(user, password):
 def server_context(directory):
     import uvicorn
     from api.service_runtime import dedicated_app
+    # El servidor del piloto se limita a loopback y debe estar listo dentro del plazo antes de las pruebas HTTP.
     with dedicated_app(directory, port=9145) as app:
         config = uvicorn.Config(app, host="127.0.0.1", port=9145, loop="asyncio", http="h11",
                                 ws="none", lifespan="off", proxy_headers=False, server_header=False,
@@ -81,6 +82,7 @@ def execute(selection, operator, other, *, cancel=False):
     observed_roles = set()
     asked = False
     deadline = time.monotonic() + 110
+    # El seguimiento registra estados y roles con progreso comprobable y solicita cancelación solo en las condiciones previstas.
     while time.monotonic() < deadline:
         status, job, _ = request("GET", url, auth=operator)
         assert status == 200, status
@@ -102,6 +104,7 @@ def execute(selection, operator, other, *, cancel=False):
         time.sleep(0.25)
     else:
         raise AssertionError("JOB_DEADLINE")
+    # La aceptación distingue cancelación con limpieza acreditada de finalización exitosa con comprobación de las métricas de transferencia.
     if cancel:
         assert asked and current == "CANCELLED" and data["cleanup_verified"] is True
         assert data["result"] is None
@@ -126,6 +129,7 @@ def execute(selection, operator, other, *, cancel=False):
     return identifier
 
 
+# El piloto utiliza dependencias y estado dedicados, con opción de validar transferencias sin reutilizar la base de la consola activa.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--deps", type=Path, required=True)
@@ -144,6 +148,7 @@ def main():
     password = secrets.token_urlsafe(32)
     for username, role in (("operator","OPERATOR"),("other","OPERATOR"),("viewer","VIEWER")):
         security.create_user(directory,username,password,role)
+    # El escenario dedicado verifica autenticación, catálogo, presentación y permisos de los distintos usuarios sin usar sesiones reales.
     with server_context(directory):
         assert request("GET","/healthz")[1]["mode"] == "AUTHENTICATED_JOBS"
         assert request("GET",JOBS+"/catalog")[0] == 401

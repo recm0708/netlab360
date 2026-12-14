@@ -33,6 +33,7 @@ def reply(selection):
                        "route": selection["route"], "transport": "OK", "measurement": {"status": "NO_REPLY"}}}
 
 
+# Contrastamos permisos, aislamiento por propietario y ciclo de trabajos HTTP usando un transporte simulado, sin ejecutar sondas reales.
 @unittest.skipUnless(AVAILABLE and os.geteuid() != 0, "API S08 con dependencias y usuario sin root")
 class JobHttpTests(unittest.TestCase):
     def setUp(self):

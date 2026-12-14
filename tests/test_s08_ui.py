@@ -110,6 +110,7 @@ class StructureTests(unittest.TestCase):
             js
         )
 
+    # Verificamos estructura, actualización sin mutaciones y rutas compartidas de lectura.
     def test_dashboard_structure_and_read_only_polling(self):
         html = (UI / "index.html").read_text(encoding="utf-8")
         for key in ("coverage", "routers", "wan", "vlan", "ha", "lacp", "sdn", "inference", "advisory"):
@@ -121,7 +122,18 @@ class StructureTests(unittest.TestCase):
         self.assertIn("dashboardEpoch++", js)
         self.assertIn('if(reason==="auto"&&(!autoPage||!refreshPreference.auto))return', js)
         self.assertIn("scheduler.configure({...refreshPreference,auto:autoPage&&refreshPreference.auto})", js)
-        self.assertIn("await debugRead(path)", js)
+        self.assertIn('await debugRead(path,key==="aiops"?2097152:524288)', js)
+        # Salud se adquiere independientemente sin ampliar su vigencia.
+        self.assertIn('async function refreshDashboardHealth()', js)
+        self.assertIn('await debugRead("/api/v1/operational-health",524288)', js)
+        self.assertIn('setInterval(()=>{void refreshDashboardHealth();},2000)', js)
+        self.assertIn('if(!dashboardAllowed()||healthBusy||document.hidden||serverNow()>=session.warningAt)return;', js)
+        self.assertIn('if(epoch!==dashboardEpoch||!dashboardAllowed())return;', js)
+        self.assertIn('if(status===401||status===403){clearDashboard();void recover();return;}', js)
+        self.assertIn('healthCut=NetlabHealthUI.accept(data,started,performance.now())', js)
+        self.assertIn('healthCut&&now<healthCut.until', js)
+        self.assertIn('await debugRead(dashboardPaths[key])', js)
+        self.assertIn('const dashboardPaths = Object.freeze({', js)
         self.assertIn("clearDashboard();", js)
 
     # Comprobamos rutas de diagnóstico permitidas, límites de respuesta y exportaciones controladas.
@@ -403,6 +415,7 @@ class UIHttpTests(unittest.TestCase):
             self.assertEqual(r.headers["x-content-type-options"], "nosniff")
             self.assertEqual(self.client.post(path).status_code, 405)
 
+    # Contrastamos CSP de observabilidad con el resto de vistas y exigimos que Plotly sea local, autenticado y sin orígenes externos.
     def test_observability_csp_is_delimited(self):
         self.assertEqual(self.client.get("/ui/static/plotly.js").status_code,401)
         security.create_user(self.directory,"viewer","synthetic test phrase only","VIEWER")

@@ -69,6 +69,7 @@ def validate_audit(audit):
     if not 0 <= (end - start).total_seconds() <= 30:
         raise ValueError("INTENT_AUDIT_DURATION")
 
+    # El contrato de costos valida cada fila, su valor observado y su marca temporal antes de evaluar la conformidad.
     for row in audit["rows"]:
 
         if not isinstance(row, dict) or set(row) != ROW_KEYS:
@@ -176,6 +177,7 @@ def freshness(snapshot, as_of):
         snapshot["rca_snapshot"], as_of
     )
 
+    # La clasificación temporal separa cortes futuros e históricos de mediciones que todavía pueden respaldar una evaluación vigente.
     if now < end:
         status = "FUTURE"
 

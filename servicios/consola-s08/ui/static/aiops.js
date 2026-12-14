@@ -515,6 +515,8 @@
         ?"unknown"
         :value==="MET"?"ok"
         :value==="NOT_MET"?"fault":"unknown";
+      // Conservamos el resultado de Intent y solo envolvemos su texto.
+      if(typeof presentStateCell==="function")presentStateCell(row.lastElementChild);
     }
 
     intentPanel.append(dimensionTable);
@@ -565,6 +567,8 @@
         ?"unknown"
         :status==="COMPLIANT"?"ok"
         :status==="NON_COMPLIANT"?"fault":"unknown";
+      // Un costo no observado mantiene su estado desconocido.
+      if(typeof presentStateCell==="function")presentStateCell(row.lastElementChild);
     }
 
     costs.append(costTable);

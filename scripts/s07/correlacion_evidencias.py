@@ -38,6 +38,7 @@ def classification(event):
 
     if source == "PROMETHEUS_S04" and d.get("timestamp_scope") != "PROMETHEUS_SCRAPE":
         return "INCONSISTENT", "UNUSABLE"
+    # El estado administrativo de WAN o VLAN no permite afirmar disponibilidad operacional ni pérdida de tráfico.
     if subject in ("WAN", "VLAN") and scope == "ADMIN_STATE_ONLY":
         if source == "NOC_S05":
             value = {"admin-up": "UP", "admin-down": "DOWN",
@@ -46,6 +47,7 @@ def classification(event):
             value = {-1:"UNKNOWN",0:"DOWN",1:"UP"}.get(d.get("admin_up")) if type(d.get("admin_up")) is int else None
         if value:
             return match("ADMIN_"+value, "ADMINISTRATIVE", "UNKNOWN")
+    # La evidencia OSPF debe corresponder a la interfaz y al router ID esperados del vecino antes de clasificar su adyacencia.
     elif subject == "OSPF" and scope == "OSPF_NEIGHBOR_ONLY":
         iface = event["resource_id"].rsplit("-",1)[-1]
         neighbor = d.get("neighbor_state")
@@ -53,6 +55,7 @@ def classification(event):
                 and d.get("router_id")==LOOPS[event["peer_site"]]):
             return match("OSPF_FULL" if neighbor=="Full" else "OSPF_NON_FULL",
                          "OPERATIONAL", "NORMAL" if neighbor=="Full" else "DEGRADED")
+    # La selección FIB se contrasta con interfaz, gateway y destino; no representa una medición de tráfico.
     elif subject == "FIB" and scope == "FIB_SELECTION_ONLY":
         iface = d.get("interface")
         link = LINKS[event["site"]].get(iface)
@@ -64,18 +67,21 @@ def classification(event):
             if d.get("selection")==selection:
                 return match("FIB_"+selection,"OPERATIONAL",
                              "NORMAL" if selection=="PRIMARY" else "DEGRADED")
+    # El menor número de miembros entre switch y cliente determina la disponibilidad observada del agregador.
     elif subject == "LACP" and scope == "BOND_MEMBER_STATE":
         a,b=d.get("switch_members"),d.get("client_members")
         if type(a) is int and type(b) is int and 0<=a<=2 and 0<=b<=2:
             n=min(a,b)
             return match(("LACP_DOWN","LACP_REDUCED","LACP_FULL")[n],
                          "OPERATIONAL",("FAULT","DEGRADED","NORMAL")[n])
+    # La conexión y el conteo de flujos caracterizan únicamente el plano de control SDN, no el tráfico de datos.
     elif subject == "SDN" and scope == "CONTROLLER_ONLY":
         connected,flows=d.get("connected"),d.get("flow_count")
         if connected is True and type(flows) is int and 0<flows<=10**9:
             return match("SDN_CONNECTED","CONTROL_PLANE","NORMAL")
         if connected is False and flows is None:
             return match("SDN_DISCONNECTED","CONTROL_PLANE","FAULT")
+    # El estado HTTP combina backend, ruta y condición del servicio; una combinación incompleta conserva incertidumbre.
     elif subject == "HTTP_HA" and scope == "HTTP_FROM_S2":
         key=(d.get("status"),d.get("active_backend"),d.get("selected_path"))
         choices={
@@ -88,6 +94,7 @@ def classification(event):
         if key in choices:
             label,expected=choices[key]
             return match(label,"SERVICE",expected)
+    # El consenso ICMP es una inferencia, y la degradación inferida no se convierte automáticamente en falla comprobada.
     elif subject == "ICMP_DIAGNOSIS" and scope == "HQ_CLIENT_EGRESS_NETWORK_STATE":
         votes=[d.get(k) for k in METHODS]
         if all(v in ("NORMAL","DEGRADED") for v in votes):
@@ -95,6 +102,7 @@ def classification(event):
             if d.get("consensus")==consensus:
                 return match("ICMP_"+consensus,"INFERENCE",
                              "NORMAL" if consensus=="NORMAL" else "UNKNOWN")
+    # Distinguimos disponibilidad del scrape y lectura del colector porque sus ausencias tienen implicaciones diferentes.
     elif subject == "EXPORTER":
         key,expected_scope=("up","SCRAPE_AVAILABILITY") if event["resource_id"]=="S04-EXPORTER" else ("source_up","COLLECTOR_READ")
         value=d.get(key)
@@ -141,6 +149,7 @@ def correlate(acquisition):
                        "nature":nature,"usable":nature!="UNUSABLE"}
     pairs={}
     groups=[]
+    # Solo vinculamos evidencias utilizables que comparten contexto y una separación temporal admisible.
     for g in context["groups"]:
         keys=sorted(r["event_id"] for r in g["references"])
         linked=[]

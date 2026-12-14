@@ -69,6 +69,7 @@ def utc(value:str)->datetime:
         raise ValueError("timestamp_not_utc")
     return d.astimezone(timezone.utc)
 
+# Derivamos las etiquetas de normalidad, falla y recuperación de una secuencia HA observada, no de predicciones del modelo.
 def phases(rows:list[dict])->tuple[list[str],dict]:
     if len(rows)<8:
         raise ValueError("insufficient_HA_samples")
@@ -77,6 +78,7 @@ def phases(rows:list[dict])->tuple[list[str],dict]:
     previous_at=None
     switch_found=False
     last_state=None
+    # Exigimos orden temporal estricto, rutas WAN principales y evidencia del backend efectivo antes de asignar etiquetas.
     for row in rows:
         at=utc(row["observed_utc"])
         if previous_at is not None and at<=previous_at:
@@ -138,6 +140,7 @@ def log_file(log:Path)->tuple[Path,str,bytes]:
         raise ValueError("ha_source_outside_scoped_evidence_dir")
     return source,timer[0],raw
 
+# La prueba debe ser posterior al TEST cronológico congelado y conserva la procedencia de los registros originales.
 def evaluate(log:Path)->dict:
     source,timer,log_raw=log_file(log)
     raw=regular(source,2500000)

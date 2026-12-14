@@ -62,6 +62,7 @@ def create_user(directory, username: str, password: str, role: str) -> dict:
     salt = secrets.token_bytes(16)
     digest = derive(password, salt, enrollment=True)
     stamp = datetime.now(timezone.utc).isoformat()
+    # La creación de usuario y su registro de auditoría se realizan dentro de una sola transacción de escritura.
     with closing(storage._connect(path, readonly=False)) as db:
         db.execute("BEGIN IMMEDIATE")
         try:

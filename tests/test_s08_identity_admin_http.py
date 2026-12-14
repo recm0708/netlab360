@@ -106,6 +106,87 @@ class AdminHttpTests(unittest.TestCase):
         self.assertIn('ACCOUNT_ARCHIVED',str(audit))
         self.assertEqual(self.post('/login',{'username':'test-view','password':self.P}).status_code,401)
 
+    def test_v6_archive_http_filters(self):
+        """El archivado conserva la proyección y las denegaciones después de migrar a v6."""
+        from netlab360_accounts_candidate import identity_archive as archive, identity_idle as idle
+        self.ordinary()
+        archive.migrate_v5(self.directory)
+        idle.migrate_v6(self.directory)
+        grant = self.master()
+        self.assertEqual(self.action(grant,'/test-view/archive').status_code,200)
+        response = self.client.get(fixture.PREFIX+'/accounts?state=archived')
+        self.assertEqual(response.status_code,200)
+        data = response.json()
+        self.assertTrue(data['archive_supported'])
+        self.assertEqual([r['username'] for r in data['accounts']],['test-view'])
+        self.assertTrue(data['accounts'][0]['archived'])
+        self.assertFalse(data['accounts'][0]['manageable'])
+        self.assertEqual(self.action(grant,'/test-view/enabled',enabled=True).status_code,403)
+
+    def test_idle_http_master_and_audit(self):
+        """Cambiar la política por HTTP, ver el plazo propio y consultar auditoría sanitizada."""
+        from netlab360_accounts_candidate import identity_archive as archive, identity_idle as idle
+        viewer=self.ordinary()
+        archive.migrate_v5(self.directory);idle.migrate_v6(self.directory)
+        grant=self.master()
+        response=self.action(grant,'/test-view/idle-policy',idle_seconds=600)
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.json(),{'updated':True,'idle_seconds':600})
+        rows=self.client.get(fixture.PREFIX+'/accounts').json()['accounts']
+        user=next(row for row in rows if row['username']=='test-view')
+        self.assertEqual(user['idle_seconds'],600);self.assertTrue(user['idle_manageable'])
+        self.assertEqual(sessions.resume(self.directory,viewer['token'])['expires_at'],viewer['expires_at']+360)
+        event=next(row for row in self.client.get(fixture.PREFIX+'/audit?global_view=true').json() if row['event']=='SESSION_IDLE_POLICY_CHANGED')
+        self.assertEqual((event['previous_idle_seconds'],event['idle_seconds']),(240,600))
+        self.assertEqual((event['actor'],event['target']),(self.M,'test-view'))
+        self.assertEqual(self.action(grant,'/'+self.M+'/idle-policy',idle_seconds=480).status_code,200)
+
+    def test_idle_http_bounds_and_csrf(self):
+        """Rechazar coerciones, valores inválidos, CSRF incorrecto y sesiones ordinarias."""
+        from netlab360_accounts_candidate import identity_archive as archive, identity_idle as idle
+        self.ordinary();archive.migrate_v5(self.directory);idle.migrate_v6(self.directory)
+        grant=self.master()
+        for value in (True,'600',121,1860):
+            self.assertEqual(self.action(grant,'/test-view/idle-policy',idle_seconds=value).status_code,400)
+        self.assertEqual(self.post('/accounts/test-view/idle-policy',{'password':self.P,'code':self.fresh(),'idle_seconds':600},csrf='bad').status_code,403)
+        viewer=self.login('test-view')
+        self.assertEqual(self.post('/accounts/test-view/idle-policy',{'password':self.P,'code':'123456','idle_seconds':600},csrf=viewer['csrf_token']).status_code,403)
+        self.assertEqual(self.rows('SELECT count(*) FROM identity_idle_policy'),[(0,)])
+
+    def test_idle_http_admin_scope(self):
+        """ADMIN conserva su ámbito delegado y puede modificar su propia política."""
+        from netlab360_accounts_candidate import identity_archive as archive, identity_idle as idle
+        self.ordinary();archive.migrate_v5(self.directory);idle.migrate_v6(self.directory)
+        result=accounts.provision_account(self.directory,self.M,self.P,self.fresh(),self.key,'test-admin','ADMIN',mode='manual',initial_password=self.P)
+        self.assertIsNotNone(result)
+        other=accounts.provision_account(self.directory,self.M,self.P,self.fresh(),self.key,'other-admin','ADMIN',mode='manual',initial_password=self.P)
+        self.assertIsNotNone(other)
+        seed=accounts.start_enrollment(self.directory,'test-admin',self.P,self.key)
+        self.assertIsNotNone(accounts.confirm_enrollment(self.directory,'test-admin',self.P,self.fresh(seed),self.key))
+        grant=self.login('test-admin',code=self.fresh(seed))
+        def change(target):
+            return self.post('/accounts/'+target+'/idle-policy',{'password':self.P,'code':self.fresh(seed),'idle_seconds':600},csrf=grant['csrf_token'])
+        self.assertEqual(change(self.M).status_code,403)
+        self.assertEqual(change('other-admin').status_code,403)
+        self.assertEqual(change('test-admin').status_code,200)
+        self.assertEqual(change('test-view').status_code,200)
+        rows=self.client.get(fixture.PREFIX+'/accounts').json()['accounts']
+        self.assertEqual({row['username'] for row in rows if row['idle_manageable']},{'test-admin','test-view'})
+
+    def test_idle_http_legacy_and_readonly_resume(self):
+        """No modificar políticas en v4/v5 y no renovar la sesión mediante reanudación."""
+        from netlab360_accounts_candidate import identity_archive as archive, identity_idle as idle
+        self.ordinary();grant=self.master()
+        self.assertEqual(self.action(grant,'/test-view/idle-policy',idle_seconds=600).status_code,403)
+        archive.migrate_v5(self.directory)
+        self.assertEqual(self.action(grant,'/test-view/idle-policy',idle_seconds=600).status_code,403)
+        idle.migrate_v6(self.directory)
+        current=self.post('/resume',headers={'X-Netlab360-Resume':'1'}).json()
+        self.clock.return_value+=20
+        renewed=self.post('/resume',headers={'X-Netlab360-Resume':'1'}).json()
+        self.assertEqual(renewed['expires_at'],current['expires_at'])
+        self.assertEqual(renewed['absolute_expires_at'],current['absolute_expires_at'])
+
     def test_reset_and_session_binding(self):
         self.ordinary()
         grant = self.master()

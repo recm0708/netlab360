@@ -108,6 +108,7 @@ def verified_training() -> tuple[dict, dict]:
     if not isinstance(cycles, list) or len(cycles) != 2:
         raise ValueError("train_cycles_missing")
     tokens = []
+    # Contrastamos las sesiones de cada ciclo con su evidencia de watchdog para impedir atribuir una recuperación a otro ensayo.
     for i, cycle in enumerate(cycles, 1):
         if (cycle.get("number") != i or cycle.get("status") != "complete"
                 or cycle.get("degraded", {}).get("session_id") != degraded_ids[i - 1]
@@ -132,6 +133,7 @@ def verified_training() -> tuple[dict, dict]:
     tables = {"NORMAL": {}, "DEGRADED": {}, "RECOVERY": {}}
     source_digests = {}
     all_ids = normal_ids + degraded_ids + recovery_ids
+    # Mantenemos las ventanas de recuperación separadas del entrenamiento y exigimos la cantidad prevista por etiqueta.
     for label, ids, expected in [
         ("NORMAL", normal_ids, 20),
         ("DEGRADED", degraded_ids, 4),
@@ -179,6 +181,7 @@ def build_estimators(vectors: dict) -> tuple[dict, dict]:
 
     models = {}
     cutoffs = {}
+    # Antes del ajuste por ruta comprobamos el balance de clases y que los vectores sean finitos y no negativos.
     for route in PROBES:
         normal = [item for rows in vectors["NORMAL"].values() for item in rows[route]]
         degraded = [item for rows in vectors["DEGRADED"].values() for item in rows[route]]

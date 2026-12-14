@@ -82,6 +82,7 @@ class TestS05SucursalesLACP(unittest.TestCase):
                                  (sys.executable, str(m.VALIDATOR), "precheck", "--sites"))
                 self.assertEqual(cmd.call_args.args[4], site)
 
+    # Verificamos para cada sede que un despliegue LACP existente o ajeno no se repite ni provoca escrituras inesperadas.
     def test_no_repetir_despliegue_y_no_aceptar_recursos_ajenos(self):
         for site in SITES:
             with self.subTest(site=site):

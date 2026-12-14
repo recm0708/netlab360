@@ -30,6 +30,7 @@ def measurements(*, valid=True, avg=0.2):
     ]
 
 
+# Acreditamos el contrato de captura normal con sustitutos, diferenciando evidencia observacional de aptitud para entrenamiento.
 class WindowNormalTests(unittest.TestCase):
     def test_probes_intersede_fijos(self):
         self.assertEqual(m.PROBES,(

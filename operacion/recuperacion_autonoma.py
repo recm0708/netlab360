@@ -164,6 +164,7 @@ def mirror(name, expected, data=None):
 def atomic_json(path, value):
     """Publicamos el contrato siguiente solo después de recuperar todos los servicios."""
     fd, temp = tempfile.mkstemp(dir=path.parent, prefix='.contract-')
+    # Sincronizamos el temporal antes del reemplazo del contrato y el directorio después para preservar su publicación.
     try:
         with os.fdopen(fd, 'w') as handle:
             json.dump(value, handle, indent=2)
@@ -216,6 +217,7 @@ class AutonomousRecovery(GuidedRecovery):
         return result
 
 
+# La entrada distingue verificación en caliente de recuperación en arranque frío; solo esta última requiere autorización y quiescencia.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group(required=True)

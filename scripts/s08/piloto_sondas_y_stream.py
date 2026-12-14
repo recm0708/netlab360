@@ -228,6 +228,7 @@ def verify_blackbox_privileges(unit, namespace, worker, icmp_raw):
             "no_new_privileges": True, "namespace_verified": True}
 
 
+# El piloto blackbox prepara una configuración propia y verifica disponibilidad y privilegios por namespace antes de medir.
 def blackbox(stage, evidence, prefix, binary):
     config = stage / "blackbox.yml"
     config.write_bytes((REPO / "servicios/observabilidad/blackbox/s08-blackbox.yml").read_bytes())
@@ -246,10 +247,12 @@ def blackbox(stage, evidence, prefix, binary):
         print("ICMP_MODO=" + origin + ":" + ("CAP_NET_RAW" if icmp_raw else "PING_GROUP"),
               flush=True)
         unit = prefix + "-bb-" + origin.lower()
+        # La unidad blackbox temporal debe estar activa en su namespace y superar la comprobación de privilegios antes de emitir sondas.
         with service(unit, [str(binary), "--config.file=" + str(config),
                             "--web.listen-address=127.0.0.1:9115"], namespace, icmp_raw=icmp_raw):
             wait_for(lambda: active(unit) and not free(namespace, 9115))
             privileges = verify_blackbox_privileges(unit, namespace, worker, icmp_raw)
+            # Se ejecutan exclusivamente las sondas del origen actual y se verifican las identidades de ambos extremos de cada ruta.
             for identifier in slo.PROBES:
                 item = slo.probe(identifier)
                 if item["origin"] != origin:
@@ -368,10 +371,12 @@ def alertmanager(stage, evidence, prefix, binary):
     config.chmod(0o644)
     state = stage / "alert-state"
     sudo("/usr/bin/install", "-d", "-o", ACCOUNT, "-g", ACCOUNT, "-m", "0700", str(state))
+    # El receptor HTTP temporal permite verificar entregas de Alertmanager sin utilizar el receptor operacional persistente.
     with ThreadingHTTPServer(("127.0.0.1", 9193), Receiver) as listener:
         thread = threading.Thread(target=listener.serve_forever, daemon=True)
         thread.start()
         try:
+            # Alertmanager debe responder en su endpoint local antes de enviar alertas de prueba al receptor temporal.
             with service(prefix + "-am", [str(binary), "--config.file=" + str(config),
                          "--storage.path=" + str(state), "--web.listen-address=127.0.0.1:9093",
                          "--cluster.listen-address="], lifetime=90, share_root=share):
@@ -448,11 +453,13 @@ def iperf(evidence, prefix):
         raise RuntimeError("IPERF_PORT_BUSY")
     if sudo("/usr/bin/flock", "-n", LOCK, "/usr/bin/true", check=False).returncode:
         raise RuntimeError("BROKER_BUSY")
+    # El bloqueo compartido reserva la ventana de transferencias y verifica que otros ejecutores no puedan obtenerla simultáneamente.
     with service(prefix + "-lock", ["/usr/bin/flock", "-n", LOCK, "/usr/bin/sleep", "90"],
                  lifetime=95, root=True):
         wait_for(lambda: active(prefix + "-lock") and
                  sudo("/usr/bin/flock", "-n", LOCK, "/usr/bin/true", check=False).returncode == 1)
         summaries = []
+        # Cada perfil de transferencia valida los extremos de la ruta y conserva evidencias independientes de emisor y receptor.
         for profile, route in (("tcp-10s", "HQ_A_S1"), ("udp-10s", "HQ_A_S2")):
             src, dst, server, client, ct, st = transfer_executor.commands(profile, route)
             probe_executor.verify_identity(src, dst, probe_executor.invoke)
@@ -460,6 +467,7 @@ def iperf(evidence, prefix):
             paths = [evidence / (profile + "-" + role + ".jsonl") for role in ("rx", "tx")]
             processes = []
             handles = []
+            # Los procesos de transferencia se inician con salidas exclusivas por rol y el cliente espera el puerto del servidor.
             try:
                 for unit, endpoint, args, seconds, path in zip(
                         units, (dst, src), (server, client), (st, ct), paths):
@@ -531,6 +539,7 @@ def main():
     prefix = "netlab360-s08-pilot-" + stage.name.split(".")[-1].lower()
     print("ENTORNO_PILOTO=" + str(stage), flush=True)
     completed = False
+    # Los pilotos seleccionados comparten una etapa de preparación y registran el cierre de sus recursos incluso cuando alguno falla.
     try:
         if args.only in ("all", "blackbox"):
             bb = package(stage, "prometheus-blackbox-exporter", "0.26.0-2",

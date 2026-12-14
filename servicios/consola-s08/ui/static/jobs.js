@@ -203,7 +203,9 @@ function createJobsView(context, request, formatDate, preserve = operation => op
       for(const [index,value] of [dateLabel(job.created_at_utc),actionLabel(job.selection),profileLabel(job.selection),
           routes[job.selection.route]||job.selection.route,statusLabel(job)].entries()){
         const td=document.createElement("td");td.textContent=value;
-        if(index===4){td.dataset.state=job.execution_quality==="UNCERTAIN"?"warn":job.status==="SUCCEEDED"?"ok":job.status==="FAILED"?"fault":"unknown";td.title=job.status;}
+        if(index===4){td.dataset.state=job.execution_quality==="UNCERTAIN"?"warn":job.status==="SUCCEEDED"?"ok":job.status==="FAILED"?"fault":"unknown";td.title=job.status;
+          // Solo presentamos el estado ya clasificado; conservamos el código técnico.
+          if(typeof presentStateCell==="function")presentStateCell(td);}
         tr.append(td);
       }
       const td=document.createElement("td"),button=document.createElement("button");

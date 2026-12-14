@@ -87,6 +87,7 @@ def open_store(path):
     if path.is_symlink() or (path.exists() and not path.is_file()):
         raise ValueError("INVALID_STORE_PATH")
     conn = sqlite3.connect(path, timeout=5)
+    # La base SQLite solo se inicializa si está vacía y su versión es reconocida; las conexiones fallidas se cierran.
     try:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         if version not in (0, VERSION):
@@ -115,8 +116,10 @@ def import_batch(conn, batch):
         raise ValueError("INVALID_BATCH")
     events = [checked_event(e) for e in batch["events"]]
     stats = {"received": len(events), "inserted": 0, "duplicates": 0, "late": 0}
+    # La transacción serializa la inserción de eventos y permite detectar conflictos sin publicar lotes parcialmente aceptados.
     try:
         conn.execute("BEGIN IMMEDIATE")
+        # Un identificador repetido debe conservar su contenido de identidad; el orden tardío se calcula sin avanzar la frontera con datos inválidos.
         for e in events:
             key = e["event_id"]
             existing = conn.execute("SELECT payload FROM events WHERE event_id=?", (key,)).fetchone()

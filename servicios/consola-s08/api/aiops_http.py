@@ -92,6 +92,7 @@ def register_aiops(app: FastAPI, directory):
                 headers={"Retry-After": "3"}
             )
 
+        # Serializamos la adquisición AIOps y ejecutamos la lectura bloqueante fuera del bucle asíncrono de la API.
         async with gate:
 
             try:

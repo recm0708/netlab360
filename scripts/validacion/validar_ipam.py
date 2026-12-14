@@ -68,6 +68,7 @@ def main() -> None:
     vlan_ids: set[int] = set()
     router_names: set[str] = set()
 
+    # Validamos la unicidad de routers y las redes de cada sede antes de añadirlas al inventario de prefijos.
     for site, definition in sites.items():
         router = definition["router"]
         check(router not in router_names, f"Router duplicado: {router}")
@@ -87,6 +88,7 @@ def main() -> None:
 
     link_ids: set[str] = set()
     links = data["wan_links"]
+    # Cada WAN debe declarar un identificador único y un prefijo punto a punto del tamaño previsto.
     for link in links:
         label = link["id"]
         check(label not in link_ids, f"WAN ID duplicado: {label}")

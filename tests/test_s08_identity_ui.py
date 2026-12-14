@@ -242,10 +242,10 @@ for (const [grant, allowed, expected] of [
             self.assertIn('"'+path+'"',js)
         self.assertIn('grant.mfa_required === false',js)
         self.assertNotIn('localStorage',js)
-        # Las tres tablas conservan sus filas y ofrecen desplazamiento por teclado.
-        for label in ('Historial personal de seguridad', 'Inventario de cuentas', 'Auditoría general de seguridad'):
+        # Las cuatro tablas conservan sus filas y ofrecen desplazamiento por teclado.
+        for label in ('Historial personal de seguridad', 'Inventario de cuentas', 'Auditoría general de seguridad', 'Registro de lecturas de notificaciones'):
             self.assertIn('class="identity-table identity-table-scroll" role="region" aria-label="'+label+'" tabindex="0"',html)
-        self.assertEqual(html.count('class="identity-table identity-table-scroll"'),3)
+        self.assertEqual(html.count('class="identity-table identity-table-scroll"'),4)
         css=(UI/'static/identity-access.css').read_text()
         self.assertIn('max-height:clamp(12rem,40vh,22rem); overflow:auto',css)
         self.assertIn('.identity-table-scroll thead th',css)

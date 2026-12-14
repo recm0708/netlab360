@@ -39,6 +39,7 @@ def normalize(payload):
     if not isinstance(alerts, list) or not 1 <= len(alerts) <= 64:
         raise ValueError("INVALID_ALERT_COUNT")
     records = []
+    # Cada alerta se valida y normaliza antes de derivar su huella de etiquetas y registrar su transición temporal.
     for item in alerts:
         if not isinstance(item, dict):
             raise ValueError("INVALID_ALERT")
@@ -78,6 +79,7 @@ def normalize(payload):
 def initialize(path):
     if path.is_symlink() or not path.parent.is_dir() or path.parent.is_symlink():
         raise ValueError("INVALID_HISTORY_PATH")
+    # La base del receptor usa WAL y transacciones para persistir notificaciones sin depender del proceso HTTP.
     with closing(sqlite3.connect(path, timeout=5)) as db:
         db.execute("PRAGMA journal_mode=WAL")
         with db:
@@ -128,6 +130,7 @@ def inspect(path, scope):
         return {"source": "alertmanager_webhook", "scope": scope, "total": total, "records": rows}
 
 
+# El receptor limita el tiempo de conexión y evita registrar cabeceras de autenticación o cuerpos de solicitudes.
 class Receiver(BaseHTTPRequestHandler):
     def setup(self):
         super().setup()

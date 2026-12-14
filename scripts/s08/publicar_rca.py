@@ -59,6 +59,7 @@ def read_protected(directory, filename, limit, group, mode):
         os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     )
 
+    # La lectura protegida verifica la custodia del directorio padre y abre el archivo mediante su descriptor para controlar su identidad.
     try:
         info = os.fstat(parent)
 
@@ -76,6 +77,7 @@ def read_protected(directory, filename, limit, group, mode):
             dir_fd=parent
         )
 
+        # El descriptor abierto se valida por propietario, grupo, número de enlaces, permisos y tamaño antes de aceptar los bytes.
         try:
             info = os.fstat(fd)
 
@@ -220,6 +222,7 @@ def collect_frr(ids):
 
 def read_inference(group):
     """Leer el resultado interno sin ejecutar una inferencia adicional."""
+    # La fuente de inferencia distingue indisponibilidad de contenido inválido, evitando presentar un corte defectuoso como evidencia válida.
     try:
         raw = read_protected(
             INFERENCE, FILENAME,
@@ -360,6 +363,7 @@ def run_worker(request, worker):
         "HOME": worker.pw_dir,
     }
 
+    # El proveedor RCA se ejecuta con identidad de worker y su salida se captura en un temporal con lectura acotada.
     with tempfile.TemporaryFile() as output:
         result = subprocess.run(
             [
@@ -448,6 +452,7 @@ def main():
 
     lock = os.open(LOCK, os.O_RDONLY | os.O_NOFOLLOW)
 
+    # El supervisor verifica tipo, propietario, enlaces y permisos del lock antes de adquirirlo y publicar el nuevo corte.
     try:
         info = os.fstat(lock)
 

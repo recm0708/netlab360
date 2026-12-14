@@ -85,6 +85,7 @@ class TestFaucetLogRecovery(unittest.TestCase):
         self.assertFalse(any(c.args[:2] == ("docker", "start")
                              for c in root.call_args_list))
 
+    # Simulamos fallos de conectividad o FIB durante la recuperación de Faucet y comprobamos que no se persiste un estado active injustificado.
     def test_no_declarar_active_si_no_pasan_pings_o_fib(self):
         state = {"status": "needs_inspection"}
         with mock.patch.object(module, "preflight",

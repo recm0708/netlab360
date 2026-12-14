@@ -108,6 +108,7 @@ def validate_snapshot(data: object, *, now: datetime | None = None) -> dict:
         raise ValueError("probe_identity_mismatch")
 
     clean = {}
+    # Admitimos únicamente sondeos ICMP recientes de tres paquetes dentro del alcance de entrenamiento sin pérdida.
     for item in measurements:
         identity = item["probe_id"]
         expected = PROBE_TARGETS[identity]

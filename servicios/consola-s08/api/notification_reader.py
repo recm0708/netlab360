@@ -45,6 +45,7 @@ def project(raw, scope):
             or len(result["records"]) != min(result["total"], 200)):
         raise ValueError("NOTIFICATION_RESULT")
     rows = []
+    # Validamos identidad, alcance y estado de cada registro devuelto por el lector de notificaciones.
     for row in result["records"]:
         if (type(row["id"]) is not int or row["id"] <= 0 or row["scope"] != scope
                 or row["status"] not in ("firing", "resolved")):
@@ -90,6 +91,7 @@ def collect(scope):
               "transport": "UNKNOWN", "total": None, "records": [], "truncated": False}
     try:
         identity()
+        # Contrastamos las credenciales del extremo UNIX antes de confiar en la respuesta del servicio de lectura.
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
             conn.settimeout(3)
             conn.connect(str(SOCKET))

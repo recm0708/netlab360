@@ -305,6 +305,7 @@ class AssistantStructureTests(unittest.TestCase):
         self.assertIn('copilotForm.requestSubmit()', self.js)
 
 
+# Verificamos el contrato HTTP del RAG, la continuidad aislada de sesiones, las citas documentales y la precedencia de seguridad con proveedores simulados.
 @unittest.skipUnless(ui.AVAILABLE, "Dependencias API requeridas")
 # Ejercitamos el contrato HTTP con identidades sintéticas y transporte controlado.
 class RagHttpTests(unittest.TestCase):
@@ -656,6 +657,7 @@ class RagHttpTests(unittest.TestCase):
             "/api/v1/rag/last", headers=headers
         ).json(), {"exchange": expected, "history": [expected]})
 
+    # Contrastamos la acumulación de respuestas de distintos modos y el límite de continuidad por sesión.
     def test_history_multiple_modes_and_limit(self):
         headers = self.identity()
         first = self.create_exchange(headers)

@@ -112,6 +112,7 @@ def inspect_router(container: str, runner=run) -> dict:
         if "no such object" in detail or "no such container" in detail:
             return {"running": False, "pid": None}
         raise ObserveError(f"Docker inaccesible o permiso no disponible: {r.stderr.strip()[:120]}")
+    # Comprobamos nombre, proyecto Docker, modo de red y PID del contenedor antes de asociar observaciones con el router esperado.
     try:
         obj = json.loads(r.stdout)[0]
         if obj["Name"].lstrip("/") != container:
@@ -144,6 +145,7 @@ def status_of_link(link: dict | None) -> int:
     return 1 if "UP" in link.get("flags", []) else 0
 
 
+# La adquisición multisede distingue la disponibilidad de la fuente de los estados observados de cada recurso del inventario.
 def collect(sot: dict, runner=run, hostname=None) -> dict:
     observed = datetime.now(timezone.utc).isoformat(timespec="seconds")
     state = {
@@ -152,6 +154,7 @@ def collect(sot: dict, runner=run, hostname=None) -> dict:
         "scope": "Docker/router existence and interface administrative flags; no OSPF or HTTP health claim",
         "routers": {}, "sites": {}, "errors": [],
     }
+    # Verificamos la gestión administrativa y elegimos una fuente privilegiada validada o la inspección declarada antes de proyectar interfaces.
     try:
         management_guard(runner, hostname)
         privileged = trusted_snapshot(runner)
@@ -171,6 +174,7 @@ def collect(sot: dict, runner=run, hostname=None) -> dict:
                 }
         active = sum(int(x["running"]) for x in discovered.values())
         state["topology"] = "offline" if active == 0 else "partial" if active < 3 else "active"
+        # Conservamos las direcciones esperadas del SoT separadas del estado administrativo observado y usamos -1 cuando el router no está disponible.
         for logical, device in sorted(sot["devices"].items()):
             runtime = discovered[logical]
             site = logical.replace("R-", "")

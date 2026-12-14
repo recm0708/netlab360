@@ -147,6 +147,7 @@ def run(conn, selection, uid, gid):
             tx.poll(tx_handle, complete)
             rx.poll(rx_handle, complete)
     cancelled = False
+    # Verificamos ambos extremos y la disponibilidad de puertos antes de iniciar procesos de transferencia.
     try:
         verify_identity(src, dst, T.invoke)
         verify_identity(dst, src, T.invoke)
@@ -154,6 +155,7 @@ def run(conn, selection, uid, gid):
             return final("UNCERTAIN")
         try:
             control.check()
+            # El receptor se mantiene bajo gestión de procesos y debe acreditar la escucha en su dirección antes de iniciar el emisor.
             with T.managed(dst.namespace, server, st) as (receiver, out_rx, err_rx):
                 for _ in range(30):
                     control.check()
@@ -165,6 +167,7 @@ def run(conn, selection, uid, gid):
                 else:
                     raise ValueError("RECEIVER_NOT_READY")
                 control.check()
+                # Supervisamos ambos trabajadores con un plazo común, comprobación de cancelación y detección de terminaciones anómalas.
                 with T.managed(src.namespace, client, ct) as (sender, out_tx, err_tx):
                     deadline = time.monotonic() + ct + 5
                     while sender.poll() is None or receiver.poll() is None:

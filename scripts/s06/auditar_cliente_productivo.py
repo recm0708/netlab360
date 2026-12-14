@@ -78,6 +78,7 @@ def confirm_route(value: object, target: str) -> dict:
     }
 
 
+# La interfaz candidata debe ser única, corresponder al dispositivo y estar UP; su identidad observada no autoriza una intervención.
 def confirm_link(value: object) -> dict:
     if not isinstance(value, list) or len(value) != 1:
         raise RuntimeError("Interfaz candidata ausente o no univoca")
@@ -117,6 +118,7 @@ def ensure_isolated_cleanup(names: set[str], state_absent: bool) -> None:
         raise RuntimeError("Inventario de namespaces fuera de referencia")
 
 
+# La auditoría de solo lectura combina qdisc, rutas, servicios y topología para documentar el cliente real sin autorizar cambios ni entrenamiento.
 def inspect() -> dict:
     if os.geteuid() == 0:
         raise RuntimeError("No ejecutar la auditoria como root")

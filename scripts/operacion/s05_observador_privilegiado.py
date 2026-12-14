@@ -112,6 +112,7 @@ def lacp_observation() -> dict:
     """Cada sede es UNKNOWN si faltan permisos, propiedad o sondeo real."""
     stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
     sites = {}
+    # Evaluamos cada agregado a partir de la identidad registrada y los miembros observados en ambos extremos; una fuente dudosa queda desconocida.
     for site, (switch, client) in LACP_SITES.items():
         unknown = {"status": "unknown", "switch_members": None,
                    "client_members": None, "source": "iproute2 JSON + /proc/net/bonding (si falta ad_num_ports)"}
@@ -148,12 +149,14 @@ def lacp_observation() -> dict:
     }
 
 
+# Contrastamos identidad del bridge, puertos, contenedor Faucet y controlador; un fallo de adquisición conserva el estado desconocido.
 def sdn_observation() -> dict:
     stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
     unknown = {"owner": "NETLAB360_S05_SDN_OBSERVATION_V1",
                "observed_at_utc": stamp, "available": False,
                "status": "unknown", "connected": None,
                "flow_count": None, "source": "OVS OpenFlow13 / Docker"}
+    # La observación SDN exige identificar bridge y controlador; solo se informa un conteo de flujos cuando se acredita su conexión.
     try:
         state = safe_json(SDN_STATE, SDN_OWNER)
         if state.get("status") != "active" or state.get("bridge") != SDN_BRIDGE:
@@ -224,6 +227,7 @@ def ensure_state() -> dict:
     return ids
 
 
+# Vinculamos la inspección Docker al ID esperado, nombre, proyecto y modo de red; solo publicamos PID válido si está en ejecución.
 def inspect(name: str, expected_id: str) -> dict:
     rows = json.loads(run("/usr/bin/docker", "inspect", name))
     if not isinstance(rows, list) or len(rows) != 1:
@@ -269,6 +273,7 @@ def fib(pid: int, site: str, target: str) -> dict | None:
         return None
 
 
+# La instantánea privilegiada confirma identidad del laboratorio y routers; LACP y SDN son extensiones que no invalidan el contrato FRR/FIB.
 def snapshot() -> dict:
     if os.geteuid() != 0:
         raise RuntimeError("Este ejecutable requiere root mediante sudoers acotado")

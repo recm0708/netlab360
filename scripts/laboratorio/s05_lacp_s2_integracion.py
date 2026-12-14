@@ -125,6 +125,7 @@ def links(ns: str) -> dict[str, dict]:
     return {item["ifname"]: item for item in items}
 
 
+# La instantánea de S2 registra identidad y VLAN de los puertos protegidos, no los que se incorporarán durante la prueba.
 def protected_snapshot() -> dict:
     devices = links(SW)
     if not set(PROTECTED).issubset(devices):
@@ -317,6 +318,7 @@ def ping_verified(ns: str, target: str, *,
     if attempts < 1 or attempts > 3:
         raise ValueError("Número de intentos fuera del contrato 1..3")
     last: Exception | None = None
+    # Los reintentos ICMP de S2 están limitados y documentan la diferencia entre timeout y error de comando o conectividad.
     for attempt in range(1, attempts + 1):
         try:
             ns_exec(ns, "ping", "-n", "-c", "2", "-W", "2",
@@ -370,6 +372,7 @@ def status(data: dict, ping: bool = True) -> None:
     print("S05_LACP_S2_STATUS=OK")
 
 
+# Retiramos el agregado S2 únicamente después de comprobar identidades, estado administrativo y ausencia de procesos en su cliente.
 def cleanup(data: dict) -> None:
     if data.get("status") not in ("creating", "active", "cleanup_pending"):
         raise RuntimeError("Estado de LACP S2 no autoriza limpieza")
@@ -405,6 +408,7 @@ def cleanup(data: dict) -> None:
     print("S05_LACP_S2_S02_CONSERVADO=SI")
 
 
+# Creamos el agregado S2 con marca de propiedad y validación posterior; un despliegue incompleto activa la retirada selectiva.
 def up() -> None:
     before = precheck()
     data = {

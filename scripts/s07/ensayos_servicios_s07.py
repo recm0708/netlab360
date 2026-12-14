@@ -112,6 +112,7 @@ def assess(case,stage,a,r,rec,not_before=None):
 def capture(directory,case,stage,not_before=None,timeout=18):
     end=time.monotonic()+timeout
     attempt=0
+    # Cada intento conserva las observaciones originales y el resultado del contrato de la etapa, aunque no coincida con lo esperado.
     while True:
         attempt+=1
         a=collect()
@@ -136,6 +137,7 @@ def capture(directory,case,stage,not_before=None,timeout=18):
         time.sleep(.75)
 
 
+# La prueba HTTP comienza con la línea base validada y arma un rescate independiente antes de detener el backend principal.
 def http_case(directory):
     ha=load_s05("s05_ha_http_failover.py")
     ha.check()
@@ -151,6 +153,7 @@ def http_case(directory):
         raise RuntimeError("HTTP_WATCHDOG_NOT_READY")
     changed=False
     restored=False
+    # Se vuelve a comprobar el watchdog inmediatamente antes del corte y se registra el instante que delimita la ventana de falla.
     try:
         ha.check()
         if not active(unit+".timer"):
@@ -189,6 +192,7 @@ def http_case(directory):
     return results
 
 
+# Conservamos evidencias base, estímulo y retorno del miembro LACP de S1, contrastando preflight y alcance del recurso.
 def lacp_case(directory):
     fault=load_s05("s05_lacp_s1_falla_retorno.py")
     lab=fault.lab
@@ -230,6 +234,7 @@ def reuse_http(source,directory):
         raise ValueError("HTTP_ACCEPTANCE_INVALID")
     records=[]
     previous=approval["approved_at_utc"]
+    # La reutilización de evidencia HTTP exige archivo regular, nombre previsto, escenario correcto y observación real coincidente.
     for stage in ("baseline","fault","recovery"):
         meta=old[stage]
         name=meta["file"]

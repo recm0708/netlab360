@@ -18,7 +18,19 @@
   <header class="identity-header">
     <div class="identity-header-brand"><button id="identity-menu-toggle" type="button" class="secondary" aria-controls="identity-nav" aria-expanded="true" aria-label="Contraer menú" hidden><svg class="menu-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><a class="brand" href="/"><span><strong>NETLAB360</strong><small>Consola de operaciones</small></span></a></div>
     <div class="identity-header-actions">
+      <!-- El indicador se muestra solo en la ruta de acceso, también durante MFA. -->
+      <div id="public-network-health" class="nl-network-status" role="status" hidden><span>Estado de la red</span><strong data-health-value data-state="unknown">Sin información</strong></div>
       <button id="return-console-header" type="button" class="header-icon" aria-label="Volver a la consola" title="Volver a la consola" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 17l-5-5 5-5M5 12h14M14 4h7v16h-7"/></svg></button>
+      <details id="security-notification-menu" class="header-popover" hidden>
+        <summary id="security-notification-bell" class="header-icon" aria-label="Notificaciones de seguridad" title="Notificaciones de seguridad"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="security-notification-badge" class="security-notification-badge" hidden></span></summary>
+        <section class="header-popover-panel panel notification-panel" aria-labelledby="security-notification-heading">
+          <h2 id="security-notification-heading">Notificaciones de seguridad</h2>
+          <p id="security-notification-count" role="status" class="muted">Sin consulta.</p>
+          <div class="notification-controls"><button id="security-notification-refresh" type="button" class="secondary">Actualizar</button></div>
+          <p id="security-notification-status" role="status" class="muted"></p>
+          <div id="security-notification-list" role="region" aria-label="Avisos de seguridad" tabindex="0"></div>
+        </section>
+      </details>
       <details class="header-popover appearance-menu" id="appearance-menu" data-preference="auto">
             <summary class="header-icon" aria-label="Apariencia" title="Apariencia"><span data-theme-icon="auto"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg></span><span data-theme-icon="light"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></span><span data-theme-icon="dark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.5 14.5A9 9 0 0 1 9.5 3.5a9 9 0 1 0 11 11Z"/></svg></span></summary>
             <div class="header-popover-panel panel"><label class="theme-control"><span>Apariencia</span><select id="theme-select" aria-label="Apariencia"><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label></div>
@@ -153,7 +165,7 @@
       <section id="accounts-panel" class="panel" hidden>
         <h2>Administración de cuentas</h2>
         <div class="identity-actions"><button id="account-new" type="button">Crear cuenta</button><button id="account-refresh" type="button" class="identity-secondary">Actualizar</button><button id="account-next" type="button" hidden>Siguiente página</button><label class="identity-account-filter">Mostrar<select id="account-state-filter"><option value="active">Activas y pendientes</option><option value="disabled">Deshabilitadas</option><option value="archived" hidden>Archivadas</option><option value="all">Todas</option></select></label></div>
-        <div class="identity-table identity-table-scroll" role="region" aria-label="Inventario de cuentas" tabindex="0"><table><thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th>MFA</th><th>Contraseña</th><th>Acciones</th></tr></thead><tbody id="account-rows"></tbody></table></div>
+        <div class="identity-table identity-table-scroll" role="region" aria-label="Inventario de cuentas" tabindex="0"><table><thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th>MFA</th><th>Contraseña</th><th>Inactividad</th><th>Acciones</th></tr></thead><tbody id="account-rows"></tbody></table></div>
         <div id="account-secret" class="identity-secret" hidden>
           <strong>Contraseña temporal generada</strong><p>Se muestra una sola vez. Entregue la contraseña por un canal privado.</p>
           <pre id="account-secret-value" tabindex="0"></pre><div class="identity-actions"><button id="account-copy" type="button">Copiar contraseña</button><button id="account-dismiss" type="button" class="identity-secondary">Ya la guardé</button></div>
@@ -165,6 +177,12 @@
         <div class="identity-actions"><button id="global-refresh" type="button" class="identity-secondary">Eventos recientes</button><button id="global-next" type="button" class="identity-secondary" hidden>Eventos anteriores</button><span id="global-live-state" class="muted" role="status">Eventos recientes · actualización automática</span></div>
         <label>Filtrar esta página<input id="global-filter" type="search" maxlength="100" placeholder="Usuario o evento"></label>
         <div class="identity-table identity-table-scroll" role="region" aria-label="Auditoría general de seguridad" tabindex="0"><table><thead><tr><th>Fecha y hora</th><th>Evento</th><th>Actor</th><th>Cuenta</th></tr></thead><tbody id="global-rows"></tbody></table></div>
+      </section>
+      <section id="notification-log-panel" class="panel" hidden>
+        <h2>Registro de notificaciones</h2>
+        <p class="muted">Primera lectura compartida, sin alterar la resolución operacional. Retención de 90 días. Los registros anteriores a esta función no tienen metadatos reconstruidos.</p>
+        <div class="identity-actions"><button id="notification-log-refresh" type="button" class="identity-secondary">Consultar lecturas recientes</button><button id="notification-log-next" type="button" class="identity-secondary" hidden>Lecturas anteriores</button><span id="notification-log-status" role="status" class="muted">Sin consultar</span></div>
+        <div class="identity-table identity-table-scroll" role="region" aria-label="Registro de lecturas de notificaciones" tabindex="0"><table><thead><tr><th>Fecha y hora del aviso</th><th>Notificación</th><th>Recurso</th><th>Categoría</th><th>Usuario</th><th>Rol</th><th>Fecha y hora de lectura</th><th>Acción</th></tr></thead><tbody id="notification-log-rows"></tbody></table></div>
       </section>
       <!-- La entrega de códigos es efímera; el usuario controla su resguardo. -->
       <section id="codes-panel" class="panel" hidden>
@@ -245,6 +263,18 @@
     </div>
   </dialog>
   <!-- Los accesos propios utilizan iconos vectoriales locales. -->
+  <!-- La política requiere credenciales propias y no comparte formularios de otras operaciones. -->
+  <dialog id="idle-policy-dialog" class="switch-auth-dialog" aria-labelledby="idle-policy-heading">
+    <h2 id="idle-policy-heading">Política de inactividad</h2>
+    <p id="idle-policy-target" class="muted"></p>
+    <form id="idle-policy-form" method="post">
+      <label>Inactividad permitida (minutos)<input name="minutes" type="number" min="2" max="30" step="1" required></label>
+      <p class="muted">Aviso adicional de 1 minuto. Límite absoluto de 8 horas. Las sesiones vigentes se ajustan al nuevo plazo.</p>
+      <label>Su contraseña actual<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+      <label>Su código del autenticador<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+      <div class="identity-actions"><button type="submit">Confirmar cambio</button><button id="idle-policy-cancel" type="button" class="identity-secondary">Cancelar</button></div>
+    </form>
+  </dialog>
   <template id="identity-sections-template">
 <a href="#profile-panel" data-panel="profile" title="Mi perfil" aria-label="Mi perfil"><svg class="nav-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21v-2a8 8 0 0 1 16 0v2"/></svg><span class="nav-text">Mi perfil</span></a>
 <a href="#password-panel" data-panel="password" title="Contraseña" aria-label="Contraseña"><svg class="nav-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 10V7a5 5 0 0 1 10 0v3M4 10h16v11H4zM12 14v3"/></svg><span class="nav-text">Contraseña</span></a>
@@ -252,6 +282,7 @@
 <a href="#history-panel" data-panel="history" title="Actividad y sesión" aria-label="Actividad y sesión"><svg class="nav-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 9-9M3 3v9h9M12 7v5l3 2"/></svg><span class="nav-text">Actividad y sesión</span></a>
 <a href="#accounts-panel" data-panel="accounts" title="Administración de cuentas" aria-label="Administración de cuentas"><svg class="nav-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3 20v-3a6 6 0 0 1 12 0v3M17 10h5m-2.5-2.5v5"/></svg><span class="nav-text">Administración de cuentas</span></a>
 <a href="#global-audit-panel" data-panel="global-audit" title="Auditoría general" aria-label="Auditoría general"><svg class="nav-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/></svg><span class="nav-text">Auditoría general</span></a>
+<a href="#notification-log-panel" data-panel="notification-log" title="Registro de notificaciones" aria-label="Registro de notificaciones"><svg class="nav-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/></svg><span class="nav-text">Registro de notificaciones</span></a>
   </template>
 </body>
 </html>

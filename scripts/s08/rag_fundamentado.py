@@ -231,6 +231,7 @@ def retrieve(question, limit=3):
 
     ranked = []
 
+    # La recuperación pondera coincidencias directas por encima de términos relacionados y ordena los resultados con criterio reproducible.
     for row in data["entries"]:
 
         direct = query.intersection(row["terms"])
@@ -255,6 +256,7 @@ def retrieve(question, limit=3):
     ]
 
 
+# Los fragmentos se construyen a partir del índice autorizado y conservan identidad y revisión documental para validar las citas.
 def prepare_fragments(sources):
     data = index()
 
@@ -291,6 +293,7 @@ def prepare_fragments(sources):
 
         excerpt = row["excerpt"]
 
+        # El inventario se fragmenta por entradas y el texto documental por párrafos, conservando contenido reconocible de la fuente.
         if identifier == "INVENTORY":
 
             chunks = re.split(
@@ -319,6 +322,7 @@ def prepare_fragments(sources):
                 else:
                     chunks.append(paragraph)
 
+        # Cada fragmento debe existir literalmente en el extracto y respetar el límite de tamaño antes de recibir un identificador de cita.
         for number, chunk in enumerate(chunks, 1):
 
             value = chunk.strip()
@@ -441,6 +445,7 @@ def generate_general(question):
         return raw, result("INVALID", "GENERAL_REJECTED")
 
 
+# La política de consulta tiene prioridad sobre la generación; la modalidad general explícita se separa de la selección documental fundamentada.
 def generate(question, sources=None):
     policy = query_policy(question)
 
@@ -563,6 +568,7 @@ def generate(question, sources=None):
     ):
         return raw, result("INVALID", "INCOMPLETE_GENERATION")
 
+    # La salida del modelo se interpreta como selección estructurada sin claves duplicadas y se rechaza si no cumple el catálogo de fragmentos.
     try:
         selection = json.loads(
             raw["response"],

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from . import storage
 
 VERSION = 4
-SUPPORTED_VERSIONS = (4, 5)
+SUPPORTED_VERSIONS = (4, 5, 6)
 SECURITY_TABLES = ("identity_mfa_rotation", "identity_session_context", "identity_profile_options", "identity_password_changes", "identity_admin_enrollment", "identity_recovery", "identity_attempts", "identity_mfa")
 TABLES = storage.TABLES_V3 | {"identity_roles", *SECURITY_TABLES}
 # No alteramos las restricciones del rol legado ni sus consumidores protegidos.
@@ -110,7 +110,7 @@ def validate_current(db):
 
 def is_archived(db, username):
     """Excluir identidades retiradas sin consultar tablas inexistentes en v4."""
-    return current_version(db) == 5 and db.execute(
+    return current_version(db) in (5, 6) and db.execute(
         "SELECT 1 FROM identity_archive WHERE username=?", (username,)).fetchone() is not None
 
 
@@ -129,6 +129,7 @@ def inspect(directory):
 def migrate_v4(directory):
     """Migrar explícitamente una base aislada; conservar filas y evitar promociones."""
     path = storage._directory(directory, create=False)
+    # La migración v4 conserva los roles previos y confirma el nuevo esquema únicamente tras validarlo.
     with closing(storage._connect(path, readonly=False)) as db:
         db.execute("BEGIN IMMEDIATE")
         try:

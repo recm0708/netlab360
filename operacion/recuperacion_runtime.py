@@ -94,6 +94,7 @@ def wait_for(check, timeout=90):
     deadline = time.monotonic() + timeout
     last = "CONDITION_FALSE"
 
+    # Repetimos la comprobación hasta el plazo monotónico y retenemos la clase del último error para el diagnóstico.
     while time.monotonic() < deadline:
 
         try:
@@ -255,6 +256,7 @@ def effective_unit(unit, expected_dropins=()):
 
     path = Path("/etc/systemd/system") / unit
 
+    # La plantilla debe proceder exclusivamente de su archivo autorizado; las demás unidades deben coincidir también con los drop-ins esperados.
     if unit == TEMPLATE:
 
         require(
@@ -508,6 +510,7 @@ class ServiceRecovery:
 
         print("RECOVERY_UNITS_ACTIVE=" + stage)
 
+        # Cada etapa tiene una comprobación funcional propia: sondas y Prometheus, alertas, Grafana o la API de consola.
         if stage == "adquisicion":
 
             wait_for(prometheus_ready)

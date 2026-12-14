@@ -69,6 +69,7 @@ def publish(raw, group):
         prefix=".intent-", dir=DIRECTORY
     )
 
+    # La publicación de Intent escribe en un temporal con propietario y modo explícitos antes de reemplazar el corte persistente.
     try:
 
         with os.fdopen(fd, "wb") as stream:

@@ -26,6 +26,7 @@ def provisioning_uri(username, seed):
 
 def start(directory, token, csrf, password, current_code, key):
     """Preparar un factor nuevo solo tras reautenticación; conservar el factor vigente."""
+    # El factor candidato se vincula a la sesión reautenticada y no reemplaza todavía al factor activo.
     with mfa.transaction(directory) as db:
         actor = sessions.authorized(db, token, 'mfa:manage:self', csrf=csrf, require_csrf=True)
         if actor is None:
@@ -47,6 +48,7 @@ def start(directory, token, csrf, password, current_code, key):
 
 def confirm(directory, token, csrf, password, new_code, key):
     """Confirmar el nuevo TOTP y sustituir factor, recuperación y sesiones atómicamente."""
+    # La rotación confirma el factor pendiente de esa sesión, renueva los códigos de recuperación y revoca sesiones previas.
     with mfa.transaction(directory) as db:
         actor = sessions.authorized(db, token, 'mfa:manage:self', csrf=csrf, require_csrf=True)
         if actor is None:

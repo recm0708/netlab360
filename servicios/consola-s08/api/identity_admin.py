@@ -2,6 +2,7 @@
 from contextlib import closing
 
 from . import identity_policy as policy, identity_sessions as sessions, identity_storage as persistence
+from . import identity_idle as idle
 
 
 def list_accounts(directory, token, *, after='', limit=50, state='all'):
@@ -11,12 +12,15 @@ def list_accounts(directory, token, *, after='', limit=50, state='all'):
     if state not in ('all', 'active', 'disabled', 'archived'):
         raise ValueError('INVALID_PAGE')
     pending_sql = 'EXISTS(SELECT 1 FROM identity_admin_enrollment e WHERE e.username=u.username)'
+    # El inventario administrativo se obtiene dentro de una lectura coherente con la autorización de la sesión.
     with closing(sessions._read(directory)) as db:
         db.execute('BEGIN')
         actor = sessions.authorized(db, token, 'accounts:read')
         if actor is None:
             return None
-        archive_supported = persistence.current_version(db) == 5
+        version = persistence.current_version(db)
+        archive_supported = version in (5, 6)
+        idle_supported = version == idle.VERSION
         archived_sql = 'EXISTS(SELECT 1 FROM identity_archive a WHERE a.username=u.username)' if archive_supported else '0'
         stamp_sql = '(SELECT archived_at_utc FROM identity_archive a WHERE a.username=u.username)' if archive_supported else 'NULL'
         state_sql = {'all': '', 'active': ' AND NOT '+archived_sql+' AND (u.enabled=1 OR '+pending_sql+')',
@@ -36,6 +40,8 @@ def list_accounts(directory, token, *, after='', limit=50, state='all'):
                           'mfa_confirmed': bool(confirmed), 'mfa_required': role in policy.PRIVILEGED,
                           'must_change': bool(temporary), 'enrollment_pending': bool(pending),
                           'archived': bool(archived), 'archived_at_utc': archived_at,
+                          'idle_seconds': idle.seconds(db,username) if not archived else None,
+                          'idle_manageable': idle_supported and not archived and (actor['role']=='MASTER' or (actor['role']=='ADMIN' and (username==actor['username'] or role in policy.ORDINARY))),
                           'manageable': not archived and username != actor['username'] and policy.may_manage(
                               actor['role'], role, mfa_verified=True, reauthenticated=True)})
         return {'accounts': items, 'archive_supported': archive_supported, 'next_after': items[-1]['username'] if len(rows)>limit else None}

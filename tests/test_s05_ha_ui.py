@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "servicios/topologia-s05/index.html"
 
 
+# Comprobamos presentación de HA, conversión temporal en Panamá y separación entre selección de backend y ruta WAN.
 class HAUserInterfaceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

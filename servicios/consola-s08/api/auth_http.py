@@ -120,6 +120,7 @@ def register(app: FastAPI, directory) -> None:
             raise HTTPException(403)
         return user
 
+    # Revocamos la sesión con origen y CSRF válidos; descartamos el historial RAG asociado y retiramos la cookie solamente después de confirmar la revocación.
     @app.post("/api/v1/auth/logout", response_model=LogoutResult)
     async def logout(request: Request, response: Response) -> LogoutResult:
         require_origin(request)

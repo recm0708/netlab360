@@ -70,6 +70,7 @@ def project(payload, received, transport):
     result["warning_count"] = 0
     if transport != "OK":
         return result
+    # Validamos el proyecto, versión e inventario de topología y rechazamos afirmaciones de tráfico fuera del alcance del proveedor.
     try:
         if root["project"] != "NETLAB360" or root["phase"] != "S05" or type(root["schema_version"]) is not int or root["schema_version"] != 1:
             raise ValueError("INVALID_SOURCE")
@@ -112,6 +113,7 @@ def project(payload, received, transport):
                 selection = enum(row["application_selection"], ("selected", "standby", "unknown"))
                 entry["application_selection"] = selection if fresh_ha else "unknown"
             result["nodes"].append(entry)
+        # Cada enlace debe corresponder a extremos y tipo del catálogo; el estado empieza como desconocido hasta acreditar observación.
         for key, row in links.items():
             a, b, kind = LINKS[key]
             if (row["from"], row["to"], row["type"]) != (a, b, kind):
@@ -120,6 +122,7 @@ def project(payload, received, transport):
             entry = {"id": key, "from": a, "to": b, "type": kind,
                      "role": bounded(row["role"], 48), "detail": bounded(row["detail"]),
                      "status": "unknown", "scope": "INVENTORY_ONLY"}
+            # La WAN distingue estado administrativo fresco y selección FIB; una ruta seleccionada exige gateway y estado coherentes.
             if kind == "wan":
                 expected_role = "primary" if "PRIMARIA" in key else "backup"
                 if row["role"] != expected_role or status not in ("admin-up", "admin-down", "offline", "unknown"):

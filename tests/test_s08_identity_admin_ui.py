@@ -74,6 +74,12 @@ class AdminUiTests(unittest.TestCase):
         self.assertIn('accountIconButton("trash"',js)
         self.assertIn('accountIconButton("gear"',js)
         self.assertIn('id="account-editor-dialog"',html)
+        # La política usa un diálogo propio, sin transformar el permiso de gestionar cuentas.
+        self.assertIn('id="idle-policy-dialog"',html)
+        self.assertIn('name="minutes" type="number" min="2" max="30" step="1"',html)
+        self.assertIn('item.idle_manageable===true',js)
+        self.assertIn('submit("idle-policy-form"',js)
+        self.assertIn('syncIdentityDeadline()',js)
         self.assertIn('accountEditor.showModal()',js)
         self.assertIn('accountEditor.close();\n  showAccountConfirmation(summary, disabling);',js)
         self.assertNotIn('value="retire"',editor)

@@ -87,6 +87,7 @@ def event_opportunities(stage, route, models, cutoff, rows, scored):
     result = {}
     for method in METHODS:
         result[method] = []
+        # Reproducimos por evento las predicciones y cotejamos los conteos almacenados; el primer positivo es una oportunidad retrospectiva, no latencia online.
         for index, (sid, vectors) in enumerate(rows["DEGRADED"].items()):
             path = BASE / "datasets/raw" / sid / "ventanas.jsonl"
             raw = [json.loads(x) for x in read_regular(path, 2000000).decode().splitlines() if x]

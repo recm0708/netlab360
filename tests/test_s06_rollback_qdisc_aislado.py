@@ -171,6 +171,7 @@ class IsolatedRollbackTests(unittest.TestCase):
         self.assertFalse(any("netem" in q for args in calls for q in args))
         self.assertEqual(m.read_state()["state"], "PREPARED")
 
+    # Verificamos que el vencimiento del ensayo dummy retira solo la disciplina propia y registra restauración comprobada.
     def test_expire_restaura_solo_qdisc_propia(self):
         self.seed()
         calls = []

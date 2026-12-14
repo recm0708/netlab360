@@ -147,6 +147,7 @@ def transform_baseline(session: str, records: list[dict]) -> tuple[list[dict], d
     duplicates = 0
     families = set()
     counts = Counter()
+    # La línea base exige observaciones saludables y series presentes antes de aceptar datos de Prometheus.
     for rec in records:
         if rec.get("observed_healthy") is not True or rec.get("quality_warnings"):
             raise ValueError("Baseline con observaciones no saludables")
@@ -154,6 +155,7 @@ def transform_baseline(session: str, records: list[dict]) -> tuple[list[dict], d
         samples = rec.get("metric_samples")
         if not isinstance(samples, list) or not samples:
             raise ValueError("Sin series Prometheus")
+        # La identidad de la serie y la proximidad temporal respecto a la adquisición impiden mezclar métricas ajenas u obsoletas.
         for metric in samples:
             name = metric.get("name")
             if name not in S04_NAMES:
@@ -198,6 +200,7 @@ def transform_perf(session: str, records: list[dict]) -> tuple[list[dict], dict]
     output = []
     probes = Counter()
     missing = Counter()
+    # Normalizamos solamente sondeos completos y mantenemos su origen, destino y ronda para reconstruir la procedencia.
     for rec in records:
         if rec.get("kind") not in ("icmp", "http"):
             raise ValueError("Tipo de sonda desconocido")

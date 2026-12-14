@@ -66,6 +66,7 @@ class ResetTests(unittest.TestCase):
 @unittest.skipIf(os.geteuid() == 0, 'La persistencia exige usuario no root')
 class BootstrapTests(unittest.TestCase):
     """Una base sintética recién migrada permite comprobar el alta inicial."""
+    # Creamos una base nueva y comprobamos que el bootstrap genera una contraseña conforme, conserva MASTER deshabilitado hasta confirmar MFA y exige cambiar la contraseña.
     def test_generated_master(self):
         import tempfile
         from pathlib import Path

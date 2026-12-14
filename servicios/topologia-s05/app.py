@@ -146,6 +146,7 @@ def observed_lacp(source: dict | None) -> tuple[dict, str]:
             or set(data["sites"]) != set(LACP_SITES)):
         return unknown, "LACP: muestra ausente, obsoleta o no confiable"
     sites = {}
+    # Validamos la coherencia entre el estado LACP y los miembros de ambos extremos; UNKNOWN no admite conteos afirmados.
     for site in LACP_SITES:
         row = data["sites"][site]
         if not isinstance(row, dict):
@@ -220,6 +221,7 @@ def ha_observation(path: Path = HA_MONITOR) -> tuple[dict | None, str]:
     """
     if path.is_symlink() or not path.is_file():
         return None, "HA HTTP: sin observación de cliente S2"
+    # Rechazamos cortes HA fuera de vigencia o de identidad antes de utilizar su selección de backend en la topología.
     try:
         if path.stat().st_size > 8192:
             raise ValueError("Snapshot demasiado grande")
@@ -294,6 +296,7 @@ def fib_routes(*, trusted_snapshot: dict | None = None) -> tuple[dict | None, st
     """
     if WAN_STATE.is_symlink() or not WAN_STATE.is_file():
         return None, "FIB sin estado WAN legitimo"
+    # El marcador de propiedad WAN y el identificador de R-HQ delimitan qué FIB puede asociarse al laboratorio.
     try:
         state = json.loads(WAN_STATE.read_text(encoding="utf-8"))
         if state.get("owner") != "NETLAB360_S02_WAN_LINKS_V1":
@@ -301,6 +304,7 @@ def fib_routes(*, trusted_snapshot: dict | None = None) -> tuple[dict | None, st
         expected_id = (state.get("ids") or {}).get("R-HQ")
         if not isinstance(expected_id, str) or len(expected_id) < 12:
             return None, "FIB: ID de router no valido"
+        # El observador autorizado debe corresponder al proyecto, propietario e identidad del router antes de aceptar su lectura FIB.
         if os.environ.get("NETLAB360_PRIV_OBSERVER") == PRIV_HELPER:
             if trusted_snapshot is None:
                 output = command("sudo", "-n", PRIV_HELPER, "snapshot", timeout=10.0)
@@ -344,6 +348,7 @@ def fib_routes(*, trusted_snapshot: dict | None = None) -> tuple[dict | None, st
         if not isinstance(pid, int) or pid <= 1:
             return None, "FIB: PID invalido"
         routes = {}
+        # Consultamos destinos fijos de ambas sucursales y contrastamos la interfaz y puerta de enlace de cada respuesta FIB.
         for site, dest, devices in (
                 ("S1", "10.79.0.2", ("s1p", "s1b")),
                 ("S2", "10.79.0.3", ("s2p", "s2b"))):
@@ -394,6 +399,7 @@ def graph(inv: dict, snap: dict | None, ns: set[str] | None, ext: dict,
     now_panama = now_utc.astimezone(ZoneInfo("America/Panama"))
     nodes: list[dict] = []
     links: list[dict] = []
+    # Proyectamos routers y switches de la sede desde el IPAM y contrastamos su estado con las fuentes de observación, sin asumir el estado del trunk.
     for site in SITES:
         d = inv["sites"][site]
         nodes.append({"id": "R-" + site, "site": site, "type": "router",
@@ -424,6 +430,7 @@ def graph(inv: dict, snap: dict | None, ns: set[str] | None, ext: dict,
                           "from": switch, "to": host, "type": "access",
                           "role": "VLAN " + str(vid),
                           "status": "unknown", "detail": vlan["subnet"]})
+    # Distinguimos el estado administrativo del enlace de la selección FIB; una ruta de respaldo no acredita tráfico por ella.
     for w in inv["wan_links"]:
         administrative = wan_state(w, snap)
         selection = fib_link_selection(w, administrative, fib)
@@ -477,6 +484,7 @@ def graph(inv: dict, snap: dict | None, ns: set[str] | None, ext: dict,
                       "observed_from": HA_SOURCE if row else None,
                       "ip": row.get("ip") if row else None})
     existing_links = {item["id"] for item in links}
+    # Incorporamos solo enlaces extendidos realizados, con identificadores únicos, extremos conocidos y tipos admitidos.
     for extra in ext["links"]:
         if extra.get("realized") is not True:
             continue

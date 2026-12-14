@@ -203,6 +203,7 @@ def check_host():
 def verify_sources(rows):
     units = []
 
+    # Verificamos las reglas sudoers con visudo y las unidades con sus validadores antes de instalar.
     for source, destination, _ in rows:
         secure_source(source)
         absent(destination)
@@ -272,6 +273,7 @@ def apply():
 
     verify_sources(rows)
 
+    # Una instalación incompleta conserva su diagnóstico; no se ejecuta una reversión automática.
     try:
         for source, destination, mode in rows:
             install_new(source, destination, mode)

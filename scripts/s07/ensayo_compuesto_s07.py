@@ -26,6 +26,7 @@ def assess_joint(stage,a,r,rec,after=None):
 def capture(directory,stage,after=None,timeout=35,verify=None):
     end=time.monotonic()+timeout
     attempt=0
+    # Cada intento guarda una adquisición común con diagnóstico y recomendación; los intentos fallidos también quedan como evidencia.
     while True:
         attempt+=1
         if verify: verify()
@@ -48,6 +49,7 @@ def capture(directory,stage,after=None,timeout=35,verify=None):
 def historical(directory,services,network):
     """Reproducir decisiones de 12 ventanas previamente aceptadas."""
     rows=[]
+    # La reproducción histórica exige restauración acreditada y rutas de archivos confinadas antes de recalcular los resultados.
     for case,path,fn in (("HTTP",services,assess_service),("LACP",services,assess_service),
                          ("WAN",network,assess_wan),("SDN",network,assess_wan)):
         meta=json.loads((path/(case.lower()+"-summary.json")).read_text())
@@ -87,6 +89,7 @@ def experiment(directory):
     rid=w["id"]
     http_timer="netlab360-s07-http-rescue-"+uuid4().hex
     http_changed=False
+    # El ensayo compuesto verifica que ambos watchdogs estén activos antes de mantener la ventana de fallas superpuestas.
     try:
         save(directory,"compound-wan-start",w)
         s02.wait_fib(pids["R-HQ"],"10.79.0.2","s1b",limit=45)

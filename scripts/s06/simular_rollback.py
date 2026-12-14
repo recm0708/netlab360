@@ -171,6 +171,7 @@ def run_case(case: str) -> dict:
     slot = Slot()
     x = Trial(slot)
     refused = None
+    # Estas ramas simulan rechazos previos a la intervención, sin ejecutar operaciones de red reales.
     if case == "no_approval":
         try:
             x.approve(operator_role="viewer")
@@ -198,11 +199,13 @@ def run_case(case: str) -> dict:
             refused = str(exc)
     else:
         x.approve(ttl=30)
+        # Intentar aplicar sin armar el watchdog comprueba que la aprobación por sí sola no autoriza el cambio.
         if case == "watchdog_missing":
             try:
                 x.apply()
             except Refusal as exc:
                 refused = str(exc)
+        # La segunda transacción comparte el recurso y debe ser rechazada mientras exista una reserva concurrente.
         elif case == "concurrency":
             contender = Trial(slot, token="other-experiment")
             try:
@@ -215,6 +218,7 @@ def run_case(case: str) -> dict:
                 x.apply(fail_before_change=True)
             else:
                 x.apply()
+                # Los desenlaces simulados distinguen restauración humana, vencimiento, pérdida del controlador y estado ajeno.
                 if case == "success":
                     x.restore(caller="operator")
                 elif case == "expired_ttl":
@@ -284,6 +288,7 @@ def main() -> None:
     for entry in reports:
         print(f"S06_037_ESCENARIO={entry['scenario']} "
               f"RESULTADO_SIMULADO={entry['outcome']}")
+    # El informe de simulación utiliza un directorio nuevo y explicita que el reloj y el rollback son virtuales.
     if options.save_report:
         name = ("S06_037_" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
                 + "_" + secrets.token_hex(3))

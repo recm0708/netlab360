@@ -141,6 +141,7 @@ def main() -> None:
     args = parser.parse_args()
     os.umask(0o077)
     current = build()
+    # El prerregistro se crea una sola vez en un directorio privado; las ejecuciones siguientes leen la referencia congelada.
     if args.freeze:
         if ROOT.is_symlink():
             raise ValueError("freeze_root_symlink")

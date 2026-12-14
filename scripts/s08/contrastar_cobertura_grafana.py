@@ -33,6 +33,7 @@ def matrix_points(panel, results, end):
         "valueField": "Value", "emptyValue": "null"}
     matrix = {}
     by_ref = {}
+    # Cada contador debe cubrir todas las sondas previstas en el mismo instante de evaluación, sin series faltantes.
     for ref, suffix in COUNTERS.items():
         result = results[ref]
         points = G.frame_points(result)
@@ -75,6 +76,7 @@ def run(destination, password):
     assert set(panels) == set(PANELS)
     end = (int(time.time()) - 30) // G.STEP * G.STEP
     evidence = []
+    # La comparación del panel contrasta transformaciones y consultas, no únicamente su título o apariencia.
     for panel_id, nominal in PANELS.items():
         panel = panels[panel_id]
         assert panel["type"] == "table"

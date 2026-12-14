@@ -34,6 +34,7 @@ def checklist(body):
     total = pending = 0
     fence = None
     comment = False
+    # Excluimos ejemplos cercados, citas y comentarios HTML antes de contabilizar tareas reales de la descripción.
     for raw in body.splitlines():
         if fence:
             m = FENCE.match(raw)
@@ -255,6 +256,7 @@ def closed_issue(api, n):
     return False
 
 
+# Reabrimos cierres incompletos cuando es posible; si ya hubo fusión o no puede reabrirse, registramos seguimiento.
 def closed_pr(api, pr):
     n = number(pr['number'])
     result = checklist(pr.get('body'))

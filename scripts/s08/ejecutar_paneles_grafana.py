@@ -57,6 +57,7 @@ def frame_points(result):
     """Extraer valores de los data frames reales, sin inferir etiquetas ni huecos."""
     assert result.get("status", 200) == 200 and not result.get("error")
     points = {}
+    # La conversión de frames exige correspondencia de campos y valores, timestamps en segundos exactos y series numéricas identificables.
     for frame in result["frames"]:
         fields = frame["schema"]["fields"]
         columns = frame["data"]["values"]
@@ -113,12 +114,14 @@ def run(destination, password, username="netlab360-admin"):
     end = (int(time.time()) - 30) // STEP * STEP
     start = end - SPAN
     rows = []
+    # Se contrasta cada panel instalado con su contrato declarativo antes de ejecutar las consultas que realmente utiliza.
     for panel in dashboard["panels"]:
         reference = expected_panels[panel["id"]]
         assert panel["title"] == reference["title"]
         keys = ("refId", "expr", "datasource", "instant", "range", "legendFormat")
         contract = lambda targets: [{k: t[k] for k in keys} for t in targets]
         assert contract(panel["targets"]) == contract(reference["targets"])
+        # La consulta de Grafana y su equivalente Prometheus comparten intervalo y expresión para comparar resultados en el mismo corte.
         for target in panel["targets"]:
             assert target["datasource"]["uid"] == UID
             assert target["instant"] != target["range"]

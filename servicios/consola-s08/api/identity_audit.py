@@ -11,7 +11,7 @@ RECOVERY_CODE_CONSUMED REAUTH_FAILED REAUTH_CHANGE_REQUIRED ACCOUNT_CREATED ACCO
 ACCOUNT_CREATED_MANUAL ACCOUNT_CREATED_MANUAL_TEMPORARY ACCOUNT_ENABLED ACCOUNT_DISABLED ACCOUNT_ARCHIVED ACCOUNT_ROLE_CHANGED PASSWORD_CHANGED
 PASSWORD_RESET PASSWORD_RESET_RANDOM PASSWORD_RESET_EXCEPTION PASSWORD_INITIAL_EXCEPTION
 PASSWORD_EXCEPTION_CONFIRMATION_REQUIRED MFA_ENROLL_FAILED MFA_ENROLL_PENDING MFA_CONFIRMED
-SESSIONS_REVOKED LOGIN_FAILED LOGIN_ACCEPTED LOGIN_RECOVERY_RESTRICTED SESSION_LOGOUT
+SESSIONS_REVOKED SESSION_IDLE_POLICY_CHANGED LOGIN_FAILED LOGIN_ACCEPTED LOGIN_RECOVERY_RESTRICTED SESSION_LOGOUT
 MFA_ROTATION_STARTED MFA_ROTATION_EXPIRED MFA_ROTATION_FAILED MFA_ROTATION_CONFIRMED MFA_ROTATION_CANCELLED MFA_SUPERVISED_STARTED MFA_SUPERVISED_FAILED MFA_SUPERVISED_CONFIRMED MFA_SUPERVISED_CANCELLED'''.split())
 
 
@@ -31,6 +31,7 @@ def read(directory, token, *, global_view=False, before=None, limit=50):
     if before is not None and (type(before) is not int or not 1 <= before <= 2**63-1):
         raise ValueError('AUDIT_QUERY_INVALID')
     permission = 'security:audit' if global_view else 'profile:read:self'
+    # La lectura de auditoría aplica autorización y alcance dentro de la misma instantánea de SQLite.
     with closing(sessions._read(directory)) as db:
         db.execute('BEGIN')
         actor = sessions.authorized(db, token, permission)
@@ -58,6 +59,11 @@ def read(directory, token, *, global_view=False, before=None, limit=50):
             rows.append({'id': eid, 'event': kind, 'observed_at_utc': stamp,
                          'actor': ('supervision-local' if global_view else 'administracion') if local else (source if global_view or source == username else 'administracion'),
                          'target': target if global_view or target == username else 'tercero'})
+            if kind == 'SESSION_IDLE_POLICY_CHANGED':
+                from . import identity_idle as idle
+                old, new = data.get('previous_idle_seconds'), data.get('idle_seconds')
+                if idle.valid(old) and idle.valid(new):
+                    rows[-1].update(previous_idle_seconds=old,idle_seconds=new)
             if len(rows) == limit:
                 break
         return rows

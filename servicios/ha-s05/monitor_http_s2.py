@@ -58,6 +58,7 @@ def probe(identity: str) -> dict:
         body = exc.read(4096)
     except (TimeoutError, OSError, URLError):
         return {**sample, "status": "offline"}
+    # Una respuesta HTTP solo acredita salud cuando corresponde a la identidad, rol y sede esperados, además del estado declarado por el servicio.
     try:
         info = json.loads(body)
         if (not isinstance(info, dict) or

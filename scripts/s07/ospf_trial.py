@@ -39,6 +39,7 @@ def secure(p,mode,kind):
         raise ValueError("UNSAFE_PATH")
 
 
+# Persistimos el journal OSPF mediante archivo exclusivo, fsync de contenido y directorio y reemplazo atómico; retiramos temporales residuales.
 def save(path,d):
     temp=path.with_name("."+path.name+"."+uuid4().hex)
     fd=os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
@@ -83,6 +84,7 @@ def run(*args,timeout=5):
     return p.stdout
 
 
+# Vinculamos el backend OSPF a los routers fijados y sus procesos reales; las observaciones y el watchdog conservan esa frontera de identidad.
 class RealBackend:
     def __init__(self,pf):
         self.pf=pf
@@ -129,6 +131,7 @@ class RealBackend:
         if self.cost(expected)!=after:
             raise ValueError("WRITE_POSTCONDITION_FAILED")
 
+    # Contrastamos identidad de routers, preflight, ICMP y servicio HTTP desde S2 en un único corte antes de usarlo como línea base.
     def snapshot(self):
         tick=time.monotonic()
         identity=self.identity()
@@ -180,6 +183,7 @@ class RealBackend:
         return self.timer_active(rid)
 
 
+# Modelamos la transacción OSPF con journal y línea base vinculados, transiciones explícitas y verificación de restauración antes de declarar éxito.
 class Trial:
     def __init__(self,root,rid,backend,clock=time.monotonic,protected=False):
         unit(rid)
@@ -221,6 +225,7 @@ class Trial:
         self.event(d,"PENDING")
         return d
 
+    # La aprobación se vincula al RFC, su vigencia y la línea base; el temporizador independiente precede a la aplicación del costo experimental.
     def start(self,confirmation):
         d=self.load()
         if confirmation!="APROBAR ENSAYO "+self.rid or d["status"]!="PENDING":
@@ -272,6 +277,7 @@ class Trial:
         self.event(d,"APPROVED_RESTORE",approver_uid=0)
         return self.recover("HUMAN_APPROVED")
 
+    # La recuperación solo revierte cambios propios acreditados y exige verificar toda la línea base antes de declarar VERIFIED.
     def recover(self,source):
         d=self.load()
         if d["status"]=="VERIFIED":
@@ -325,6 +331,7 @@ def confirmation(prefix,rid,d):
     return input()
 
 
+# Despachamos el ciclo OSPF desde la instalación root confiable; las excepciones conservan una respuesta negativa sin declarar restauración.
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("op",choices=("request","start","restore","status","recover"))
@@ -332,6 +339,7 @@ def main():
     a=p.parse_args()
     if os.geteuid()!=0: p.error("root required")
     os.umask(0o077)
+    # La CLI valida las rutas protegidas, la identidad del operador solicitante y el identificador del ensayo antes de despachar.
     try:
         secure(EXEC,0o755,stat.S_ISREG)
         secure(STATE,0o700,stat.S_ISDIR)
@@ -349,7 +357,9 @@ def main():
         if a.op in ("start","restore"):
             old=t.load()
             typed=confirmation("APROBAR ENSAYO" if a.op=="start" else "APROBAR RESTAURACION",t.rid,old)
+        # El bloqueo de preflight serializa solicitudes, intervenciones y restauraciones sobre la misma referencia protegida.
         with pf.exclusive(PREFSTATE/"preflight.lock"):
+            # Una solicitud nueva no puede coexistir con otra transacción sin resolver; solo se expiran pendientes vencidos.
             if a.op=="request":
                 for path in STATE.glob("*/transaction.json"):
                     prev=Trial(STATE,path.parent.name,b,protected=True)

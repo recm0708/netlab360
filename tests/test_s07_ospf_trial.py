@@ -8,6 +8,7 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts/s07"))
 from ospf_trial import Trial,TARGET,BASE,DRIFT,unit,REQUEST_TTL,WATCHDOG_TTL
 
+# Simulamos el backend OSPF con snapshots independientes, registro de escrituras y estado de timer para probar transacciones sin red real.
 class Backend:
     def __init__(self):
         self.state={"costs":{TARGET:BASE,"HQ/s1p":10},"identity":{"S1":"session"},"boot_id":"boot"}

@@ -8,6 +8,7 @@ PAGE = (Path(__file__).resolve().parents[1] /
         "servicios/topologia-s05/index.html")
 
 
+# Verificamos la geometría del mapa y la presentación de estados sin alterar la topología operacional.
 class GeometryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

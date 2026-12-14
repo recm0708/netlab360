@@ -127,6 +127,7 @@ def run_fault() -> None:
     may_have_changed = False
     error: BaseException | None = None
     old_handlers: dict[int, object] = {}
+    # Armamos el rescate antes de intervenir el puerto A; conservamos la posibilidad de restaurarlo ante errores o señales.
     try:
         rescue = failsafe_arm()
         for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
@@ -164,6 +165,7 @@ def run_fault() -> None:
                 print(f"S05_SDN_FAULT_RESTORE_ERROR={exc}", file=sys.stderr, flush=True)
                 if error is None:
                     error = exc
+        # El rescate no se cancela hasta confirmar el puerto activo, la conexión al controlador y los servicios protegidos.
         if not may_have_changed:
             try:
                 marker("INICIO_CAPTURA_S05_62_SDN_A_ENLACE_RESTAURADO")

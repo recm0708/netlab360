@@ -99,6 +99,7 @@ def parse_manifest(stage: str, frozen: dict) -> tuple[dict, dict]:
             raise ValueError("test_not_after_validation")
 
     raw_tokens = []
+    # Vinculamos las sesiones históricas degradadas y recuperadas a ciclos completos del manifiesto antes de evaluar el modelo congelado.
     for number, cycle in enumerate(cycles, 1):
         if (cycle.get("number") != number
                 or cycle.get("status") != "complete"
@@ -137,6 +138,7 @@ def read_stage(stage: str, frozen: dict) -> tuple[dict, dict]:
     expected = {"NORMAL": 20, "DEGRADED": 4, "RECOVERY": 6}
     tables = {key: {} for key in LABELS}
     digests = {}
+    # Las sesiones históricas deben conservar el protocolo de tres paquetes y la cantidad de ventanas prevista por estado.
     for kind, sessions in ids.items():
         for i, sid in enumerate(sessions):
             info = inspect_session(sid, kind, "HISTORICAL_OTHER")
@@ -183,6 +185,7 @@ def route_metrics(route: str, vectors: dict, frozen: dict, models: dict) -> dict
                                                  models["logistic"].predict(rows)],
     }
     outcome = {}
+    # Validamos las predicciones binarias antes de calcular la matriz de confusión y mantenemos las falsas alarmas de recuperación aparte.
     for method, predict in predictors.items():
         preds_n, preds_d, preds_r = predict(n), predict(d), predict(r)
         if (len(preds_n) != 20 or len(preds_d) != 8 or len(preds_r) != 12

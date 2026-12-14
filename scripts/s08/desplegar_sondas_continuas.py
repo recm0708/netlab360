@@ -178,6 +178,7 @@ def main(evidence):
     stage.chmod(0o755)
     created = []
     changed = False
+    # El despliegue de sondas prepara binarios y archivos con permisos explícitos antes de activar las unidades y verificar su adquisición.
     try:
         binary = PILOT["package"](stage, "prometheus-blackbox-exporter", "0.26.0-2",
                                   ("prometheus-blackbox-exporter", "blackbox_exporter"), CACHE)
@@ -197,6 +198,7 @@ def main(evidence):
             if hashlib.sha256(source.read_bytes()).digest() != hashlib.sha256(dest.read_bytes()).digest():
                 raise ValueError("INSTALL_DIGEST")
         sudo("/usr/bin/install", "-d", "-o", "root", "-g", ACCOUNT, "-m", "0750", str(RUNTIME))
+        # Cada origen usa su namespace y su rango ICMP real para decidir los privilegios necesarios sin alterar el sysctl observado.
         for origin in ("HQ", "S2"):
             ns = C.ENDPOINTS[origin].namespace
             sudo("/usr/bin/install", "-d", "-o", ACCOUNT, "-g", ACCOUNT, "-m", "0700", str(RUNTIME / origin.lower()))

@@ -113,6 +113,7 @@ def main():
     if not DIR.is_dir() or DIR.is_symlink():
         raise RuntimeError("Directorio de evidencias externo inexistente/invalido")
     current = snapshot()
+    # La captura anterior se conserva sin sobrescribir y la posterior solo se acepta después de comparar ambas observaciones de TSDB.
     if args.before:
         write_exclusive(PRE, current)
         print("========== S04 G4 BASELINE ANTES DE REINICIO ==========")

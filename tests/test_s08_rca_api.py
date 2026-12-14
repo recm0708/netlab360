@@ -508,6 +508,7 @@ print("CLEAN_ISOLATED_CASES=3/3")
             )
 
 
+# Verificamos el acceso HTTP al RCA y sus resultados de solo lectura con credenciales sintéticas y fuentes sustituidas.
 @unittest.skipUnless(
     AVAILABLE and os.geteuid() != 0,
     "API S08 con dependencias y usuario sin root"
@@ -603,6 +604,7 @@ class RcaHttpTests(unittest.TestCase):
             result.headers["cache-control"], "no-store"
         )
 
+    # Comprobamos que el operador autenticado pueda consultar un resultado RCA reciente, sin ejecutar acciones de red.
     def test_operator_read(self):
 
         self.login("operator")

@@ -32,6 +32,7 @@ for path, origin in (("/probe/hq-s1-icmp", "S2"),
     raise AssertionError("Unexpected target accepted")
 """)
 
+    # Distinguimos un fallo HTTP medido por Blackbox de una respuesta inválida del proveedor mediante muestras sintéticas.
     def test_measured_failure(self):
         self.run_code("sondas_continuas.py", """
 import runpy, sys

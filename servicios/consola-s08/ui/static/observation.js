@@ -179,7 +179,12 @@
     // Construimos celdas de texto con estado semántico cuando corresponde.
     function cell(row,value,semantic){
       const td=document.createElement("td");td.textContent=String(value??"—");
-      if(semantic)state(td,semantic);row.append(td);
+      if(semantic){
+        state(td,semantic);
+        // La presentación no cambia la calidad ni el valor de la muestra.
+        if(typeof presentStateCell==="function")presentStateCell(td);
+      }
+      row.append(td);
     }
     // Reconciliamos las filas de una tabla de observación.
     function table(id,rows){

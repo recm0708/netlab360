@@ -102,6 +102,7 @@ def install(source, destination, mode="0644", group="root"):
         raise ValueError("INSTALL_DIGEST")
 
 
+# Creamos o verificamos una cuenta de servicio sin login ni directorio personal y exigimos que su contraseña permanezca bloqueada.
 def account():
     try:
         user = pwd.getpwnam(ACCOUNT)
@@ -174,6 +175,7 @@ def check_windows(evidence):
     from api import slo_window as W, slo_contract as S
     end = round(time.time(), 3)
     rows = []
+    # Las ventanas contrastan series de disponibilidad de scrape y éxito de sonda por identificador, sin confundir ausencia de datos con fallo.
     for minutes in S.WINDOWS_MIN:
         selector = '{job="netlab360-s08-blackbox"}[' + str(minutes) + 'm]'
         sources = []
@@ -279,6 +281,7 @@ def delivery_diagnostics(password, run_id=None):
     return result
 
 
+# La instalación de alertas comprueba identidad de configuración y adquisición previa antes de preparar cambios y evidencias privadas.
 def main(evidence, resume=False):
     os.umask(0o077)
     evidence.mkdir(mode=0o700)
@@ -312,6 +315,7 @@ def main(evidence, resume=False):
     stage.chmod(0o755)
     created = []
     applied = None
+    # La instalación prepara o reanuda recursos controlados y conserva la posibilidad de recuperar la configuración anterior ante errores.
     try:
         if resume:
             user, password = resume_installation(stage)

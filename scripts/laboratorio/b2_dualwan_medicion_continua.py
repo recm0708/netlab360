@@ -89,6 +89,7 @@ def monitor():
     try:
         pid = pid_hq()
         probe_no = 0
+        # Cada sondeo registra la fase, la interfaz FIB y el ICMP de la misma ventana; STOP permite terminar el monitor de forma cooperativa.
         while not STOP.is_set():
             probe_no += 1
             t0 = time.monotonic()
@@ -170,6 +171,7 @@ def main():
     started = False
     thread = None
     outcome = 4
+    # El ensayo mantiene el monitor durante la conmutación y el retorno; el bloque finally retira únicamente el entorno identificado y verifica la gestión.
     try:
         if orchestrate("up", "--snapshot-confirmado") != 0:
             log("RESULTADO_MEDICION=4 DESPLIEGUE_FALLIDO")
@@ -222,6 +224,7 @@ def main():
         log("CONTENEDORES_B2_RESIDUALES=0")
         log("========== FIN ENSAYO ==========")
 
+# Registramos las señales y distinguimos la interrupción del operador de los errores fatales para conservar las evidencias y orientar la limpieza.
 if __name__ == "__main__":
     def stop_signal(signum, frame):
         raise KeyboardInterrupt(f"Senal {signum}")

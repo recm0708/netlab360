@@ -35,6 +35,7 @@ def classify(path, source):
                 titles[0] if titles else "", flags)
     if path.suffix not in EXTENSIONS and path.name not in SPECIAL:
         return "EXCLUIDO", "", flags
+    # En Python separamos docstrings y comentarios léxicos para evaluar documentación real, sin confundir cadenas con comentarios.
     if path.suffix == ".py":
         tree = ast.parse(source)
         doc = ast.get_docstring(tree) or ""

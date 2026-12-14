@@ -43,6 +43,7 @@ def parse_neighbors(site, raw):
         return None
     result = {}
     header = False
+    # Las filas de vecinos se interpretan únicamente después de reconocer la cabecera y los formatos de instancia admitidos.
     for line in raw.splitlines():
         line = line.strip()
         if not line:
@@ -76,6 +77,7 @@ def parse_neighbors(site, raw):
     return result if header else None
 
 
+# Aceptamos una ruta solo si interfaz, gateway y destino pertenecen al catálogo; la selección FIB no acredita tráfico medido.
 def parse_route(site, peer, raw):
     try:
         rows = json.loads(raw)
@@ -159,6 +161,7 @@ def secure(p,mode,kind):
         raise ValueError("UNSAFE_STATE")
 
 
+# Adquirimos el lock de preflight sin seguir enlaces y rechazamos concurrencia o permisos no confiables antes de acceder al recurso.
 @contextmanager
 def exclusive(path):
     fd=os.open(path,os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
@@ -208,6 +211,7 @@ def load_gate():
             "max_load_per_cpu":1,"minimum_memory_kib":524288}
 
 
+# Contrastamos identidades fijadas, costos, vecinos y rutas con gestión y carga iniciales; el resultado no concede autorización de ejecución.
 def observe(ids):
     started=datetime.now(timezone.utc).isoformat()
     tick=time.monotonic()
@@ -217,6 +221,7 @@ def observe(ids):
     neighbors=[]
     routes=[]
     identity={}
+    # Se verifican IDs fijados, costos explícitos y adyacencias FULL para todas las interfaces esperadas de cada sede.
     for site in SITES:
         before=inspect(site)
         if before["id"]!=ids[site]:
@@ -258,6 +263,7 @@ def observe(ids):
             "network_mutations_authorized":False}
 
 
+# Separamos el enrolamiento de identidades del preflight de lectura bajo lock, con comprobación root y salida negativa sanitizada.
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("op",choices=["enroll","check"])
@@ -265,10 +271,12 @@ def main():
     if os.geteuid()!=0:
         p.error("root required")
     os.umask(0o077)
+    # La operación de enrolamiento o lectura se ejecuta después de validar el directorio protegido y bajo bloqueo exclusivo.
     try:
         secure(STATE,0o700,stat.S_ISDIR)
         path=STATE/"router-pin.json"
         with exclusive(STATE/"preflight.lock"):
+            # La identidad de los routers se fija una sola vez, únicamente si la configuración observada satisface la línea base.
             if a.op=="enroll":
                 if path.exists() or path.is_symlink():
                     raise ValueError("PIN_EXISTS")

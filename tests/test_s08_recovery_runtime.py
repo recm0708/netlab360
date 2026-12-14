@@ -156,6 +156,7 @@ class ServiceRuntimeTests(unittest.TestCase):
 
         handler.assert_not_called()
 
+    # Simulamos el fallo de la guarda de red y verificamos que la secuencia no llegue al inicio de unidades.
     def test_guard_failure_stops_sequence(self):
 
         handlers = {
@@ -525,6 +526,7 @@ class ProtectedMetadataTests(unittest.TestCase):
                     path, "a" * 64
                 )
 
+    # Rechazamos una definición cuya ruta efectiva no coincide con la ruta canónica protegida.
     def test_symbolic_path_rejected(self):
 
         with patch.object(

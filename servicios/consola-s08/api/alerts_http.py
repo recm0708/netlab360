@@ -37,6 +37,7 @@ def register_alerts(app, directory):
     notification_gate = asyncio.Lock()
     notification_last = float("-inf")
 
+    # La consulta de notificaciones valida el alcance solicitado y aplica autorización antes de acceder a la fuente correspondiente.
     @app.get("/api/v1/alerts/notifications/{scope}")
     async def notifications(request: Request, scope: str):
         nonlocal notification_last

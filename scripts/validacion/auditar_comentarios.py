@@ -146,6 +146,7 @@ def policy_python(text):
     definitions = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
     controls = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.With, ast.AsyncWith, ast.Match)
     missing, review = [], []
+    # Separamos definiciones y controles: la cobertura de una función no acredita automáticamente sus ramas extensas.
     for node in ast.walk(tree):
         if not isinstance(node, definitions + controls):
             continue
@@ -236,6 +237,7 @@ def policy_compare(root, base):
     paths = policy_paths(root, ['diff', '--name-only', '--no-renames', '--diff-filter=ACM', '-z', revision, '--'])
     old_paths = set(policy_paths(root, ['ls-tree', '-r', '--name-only', '-z', revision]))
     rows, failures = [], []
+    # Contrastamos cada fuente modificada con su versión base; solo bloqueamos carencias nuevas o sin equivalencia AST.
     for path in sorted(set(paths)):
         if policy_kind(path) != 'FUENTE':
             continue

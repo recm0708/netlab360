@@ -9,7 +9,10 @@
   --text: #f1f5f9;
   --muted: #b8c4cf;
   --accent: #8acfff;
-  --ok: #79e6a1;
+  --ok: #58d68b;
+  --ok-dot: #58d68b;
+  --maintenance: #c6aaf9;
+  --maintenance-bg: #282033;
   --warn: #ffd08a;
   --fault: #ffa1a7;
   --recovery: #91caff;
@@ -86,9 +89,9 @@ footer { color: var(--muted); padding: 16px 28px; border-top: 1px solid var(--li
   main, .topbar, footer { padding: 18px; }
 }
 /* El tema explícito tiene prioridad sobre la preferencia del sistema. */
-:root[data-theme="light"] { color-scheme: light; --button-text: #ffffff; --bg: #d9edf9; --surface: #eaf6ff; --sidebar: #cbe5f5; --line: #87abc3; --text: #10283d; --muted: #29445b; --accent: #06436e; --ok: #00441f; --warn: #713000; --fault: #8b1020; --recovery: #153d82; --unknown: #354353; --control-line: #52778f; --table-head: #d2eafa; --ok-bg: #d7efdf; --warn-bg: #fcebd0; --fault-bg: #f9dfe5; --recovery-bg: #d7e9fc; --unknown-bg: #dce7f0; --state-weight: 700; }
+:root[data-theme="light"] { color-scheme: light; --button-text: #ffffff; --bg: #d9edf9; --surface: #eaf6ff; --sidebar: #cbe5f5; --line: #87abc3; --text: #10283d; --muted: #29445b; --accent: #06436e; --ok: #005319; --ok-dot: #12843b; --maintenance: #592b91; --maintenance-bg: #ece2fa; --warn: #713000; --fault: #8b1020; --recovery: #153d82; --unknown: #354353; --control-line: #52778f; --table-head: #d2eafa; --ok-bg: #d7efdf; --warn-bg: #fcebd0; --fault-bg: #f9dfe5; --recovery-bg: #d7e9fc; --unknown-bg: #dce7f0; --state-weight: 700; }
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme]) { color-scheme: light; --button-text: #ffffff; --bg: #d9edf9; --surface: #eaf6ff; --sidebar: #cbe5f5; --line: #87abc3; --text: #10283d; --muted: #29445b; --accent: #06436e; --ok: #00441f; --warn: #713000; --fault: #8b1020; --recovery: #153d82; --unknown: #354353; --control-line: #52778f; --table-head: #d2eafa; --ok-bg: #d7efdf; --warn-bg: #fcebd0; --fault-bg: #f9dfe5; --recovery-bg: #d7e9fc; --unknown-bg: #dce7f0; --state-weight: 700; }
+  :root:not([data-theme]) { color-scheme: light; --button-text: #ffffff; --bg: #d9edf9; --surface: #eaf6ff; --sidebar: #cbe5f5; --line: #87abc3; --text: #10283d; --muted: #29445b; --accent: #06436e; --ok: #005319; --ok-dot: #12843b; --maintenance: #592b91; --maintenance-bg: #ece2fa; --warn: #713000; --fault: #8b1020; --recovery: #153d82; --unknown: #354353; --control-line: #52778f; --table-head: #d2eafa; --ok-bg: #d7efdf; --warn-bg: #fcebd0; --fault-bg: #f9dfe5; --recovery-bg: #d7e9fc; --unknown-bg: #dce7f0; --state-weight: 700; }
 }
 
 /* El panel de acceso mantiene el foco visible y se adapta al ancho disponible. */
@@ -561,17 +564,19 @@ button.secondary, .topology-action {
 /* Adaptamos las tarjetas de inferencia a una sola columna y compactamos sus métricas en móvil. */
 @media(max-width:1100px){ .inference-routes { grid-template-columns:1fr; } }
 @media(max-width:480px){ .inference-route.panel { padding:12px; } .inference-method { grid-template-columns:1fr; gap:5px; min-height:0; } .inference-method .inference-pill { justify-self:start; } .inference-metric strong { font-size:1.2rem; } }
-/* Inicio: columnas estables sin cortar palabras ni ocultar observaciones. */
-#main #home-view .dashboard-table { table-layout:fixed; min-width:1200px; max-width:none; }
-#main #home-view .dashboard-table :is(th,td) { padding:7px 10px; overflow-wrap:normal; word-break:normal; }
-#main #home-view .dashboard-table :is(th,td):nth-child(1) { width:11%; }
-#main #home-view .dashboard-table :is(th,td):nth-child(2) { width:16%; }
-#main #home-view .dashboard-table :is(th,td):nth-child(3) { width:8%; }
-#main #home-view .dashboard-table :is(th,td):nth-child(4) { width:11%; }
-#main #home-view .dashboard-table :is(th,td):nth-child(5) { width:38%; overflow-wrap:break-word; }
-#main #home-view .dashboard-table :is(th,td):nth-child(6) { width:16%; }
-#main #home-view .dashboard-table :is(th,td):is(:nth-child(1),:nth-child(3),:nth-child(4),:nth-child(6)) { white-space:nowrap; }
-#main #home-view .dashboard-table td:nth-child(2) { overflow-wrap:break-word; }
+/* Inicio usa el esquema de cada tabla, no la distribución histórica de seis columnas. */
+#main #home-view .dashboard-table { table-layout:fixed; min-width:0; max-width:100%; }
+#main #home-view .dashboard-table :is(th,td) { padding:6px 12px; overflow-wrap:anywhere; word-break:normal; white-space:normal; }
+#main #home-view .nl-resource-table :is(th,td):nth-child(1) { width:29%; }
+#main #home-view .nl-resource-table :is(th,td):nth-child(2) { width:18%; }
+#main #home-view .nl-resource-table :is(th,td):nth-child(3) { width:53%; }
+#main #home-view .nl-probe-table :is(th,td):nth-child(1) { width:26%; }
+#main #home-view .nl-probe-table :is(th,td):nth-child(2) { width:18%; }
+#main #home-view .nl-probe-table :is(th,td):nth-child(3) { width:17%; }
+#main #home-view .nl-probe-table :is(th,td):nth-child(4) { width:22%; }
+#main #home-view .nl-probe-table :is(th,td):nth-child(5) { width:17%; }
+#main #home-view .nl-service-table :is(th,td):nth-child(1) { width:72%; }
+#main #home-view .nl-service-table :is(th,td):nth-child(2) { width:28%; }
 #main #home-view .dashboard-table-wrap { overflow:auto; }
 
 /* Diagnóstico RCA: presentación independiente y compatible con ambos temas. */
@@ -1401,6 +1406,7 @@ button.secondary, .topology-action {
 #session-panel .account-details dd { overflow-wrap:anywhere; }
 #session-panel .account-details>a,#session-panel .account-details>button { display:block; width:100%; margin-top:10px; }
 #session-panel .account-details>a[hidden] { display:none; }
+/* En pantallas estrechas, evitamos paneles flotantes fuera de la cabecera. */
 @media(max-width:700px){ .header-popover-panel,.header-popover .account-details { position:static; } }
 
 /* Uniformamos la separación de campos apilados sin alterar filtros en línea. */
@@ -1431,5 +1437,105 @@ button.secondary, .topology-action {
 .own-profile-expiry strong { font-variant-numeric:tabular-nums; white-space:nowrap; font-size:.9rem; }
 .own-profile-expiry p { margin:0; }
 #session-panel .account-details>.own-profile-action { display:flex; align-items:center; justify-content:flex-start; gap:9px; padding:8px 10px; text-decoration:none; }
-#session-panel #logout { color:var(--fault); }
+#logout.header-icon { color:var(--fault); padding:0; flex:none; min-width:36px; }
+/* Permitimos el salto de línea de la caducidad en anchos reducidos. */
 @media(max-width:400px) { .own-profile-expiry strong { white-space:normal; } }
+
+/* Componentes compartidos de salud y ayuda contextual, con contraste en ambos temas. */
+.nl-network-status { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 14px; border:1px solid var(--line); border-radius:8px; background:var(--surface); margin-block:16px; }
+.nl-network-status[hidden] { display:none; }
+.nl-network-status strong,.nl-state-dot { display:flex; align-items:center; gap:8px; }
+.nl-network-status strong::before,.nl-state-dot::before { content:""; display:inline-block; flex:0 0 8px; width:8px; height:8px; border-radius:50%; background:currentColor; }
+.nl-metric-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.nl-metric-heading h2 { margin-block:0 8px; }
+.nl-context-help { position:relative; flex:none; margin:0; }
+.nl-context-help summary { display:grid; place-items:center; width:22px; height:22px; border:1px solid var(--line); border-radius:50%; color:var(--muted); cursor:pointer; list-style:none; font-size:.78rem; font-weight:700; }
+.nl-context-help summary::-webkit-details-marker { display:none; }
+.nl-context-help div { position:absolute; z-index:15; inset-inline-end:0; top:calc(100% + 6px); width:min(240px,72vw); padding:12px; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:7px; font-size:.82rem; box-shadow:0 8px 24px #0003; }
+.nl-context-help summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+/* El mantenimiento usa los mismos tokens en ambos temas y en el modo automático. */
+[data-state="maintenance"] { color:var(--maintenance); }
+td[data-state="maintenance"] { --state-bg:var(--maintenance-bg); }
+
+/* Acceso: el estado usa el fondo de cabecera de cada tema, no el panel institucional. */
+.nl-network-status { justify-content:flex-start; gap:10px; padding:5px 9px; margin:0; min-height:32px; color:var(--text); font-size:.8rem; }
+.nl-network-status > span { color:var(--text); white-space:nowrap; }
+.nl-network-status strong { white-space:nowrap; font-weight:700; }
+.login-appearance { align-items:center; flex-wrap:wrap; gap:8px; }
+.identity-header:has(#public-network-health:not([hidden])) .identity-header-actions { flex-wrap:wrap; justify-content:flex-end; min-width:0; }
+@media(max-width:560px) {
+  .identity-header:has(#public-network-health:not([hidden])) { flex-wrap:wrap; }
+  .identity-header:has(#public-network-health:not([hidden])) .identity-header-actions { margin-inline-start:auto; }
+  .nl-network-status { gap:7px; }
+}
+/* Rejillas de Inicio: cinco pistas iguales en escritorio amplio, sin estirar la última fila. */
+#home-view :is(.status-grid,.dashboard-grid,.site-grid) { grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; }
+/* Seis tarjetas de métricas en escritorio amplio; mantenemos las otras rejillas. */
+@media(min-width:1501px) { #home-view .dashboard-grid { grid-template-columns:repeat(6,minmax(0,1fr)); } }
+#home-view :is(.status-grid,.dashboard-grid) .panel { padding:10px 12px; min-height:78px; margin:0; }
+#home-view .nl-metric-heading h2 { margin:0; font-size:.9rem; line-height:1.3; }
+#home-view .metric { font-size:1.18rem; line-height:1.3; margin:9px 0 0; }
+#home-view #dash-advisory { font-size:1rem; }
+#home-view .dashboard-toolbar { margin:8px 0; gap:12px; }
+#home-view .site-card { padding:9px 12px; }
+#home-view .site-card p { margin:3px 0; }
+#home-view > .panel { padding:12px; margin-bottom:8px; }
+#main #home-view .dashboard-table-wrap { margin-block:8px 0; max-height:42vh; }
+/* El color indica estado sin formar franjas horizontales de ancho completo. */
+#main .dashboard-table td[data-state], #main #network-view td[data-state] { background:transparent; box-shadow:inset 2px 0 0 currentColor; }
+#main #home-view .dashboard-table td[data-state] { box-shadow:none; }
+.nl-status-chip { display:inline-flex; align-items:center; gap:6px; padding:3px 8px; border-radius:5px; max-width:100%; background:var(--state-bg,transparent); font-size:.85rem; line-height:1.3; }
+.nl-status-chip::before { content:""; width:8px; height:8px; flex:0 0 8px; border-radius:50%; background:currentColor; }
+/* El punto positivo usa un verde visible; el texto conserva el umbral más exigente. */
+.nl-network-status strong:is([data-state="ok"],[data-state="normal"])::before,
+.nl-state-dot:is([data-state="ok"],[data-state="normal"])::before,
+td:is([data-state="ok"],[data-state="normal"]) .nl-status-chip::before { background:var(--ok-dot); }
+/* Ayuda operable por teclado incluso con las reglas generales de foco. */
+.nl-context-help summary:focus-visible { outline:2px solid var(--accent) !important; outline-offset:2px !important; }
+/* Reducimos progresivamente las pistas para conservar anchura legible con el menú abierto. */
+@media(max-width:1500px) { #home-view :is(.status-grid,.dashboard-grid,.site-grid) { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media(max-width:1200px) { #home-view :is(.status-grid,.dashboard-grid,.site-grid) { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:950px) { #home-view :is(.status-grid,.dashboard-grid,.site-grid) { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:650px) {
+  #home-view :is(.status-grid,.dashboard-grid,.site-grid) { grid-template-columns:minmax(0,1fr); }
+  #main #home-view .nl-resource-table { min-width:490px; }
+  #main #home-view .nl-probe-table { min-width:620px; }
+  #main #home-view .nl-service-table { min-width:340px; }
+}
+
+/* Compartimos estados compactos sin modificar la distribución específica de cada tabla. */
+#main .dashboard-table td[data-state]:has(> .nl-status-chip) { box-shadow:none; }
+/* Ayudas de encabezado: dejamos sitio al texto y mantenemos la activación por teclado. */
+.nl-metric-heading > :is(h1,h2,h3) { min-width:0; }
+#main .heading .nl-metric-heading { justify-content:flex-start; gap:10px; }
+#main .assistant-welcome .nl-metric-heading { justify-content:center; }
+#main .nl-context-help summary { border-color:var(--control-line); }
+/* Las tablas con identificadores largos conservan desplazamiento y sus controles originales. */
+#main .dashboard-table-wrap { max-width:100%; }
+
+/* Los estados de AIOps reutilizan el mismo fondo localizado que las tablas operacionales.
+   No modificamos los anchos especializados ni la semántica de los datos. */
+#main .aiops-table td[data-state]:has(> .nl-status-chip) { background:transparent; box-shadow:none; }
+.nl-status-chip { overflow-wrap:anywhere; }
+/* El teclado conserva una señal de foco en los nuevos controles de ayuda. */
+.nl-context-help summary:focus-visible { border-color:var(--accent); }
+
+/* Conservamos un foco visible incluso cuando la tabla desborda su panel. */
+.dashboard-table-wrap:focus-visible { outline:2px solid var(--text); outline-offset:-2px; }
+
+/* Presentamos notificaciones acotadas al espacio visible, con controles accesibles por teclado. */
+#notification-bell { position:relative; }
+#notification-badge { position:absolute; inset-block-start:-6px; inset-inline-end:-6px; min-width:19px; height:19px; box-sizing:border-box; padding:0 4px; border-radius:999px; background:#b91c1c; color:#fff; border:1px solid var(--surface); font-size:.7rem; font-weight:700; line-height:17px; text-align:center; pointer-events:none; }
+#notification-menu .notification-panel { width:min(420px,calc(100vw - 24px)); max-width:calc(100vw - 24px); }
+.notification-controls,.notification-actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+#notification-list { max-height:min(52vh,440px); overflow:auto; margin-top:10px; }
+#notification-list article { border-top:1px solid var(--line); padding:10px 2px; overflow-wrap:anywhere; }
+#notification-list article p { margin:5px 0 8px; }
+#notification-list:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+/* El centro de seguridad conserva los mismos tokens de tema y foco de la consola. */
+#security-notification-bell { position:relative; }
+.security-notification-badge { position:absolute; inset-block-start:-6px; inset-inline-end:-6px; min-width:19px; height:19px; box-sizing:border-box; padding:0 4px; border-radius:999px; background:#b91c1c; color:#fff; border:1px solid var(--surface); font-size:.7rem; font-weight:700; line-height:17px; text-align:center; pointer-events:none; }
+#security-notification-menu .notification-panel { width:min(420px,calc(100vw - 24px)); max-width:calc(100vw - 24px); }
+#security-notification-list { max-height:min(52vh,420px); overflow:auto; display:grid; gap:8px; }
+#security-notification-list article { border-block-end:1px solid var(--line); padding-block:8px; overflow-wrap:anywhere; }
+#security-notification-list:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }

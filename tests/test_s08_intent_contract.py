@@ -350,6 +350,7 @@ class ProtectedIntentTests(unittest.TestCase):
 
         ownership.assert_not_called()
 
+    # Simulamos el fallo de una consulta FRR protegida y exigimos que se propague como error en lugar de aceptar datos incompletos.
     def test_failed_query(self):
         command = (
             "sudo", "-n", "docker", "exec", IDS["R-HQ"],

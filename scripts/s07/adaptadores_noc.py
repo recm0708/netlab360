@@ -164,6 +164,7 @@ def ia_events(payload, received):
         root = {}
     routes = obj(root.get("routes"))
     events = []
+    # El consenso inferencial exige exactamente los métodos previstos y coincidencia de votos; el desacuerdo permanece desconocido.
     for peer in ("S1", "S2"):
         route = "HQ_A_"+peer
         row = obj(routes.get(route))
@@ -219,6 +220,7 @@ def read_source(source):
     """Solo endpoints fijos, sin proxy, redirects, argumentos de URL ni shell."""
     if source not in URLS:
         raise ValueError("INVALID_SOURCE")
+    # La lectura HTTP limita tamaño, deshabilita redirecciones y rechaza JSON ambiguo; una fuente inválida no se publica como válida.
     try:
         opener = build_opener(ProxyHandler({}), NoRedirect())
         with opener.open(URLS[source], timeout=15) as response:

@@ -82,6 +82,7 @@ class MultiSessionTests(unittest.TestCase):
                 with self.subTest(cycles=cycles),self.assertRaises(ValueError):
                     m.orchestrate(cycles,m.APPROVAL)
 
+    # Comprobamos que el parámetro de tres paquetes llega a cada ciclo de la ventana degradada y se conserva el valor predeterminado de dos.
     def test_protocolo_uniforme_tres_paquetes_sin_alterar_defecto(self):
         self.assertIn('--packets", str(packets)', FILE.read_text())
         self.assertIn("def orchestrate(cycles: int, approval: str, packets: int = 2)", FILE.read_text())

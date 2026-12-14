@@ -42,6 +42,7 @@ def query_scalar(expr: str, reader=urlopen) -> float:
     return result
 
 
+# Calculamos el presupuesto de error a partir de conteos enteros observados, con un máximo discreto compatible con el objetivo propuesto.
 def summarize(successes: float, total: float, target: float) -> dict:
     if not (math.isfinite(total) and math.isfinite(successes)
             and total > 0 and 0 <= successes <= total
@@ -60,6 +61,7 @@ def summarize(successes: float, total: float, target: float) -> dict:
             "would_pass_proposed_target": pct + 1e-9 >= target}
 
 
+# Medimos las ventanas permitidas mediante conteos de Prometheus; las posiciones nominales no equivalen a disponibilidad extremo a extremo.
 def measure(minutes: int = 15, target: float = 99.0, scalar=query_scalar) -> dict:
     if minutes not in (15, 30, 60):
         raise ValueError("Ventana fuera de las tres permitidas")
