@@ -19,6 +19,7 @@ def data():
     return {'schema':C.SCHEMA,'current':{'transport':'OK','records':[row],'firing_count':1},'history':{'transport':'OK','records':[]},'network_mutations_authorized':False}
 
 
+# Validamos marcas independientes por generación de cuenta, caducidad, integridad y rechazo de enlaces simbólicos.
 @unittest.skipIf(os.geteuid()==0,'Persistencia bajo identidad no root')
 class PreferenceTests(unittest.TestCase):
     def setUp(self):
@@ -66,8 +67,10 @@ class PreferenceTests(unittest.TestCase):
 
 AVAILABLE=all(importlib.util.find_spec(n) is not None for n in ('fastapi','httpx','pydantic','uvicorn'))
 
+# Contrastamos el permiso de reconocimiento y la protección CSRF con clientes HTTP de lectura y operación.
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0,'API con dependencias y usuario no root')
 class HttpTests(unittest.TestCase):
+    # Usamos sesiones sintéticas separadas para confirmar que solo un rol autorizado reconoce y que ambos pueden marcar lectura.
     def test_actions(self):
         from fastapi.testclient import TestClient
         from netlab_pref_test import sessions

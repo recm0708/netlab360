@@ -21,6 +21,7 @@ def event(eid=1,kind='LOGIN_FAILED',when=NOW):
     return {'id':eid,'event':kind,'observed_at_utc':when.isoformat(),'actor':'tester','target':'tester'}
 
 
+# Contrastamos catálogos, vigencia y permisos de seguridad, servicios, AIOps y RFC sin consultar proveedores reales.
 class ContextTests(unittest.TestCase):
     def test_security_catalog(self):
         rows=[event(3),event(2,'LOGIN_ACCEPTED'),event(1,when=NOW-timedelta(days=91))]

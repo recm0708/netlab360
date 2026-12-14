@@ -35,6 +35,7 @@ def historical():
     return {'transport': 'OK', 'scope': 'operational', 'total': 1, 'records': [row]}
 
 
+# Contrastamos la proyección independiente de alertas actuales y recepciones históricas, incluidas fuentes inválidas y duplicadas.
 class ProjectionTests(unittest.TestCase):
     def test_current_and_history_independent(self):
         with patch.object(C.readers, '_fetch_fixed', return_value=(active(), NOW, 'OK')), patch.object(C.N, 'collect', return_value=historical()):
@@ -74,8 +75,10 @@ class ProjectionTests(unittest.TestCase):
 AVAILABLE = all(importlib.util.find_spec(n) is not None for n in ('fastapi','httpx','pydantic','uvicorn'))
 
 
+# Comprobamos el perímetro HTTP del centro mediante una cuenta sintética y una fuente de adquisición sustituida.
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0,'API con dependencias y usuario no root')
 class HttpTests(unittest.TestCase):
+    # Verificamos sesión obligatoria, rechazo de parámetros de alcance, limitación de frecuencia y ausencia de escritura en la ruta GET.
     def test_authorization_and_fixed_scope(self):
         from fastapi.testclient import TestClient
         from netlab_center_test import storage, security, sessions

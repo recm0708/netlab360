@@ -10,6 +10,7 @@ from . import notification_context as X, sessions
 from . import notification_attention as T
 
 
+# Registramos rutas de lectura y marcas con compuertas independientes para las consultas de contexto.
 def register_notification_center(app, directory, rfc_transport=None):
     gate = asyncio.Lock()
     context_gate = asyncio.Lock()
@@ -17,6 +18,7 @@ def register_notification_center(app, directory, rfc_transport=None):
     context_last = float('-inf')
 
     async def authorize(request, write=False, permission='alerts:read'):
+        # La auditoría de seguridad no admite el modo de identidades anterior al contrato v4.
         if permission=='security:audit' and not identity_access.v4_enabled(request):
             raise HTTPException(403)
         actor = await run_in_threadpool(identity_access.authorize, request, directory, permission,
@@ -27,10 +29,12 @@ def register_notification_center(app, directory, rfc_transport=None):
             raise HTTPException(403) from None
         return actor, identity
 
+    # Obtenemos las fuentes autorizadas y volvemos a comprobar identidad y permisos antes y después de personalizarlas.
     async def acquire(request, before, write=False, security_only=False):
         actor, identity = before
         permission='security:audit' if security_only else 'alerts:read'
         result = {'schema':C.SCHEMA,'network_mutations_authorized':False} if security_only else await run_in_threadpool(C.collect)
+        # La fuente de seguridad se añade solo cuando la identidad posee su ámbito independiente.
         security=identity_access.v4_enabled(request) and actor['role'] in X.SECURITY_ROLES
         if security:
             if await authorize(request,write,'security:audit')!=before:
@@ -41,6 +45,7 @@ def register_notification_center(app, directory, rfc_transport=None):
         if await authorize(request,write,permission)!=before:
             raise HTTPException(403)
         try:
+            # Las marcas personales y la coordinación se proyectan sin cambiar los hechos adquiridos.
             result=await run_in_threadpool(P.personalize,directory,identity,actor['role'],result)
             result=await run_in_threadpool(T.decorate,directory,identity,actor['role'],result)
         except (ValueError,OSError,KeyError,TypeError,sqlite3.Error):
@@ -69,6 +74,7 @@ def register_notification_center(app, directory, rfc_transport=None):
     async def security_center(request: Request):
         return await read(request,True)
 
+    # Verificamos que el evento siga visible y que la acción sea compatible con el rol antes de escribir sus marcas o atención.
     async def mark(request,key,action,security_only=False):
         nonlocal last
         permission='security:audit' if security_only else 'alerts:read'
@@ -83,19 +89,23 @@ def register_notification_center(app, directory, rfc_transport=None):
         async with gate:
             last=time.monotonic()
             result=await acquire(request,before,True,security_only)
+            # La escritura se vincula a un único registro de una fuente válida en el corte recién adquirido.
             rows=[row for kind in ('current','history','security') if kind in result and result[kind]['transport']=='OK'
                   for row in result[kind]['records'] if row['key']==key]
             if len(rows)!=1:
                 raise HTTPException(404)
+            # Las acciones distintas de lectura exigen una alerta activa y permiso operacional aplicable.
             if action!='read' and not rows[0]['can_acknowledge']:
                 raise HTTPException(409)
             if await authorize(request,True,permission)!=before:
                 raise HTTPException(403)
             try:
+                # Separamos las transacciones de atención compartida de las marcas personales.
                 if action in T.ACTIONS:
                     await run_in_threadpool(T.change,directory,identity,actor['role'],key,action)
                 else:
                     await run_in_threadpool(P.mark,directory,identity,key,action)
+                # Las marcas personales y la coordinación se proyectan sin cambiar los hechos adquiridos.
                 result=await run_in_threadpool(P.personalize,directory,identity,actor['role'],result)
                 result=await run_in_threadpool(T.decorate,directory,identity,actor['role'],result)
             except T.Conflict:
@@ -114,6 +124,7 @@ def register_notification_center(app, directory, rfc_transport=None):
     async def security_mark(request:Request,key:str):
         return await mark(request,key,'read',True)
 
+    # Separamos el sondeo contextual de la campana y consultamos únicamente fuentes permitidas para la sesión vigente.
     @app.get('/api/v1/notification-center/context')
     async def context(request:Request):
         nonlocal context_last
@@ -137,6 +148,7 @@ def register_notification_center(app, directory, rfc_transport=None):
             v4=identity_access.v4_enabled(request)
             if not v4 or actor['role'] in ('MASTER','OPERATOR','SUPPORT','AUDITOR'):
                 sources['advisory']=await source('rca:read',X.collect_advisory)
+            # La consulta RFC utiliza el alcance autorizado y el digest de la sesión, sin exponer el token.
             rfc=X.rfc_permission(actor['role']) if v4 else None
             if rfc:
                 permission,scope=rfc
