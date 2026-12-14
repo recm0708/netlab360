@@ -85,7 +85,6 @@ def register_notification_center(app, directory, rfc_transport=None):
 
     # Verificamos que el evento siga visible y que la acción sea compatible con el rol antes de escribir sus marcas o atención.
     async def mark(request,key,action,security_only=False):
-        nonlocal last
         permission='security:audit' if security_only else 'alerts:read'
         before=await authorize(request,True,permission)
         actor,identity=before
@@ -93,10 +92,8 @@ def register_notification_center(app, directory, rfc_transport=None):
             raise HTTPException(400)
         if action!='read' and (security_only or actor['role'] not in P.ACK_ROLES):
             raise HTTPException(403)
-        if gate.locked() or time.monotonic()-last<2:
-            raise HTTPException(429,headers={'Retry-After':'2'})
+        # Solo GET tiene intervalo mínimo. Las escrituras se serializan y revalidan al adquirir la fuente.
         async with gate:
-            last=time.monotonic()
             result=await acquire(request,before,True,security_only)
             # La escritura se vincula a un único registro de una fuente válida en el corte recién adquirido.
             rows=[(kind,row) for kind in ('current','history','security') if kind in result and result[kind]['transport']=='OK'
@@ -126,6 +123,8 @@ def register_notification_center(app, directory, rfc_transport=None):
                 raise HTTPException(503) from None
             if await authorize(request,True,permission)!=before:
                 raise HTTPException(403)
+            if 'security' in result and await authorize(request,True,'security:audit')!=before:
+                raise HTTPException(403)
             return present(result)
 
     @app.post('/api/v1/notification-center/{key}/{action}', summary='Actualizar estado de una notificación')
@@ -135,6 +134,46 @@ def register_notification_center(app, directory, rfc_transport=None):
     @app.post('/api/v1/notification-security/{key}/read', summary='Marcar aviso de seguridad como leído')
     async def security_mark(request:Request,key:str):
         return await mark(request,key,'read',True)
+
+    # El servidor determina el catálogo completo autorizado, antes de aplicar el límite de presentación.
+    async def read_all(request,security_only=False):
+        permission='security:audit' if security_only else 'alerts:read'
+        before=await authorize(request,True,permission)
+        actor,identity=before
+        if request.query_params or request.headers.get('x-netlab360-read-all')!='confirmed':
+            raise HTTPException(400)
+        # Las escrituras esperan la adquisición en curso; el intervalo de GET no rechaza una lectura válida.
+        async with gate:
+            result=await acquire(request,before,True,security_only)
+            complete=result['unread_complete'] is True
+            rows=[(kind,row) for kind in ('current','history','security')
+                  if kind in result and result[kind]['transport']=='OK'
+                  for row in result[kind]['records'] if row['read'] is False]
+            if await authorize(request,True,permission)!=before:
+                raise HTTPException(403)
+            if 'security' in result and await authorize(request,True,'security:audit')!=before:
+                raise HTTPException(403)
+            try:
+                counts=await run_in_threadpool(P.mark_many,directory,identity,actor,rows)
+                result=await run_in_threadpool(P.personalize,directory,identity,actor['role'],result)
+                result=await run_in_threadpool(T.decorate,directory,identity,actor['role'],result)
+            except (ValueError,OSError,KeyError,TypeError,sqlite3.Error):
+                raise HTTPException(503) from None
+            if await authorize(request,True,permission)!=before:
+                raise HTTPException(403)
+            if 'security' in result and await authorize(request,True,'security:audit')!=before:
+                raise HTTPException(403)
+            result['bulk_read']={**counts,'coverage_complete':complete,
+                                 'scope':'security-authorized' if security_only else 'all-authorized'}
+            return present(result)
+
+    @app.post('/api/v1/notification-center/read-all', summary='Leer todos los avisos autorizados')
+    async def center_read_all(request:Request):
+        return await read_all(request)
+
+    @app.post('/api/v1/notification-security/read-all', summary='Leer todos los avisos de seguridad autorizados')
+    async def security_read_all(request:Request):
+        return await read_all(request,True)
 
     # El historial no consulta la red ni renueva la sesión; el alcance se deriva en servidor.
     @app.get('/api/v1/notification-read-log', summary='Consultar registro de lecturas de notificaciones')

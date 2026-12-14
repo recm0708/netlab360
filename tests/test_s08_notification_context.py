@@ -111,6 +111,7 @@ class SixRoleTests(unittest.TestCase):
         self.fixture.setUp(self)
 
     def test_six_roles_and_marks(self):
+        """Contrastamos lectura individual y masiva por los seis roles, con sesiones sintéticas y catálogo acotado."""
         from fastapi.testclient import TestClient
         from netlab360_accounts_candidate import main, identity_sessions as sessions, identity_accounts as accounts
         from netlab360_accounts_candidate import identity_http as http, notification_context as ctx, notification_center as center
@@ -171,6 +172,25 @@ class SixRoleTests(unittest.TestCase):
                         self.assertEqual(len(log.json()['records']),1)
                         self.assertEqual(log.json()['records'][0]['actor'],'test-auditor')
             self.assertGreater(security.call_count,0)
+            # Una nueva fuente con 150 avisos prueba que el servidor no confunde la presentación de cien con el catálogo completo.
+            def many_security(*args):
+                """Proyectamos un catálogo sintético que supera el máximo visible."""
+                return {'transport':'OK','records':[ctx.security_projection([event(i)],NOW)['records'][0] for i in range(10,160)],'truncated':False}
+            with patch.object(ctx,'collect_security',side_effect=many_security):
+                for role in ('VIEWER','OPERATOR','SUPPORT','AUDITOR','ADMIN','MASTER'):
+                    grant=grants[role]
+                    with TestClient(main.create_app(self.directory,identity_key=self.key),base_url='http://127.0.0.1:9140') as client:
+                        client.cookies.set(http.COOKIE,grant['token'])
+                        headers={'Origin':'http://127.0.0.1:9140','X-CSRF-Token':grant['csrf_token'],'X-Netlab360-Read-All':'confirmed'}
+                        url='/api/v1/notification-security/read-all'
+                        response=client.post(url,headers=headers)
+                        self.assertEqual(response.status_code,200 if role in ctx.SECURITY_ROLES else 403,role)
+                        if role in ctx.SECURITY_ROLES:
+                            result=response.json();self.assertEqual(result['bulk_read']['marked_count'],150 if role=='AUDITOR' else 0)
+                            self.assertTrue(result['bulk_read']['coverage_complete']);self.assertEqual(result['unread_count'],0)
+                            self.assertLessEqual(len(result['security']['records']),100)
+                        operational_response=client.post('/api/v1/notification-center/read-all',headers=headers)
+                        self.assertEqual(operational_response.status_code,403 if role=='ADMIN' else 200,role)
 
 
 class VisualTests(unittest.TestCase):

@@ -984,17 +984,23 @@ function initializeConsole() {
     notificationEpoch++;notificationBusy=false;notificationData=null;notificationLast=-Infinity;
     notificationContext=null;contextBusy=false;notificationFilter.value="all";securityOption.hidden=true;securityOption.disabled=true;
     notificationMenu.open=false;notificationMenu.hidden=true;notificationBadge.hidden=true;
+    document.getElementById("notification-read-all").disabled=true;
     notificationCounts.textContent="Sin consulta.";notificationStatus.textContent="";notificationList.replaceChildren();
     activeNotificationRows.replaceChildren();activeNotificationStatus.textContent="Sin consulta.";
   }
   // La gestión operacional no depende del estado de lectura ni del filtro de la campana.
+  // La consulta de Prometheus tiene vigencia propia; no conservamos un cero si el corte ha caducado.
+  function activeNotificationFresh(section){
+    const age=serverNow()*1000-Date.parse(section?.queried_at_utc);
+    return section?.transport==="OK"&&Number.isFinite(age)&&age>=-5000&&age<=45000;
+  }
   function drawActiveNotifications(){
     activeNotificationRows.replaceChildren();
     if(location.pathname!=="/observability"||!notificationAllowed()||!notificationData)return;
     const section=notificationData.current;
-    if(section.transport!=="OK"){activeNotificationStatus.textContent="Fuente no disponible; no equivale a cero alertas.";return;}
+    if(!activeNotificationFresh(section)){activeNotificationStatus.textContent="Fuente no disponible o caducada; no equivale a cero alertas.";return;}
     const rows=section.records;
-    activeNotificationStatus.textContent=rows.length+" alertas observadas"+(section.truncated?" · cobertura parcial":"")+".";
+    activeNotificationStatus.textContent=section.truncated?"Cobertura parcial · "+rows.length+" registros visibles.":Number.isSafeInteger(section.firing_count)&&Number.isSafeInteger(section.pending_count)?"Activas: "+section.firing_count+" · Pendientes: "+section.pending_count+".":"Recuento no confirmado.";
     const labels={NONE:"Sin asignación",QUEUED:"Atención solicitada",OWNED:"A mi cargo",ASSIGNED:"Asignada"};
     for(const row of rows){
       if(!/^[a-f0-9]{64}$/.test(row.key)||!["firing","pending"].includes(row.state))continue;
@@ -1004,7 +1010,7 @@ function initializeConsole() {
       for(const [action,label,enabled] of [["acknowledge","Reconocer",row.can_acknowledge===true&&!row.acknowledged],["request-attention","Solicitar atención",row.can_request_attention===true],["claim-attention","Tomar atención",row.can_claim_attention===true],["release-attention","Liberar atención",row.can_release_attention===true]]){
         if(!enabled)continue;
         const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=label;
-        button.addEventListener("click",()=>void queryNotifications(row.key,action));actions.append(button);
+        button.addEventListener("click",async()=>{if(button.disabled)return;button.disabled=true;try{await queryNotifications(row.key,action);}finally{button.disabled=false;}});actions.append(button);
       }
       if(!actions.childElementCount)actions.textContent=row.acknowledged?"Reconocida personalmente":"Solo consulta";
       cell.append(actions);tr.append(cell);activeNotificationRows.append(tr);
@@ -1032,6 +1038,7 @@ function initializeConsole() {
     notificationCounts.textContent="Activas: "+count(data.current.firing_count)+" · No leídas: "+label;
     notificationBadge.hidden=exact&&data.unread_count===0;
     notificationBadge.textContent=exact?count(data.unread_count):known?known+"+":"?";
+    document.getElementById("notification-read-all").disabled=known===0;
     notificationBell.setAttribute("aria-label","Notificaciones operacionales · No leídas: "+label);
     if(notificationFilter.value==="context"){drawNotificationContext();return;}
     if(!section)return;
@@ -1048,34 +1055,54 @@ function initializeConsole() {
       if(Object.hasOwn(attentionLabels,row.attention_state))detail.textContent+=" · "+attentionLabels[row.attention_state];
       detail.className="muted";actions.className="notification-actions";
       const link=document.createElement("a");link.href=row.route;link.textContent="Ver recurso";actions.append(link);
-      for(const [action,label,enabled] of [["read","Marcar leída",!row.read],["acknowledge","Reconocer",row.can_acknowledge&&!row.acknowledged],["request-attention","Solicitar atención",row.can_request_attention===true],["claim-attention","Tomar atención",row.can_claim_attention===true],["release-attention","Liberar atención",row.can_release_attention===true]]){
+      for(const [action,label,enabled] of [["read","Leer",!row.read],["acknowledge","Reconocer",row.can_acknowledge&&!row.acknowledged],["request-attention","Solicitar atención",row.can_request_attention===true],["claim-attention","Tomar atención",row.can_claim_attention===true],["release-attention","Liberar atención",row.can_release_attention===true]]){
         if(!enabled)continue;
         const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=label;
-        button.addEventListener("click",()=>void queryNotifications(row.key,action));actions.append(button);
+        button.addEventListener("click",async()=>{if(button.disabled)return;button.disabled=true;try{await queryNotifications(row.key,action);}finally{button.disabled=false;}});actions.append(button);
       }
       article.append(title,detail,actions);notificationList.append(article);
     }
   }
   async function queryNotifications(key=null,action=null){
-    if(!notificationAllowed()||notificationBusy)return;
-    if(!key&&performance.now()-notificationLast<2200)return;
+    if(!notificationAllowed())return;
     const epoch=notificationEpoch, csrf=session.csrf;
-    notificationBusy=true;notificationLast=performance.now();
     const current=()=>epoch===notificationEpoch&&notificationAllowed()&&session.csrf===csrf;
+    // Una pulsación de escritura espera la consulta previa, pero nunca sobrevive a un cambio de sesión.
+    if(key){while(notificationBusy){await new Promise(resolve=>setTimeout(resolve,50));if(!current())return;}}
+    if(!current()||notificationBusy||(!key&&performance.now()-notificationLast<2200))return;
+    const bulk=key==="read-all"&&action==="read";
+    notificationBusy=true;notificationLast=performance.now();
     try{
-      const url="/api/v1/notification-center"+(key?"/"+key+"/"+action:"");
-      const response=await authRequest(url,key?{method:"POST",headers:{"X-CSRF-Token":csrf},signal:AbortSignal.timeout(20000)}:{signal:AbortSignal.timeout(20000)});
+      const url="/api/v1/notification-center"+(bulk?"/read-all":key?"/"+key+"/"+action:"");
+      const headers=key?{"X-CSRF-Token":csrf,...(bulk?{"X-Netlab360-Read-All":"confirmed"}:{})}:{};
+      const response=await authRequest(url,key?{method:"POST",headers,signal:AbortSignal.timeout(60000)}:{signal:AbortSignal.timeout(20000)});
       if(!current())return;
       if(response.status===401||response.status===403){resetNotifications();return;}
-      if(response.status===429){notificationStatus.textContent="Consulta reciente. Intente nuevamente.";activeNotificationStatus.textContent="Consulta reciente. Intente nuevamente.";return;}
+      if(response.status===429){if(key)notificationStatus.textContent="No se confirmó la escritura; vuelva a consultar.";else if(!notificationData)notificationStatus.textContent="Consulta en curso; se actualizará automáticamente.";return;}
       if(response.status===409){notificationStatus.textContent="La atención cambió o la alerta ya no está activa. Actualice la consulta.";activeNotificationStatus.textContent=notificationStatus.textContent;return;}
       if(!response.ok)throw new Error("NOTIFICATIONS_UNAVAILABLE");
       const data=await response.json();if(!current())return;
       if(data.schema!=="NETLAB360_NOTIFICATION_CENTER_V1"||data.network_mutations_authorized!==false||![data.current,data.history,...(data.security?[data.security]:[])].every(x=>x&&Array.isArray(x.records)&&x.records.length<=200))throw new Error("NOTIFICATIONS_CONTRACT");
       notificationData=data;drawNotifications();drawActiveNotifications();
+      if(bulk){
+        const b=data.bulk_read;
+        if(!b||!Number.isSafeInteger(b.marked_count)||b.marked_count<0||b.scope!=="all-authorized"||typeof b.coverage_complete!=="boolean")throw Error("BULK_READ_CONTRACT");
+        notificationStatus.textContent=b.marked_count+" lecturas nuevas confirmadas. "+(b.coverage_complete?"Catálogo autorizado consultado completo.":"Cobertura parcial: solo se leyeron los avisos conocidos; pueden existir otros.");
+      }
     }catch(error){if(current()){notificationData=null;notificationBadge.hidden=true;notificationCounts.textContent="Sin información.";notificationList.replaceChildren();notificationStatus.textContent="Consulta no disponible.";activeNotificationRows.replaceChildren();activeNotificationStatus.textContent="Consulta no disponible.";}}
     finally{if(epoch===notificationEpoch)notificationBusy=false;}
   }
+  // Confirmamos todos los ámbitos autorizados, no solamente el filtro o la página visible.
+  document.getElementById("notification-read-all").addEventListener("click",async event=>{
+    const button=event.currentTarget;
+    if(!notificationAllowed()||button.disabled||!notificationData)return;
+    if(!window.confirm("¿Leer todos los avisos autorizados, incluidos los no visibles? Si hay fuentes parciales, solo se leerán los conocidos. Las alertas activas y su atención no cambiarán."))return;
+    button.disabled=true;
+    try{await queryNotifications("read-all","read");}
+    finally{button.disabled=!notificationAllowed()||!notificationData||notificationData.unread_visible_count===0;}
+  });
+  // Invalidamos el corte antiguo aunque las consultas automáticas fallen o estén pendientes.
+  setInterval(()=>{if(location.pathname==="/observability"&&notificationData&&!activeNotificationFresh(notificationData.current))drawActiveNotifications();},5000);
   notificationMenu.addEventListener("toggle",()=>{
     if(notificationMenu.open){void queryNotifications();if(notificationFilter.value==="context")void queryNotificationContext();}
     else notificationContext=null;

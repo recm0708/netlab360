@@ -26,7 +26,7 @@
         <section class="header-popover-panel panel notification-panel" aria-labelledby="security-notification-heading">
           <h2 id="security-notification-heading">Notificaciones de seguridad</h2>
           <p id="security-notification-count" role="status" class="muted">Sin consulta.</p>
-          <div class="notification-controls"><button id="security-notification-refresh" type="button" class="secondary">Actualizar</button></div>
+          <div class="notification-controls"><button id="security-notification-refresh" type="button" class="secondary">Actualizar</button><button id="security-notification-read-all" type="button" class="secondary" disabled>Leer todas</button></div>
           <p id="security-notification-status" role="status" class="muted"></p>
           <div id="security-notification-list" role="region" aria-label="Avisos de seguridad" tabindex="0"></div>
         </section>
@@ -181,7 +181,7 @@
       <section id="notification-log-panel" class="panel" hidden>
         <h2>Registro de notificaciones</h2>
         <p class="muted">Primera lectura compartida, sin alterar la resolución operacional. Retención de 90 días. Los registros anteriores a esta función no tienen metadatos reconstruidos.</p>
-        <div class="identity-actions"><button id="notification-log-refresh" type="button" class="identity-secondary">Consultar lecturas recientes</button><button id="notification-log-next" type="button" class="identity-secondary" hidden>Lecturas anteriores</button><span id="notification-log-status" role="status" class="muted">Sin consultar</span></div>
+        <div class="identity-actions"><button id="notification-log-first" type="button" class="identity-secondary" hidden>Primera página</button><button id="notification-log-next" type="button" class="identity-secondary" hidden>Lecturas anteriores</button><span id="notification-log-status" role="status" class="muted">Sin consultar</span></div>
         <div class="identity-table identity-table-scroll" role="region" aria-label="Registro de lecturas de notificaciones" tabindex="0"><table><thead><tr><th>Fecha y hora del aviso</th><th>Notificación</th><th>Recurso</th><th>Categoría</th><th>Usuario</th><th>Rol</th><th>Fecha y hora de lectura</th><th>Acción</th></tr></thead><tbody id="notification-log-rows"></tbody></table></div>
       </section>
       <!-- La entrega de códigos es efímera; el usuario controla su resguardo. -->

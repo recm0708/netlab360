@@ -56,6 +56,7 @@ function identityNavigation(names) {
     link.addEventListener("click",()=>{
       local.querySelectorAll("a").forEach(a=>{a.classList.remove("current");a.removeAttribute("aria-current");});
       link.classList.add("current"); link.setAttribute("aria-current","location");
+      if(item.dataset.panel==="notification-log")void refreshNotificationLog(true);
     });
     local.append(link);
   }
@@ -324,6 +325,7 @@ async function render(grant) {
     if (sections.includes("accounts")) await loadAccounts();
     if (sections.includes("global-audit")) await loadGlobalAudit();
     startSecurityAudit();
+    void refreshNotificationLog(true);
     notice("");
   } else { loginAgain("Alcance de sesión no reconocido."); return; }
   for (const [id,label] of [["change-password","password-code-label"],["rotate-start","rotate-code-label"]]) {
@@ -766,60 +768,94 @@ function startSecurityAudit(){
   auditTimer=setInterval(()=>void refreshSecurityAudit(),5000);
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshSecurityAudit();});
-// El historial de lecturas tiene alcance y cursor propios; se elimina al cambiar de sesión.
-let notificationLogEpoch=0, notificationLogNext=null;
+// El historial conserva su propio cursor; las consultas recientes no desplazan las páginas históricas.
+let notificationLogEpoch=0, notificationLogNext=null, notificationLogBefore=null, notificationLogBusy=false, notificationLogSignature=null;
 function clearNotificationLog(){
-  notificationLogEpoch++;notificationLogNext=null;
+  notificationLogEpoch++;notificationLogNext=null;notificationLogBefore=null;notificationLogBusy=false;notificationLogSignature=null;
   byId("notification-log-rows").replaceChildren();
-  byId("notification-log-next").hidden=true;
+  byId("notification-log-next").hidden=true;byId("notification-log-first").hidden=true;
   byId("notification-log-status").textContent="Sin consultar";
 }
 async function loadNotificationLog(before=null){
   if(session?.scope!=="FULL"||byId("notification-log-panel").hidden)return;
-  const owner=session,epoch=++notificationLogEpoch;
-  const response=await fetch("/api/v1/notification-read-log"+(before===null?"":"?before="+encodeURIComponent(before)),{credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
-  if(session!==owner||epoch!==notificationLogEpoch)return;
-  if(!response.ok){const error=new Error("NOTIFICATION_LOG");error.status=response.status;throw error;}
-  const data=await response.json();
-  if(session!==owner||epoch!==notificationLogEpoch||byId("notification-log-panel").hidden)return;
-  if(data.schema!=="NETLAB360_NOTIFICATION_READ_LOG_V1"||data.network_mutations_authorized!==false||!Array.isArray(data.records)||data.records.length>50)throw Error("NOTIFICATION_LOG_CONTRACT");
-  const body=byId("notification-log-rows");body.replaceChildren();
-  const categories={current:"Alerta actual",history:"Recepción histórica",security:"Seguridad"};
-  for(const row of data.records)appendCells(body.insertRow(),[dateText(row.event_at_utc),row.title,row.resource,categories[row.category]||"Sin información",row.actor,row.role,dateText(row.read_at_utc),row.action==="acknowledge"?"Reconocimiento y lectura":"Lectura"]);
-  if(!body.rows.length){const cell=body.insertRow().insertCell();cell.colSpan=8;cell.textContent="No hay lecturas registradas en este alcance.";}
-  notificationLogNext=Number.isSafeInteger(data.next_before)&&data.next_before>0?data.next_before:null;
-  byId("notification-log-next").hidden=notificationLogNext===null;
-  byId("notification-log-status").textContent=(data.scope==="global"?"Registro autorizado global":"Lecturas propias")+" · "+data.records.length+" registros";
+  const owner=session,epoch=++notificationLogEpoch;notificationLogBusy=true;
+  const current=()=>session===owner&&epoch===notificationLogEpoch&&!byId("notification-log-panel").hidden;
+  try{
+    const response=await fetch("/api/v1/notification-read-log"+(before===null?"":"?before="+encodeURIComponent(before)),{credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
+    if(!current())return;
+    if(!response.ok){const error=new Error("NOTIFICATION_LOG");error.status=response.status;throw error;}
+    const data=await response.json();
+    if(!current())return;
+    if(data.schema!=="NETLAB360_NOTIFICATION_READ_LOG_V1"||data.network_mutations_authorized!==false||!Array.isArray(data.records)||data.records.length>50)throw Error("NOTIFICATION_LOG_CONTRACT");
+    const body=byId("notification-log-rows"),region=body.closest(".identity-table-scroll");
+    const signature=JSON.stringify([before,data.scope,data.records,data.next_before]);
+    // Si no hay cambios no sustituimos el DOM: preservamos foco, selección y posición de desplazamiento.
+    if(signature!==notificationLogSignature){
+      const x=region.scrollLeft,y=region.scrollTop;
+      body.replaceChildren();
+      const categories={current:"Alerta actual",history:"Recepción histórica",security:"Seguridad"};
+      for(const row of data.records)appendCells(body.insertRow(),[dateText(row.event_at_utc),row.title,row.resource,categories[row.category]||"Sin información",row.actor,row.role,dateText(row.read_at_utc),row.action==="acknowledge"?"Reconocimiento y lectura":"Lectura"]);
+      if(!body.rows.length){const cell=body.insertRow().insertCell();cell.colSpan=8;cell.textContent="No hay lecturas registradas en este alcance.";}
+      region.scrollLeft=x;region.scrollTop=y;notificationLogSignature=signature;
+    }
+    notificationLogBefore=before;
+    notificationLogNext=Number.isSafeInteger(data.next_before)&&data.next_before>0?data.next_before:null;
+    byId("notification-log-next").hidden=notificationLogNext===null;
+    byId("notification-log-first").hidden=before===null;
+    byId("notification-log-status").textContent=(data.scope==="global"?"Registro autorizado global":"Lecturas propias")+" · "+data.records.length+" registros"+(before===null?" · Actualización automática":" · Página histórica");
+  }catch(error){
+    if(current()){
+      if(error.status===401){loginAgain("La sesión ha vencido.");return;}
+      if(error.status===403){clearNotificationLog();byId("notification-log-status").textContent="Consulta no autorizada.";return;}
+      byId("notification-log-status").textContent="No se pudo actualizar el registro; los datos anteriores no están confirmados.";
+    }
+  }finally{if(epoch===notificationLogEpoch)notificationLogBusy=false;}
 }
-action("notification-log-refresh",async()=>loadNotificationLog());
+async function refreshNotificationLog(force=false){
+  if(session?.scope!=="FULL"||notificationLogBefore!==null||notificationLogBusy||document.hidden)return;
+  if(serverAnchor+(performance.now()-monotonicAnchor)/1000>=session.warning_at)return;
+  const panel=byId("notification-log-panel");if(panel.hidden)return;
+  const bounds=panel.getBoundingClientRect();
+  if(force||(bounds.bottom>0&&bounds.top<window.innerHeight))await loadNotificationLog();
+}
 action("notification-log-next",async()=>{if(notificationLogNext!==null)await loadNotificationLog(notificationLogNext);});
+action("notification-log-first",async()=>loadNotificationLog());
+setInterval(()=>void refreshNotificationLog(),5000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshNotificationLog();});
+window.addEventListener("focus",()=>void refreshNotificationLog());
 // El centro de seguridad reutiliza la lectura compartida y no consulta recursos de red.
 const securityBell=byId("security-notification-menu");
-let securityEpoch=0,securityBusy=false,securityLast=-Infinity;
+let securityEpoch=0,securityBusy=false,securityLast=-Infinity,securityKnown=0;
 function securityAllowed(){return session?.scope==="FULL"&&["MASTER","ADMIN","AUDITOR"].includes(session.role)&&(!["MASTER","ADMIN"].includes(session.role)||session.mfa_verified===true)&&serverAnchor+(performance.now()-monotonicAnchor)/1000<session.warning_at;}
 function clearSecurityNotifications(){
-  securityEpoch++;securityBusy=false;securityLast=-Infinity;securityBell.open=false;securityBell.hidden=true;
+  securityEpoch++;securityBusy=false;securityLast=-Infinity;securityKnown=0;securityBell.open=false;securityBell.hidden=true;
+  byId("security-notification-read-all").disabled=true;
   byId("security-notification-list").replaceChildren();byId("security-notification-badge").hidden=true;
   byId("security-notification-count").textContent="Sin consulta.";byId("security-notification-status").textContent="";
 }
 async function querySecurityNotifications(key=null){
-  if(!securityAllowed()||securityBusy||busy)return;
-  if(!key&&performance.now()-securityLast<2200)return;
+  if(!securityAllowed())return;
   const epoch=securityEpoch,owner=session.username,role=session.role,csrf=session.csrf_token;
   const current=()=>epoch===securityEpoch&&securityAllowed()&&session.username===owner&&session.role===role&&session.csrf_token===csrf;
+  // El usuario no pierde su pulsación si la campana está consultando una fuente.
+  if(key){while(securityBusy||busy){await new Promise(resolve=>setTimeout(resolve,50));if(!current())return;}}
+  if(!current()||securityBusy||busy||(!key&&performance.now()-securityLast<2200))return;
+  const bulk=key==="read-all";
   securityBusy=true;securityLast=performance.now();
   try{
-    const path="/api/v1/notification-security"+(key?"/"+key+"/read":"");
-    const response=await fetch(path,{method:key?"POST":"GET",headers:key?{"X-CSRF-Token":csrf}:{},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
+    const path="/api/v1/notification-security"+(bulk?"/read-all":key?"/"+key+"/read":"");
+    const headers=key?{"X-CSRF-Token":csrf,...(bulk?{"X-Netlab360-Read-All":"confirmed"}:{})}:{};
+    const response=await fetch(path,{method:key?"POST":"GET",headers,credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(key?60000:20000)});
     if(!current())return;
     if(response.status===401||response.status===403){clearSecurityNotifications();return;}
-    if(response.status===429){byId("security-notification-status").textContent="Consulta reciente. Intente nuevamente.";return;}
+    if(response.status===429){if(key)byId("security-notification-status").textContent="No se confirmó la escritura; vuelva a consultar.";return;}
     if(!response.ok)throw Error("SECURITY_NOTIFICATIONS_UNAVAILABLE");
     const data=await response.json();if(!current())return;
     if(data.schema!=="NETLAB360_NOTIFICATION_CENTER_V1"||data.network_mutations_authorized!==false||!data.security||!Array.isArray(data.security.records)||data.security.records.length>100)throw Error("SECURITY_NOTIFICATIONS_INVALID");
     const exact=Number.isSafeInteger(data.unread_count)&&data.unread_count>=0;
     const known=Number.isSafeInteger(data.unread_visible_count)&&data.unread_visible_count>=0?data.unread_visible_count:0;
     const count=exact?String(data.unread_count):known?"Al menos "+known:"Sin información";
+    securityKnown=known;byId("security-notification-read-all").disabled=known===0;
     const badge=byId("security-notification-badge");badge.hidden=exact&&data.unread_count===0;badge.textContent=exact?String(data.unread_count):known?known+"+":"?";
     byId("security-notification-bell").setAttribute("aria-label","Notificaciones de seguridad · No leídas: "+count);
     byId("security-notification-count").textContent="No leídas: "+count;
@@ -829,14 +865,25 @@ async function querySecurityNotifications(key=null){
       if(!/^[a-f0-9]{64}$/.test(row.key)||row.event!=="security")continue;
       const article=document.createElement("article"),title=document.createElement("strong"),detail=document.createElement("p");
       title.textContent=row.title+" · "+row.resource;detail.textContent=dateText(row.started_at_utc)+" · "+(row.read?"Leída":"No leída");detail.className="muted";article.append(title,detail);
-      if(!row.read){const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Marcar leída";button.addEventListener("click",()=>void querySecurityNotifications(row.key));article.append(button);}
+      if(!row.read){const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Leer";button.addEventListener("click",async()=>{if(button.disabled)return;button.disabled=true;try{await querySecurityNotifications(row.key);}finally{button.disabled=false;}});article.append(button);}
       list.append(article);
     }
-  }catch{if(current()){byId("security-notification-list").replaceChildren();byId("security-notification-badge").hidden=true;byId("security-notification-count").textContent="Sin información.";byId("security-notification-status").textContent="Consulta no disponible.";}}
+    if(bulk){
+      const b=data.bulk_read;
+      if(!b||!Number.isSafeInteger(b.marked_count)||b.marked_count<0||b.scope!=="security-authorized"||typeof b.coverage_complete!=="boolean")throw Error("BULK_READ_CONTRACT");
+      byId("security-notification-status").textContent=b.marked_count+" lecturas nuevas confirmadas. "+(b.coverage_complete?"Catálogo autorizado consultado completo.":"Cobertura parcial: solo se leyeron los avisos conocidos; pueden existir otros.");
+    }
+    if(key)void refreshNotificationLog(true);
+  }catch{if(current()){securityKnown=0;byId("security-notification-read-all").disabled=true;byId("security-notification-list").replaceChildren();byId("security-notification-badge").hidden=true;byId("security-notification-count").textContent="Sin información.";byId("security-notification-status").textContent="Consulta no disponible.";}}
   finally{if(epoch===securityEpoch)securityBusy=false;}
 }
 securityBell.addEventListener("toggle",()=>{if(securityBell.open)void querySecurityNotifications();});
 byId("security-notification-refresh").addEventListener("click",()=>void querySecurityNotifications());
+byId("security-notification-read-all").addEventListener("click",async event=>{
+  const button=event.currentTarget;if(!securityAllowed()||button.disabled)return;
+  if(!window.confirm("¿Leer todos los avisos de seguridad autorizados, incluidos los no visibles? Si la fuente es parcial, solo se leerán los avisos conocidos."))return;
+  button.disabled=true;try{await querySecurityNotifications("read-all");}finally{button.disabled=!securityAllowed()||securityKnown===0;}
+});
 setInterval(()=>{if(!securityAllowed()){if(!securityBell.hidden)clearSecurityNotifications();}else{securityBell.hidden=false;if(!document.hidden)void querySecurityNotifications();}},30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&securityAllowed())void querySecurityNotifications();});
 window.addEventListener("focus",()=>{if(!document.hidden&&securityAllowed())void querySecurityNotifications();});

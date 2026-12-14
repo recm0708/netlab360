@@ -133,6 +133,8 @@ OPERATION_SUMMARIES = {
     ('post', '/api/v1/notification-security/{key}/read'): 'Marcar aviso de seguridad como leído',
     ('get', '/api/v1/notification-center/context'): 'Consultar contexto operacional',
     ('get', '/api/v1/notification-read-log'): 'Consultar registro de lecturas de notificaciones',
+    ('post', '/api/v1/notification-center/read-all'): 'Leer todos los avisos autorizados',
+    ('post', '/api/v1/notification-security/read-all'): 'Leer todos los avisos de seguridad autorizados',
     ('get', '/api/v1/jobs/catalog'): 'Consultar catálogo de pruebas',
     ('get', '/api/v1/jobs'): 'Consultar historial de pruebas',
     ('post', '/api/v1/jobs'): 'Solicitar prueba autorizada',

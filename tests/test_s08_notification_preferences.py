@@ -92,6 +92,36 @@ class PreferenceTests(unittest.TestCase):
             self.assertEqual(projected['unread_visible_count'],1)
             self.assertFalse(projected['unread_complete'])
 
+    def test_bulk_atomic_first_actor_and_capacity(self):
+        """Verificamos idempotencia, primera atribución y reversión de un lote rechazado sobre SQLite temporal."""
+        from concurrent.futures import ThreadPoolExecutor
+        a={'username':'viewer','role':'VIEWER'};b={'username':'operator','role':'OPERATOR'}
+        r1=data()['current']['records'][0];r2=dict(r1,resource='hq-s1-icmp')
+        r3=dict(r1,resource='hq-s2-icmp');events=[('current',r1),('current',r2)]
+        result=P.mark_many(self.directory,self.a,a,events+[events[0]])
+        self.assertEqual(result,{'selected_count':2,'marked_count':2})
+        self.assertEqual(P.mark_many(self.directory,self.b,b,events)['marked_count'],0)
+        # El esquema ya existe; dos actores compiten por la primera lectura de la tercera alerta.
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            jobs=[pool.submit(P.mark_many,self.directory,identity,actor,[('current',r3)]) for identity,actor in ((self.a,a),(self.b,b))]
+            self.assertEqual(sum(j.result()['marked_count'] for j in jobs),1)
+        log=P.journal(self.directory,self.a,'MASTER')['records']
+        self.assertEqual(len(log),3);self.assertEqual({r['actor'] for r in log if r['key'] in (P.event_key('current',r1),P.event_key('current',r2))},{'viewer'})
+        projected=P.personalize(self.directory,self.b,'OPERATOR',data())
+        self.assertTrue(projected['current']['records'][0]['read']);self.assertFalse(projected['current']['records'][0]['acknowledged'])
+        self.assertEqual(projected['current']['firing_count'],1)
+        # La capacidad del actor se agota antes de escribir; una operación de dos claves no deja media lectura.
+        r4=dict(r1,resource='limit-a');r5=dict(r1,resource='limit-b')
+        with P.database(self.directory,write=True) as db:
+            own=db.execute('SELECT count(*) FROM preferences WHERE owner=?',(self.a,)).fetchone()[0]
+            db.executemany('INSERT INTO preferences VALUES (?,?,?,NULL)',[(self.a,format(i,'064x'),int(P.time.time())) for i in range(4999-own)])
+            db.commit()
+        with self.assertRaises(ValueError):P.mark_many(self.directory,self.a,a,[('current',r4),('current',r5)])
+        with P.database(self.directory) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM read_log').fetchone()[0],3)
+            self.assertEqual(db.execute('SELECT count(*) FROM preferences WHERE event_key IN (?,?)',(P.event_key('current',r4),P.event_key('current',r5))).fetchone()[0],0)
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone()[0],'ok')
+
     def test_account_generation(self):
         with storage._connect(self.directory/storage.DB_NAME,readonly=False) as db:
             db.execute("UPDATE users SET created_at_utc='2026-12-13T01:00:00+00:00' WHERE username='viewer'")
@@ -135,6 +165,41 @@ class HttpTests(unittest.TestCase):
                         else:
                             response=client.post(url+'/read',headers=headers);self.assertEqual(response.status_code,200)
                             self.assertEqual(response.json()['unread_count'],0)
+
+    def test_consecutive_reads_and_bulk_scope(self):
+        """Contrastamos GET seguido de POST, repetición, confirmación, cobertura parcial y ausencia de mutación operacional."""
+        from fastapi.testclient import TestClient
+        from netlab_pref_test import sessions
+        from netlab_pref_test.main import create_app
+        def catalog():
+            """Proyectamos tres alertas sintéticas y un historial parcial."""
+            d=data();r=d['current']['records'][0]
+            d['current']['records']=[r,dict(r,resource='hq-s1-icmp'),dict(r,resource='hq-s2-icmp')]
+            d['current']['firing_count']=3;d['history']['truncated']=True
+            return d
+        with tempfile.TemporaryDirectory() as tmp:
+            directory=Path(tmp)/'estado';storage.initialize(directory);storage.migrate(directory)
+            security.create_user(directory,'viewer','synthetic test phrase only','VIEWER')
+            with TestClient(create_app(directory),base_url='http://127.0.0.1:9140') as client:
+                base='/api/v1/notification-center';token=sessions.issue(directory,'viewer')
+                client.cookies.set('netlab360_session',token['token'])
+                headers={'Origin':'http://127.0.0.1:9140','X-CSRF-Token':token['csrf_token']}
+                confirmed={**headers,'X-Netlab360-Read-All':'confirmed'}
+                with patch.object(C,'collect',side_effect=catalog):
+                    first=client.get(base);self.assertEqual(first.status_code,200)
+                    keys=[r['key'] for r in first.json()['current']['records']]
+                    self.assertEqual(client.get(base).status_code,429)
+                    for key in keys[:2]:
+                        response=client.post(base+'/'+key+'/read',headers=headers);self.assertEqual(response.status_code,200)
+                    self.assertEqual(client.post(base+'/read-all',headers=headers).status_code,400)
+                    self.assertIn(client.post(base+'/read-all',headers={'X-Netlab360-Read-All':'confirmed'}).status_code,(401,403))
+                    response=client.post(base+'/read-all',headers=confirmed);self.assertEqual(response.status_code,200)
+                    result=response.json();self.assertEqual(result['bulk_read'],{'selected_count':1,'marked_count':1,'coverage_complete':False,'scope':'all-authorized'})
+                    self.assertIsNone(result['unread_count']);self.assertEqual(result['unread_visible_count'],0)
+                    self.assertEqual(result['current']['firing_count'],3);self.assertTrue(all(r['read'] and not r['acknowledged'] for r in result['current']['records']))
+                    self.assertFalse(result['network_mutations_authorized'])
+                    self.assertEqual(client.post(base+'/read-all',headers=confirmed).json()['bulk_read']['marked_count'],0)
+                    self.assertEqual(client.post('/api/v1/notification-security/read-all',headers=confirmed).status_code,403)
 
 
 # Contrastamos el panel de alertas activas independiente de las lecturas, el contrato de cabecera y la limpieza de datos al cambiar sesión.

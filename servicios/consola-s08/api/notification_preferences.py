@@ -208,3 +208,46 @@ def mark(directory, identity, key, action, *, actor=None, kind=None, row=None):
         if metadata is not None and not already_read:
             db.execute('INSERT INTO read_log(event_key,owner,actor,role,category,title,resource,event_at,read_at,action) VALUES (?,?,?,?,?,?,?,?,?,?)',metadata)
         db.commit()
+
+# El máximo corresponde a 200 alertas, 200 recepciones y veinte páginas de cien avisos de seguridad.
+MAX_BULK = 2400
+
+
+def mark_many(directory, identity, actor, events):
+    """Confirmamos las primeras lecturas autorizadas en una sola transacción, sin tocar reconocimiento ni atención."""
+    if not KEY.fullmatch(identity) or not isinstance(events, list) or len(events)>MAX_BULK:
+        raise ValueError('NOTIFICATION_BULK_LIMIT')
+    now=int(time.time())
+    # Validamos la totalidad de los eventos antes de adquirir el bloqueo de escritura; agrupamos claves repetidas.
+    entries={}
+    for kind,row in events:
+        role=actor['role']
+        if (kind=='security' and role not in ('MASTER','ADMIN','AUDITOR')) or (kind!='security' and role=='ADMIN'):
+            raise ValueError('NOTIFICATION_BULK_SCOPE')
+        key=event_key(kind,row)
+        metadata=_log_values(identity,key,'read',actor,kind,row,now)
+        entries.setdefault(key,metadata)
+    if not entries:
+        return {'selected_count':0,'marked_count':0}
+    with database(directory,write=True) as db:
+        db.execute('BEGIN IMMEDIATE')
+        db.execute('DELETE FROM preferences WHERE read_at<?',(now-RETENTION,))
+        db.execute('DELETE FROM read_log WHERE read_at<?',(now-RETENTION,))
+        # Recalculamos lecturas bajo el mismo bloqueo SQLite; dos actores no pueden apropiarse del mismo primer registro.
+        existing=set()
+        keys=list(entries)
+        for offset in range(0,len(keys),500):
+            part=keys[offset:offset+500]
+            existing.update(r[0] for r in db.execute('SELECT DISTINCT event_key FROM preferences WHERE event_key IN ('+
+                            ','.join('?' for _ in part)+')',part))
+        fresh=[(key,metadata) for key,metadata in entries.items() if key not in existing]
+        own=db.execute('SELECT count(*) FROM preferences WHERE owner=?',(identity,)).fetchone()[0]
+        total=db.execute('SELECT count(*) FROM preferences').fetchone()[0]
+        if own+len(fresh)>5000 or total+len(fresh)>100000:
+            raise ValueError('NOTIFICATION_PREFERENCES_LIMIT')
+        # Si falla cualquier inserción, el cierre de la conexión revierte todas las marcas y registros del lote.
+        db.executemany('INSERT INTO preferences VALUES (?,?,?,NULL)',[(identity,key,now) for key,_ in fresh])
+        db.executemany('INSERT INTO read_log(event_key,owner,actor,role,category,title,resource,event_at,read_at,action) VALUES (?,?,?,?,?,?,?,?,?,?)',
+                       [metadata for _,metadata in fresh])
+        db.commit()
+    return {'selected_count':len(entries),'marked_count':len(fresh)}
