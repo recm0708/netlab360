@@ -8,6 +8,7 @@ UI = ROOT / 'servicios/consola-s08/ui/static'
 
 
 class VisualBootTests(unittest.TestCase):
+    # Contrastamos las dependencias declarativas del temporizador y los renderizadores de estado sin arrancar unidades ni ejecutar la recuperación.
     def test_timer_order_without_reconstruction(self):
         """El temporizador no solicita iniciar la recuperación ni se ordena antes de timers.target."""
         config = configparser.ConfigParser(interpolation=None)
