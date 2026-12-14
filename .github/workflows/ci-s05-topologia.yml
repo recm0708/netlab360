@@ -1,6 +1,6 @@
 # Comprueba la API y visualización de topología, HA, FIB, LACP y SDN.
 # La CI usa regresiones offline, no interviene los servicios de la VM.
-name: NETLAB360 - S05 Topologia interactiva solo lectura
+name: "CI · Topología y servicios de red"
 
 on:
   workflow_dispatch:

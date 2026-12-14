@@ -36,4 +36,65 @@ class AuditorComentariosTests(unittest.TestCase):
             self.assertEqual(audit.inspect(path,code)['comments'],1,path)
 
 
+class PoliticaComentariosTests(unittest.TestCase):
+    """Comprobamos cobertura estructural, excepciones y comparación con una base Git real."""
+
+    @staticmethod
+    def function(name='calcular', value=1, doc=''):
+        # Generamos un bloque extenso para distinguirlo de los auxiliares triviales.
+        return 'def '+name+'():\n'+('    '+repr(doc)+'\n' if doc else '')+''.join(f'    v{i} = {value+i}\n' for i in range(16))+'    return v15\n'
+
+    def test_policy_formats(self):
+        # Cada formato conserva su sintaxis y los datos no reciben comentarios artificiales.
+        for path in ('a.ps','a.ps1','a.psm1','a.js','a.cjs','a.ts','a.css','a.html','a.yaml','a.yml','a.tf','a.sql','a.service','a.j2'):
+            self.assertEqual(audit.policy_kind(path),'FUENTE',path)
+        for path in ('a.json','a.jsonl','requirements-identidad.txt','LICENSE','a.png','evidencias/registros/a.txt','vendor/a.js'):
+            self.assertTrue(audit.policy_kind(path).startswith('EXCLUIDO'),path)
+        self.assertEqual(audit.policy_kind('manual.txt'),'DOCUMENTO')
+        self.assertEqual(audit.policy_kind('README.md'),'DOCUMENTO')
+
+    def test_policy_purpose(self):
+        for path,text in [('a.ps1','# Conservamos permisos\nGet-Item .'),('a.css','/* Definimos tokens */\n:root {}'),('a.html','<!-- Panel operacional -->\n<section></section>'),('a.yml','# Definimos dependencias\na: 1'),('a.tf','// Definimos recursos\nresource "x" "y" {}')]:
+            self.assertTrue(audit.policy_inspect(path,text)['purpose'],path)
+        for text in ('x = "# comentario falso"','#!/usr/bin/env python3\n# TODO: añadir\nx=1','# SPDX-License-Identifier: MIT\nx=1'):
+            self.assertFalse(audit.policy_inspect('a.py',text)['purpose'])
+        self.assertFalse(audit.policy_inspect('a.css','// comentario invalido\n:root {}')['purpose'])
+
+    def test_policy_blocks(self):
+        source='"""Calculamos valores."""\n\n'+self.function()
+        row=audit.policy_inspect('a.py',source)
+        self.assertTrue(row['purpose']);self.assertEqual(len(row['missing']),1)
+        self.assertFalse(audit.policy_inspect('a.py','"""Calculamos valores."""\n\n'+self.function(doc='Calculamos el resultado acumulado.'))['missing'])
+        self.assertTrue(audit.policy_inspect('a.py','def roto(:')['error'])
+
+    def test_policy_nested_comments(self):
+        # La explicación de un hijo no acredita la función contenedora.
+        source='"""Preparamos valores."""\n\n'+'def externa():\n    def interna():\n        # Calculamos valores locales\n        return 2\n'+''.join(f'    x{i}={i}\n' for i in range(20))+'    return interna()\n'
+        self.assertEqual([x['name'] for x in audit.policy_inspect('a.py',source)['missing']],['externa'])
+
+    def test_policy_git_comparison(self):
+        # La carencia heredada no bloquea una modificación ajena; un bloque nuevo sí.
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            def git(*args):
+                return subprocess.check_output(['git',*args],cwd=root,stderr=subprocess.DEVNULL,text=True).strip()
+            git('init','-q');git('config','user.name','Equipo');git('config','user.email','equipo@example.invalid')
+            path=root/'a.py';base_text='"""Calculamos valores."""\n\n'+self.function()
+            path.write_text(base_text);git('add','a.py');git('commit','-qm','base');base=git('rev-parse','HEAD')
+            path.write_text(base_text+'\n# Conservamos contexto\nx=1\n')
+            self.assertFalse(audit.policy_compare(root,base)[1])
+            path.write_text(base_text+'\n'+self.function('nuevo'))
+            self.assertEqual(audit.policy_compare(root,base)[1][0]['name'],'nuevo')
+            path.write_text('"""Calculamos valores."""\n\n'+self.function(value=2))
+            self.assertEqual(audit.policy_compare(root,base)[1][0]['name'],'calcular')
+            path.write_text(base_text+'\n'+self.function('nuevo',doc='Calculamos otro resultado.'))
+            self.assertFalse(audit.policy_compare(root,base)[1])
+            (root/'nuevo.css').write_text(':root {}\n');git('add','nuevo.css')
+            self.assertTrue(any(x['path']=='nuevo.css' and x['reason']=='PROPOSITO_AUSENTE' for x in audit.policy_compare(root,base)[1]))
+            (root/'nuevo.css').write_text('/* Definimos tokens */\n:root {}\n')
+            self.assertFalse(audit.policy_compare(root,base)[1])
+            self.assertEqual(len(audit.policy_inventory(root)),2)
+
 if __name__=='__main__':unittest.main()
