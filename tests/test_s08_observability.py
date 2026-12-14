@@ -9,6 +9,8 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from contextlib import contextmanager
+from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "servicios/consola-s08/api"
@@ -40,12 +42,68 @@ def sources(metric, end):
                   for key in S.PROBES}
 
 
+@contextmanager
+def mock_sources(source):
+    """Simulamos el transporte binario conjunto y las dos consultas opcionales."""
+    with patch.object(R, "fetch_pair", side_effect=lambda end: {
+        metric: source(metric, end) for metric in ("up", "probe_success")
+    }) as pair, patch.object(R, "fetch", side_effect=source) as optional:
+        yield pair, optional
+
+
+def paired_payload(*items):
+    return {"status": "success", "data": {"resultType": "matrix", "result": [
+        entry for item in items for entry in item["data"]["result"]]}}
+
+
 # Contrastamos adquisición, calidad de sondas, ventanas de disponibilidad y representación de datos ausentes.
 class ReaderTests(unittest.TestCase):
-    def test_full_windows(self):
-        with patch.object(R, "fetch", side_effect=sources) as fetch:
+    def test_pair_single_query_and_identity(self):
+        data = paired_payload(payload("up"), payload("probe_success"))
+        with patch.object(R.readers, "_fetch_fixed", return_value=(data, None, "OK")) as call:
+            result = R.fetch_pair(END)
+        call.assert_called_once()
+        port, path, limit = call.call_args.args
+        self.assertEqual((port, limit), (9091, R.MAX_BYTES))
+        self.assertEqual(parse_qs(urlsplit(path).query), {
+            "query": ['{__name__=~"up|probe_success",job="netlab360-s08-blackbox"}[60m]'],
+            "time": [str(END)]})
+        self.assertEqual(result, {m: ("OK", {"hq-s1-icmp": {10000000: 1}})
+                                  for m in ("up", "probe_success")})
+
+    def test_pair_rejects_invalid_series(self):
+        for data in (paired_payload(payload("up"), payload("up")),
+                     paired_payload(payload("probe_duration_seconds")),
+                     paired_payload(payload("up", values=[[END, "2"]])),
+                     {"status": "success", "warnings": ["incomplete"],
+                      "data": {"resultType": "matrix", "result": []}}):
+            with self.subTest(data=data), patch.object(R.readers, "_fetch_fixed", return_value=(data, None, "OK")):
+                self.assertEqual(R.fetch_pair(END), {m: ("INVALID", {}) for m in ("up", "probe_success")})
+        data = paired_payload(payload("up"), payload("probe_success"))
+        data["data"]["result"][1]["metric"]["origin"] = "FOREIGN"
+        with patch.object(R.readers, "_fetch_fixed", return_value=(data, None, "OK")):
+            self.assertEqual(R.fetch_pair(END)["probe_success"], ("INVALID", {}))
+
+    def test_pair_unavailable_and_missing(self):
+        with patch.object(R.readers, "_fetch_fixed", return_value=(None, None, "UNAVAILABLE")):
+            self.assertEqual(R.fetch_pair(END), {m: ("UNAVAILABLE", {}) for m in ("up", "probe_success")})
+        with patch.object(R.readers, "_fetch_fixed", return_value=(paired_payload(payload("up")), None, "OK")):
+            self.assertEqual(R.fetch_pair(END)["probe_success"], ("OK", {}))
+
+    def test_pair_real_mismatch_remains_invalid(self):
+        data = paired_payload(payload("up", values=[[END - 10, "1"]]), payload("probe_success"))
+        with patch.object(R.readers, "_fetch_fixed", return_value=(data, None, "OK")), \
+                patch.object(R, "fetch", return_value=("OK", {})):
             result = R.collect(END)
-        self.assertEqual(fetch.call_count, 4)
+        self.assertEqual(result["probes"][0]["quality"], "INVALID")
+        self.assertIsNone(result["probes"][0]["latest"])
+        self.assertEqual(result["probes"][0]["windows"], [])
+
+    def test_full_windows(self):
+        with mock_sources(sources) as (pair, fetch):
+            result = R.collect(END)
+        pair.assert_called_once_with(END)
+        self.assertEqual(fetch.call_count, 2)
         self.assertEqual(len(result["probes"]), 5)
         for row in result["probes"]:
             self.assertEqual(row["quality"], "VALID")
@@ -54,7 +112,7 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual(len(row["samples"]), 360)
 
     def test_missing_not_healthy(self):
-        with patch.object(R, "fetch", return_value=("OK", {})):
+        with mock_sources(lambda metric, end: ("OK", {})):
             result = R.collect(END)
         for row in result["probes"]:
             self.assertEqual(row["quality"], "ABSENT")
@@ -64,7 +122,7 @@ class ReaderTests(unittest.TestCase):
     def test_transport_failure_not_zero(self):
         def fail(metric, end):
             return ("UNAVAILABLE", {}) if metric == "up" else sources(metric, end)
-        with patch.object(R, "fetch", side_effect=fail):
+        with mock_sources(fail):
             result = R.collect(END)
         self.assertEqual(result["transport"]["up"], "UNAVAILABLE")
         self.assertTrue(all(row["windows"] == [] and row["quality"] == "UNKNOWN"
@@ -73,7 +131,7 @@ class ReaderTests(unittest.TestCase):
     def test_optional_failure_preserves_sli(self):
         def fail(metric, end):
             return ("INVALID", {}) if metric == "probe_duration_seconds" else sources(metric, end)
-        with patch.object(R, "fetch", side_effect=fail):
+        with mock_sources(fail):
             result = R.collect(END)
         self.assertEqual(result["probes"][0]["windows"][0]["probe_count"], 30)
         self.assertIsNone(result["probes"][0]["latest"]["duration_seconds"])
@@ -105,14 +163,14 @@ class ReaderTests(unittest.TestCase):
             if metric == "probe_success":
                 return "OK", {}
             return "OK", {}
-        with patch.object(R, "fetch", side_effect=data):
+        with mock_sources(data):
             row = R.collect(END)["probes"][0]
         self.assertEqual(row["quality"], "UNKNOWN")
         self.assertIsNone(row["latest"]["probe_success"])
         self.assertEqual(row["windows"][0]["probe_fail"], 0)
         def unpaired(metric, end):
             return ("OK", {"hq-s1-icmp": {10000000: 1}}) if metric == "probe_success" else data(metric, end)
-        with patch.object(R, "fetch", side_effect=unpaired):
+        with mock_sources(unpaired):
             self.assertEqual(R.collect(END)["probes"][0]["quality"], "INVALID")
 
 
@@ -129,7 +187,7 @@ class ProjectionTests(unittest.TestCase):
 
     # Verificamos la estructura de las series, escalas y leyendas con datos del contrato de observabilidad.
     def test_real_contract_shape_and_plot(self):
-        with patch.object(R, "fetch", side_effect=sources):
+        with mock_sources(sources):
             data = R.collect(END)
         self.run_node(r"""
 const assert=require("node:assert/strict");
@@ -177,9 +235,9 @@ assert.throws(()=>M.validate(d));
             for points in rows.values():
                 points.pop(int((end - 20) * 1000), None)
             return status, rows
-        with patch.object(R, "fetch", side_effect=partial):
+        with mock_sources(partial):
             data = R.collect(END)
-        with patch.object(R, "fetch", return_value=("OK", {})):
+        with mock_sources(lambda metric, end: ("OK", {})):
             absent = R.collect(END)
         self.run_node("""
 const assert=require("node:assert/strict");
@@ -195,9 +253,9 @@ assert(M.figure(empty,"probe_success",x=>x.toISOString(),{},5).traces.every(t=>t
 
     # Contrastamos recuentos de sondas y ventanas válidas sin incorporar mediciones inexistentes.
     def test_overview_preserves_quality_and_counts(self):
-        with patch.object(R, "fetch", side_effect=sources):
+        with mock_sources(sources):
             full = R.collect(END)
-        with patch.object(R, "fetch", return_value=("OK", {})):
+        with mock_sources(lambda metric, end: ("OK", {})):
             empty = R.collect(END)
         self.run_node("""
 const assert=require("node:assert/strict");
@@ -223,7 +281,7 @@ for(const span of [5,15,60]){
                     int(end * 1000): 200, int((end-10)*1000): 503,
                     int((end-20)*1000): 0, int((end-310)*1000): 302}}
             return sources(metric, end)
-        with patch.object(R, "fetch", side_effect=mixed):
+        with mock_sources(mixed):
             result = R.collect(END)
         self.run_node("""
 const assert=require("node:assert/strict");

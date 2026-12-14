@@ -1,8 +1,8 @@
 /* Adaptamos la presentación de Swagger a las variables compartidas del producto. */
-:root { --method-get:#8acfff; --method-post:#79e6a1; --method-put:#ffd08a; --method-delete:#ffa1a7; --method-patch:#d3b2ff; --method-other:#c4ced8; }
-:root[data-theme="light"] { --method-get:#06436e; --method-post:#00441f; --method-put:#713000; --method-delete:#8b1020; --method-patch:#55217c; --method-other:#354353; }
+:root { --method-get:#8acfff; --method-post:#58d68b; --method-put:#ffd08a; --method-delete:#ffa1a7; --method-patch:#d3b2ff; --method-other:#c4ced8; }
+:root[data-theme="light"] { --method-get:#06436e; --method-post:#005319; --method-put:#713000; --method-delete:#8b1020; --method-patch:#55217c; --method-other:#354353; }
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme]) { --method-get:#06436e; --method-post:#00441f; --method-put:#713000; --method-delete:#8b1020; --method-patch:#55217c; --method-other:#354353; }
+  :root:not([data-theme]) { --method-get:#06436e; --method-post:#005319; --method-put:#713000; --method-delete:#8b1020; --method-patch:#55217c; --method-other:#354353; }
 }
 html, body { background:var(--surface); color:var(--text); }
 .docs-heading { padding:14px 18px 0; font:inherit; }

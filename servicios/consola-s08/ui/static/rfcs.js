@@ -42,7 +42,12 @@ function createRfcView(identity, request) {
     for (const r of current) {
       if(!/^[a-f0-9]{32}$/.test(r.id)||! /^[a-f0-9]{64}$/.test(r.digest)||!Object.hasOwn(labels,r.state))continue;
       const tr=document.createElement("tr");
-      cell(tr,catalog.find(s=>s.action===r.action)?.stimulus||r.action);cell(tr,labels[r.state]);cell(tr,r.state==="PENDING"?`${r.remaining_seconds} s`:"—");
+      cell(tr,catalog.find(s=>s.action===r.action)?.stimulus||r.action);
+      // El color corresponde al ciclo de la solicitud, no a salud de red ni autorización.
+      const statusCell=cell(tr,labels[r.state]);
+      statusCell.dataset.state=({PENDING:"warn",CLAIMED:"unknown",LINKED:"unknown",VERIFIED:"ok",CANCELLED:"unknown",EXPIRED:"unknown",FAILED_NO_STIMULUS:"fault",FAILED_BASELINE_VERIFIED:"fault",REVIEW_REQUIRED:"warn"})[r.state];
+      if(typeof presentStateCell==="function")presentStateCell(statusCell);
+      cell(tr,r.state==="PENDING"?`${r.remaining_seconds} s`:"—");
       const ref=cell(tr,"");const code=document.createElement("code");code.textContent=r.id;ref.append(code);
       const action=cell(tr,"");
       if(r.state==="PENDING") {

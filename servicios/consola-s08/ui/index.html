@@ -84,53 +84,52 @@
           <div>
             <p class="eyebrow">Centro de operaciones</p>
             <h1>Inicio / Salud</h1>
-            <p class="muted">Observaciones de infraestructura, servicios y fuentes de supervisión.</p>
+
           </div>
 
         </div>
         <div class="status-grid" aria-label="Disponibilidad y acceso">
-          <section class="panel"><h2>Proceso FastAPI</h2><p id="api-state" class="metric" data-state="unknown">Sin consultar</p><p class="muted">Disponibilidad del proceso, no de toda la red.</p></section>
-          <section class="panel"><h2>Infraestructura</h2><p class="metric" data-state="unknown">Desconocido</p><p class="muted">No inferimos salud global a partir de observaciones parciales.</p></section>
-          <!-- El panel de acceso representa el estado de sesión, no el estado de la red. -->
-          <section class="panel"><h2>Acceso</h2><p id="access-state" class="metric" data-state="unknown">Sin sesión</p><p class="muted">Identidad HTTP; no concede privilegios de red.</p></section>
+          <section class="panel"><div class="nl-metric-heading"><h2>FastAPI</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Disponibilidad del proceso web, independiente de la salud de red.</div></details></div><p id="api-state" class="metric" data-state="unknown">Sin consultar</p></section>
+          <section class="panel"><div class="nl-metric-heading"><h2>Estado de la red</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Evaluación determinista de las fuentes vigentes y alcance funcional medido.</div></details></div><p id="network-health-state" class="metric nl-state-dot" data-state="unknown">Sin información</p></section>
+          <!-- Separamos la sesión autenticada de la evaluación funcional de red. -->
+          <section class="panel"><div class="nl-metric-heading"><h2>Acceso</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Estado de la sesión autenticada y no de los permisos de intervención.</div></details></div><p id="access-state" class="metric" data-state="unknown">Sin sesión</p></section>
         </div>
-        <div class="dashboard-toolbar">
-          <p id="dashboard-status" role="status" aria-live="polite" class="muted">Esperando observaciones autenticadas.</p>
-          <label for="dashboard-site">Sede <select id="dashboard-site"><option value="all">Todas las sedes</option><option value="HQ">HQ</option><option value="S1">S1</option><option value="S2">S2</option></select></label>
-
+        <div class="dashboard-toolbar"><p id="dashboard-status" role="status" aria-live="polite" class="muted">Sin corte vigente.</p><label for="dashboard-site">Sede <select id="dashboard-site"><option value="all">Todas las sedes</option><option value="HQ">HQ</option><option value="S1">S1</option><option value="S2">S2</option></select></label></div>
+        <div class="dashboard-grid" aria-label="Indicadores globales">
+          <!-- Contamos las comprobaciones conocidas sin equiparar cobertura a disponibilidad. -->
+          <section class="panel"><div class="nl-metric-heading"><h2>Comprobaciones vigentes</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Cobertura de las 24 comprobaciones agregadas del contrato. No es una medida de disponibilidad.</div></details></div><p id="dash-coverage" class="metric" data-state="unknown">Sin información</p></section>
+          <!-- Mostramos identidades protegidas y ejecución, independientemente de OSPF. -->
+          <section class="panel"><div class="nl-metric-heading"><h2>Routers activos</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Identidades protegidas y ejecución comprobada de los tres routers. Las adyacencias se evalúan aparte.</div></details></div><p id="dash-routers" class="metric" data-state="unknown">Sin información</p></section>
+          <!-- Contamos enlaces con los dos vecinos esperados en Full. -->
+          <section class="panel"><div class="nl-metric-heading"><h2>Enlaces WAN</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Dos vecinos OSPF Full esperados por cada enlace. Se distinguen enlaces principales y secundarios.</div></details></div><p id="dash-wan" class="metric" data-state="unknown">Sin información</p></section>
+          <!-- Conservamos el denominador de ocho extremos definido en el inventario. -->
+          <section class="panel"><div class="nl-metric-heading"><h2>Adyacencias OSPF</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Ocho extremos esperados de los cuatro enlaces WAN.</div></details></div><p id="dash-ospf" class="metric" data-state="unknown">Sin información</p></section>
+          <!-- Medimos alcance cliente a gateway sin generalizar todas las ACL. -->
+          <section class="panel"><div class="nl-metric-heading"><h2>Gateways VLAN</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Pruebas ICMP desde los nueve clientes hacia sus gateways; no certifican todas las ACL.</div></details></div><p id="dash-vlan" class="metric" data-state="unknown">Sin información</p></section>
+          <!-- Proyectamos la observación real del frontal HTTP desde S2. -->
+          <section class="panel"><div class="nl-metric-heading"><h2>Servicio HTTP / HA</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Disponibilidad del frontal desde S2 y selección de backend observada.</div></details></div><p id="dash-ha" class="metric" data-state="unknown">Sin información</p></section>
+          <!-- Mostramos el estado observado de las tres agregaciones por sede. -->
+          <section class="panel"><div class="nl-metric-heading"><h2>Agregaciones LACP</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Estado de los miembros del enlace agregado por sede.</div></details></div><p id="dash-lacp" class="metric" data-state="unknown">Sin información</p></section>
+          <!-- Separamos control, puertos y pruebas del dominio SDN independiente. -->
+          <section class="panel"><div class="nl-metric-heading"><h2>Dominio SDN</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Controlador, puertos y pruebas autorizadas y de aislamiento del dominio independiente.</div></details></div><p id="dash-sdn" class="metric" data-state="unknown">Sin información</p></section>
+          <!-- Contamos las cinco sondas del catálogo sin incluir muestras ausentes. -->
+          <section class="panel"><div class="nl-metric-heading"><h2>Sondas activas</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Éxitos de las cinco sondas Blackbox del catálogo vigente.</div></details></div><p id="dash-probe" class="metric" data-state="unknown">Sin información</p></section>
+          <!-- Separamos disponibilidad de la publicación ML de la confirmación de incidentes. -->
+          <section class="panel"><div class="nl-metric-heading"><h2>Inferencia ML</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Publicaciones vigentes del modelo; un resultado exploratorio no confirma un incidente.</div></details></div><p id="dash-inference" class="metric" data-state="unknown">Sin información</p></section>
+          <!-- Mostramos vigencia de RCA e Intent sin inferir resolución de incidentes. -->
+          <section class="panel"><div class="nl-metric-heading"><h2>RCA / Intent</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Cortes recientes de diagnóstico e intención; ausencia de candidatos no equivale a ausencia de incidentes.</div></details></div><p id="dash-advisory" class="metric" data-state="unknown">Sin información</p></section>
         </div>
-        <div class="dashboard-grid" aria-label="Indicadores operacionales">
-          <!-- Resumen operacional: separamos cobertura, routers, enlaces, servicios e inferencia. -->
-          <section class="panel"><h2>Telemetría vigente</h2><p id="dash-coverage" class="metric" data-state="unknown">Sin datos</p><p id="dash-coverage-detail" class="muted">Observaciones operacionales vigentes.</p></section>
-          <section class="panel"><h2>Routers detectados</h2><p id="dash-routers" class="metric" data-state="unknown">Sin datos</p><p id="dash-routers-detail" class="muted">Existencia de contenedores; no acredita OSPF.</p></section>
-          <section class="panel"><h2>Interfaces WAN</h2><p id="dash-wan" class="metric" data-state="unknown">Sin datos</p><p id="dash-wan-detail" class="muted">Estado administrativo de los ocho extremos.</p></section>
-          <section class="panel"><h2>Interfaces VLAN</h2><p id="dash-vlan" class="metric" data-state="unknown">Sin datos</p><p id="dash-vlan-detail" class="muted">Estado administrativo; no valida ACL ni tráfico.</p></section>
-          <section class="panel"><h2>Servicio HTTP / HA</h2><p id="dash-ha" class="metric" data-state="unknown">Sin datos</p><p id="dash-ha-detail" class="muted">Observación del frontal desde S2.</p></section>
-          <section class="panel"><h2>Agregación LACP</h2><p id="dash-lacp" class="metric" data-state="unknown">Sin datos</p><p id="dash-lacp-detail" class="muted">Miembros de los enlaces en cada sede.</p></section>
-          <section class="panel"><h2>Controlador SDN</h2><p id="dash-sdn" class="metric" data-state="unknown">Sin datos</p><p id="dash-sdn-detail" class="muted">Conexión del controlador y flujos observados.</p></section>
-          <section class="panel"><h2>Diagnóstico inteligente</h2><p id="dash-inference" class="metric" data-state="unknown">Sin datos</p><p id="dash-inference-detail" class="muted">Inferencias exploratorias; no son incidentes confirmados.</p></section>
-          <section class="panel"><h2>Consulta asesora</h2><p id="dash-advisory" class="metric" data-state="unknown">Sin datos</p><p id="dash-advisory-detail" class="muted">Resúmenes históricos; no acreditan salud actual.</p></section>
-        </div>
-        <!-- Inventario administrativo por sede: existencia del router e interfaces, sin inferir conectividad. -->
-        <section class="panel">
-          <h2>Inventario por sede</h2>
-          <p class="muted">Existencia del router y estado administrativo de interfaces; no demuestra conectividad.</p>
-          <div id="site-overview" class="site-grid"></div>
-        </section>
-        <!-- Tabla de procedencia, vigencia, estado y fecha de las observaciones. -->
-        <section class="panel">
-          <h2>Procedencia y vigencia de las observaciones</h2>
-          <p class="muted">Las muestras ausentes, vencidas o inválidas no se presentan como estados normales. Las fechas corresponden a la observación de cada fuente.</p>
-          <div class="dashboard-table-wrap" aria-label="Tabla de observaciones">
-            <table class="dashboard-table">
-              <thead><tr><th scope="col">Fuente</th><th scope="col">Recurso</th><th scope="col">Vigencia</th><th scope="col">Estado</th><th scope="col">Observación</th><th scope="col">Fecha y hora</th></tr></thead>
-              <tbody id="dashboard-rows"></tbody>
-            </table>
-          </div>
-        </section>
+        <!-- El filtro local no modifica el cálculo de salud global. -->
+        <section class="panel"><div class="nl-metric-heading"><h2>Estado por sede</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Indicadores de alcance local; el filtro no modifica el estado global.</div></details></div><div id="site-overview" class="site-grid"></div></section>
+        <!-- Las filas exponen el resultado y el alcance de cada comprobación. -->
+        <section class="panel"><div class="nl-metric-heading"><h2>Recursos operacionales</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Resultado funcional y alcance medido de los recursos de la topología.</div></details></div><div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Recursos operacionales"><table class="dashboard-table nl-resource-table"><thead><tr><th scope="col">Recurso</th><th scope="col">Estado</th><th scope="col">Comprobación</th></tr></thead><tbody id="dashboard-rows"></tbody></table></div></section>
+        <!-- Distinguimos duración actual y disponibilidad observada en ventana móvil. -->
+        <section class="panel"><div class="nl-metric-heading"><h2>Sondas y disponibilidad observada</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Duración de la última sonda y ventana móvil real de cinco minutos. Las ventanas parciales se identifican y no acreditan el objetivo SLO.</div></details></div><div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Sondas y disponibilidad observada"><table class="dashboard-table nl-probe-table"><thead><tr><th scope="col">Sonda</th><th scope="col">Estado</th><th scope="col">Duración (ms)</th><th scope="col">Disponibilidad 5 min</th><th scope="col">Cobertura</th></tr></thead><tbody id="health-probe-rows"></tbody></table></div></section>
+        <!-- La tabla presenta estados de proceso, no certifica por sí sola salud funcional. -->
+        <section class="panel"><div class="nl-metric-heading"><h2>Servicios y dependencias</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Estado de procesos obtenido de systemd. En espera es normal para servicios bajo demanda o periódicos; activo no certifica la funcionalidad completa del servicio.</div></details></div><div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Servicios y dependencias"><table class="dashboard-table nl-service-table"><thead><tr><th scope="col">Componente</th><th scope="col">Estado del proceso</th></tr></thead><tbody id="health-service-rows"></tbody></table></div></section>
         <details class="panel summary">
           <summary>Información técnica de la aplicación</summary>
-          <p class="muted">Rutas habilitadas, no una garantía de vigencia de las fuentes.</p>
+
           <dl id="capabilities"><dt>Consulta</dt><dd>Sin consultar</dd></dl>
           <p id="observed" class="muted">Sin timestamp de respuesta.</p>
           <p id="notice" role="status" aria-live="polite">Esperando consulta local.</p>
@@ -167,7 +166,7 @@
             <label for="jobs-progress">Progreso de recepción observado</label>
             <progress id="jobs-progress" value="0" max="100" hidden></progress>
             <p id="jobs-progress-note" class="muted">Sin medición.</p>
-            <details><summary>Eventos e intervalos registrados</summary><div class="dashboard-table-wrap">
+            <details><summary>Eventos e intervalos registrados</summary><div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Eventos e intervalos de las pruebas">
               <table class="dashboard-table jobs-table"><thead><tr><th>Extremo</th><th>Tiempo (s)</th><th>Bytes acumulados</th><th>Bytes del intervalo</th><th>Mbit/s</th></tr></thead><tbody id="jobs-events"></tbody></table>
             </div></details>
             </div>
@@ -181,10 +180,9 @@
           </section>
           <!-- Historial de trabajos y selección del resultado registrado. -->
           <section class="panel">
-            <h2>Historial propio</h2>
-            <p class="muted">Últimas 50 pruebas propias, activas primero. Consulte resultados anteriores sin desplazamiento automático.</p>
+            <div class="nl-metric-heading"><h2>Historial propio</h2><details class="nl-context-help"><summary aria-label="Información: Historial propio">?</summary><div>Últimas 50 pruebas propias, activas primero. Consulte resultados anteriores sin desplazamiento automático.</div></details></div>
             <p id="jobs-history-status" class="muted" role="status">Historial actualizado automáticamente.</p>
-            <div class="dashboard-table-wrap"><table class="dashboard-table jobs-table"><thead><tr><th>Fecha y hora</th><th>Tipo de prueba</th><th>Configuración</th><th>Ruta</th><th>Estado</th><th>Resultado</th></tr></thead><tbody id="jobs-history"></tbody></table></div>
+            <div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Historial propio de pruebas"><table class="dashboard-table jobs-table"><thead><tr><th>Fecha y hora</th><th>Tipo de prueba</th><th>Configuración</th><th>Ruta</th><th>Estado</th><th>Resultado</th></tr></thead><tbody id="jobs-history"></tbody></table></div>
           </section>
         </section>
         <!-- Solicitudes supervisadas de catálogo fijo; la aprobación permanece fuera del navegador. -->
@@ -200,13 +198,13 @@
           </section>
           <section id="rfc-own-panel" class="panel">
             <h2>Solicitudes de la sesión</h2>
-            <div class="dashboard-table-wrap"><table class="dashboard-table"><thead><tr><th>Escenario</th><th>Estado</th><th>Vigencia</th><th>Identificador</th><th>Acción / referencia</th></tr></thead><tbody id="rfc-rows"></tbody></table></div>
+            <div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Solicitudes de la sesión"><table class="dashboard-table"><thead><tr><th>Escenario</th><th>Estado</th><th>Vigencia</th><th>Identificador</th><th>Acción / referencia</th></tr></thead><tbody id="rfc-rows"></tbody></table></div>
           </section>
           <!-- La trazabilidad transversal no incluye acciones ni comprobantes de sesión. -->
           <section id="rfc-audit-panel" class="panel" hidden>
             <h2>Trazabilidad de intervenciones</h2>
             <p id="rfc-audit-status" class="muted" role="status"></p>
-            <div class="dashboard-table-wrap"><table class="dashboard-table"><thead><tr id="rfc-audit-head"></tr></thead><tbody id="rfc-audit-rows"></tbody></table></div>
+            <div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Trazabilidad de intervenciones"><table class="dashboard-table"><thead><tr id="rfc-audit-head"></tr></thead><tbody id="rfc-audit-rows"></tbody></table></div>
             <div class="action-row"><button id="rfc-audit-prev" class="secondary" type="button" disabled>Anterior</button><button id="rfc-audit-next" class="secondary" type="button" disabled>Siguiente</button></div>
           </section>
         </section>
@@ -225,8 +223,7 @@
           <div class="assistant-workspace">
             <div id="copilot-welcome" class="assistant-welcome">
               <svg class="assistant-mark" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 14-4Z"/><path d="M9 11h6m-3-3v6"/></svg>
-              <h2>¿En qué puedo ayudarte?</h2>
-              <p class="muted">Consulta NETLAB360 o escribe «Consulta general:» para una explicación técnica. Usa «Continuar:» para seguir el último tema.</p>
+              <div class="nl-metric-heading"><h2>¿En qué puedo ayudarte?</h2><details class="nl-context-help"><summary aria-label="Información: ¿En qué puedo ayudarte?">?</summary><div>Consulta NETLAB360 o escribe «Consulta general:» para una explicación técnica. Usa «Continuar:» para seguir el último tema.</div></details></div>
             </div>
             <div id="copilot-thread" class="assistant-thread" aria-label="Historial de consultas" hidden></div>
             <div id="copilot-exchange" class="assistant-exchange" hidden>
@@ -263,7 +260,7 @@
           <div class="heading"><div><p class="eyebrow">Supervisión</p><h1 id="network-title"></h1><p id="network-scope" class="muted"></p></div></div>
           <p id="network-status" class="muted" role="status">Esperando observaciones autenticadas.</p>
           <div id="network-filter" class="filter-row" hidden><label for="network-site">Sede <select id="network-site"><option value="all">Todas las sedes</option><option value="HQ">HQ</option><option value="S1">S1</option><option value="S2">S2</option></select></label></div>
-          <section class="panel"><h2>Observaciones por recurso</h2><div class="dashboard-table-wrap"><table class="dashboard-table"><thead><tr><th>Fuente</th><th>Recurso</th><th>Vigencia</th><th>Estado</th><th>Observación</th><th>Fecha y hora</th></tr></thead><tbody id="network-rows"></tbody></table></div></section>
+          <section class="panel"><div class="nl-metric-heading"><h2>Observaciones por recurso</h2><details class="nl-context-help"><summary aria-label="Información: Observaciones por recurso">?</summary><div>La vigencia corresponde a cada fuente y recurso. Un estado sin información no acredita normalidad.</div></details></div><div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Observaciones por recurso"><table class="dashboard-table"><thead><tr><th>Fuente</th><th>Recurso</th><th>Vigencia</th><th>Estado</th><th>Observación</th><th>Fecha y hora</th></tr></thead><tbody id="network-rows"></tbody></table></div></section>
           <section id="rca-panel" class="panel" hidden aria-labelledby="rca-title">
             <h2 id="rca-title">Diagnóstico operacional RCA</h2>
             <p class="muted">Correlación de cuatro fuentes. Solo lectura; no confirma causas raíz.</p>
@@ -275,7 +272,7 @@
         <!-- Mapa, inspector y controles de presentación de la topología. -->
         <section id="topology-view" hidden>
           <div id="topology-workspace">
-            <div class="heading"><div><p class="eyebrow">Supervisión</p><h1 id="topology-title">Topología en vivo</h1><p class="muted">Inventario multisede y observaciones reales de red.</p></div>
+            <div class="heading"><div><p class="eyebrow">Supervisión</p><div class="nl-metric-heading"><h1 id="topology-title">Topología en vivo</h1><details class="nl-context-help"><summary aria-label="Información: Topología en vivo">?</summary><div>Inventario multisede y observaciones reales de red.</div></details></div></div>
               <div class="topology-controls"><button id="topology-fullscreen" type="button" hidden>Pantalla completa</button></div>
             </div>
             <p id="topology-status" role="status" aria-live="polite">Esperando sesión.</p>
@@ -323,7 +320,7 @@
         <section id="history-view" hidden>
           <div class="heading"><div><p class="eyebrow">Observabilidad</p><h1>Observabilidad</h1><p class="muted">Sondas reales, objetivos provisionales, notificaciones e históricos de supervisión.</p></div></div>
           <section class="panel" id="obs-panel">
-            <div class="heading"><div><h2>Sondas y calidad de observación</h2><p class="muted">FE-HQ: servicio frontal de HQ. Duración total Blackbox, no RTT. Hora de Panamá.</p></div></div>
+            <div class="heading"><div><div class="nl-metric-heading"><h2>Sondas y calidad de observación</h2><details class="nl-context-help"><summary aria-label="Información: Sondas y calidad de observación">?</summary><div>FE-HQ: servicio frontal de HQ. Duración total Blackbox, no RTT. Hora de Panamá.</div></details></div></div></div>
             <p id="obs-notice" role="status" aria-live="polite">Esperando observaciones autenticadas.</p>
             <p id="obs-source" class="muted">Sin observación vigente.</p>
             <div class="obs-summary-grid" aria-label="Resumen al corte consultado">
@@ -333,7 +330,7 @@
               <article class="obs-kpi"><span>Ventanas completas</span><strong id="obs-complete">—</strong><small>5, 15 y 60 minutos</small></article>
             </div>
             <details class="obs-disclosure"><summary>Última muestra por sonda</summary>
-            <div class="dashboard-table-wrap"><table class="dashboard-table"><thead><tr><th>Sonda</th><th>Vigencia al corte</th><th>Última muestra</th><th>Adquisición</th><th>Resultado</th><th>Duración</th></tr></thead><tbody id="obs-latest"></tbody></table></div></details>
+            <div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Última muestra por sonda"><table class="dashboard-table"><thead><tr><th>Sonda</th><th>Vigencia al corte</th><th>Última muestra</th><th>Adquisición</th><th>Resultado</th><th>Duración</th></tr></thead><tbody id="obs-latest"></tbody></table></div></details>
             <div class="obs-section-heading"><h2>Historial de sondas</h2><span class="muted">Muestras originales · Panamá</span></div>
             <label for="obs-span">Intervalo de gráficos <select id="obs-span"><option value="5">5 minutos</option><option value="15">15 minutos</option><option value="60" selected>1 hora</option></select></label>
             <p class="muted">● Adquisición correcta / éxito · × Error / fallo medido · hueco: sin evidencia. Cada marcador corresponde a una muestra real.</p>
@@ -349,18 +346,18 @@
                 <div class="dashboard-table-wrap obs-scroll" tabindex="0" role="region" aria-label="Muestras HTTP, de la más reciente a la más antigua"><table class="dashboard-table"><thead><tr><th>Fecha y hora</th><th>Código HTTP</th></tr></thead><tbody id="obs-http"></tbody></table></div>
               </section>
             </div>
-            <details class="obs-disclosure"><summary>Estadísticas del intervalo (ms)</summary><p class="muted">Último valor disponible, promedio y máximo de duraciones válidas, sin interpolación.</p><div class="dashboard-table-wrap"><table class="dashboard-table"><thead><tr><th>Sonda</th><th>Muestras</th><th>Último</th><th>Promedio</th><th>Máximo</th></tr></thead><tbody id="obs-duration-stats"></tbody></table></div></details>
+            <details class="obs-disclosure"><summary>Estadísticas del intervalo (ms)</summary><p class="muted">Último valor disponible, promedio y máximo de duraciones válidas, sin interpolación.</p><div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Estadísticas del intervalo"><table class="dashboard-table"><thead><tr><th>Sonda</th><th>Muestras</th><th>Último</th><th>Promedio</th><th>Máximo</th></tr></thead><tbody id="obs-duration-stats"></tbody></table></div></details>
             <div class="obs-section-heading"><h2>Éxito observado (SLI) y cobertura</h2><span class="muted">Comparación por ruta</span></div>
             <p class="muted">Objetivo provisional de laboratorio: 99 %. No es un SLA; una ventana parcial no acredita cumplimiento. Presupuesto en cantidad de fallos y burn rate sobre muestras medidas.</p>
             <div id="obs-cards" class="obs-window-grid"></div>
-            <details class="obs-disclosure"><summary>Detalle de cobertura, presupuesto de error y burn rate</summary><div class="dashboard-table-wrap"><table class="dashboard-table obs-detail"><thead><tr><th>Ventana</th><th>Sonda</th><th>SLI</th><th>Adquiridas / nominal</th><th>Adq. correctas</th><th>Medidas</th><th>Éxitos</th><th>Presupuesto restante</th><th>Burn rate</th><th>Calidad / evaluación</th></tr></thead><tbody id="obs-windows"></tbody></table></div></details>
+            <details class="obs-disclosure"><summary>Detalle de cobertura, presupuesto de error y burn rate</summary><div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Cobertura y presupuesto de error"><table class="dashboard-table obs-detail"><thead><tr><th>Ventana</th><th>Sonda</th><th>SLI</th><th>Adquiridas / nominal</th><th>Adq. correctas</th><th>Medidas</th><th>Éxitos</th><th>Presupuesto restante</th><th>Burn rate</th><th>Calidad / evaluación</th></tr></thead><tbody id="obs-windows"></tbody></table></div></details>
           </section>
           <!-- Notificaciones recibidas de Alertmanager, independientes de los indicadores de sondas. -->
           <section class="panel" aria-label="Notificaciones de Alertmanager">
             <h2>Notificaciones de Alertmanager</h2><p class="muted">Historial de eventos recibidos; las activaciones anteriores no implican alertas vigentes. El ámbito determina la consulta.</p>
             <div class="action-row"><label for="obs-scope">Ámbito <select id="obs-scope"><option value="operational">Operacional</option><option value="validation" hidden disabled>Validación sintética (operador)</option></select></label></div>
             <p id="obs-notify-status" role="status" aria-live="polite">Sin consulta de notificaciones.</p>
-            <div class="dashboard-table-wrap"><table class="dashboard-table"><thead><tr><th>Alerta</th><th>Sonda</th><th>Evento notificado</th><th>Inicio</th><th>Resolución</th><th>Recepción</th></tr></thead><tbody id="obs-notifications"></tbody></table></div>
+            <div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Notificaciones de observabilidad"><table class="dashboard-table"><thead><tr><th>Alerta</th><th>Sonda</th><th>Evento notificado</th><th>Inicio</th><th>Resolución</th><th>Recepción</th></tr></thead><tbody id="obs-notifications"></tbody></table></div>
           </section>
           <!-- Acceso opcional a Grafana mediante túnel local y autenticación independiente. -->
           <section class="panel">
@@ -387,10 +384,10 @@
             <div id="alerts-content" hidden>
               <label for="alerts-site">Sede <select id="alerts-site"><option value="all">Todas las sedes</option><option value="HQ">HQ</option><option value="S1">S1</option><option value="S2">S2</option></select></label>
               <h2>Alertas vigentes de Prometheus</h2><p id="alerts-current-status" class="muted"></p>
-              <div class="dashboard-table-wrap"><table class="dashboard-table"><thead><tr><th>Alerta</th><th>Sede</th><th>Recurso</th><th>Estado</th><th>Inicio</th></tr></thead><tbody id="alerts-current-rows"></tbody></table></div>
+              <div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Alertas vigentes"><table class="dashboard-table"><thead><tr><th>Alerta</th><th>Sede</th><th>Recurso</th><th>Estado</th><th>Inicio</th></tr></thead><tbody id="alerts-current-rows"></tbody></table></div>
               <h2>Transiciones históricas registradas</h2><p id="alerts-history-status" class="muted"></p>
               <button id="alerts-export" class="secondary" type="button" disabled>Descargar CSV</button>
-              <div class="dashboard-table-wrap"><table class="dashboard-table"><thead><tr><th>Alerta</th><th>Sede</th><th>Recurso</th><th>Estado</th><th>Fecha y hora</th><th>Origen</th></tr></thead><tbody id="alerts-history-rows"></tbody></table></div>
+              <div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Transiciones históricas"><table class="dashboard-table"><thead><tr><th>Alerta</th><th>Sede</th><th>Recurso</th><th>Estado</th><th>Fecha y hora</th><th>Origen</th></tr></thead><tbody id="alerts-history-rows"></tbody></table></div>
               <p class="muted">Copia histórica puntual, sin adquisición continua de transiciones. Conserva los eventos observados; no reconstruye eventos faltantes ni confirma disponibilidad de red.</p>
             </div>
           </section>

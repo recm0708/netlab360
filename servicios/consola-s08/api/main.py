@@ -99,6 +99,8 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
             async def invalid_identity_request(request, exc):
                 # No reflejar valores de entrada ni mensajes que puedan incluir secretos.
                 return JSONResponse(ApiError(error="BAD_REQUEST").model_dump(mode="json"),status_code=400)
+        from .health_http import register_health
+        register_health(app, directory)
         from .source_http import register_sources
         acquire = register_sources(app, directory)
         from .rca_http import register_rca
