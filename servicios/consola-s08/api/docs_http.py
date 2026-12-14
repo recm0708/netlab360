@@ -92,7 +92,12 @@ def register_docs(app: FastAPI, directory):
             for path in list(data["paths"]):
                 if (path.startswith("/api/v1/identity/accounts") and role != "MASTER"
                         or path == "/api/v1/rfcs/audit" and role not in ("MASTER", "SUPPORT")
-                        or path.startswith("/api/v1/rfcs/requests") and role not in ("MASTER", "OPERATOR")):
+                        or path.startswith("/api/v1/rfcs/requests") and role not in ("MASTER", "OPERATOR")
+                        or path.startswith("/api/v1/notification-security") and role not in ("MASTER", "ADMIN", "AUDITOR")):
+                    del data["paths"][path]
+        else:
+            for path in list(data["paths"]):
+                if path.startswith("/api/v1/notification-security"):
                     del data["paths"][path]
         identity_summaries = {
             "login/start": "Verificar credenciales",
@@ -129,6 +134,8 @@ def register_docs(app: FastAPI, directory):
                     tag = "Identidad y sesión"
                 elif path.startswith("/api/v1/history/") or path in ("/api/v1/metrics", "/api/v1/alerts"):
                     tag = "Observabilidad"
+                elif path.startswith("/api/v1/notification-"):
+                    tag = "Notificaciones"
                 elif path.startswith("/api/v1/rfcs/"):
                     tag = "Intervenciones supervisadas"
                 elif path.startswith("/api/v1/debug/"):

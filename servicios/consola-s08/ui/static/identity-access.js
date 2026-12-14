@@ -186,7 +186,7 @@ action("switch-user", async () => {
   if (!session || session.scope !== "FULL" || session.role !== "ADMIN" || session.mfa_verified !== true) return;
   const result = await request("/logout", "POST");
   if (result.logged_out !== true) throw new Error("LOGOUT_NOT_CONFIRMED");
-  clearSecrets(); session = null; stopSecurityAudit();
+  clearSecrets(); session = null; stopSecurityAudit(); clearSecurityNotifications();
   if (expiryTimer !== null) clearInterval(expiryTimer);
   location.replace("/login?switch=1");
 });
@@ -194,7 +194,7 @@ action("switch-user", async () => {
 function loginAgain(message) {
   window.NETLAB360Forms.cancelLogout();
   if (byId("identity-idle-dialog").open) byId("identity-idle-dialog").close();
-  clearSecrets(); session = null; stopSecurityAudit();
+  clearSecrets(); session = null; stopSecurityAudit(); clearSecurityNotifications();
   if (expiryTimer !== null) clearInterval(expiryTimer);
   if (location.pathname !== "/login") { location.replace("/login"); return; }
   byId("session-summary").hidden = true;
@@ -203,7 +203,7 @@ function loginAgain(message) {
 // Entregamos los códigos una sola vez y sin persistencia local.
 function deliverCodes(data) {
   // La única copia en el cliente vive en memoria hasta que el titular confirme su resguardo.
-  clearSecrets(); session = null; stopSecurityAudit();
+  clearSecrets(); session = null; stopSecurityAudit(); clearSecurityNotifications();
   if (expiryTimer !== null) clearInterval(expiryTimer);
   byId("session-summary").hidden = true;
   if (!Array.isArray(data.recovery_codes) || data.recovery_codes.length === 0) throw new Error("CODIGOS_INVALIDOS");
@@ -219,6 +219,7 @@ function setClock(grant) {
 }
 // Avisamos del vencimiento sin renovarlo por el mero transcurso del tiempo.
 function timing() {
+  if (!securityAllowed()&&!securityBell.hidden)clearSecurityNotifications();
   if (!session) return;
   const remaining = Math.max(0, session.expires_at - Math.floor(serverAnchor + (performance.now()-monotonicAnchor)/1000));
   const full = session.scope === "FULL";
@@ -289,7 +290,9 @@ async function profile(savedTheme = false) {
 // Mostramos vistas según el alcance comprobado por la API.
 async function render(grant) {
   // El alcance se determina en el servidor; una sesión temporal no lee perfil ni auditoría.
+  clearSecurityNotifications();
   session = grant; setClock(grant); lastActivity = performance.now();
+  securityBell.hidden=!securityAllowed();
   byId("session-summary").hidden = false;
   byId("session-user").textContent = grant.username + " · " + grant.role;
   byId("session-scope").textContent = grant.scope === "FULL" ? "Sesión completa" : "Sesión restringida";
@@ -688,6 +691,51 @@ function startSecurityAudit(){
   auditTimer=setInterval(()=>void refreshSecurityAudit(),5000);
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshSecurityAudit();});
+// El centro de seguridad reutiliza las marcas del mismo titular y no consulta recursos de red.
+const securityBell=byId("security-notification-menu");
+let securityEpoch=0,securityBusy=false,securityLast=-Infinity;
+function securityAllowed(){return session?.scope==="FULL"&&["MASTER","ADMIN","AUDITOR"].includes(session.role)&&(!["MASTER","ADMIN"].includes(session.role)||session.mfa_verified===true)&&serverAnchor+(performance.now()-monotonicAnchor)/1000<session.warning_at;}
+function clearSecurityNotifications(){
+  securityEpoch++;securityBusy=false;securityLast=-Infinity;securityBell.open=false;securityBell.hidden=true;
+  byId("security-notification-list").replaceChildren();byId("security-notification-badge").hidden=true;
+  byId("security-notification-count").textContent="Sin consulta.";byId("security-notification-status").textContent="";
+}
+async function querySecurityNotifications(key=null){
+  if(!securityAllowed()||securityBusy||busy)return;
+  if(!key&&performance.now()-securityLast<2200)return;
+  const epoch=securityEpoch,owner=session.username,role=session.role,csrf=session.csrf_token;
+  const current=()=>epoch===securityEpoch&&securityAllowed()&&session.username===owner&&session.role===role&&session.csrf_token===csrf;
+  securityBusy=true;securityLast=performance.now();
+  try{
+    const path="/api/v1/notification-security"+(key?"/"+key+"/read":"");
+    const response=await fetch(path,{method:key?"POST":"GET",headers:key?{"X-CSRF-Token":csrf}:{},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
+    if(!current())return;
+    if(response.status===401||response.status===403){clearSecurityNotifications();return;}
+    if(response.status===429){byId("security-notification-status").textContent="Consulta reciente. Intente nuevamente.";return;}
+    if(!response.ok)throw Error("SECURITY_NOTIFICATIONS_UNAVAILABLE");
+    const data=await response.json();if(!current())return;
+    if(data.schema!=="NETLAB360_NOTIFICATION_CENTER_V1"||data.network_mutations_authorized!==false||!data.security||!Array.isArray(data.security.records)||data.security.records.length>100)throw Error("SECURITY_NOTIFICATIONS_INVALID");
+    const count=Number.isSafeInteger(data.unread_count)&&data.unread_count>=0?String(data.unread_count):"Sin información";
+    const badge=byId("security-notification-badge");badge.hidden=count==="Sin información"||data.unread_count===0;badge.textContent=badge.hidden?"":count;
+    byId("security-notification-bell").setAttribute("aria-label","Notificaciones de seguridad · No leídas: "+count);
+    byId("security-notification-count").textContent="No leídas: "+count;
+    byId("security-notification-status").textContent=data.security.transport!=="OK"?"Fuente no disponible.":data.security.truncated?"Cobertura parcial de auditoría.":data.security.records.length?"":"Sin avisos en el alcance consultado.";
+    const list=byId("security-notification-list");list.replaceChildren();
+    for(const row of data.security.records){
+      if(!/^[a-f0-9]{64}$/.test(row.key)||row.event!=="security")continue;
+      const article=document.createElement("article"),title=document.createElement("strong"),detail=document.createElement("p");
+      title.textContent=row.title+" · "+row.resource;detail.textContent=dateText(row.started_at_utc)+" · "+(row.read?"Leída":"No leída");detail.className="muted";article.append(title,detail);
+      if(!row.read){const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Marcar leída";button.addEventListener("click",()=>void querySecurityNotifications(row.key));article.append(button);}
+      list.append(article);
+    }
+  }catch{if(current()){byId("security-notification-list").replaceChildren();byId("security-notification-badge").hidden=true;byId("security-notification-count").textContent="Sin información.";byId("security-notification-status").textContent="Consulta no disponible.";}}
+  finally{if(epoch===securityEpoch)securityBusy=false;}
+}
+securityBell.addEventListener("toggle",()=>{if(securityBell.open)void querySecurityNotifications();});
+byId("security-notification-refresh").addEventListener("click",()=>void querySecurityNotifications());
+setInterval(()=>{if(!securityAllowed()){if(!securityBell.hidden)clearSecurityNotifications();}else{securityBell.hidden=false;if(!document.hidden)void querySecurityNotifications();}},30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&securityAllowed())void querySecurityNotifications();});
+
 // La reanudación obtiene CSRF desde el servidor sin guardar credenciales en el navegador.
 if (location.pathname === "/login") { show("login"); notice("Ingrese su cuenta local."); }
 else void perform(async () => {
