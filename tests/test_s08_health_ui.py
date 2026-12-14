@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / 'servicios/consola-s08'))
 
 
 class HealthPresentationTests(unittest.TestCase):
+    # Contrastamos el contrato visual de salud y sus rutas fijas con el código de la consola; los cortes sintéticos no acreditan mediciones reales.
     def test_access_and_console(self):
         """El cuadro público está fuera de los formularios; Inicio usa un corte autenticado."""
         for name in ('login.html', 'identity-access.html'):
@@ -113,6 +114,7 @@ API_AVAILABLE = all(importlib.util.find_spec(name) is not None
 
 @unittest.skipUnless(API_AVAILABLE and os.geteuid() != 0, 'API S08 con dependencias y sin root')
 class HealthHttpTests(unittest.TestCase):
+    # Comprobamos la separación de la proyección pública y el detalle autorizado mediante un cliente HTTP aislado; no modificamos identidades ni servicios reales.
     def test_public_minimum_and_protected_detail(self):
         """La consulta pública no entrega el detalle; las denegaciones se resuelven en servidor."""
         from fastapi import FastAPI, HTTPException

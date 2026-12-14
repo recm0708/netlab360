@@ -20,6 +20,7 @@ class TableRegions(HTMLParser):
 
 
 class ScrollAccessibilityTests(unittest.TestCase):
+    # Verificamos regiones accesibles, foco de teclado y semántica de tablas estáticas y dinámicas; no sustituimos la aceptación en navegador.
     def test_real_regions(self):
         parser = TableRegions()
         parser.feed((UI / 'index.html').read_text())

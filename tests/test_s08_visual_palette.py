@@ -9,6 +9,7 @@ UI = ROOT / 'servicios/consola-s08/ui/static'
 
 
 class PaletteTests(unittest.TestCase):
+    # Validamos ratios de contraste, equivalencia de temas y detección de colores inseguros en los tokens; no inferimos conformidad WCAG integral.
     def test_reference_ratios(self):
         """Contrastamos extremos, simetría y rechazo de entradas fuera del contrato."""
         contrast = AUDIT['contrast']
