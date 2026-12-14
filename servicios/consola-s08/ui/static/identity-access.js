@@ -39,8 +39,12 @@ function identityNavigation(names) {
   byId("return-console").hidden = !canReturn;
   byId("return-console-header").hidden = !canReturn;
   const logout = byId("logout");
+  // Reutilizamos un único botón y su confirmación; el rol solo determina la ubicación visual.
+  const headerLogout = full && session?.scope === "FULL" && session.role === "ADMIN";
+  logout.classList.toggle("header-icon",headerLogout);
   if (!full) { byId("switch-user").hidden = true; summary.append(logout); intro.insertBefore(summary,nav); return; }
-  nav.append(logout);
+  if (headerLogout) byId("appearance-menu").after(logout);
+  else nav.append(logout);
   const switchUser = byId("switch-user");
   nav.append(switchUser);
   switchUser.hidden = session?.scope !== "FULL" || session.role !== "ADMIN" || session.mfa_verified !== true;
@@ -541,8 +545,16 @@ function accountIconButton(name, label, handler) {
   const button = document.createElement("button"); button.type = "button";
   button.className = "identity-account-icon identity-account-" + name;
   button.title = label; button.setAttribute("aria-label", label);
-  button.append(accountSymbol(name)); button.addEventListener("click",handler);
+  button.append(accountSymbol(name));
+  // Los iconos protegidos carecen de manejador y quedan deshabilitados de forma nativa.
+  button.disabled = typeof handler !== "function";
+  if (!button.disabled) button.addEventListener("click",handler);
   return button;
+}
+function protectedOwnAccount(item){
+  return item.manageable === false && item.idle_manageable === true && !item.archived &&
+    session?.scope === "FULL" && session.username === item.username && session.role === item.role &&
+    ["MASTER","ADMIN"].includes(item.role);
 }
 byId("account-refresh").prepend(accountSymbol("refresh"));
 // Cada página se solicita con un cursor devuelto por el inventario autorizado.
@@ -574,9 +586,15 @@ async function loadAccounts(after = "") {
         actions.append(accountIconButton("trash","Archivar definitivamente: " + item.username,()=>openAccountRetirement(item)));
       }
       cell.append(actions);
+    } else if(protectedOwnAccount(item)){
+      const actions=document.createElement("div");actions.className="identity-account-actions";
+      actions.setAttribute("role","group");actions.setAttribute("aria-label","Cuenta propia protegida: gestión y archivo no disponibles; inactividad autorizada");
+      actions.append(accountIconButton("gear","Gestionar: cuenta propia protegida",null),
+                     accountIconButton("trash","Archivar: cuenta propia protegida",null));
+      cell.append(actions);
     } else cell.textContent = item.archived ? "Solo historial" : item.idle_manageable ? "" : "No delegable";
     if(item.idle_manageable===true){
-      const button=document.createElement("button");button.type="button";button.className="identity-secondary";
+      const button=document.createElement("button");button.type="button";button.className="identity-secondary identity-idle-action";
       button.textContent="Inactividad";button.setAttribute("aria-label","Configurar inactividad: "+item.username);
       button.addEventListener("click",()=>openIdlePolicy(item));
       (cell.querySelector(".identity-account-actions")||cell).append(button);
@@ -597,6 +615,7 @@ function openIdlePolicy(item){
   byId("idle-policy-dialog").showModal();
 }
 byId("idle-policy-cancel").addEventListener("click",()=>{if(!busy)closeIdlePolicy();});
+byId("idle-policy-close").addEventListener("click",()=>{if(!busy)closeIdlePolicy();});
 byId("idle-policy-dialog").addEventListener("cancel",event=>{event.preventDefault();if(!busy)closeIdlePolicy();});
 submit("idle-policy-form",async data=>{
   const target=idlePolicyTarget,minutes=Number(data.minutes);

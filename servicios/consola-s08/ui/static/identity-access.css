@@ -286,3 +286,13 @@
 /* Duplicamos únicamente el acceso de navegación, con la misma autorización y destino. */
 .identity-header-actions { display:flex; align-items:center; gap:8px; margin-left:auto; flex:0 0 auto; }
 .identity-page .identity-header #return-console-header { width:36px; height:36px; padding:0; flex:0 0 36px; }
+
+/* Homologamos el diálogo de inactividad y las acciones de cuentas protegidas con los componentes existentes. */
+#idle-policy-dialog { width:min(480px,calc(100% - 28px)); max-width:480px; max-height:calc(100dvh - 28px); overflow:auto; margin:auto; }
+#idle-policy-dialog .nl-dialog-content { text-align:left; }
+#idle-policy-dialog #idle-policy-description { margin:0; }
+#accounts-panel button.identity-account-icon:disabled { color:var(--muted); opacity:.65; cursor:not-allowed; background:transparent; border-color:transparent; }
+#accounts-panel .identity-idle-action { min-height:34px; padding:5px 10px; white-space:nowrap; }
+.identity-page .identity-header #logout.header-icon { width:36px; height:36px; min-height:36px; min-width:36px; flex:0 0 36px; padding:0; margin:0; }
+.identity-page .identity-header #logout.header-icon .nav-text { display:none; }
+.identity-page .identity-header #logout.header-icon svg { width:20px; height:20px; }
