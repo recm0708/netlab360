@@ -201,10 +201,18 @@
           <section class="panel">
             <h2 id="rfc-catalog-heading">Nueva solicitud</h2>
             <p class="muted">La solicitud no modifica la red. Su autorización y ejecución se realizan por separado desde la administración local.</p>
-            <label for="rfc-action">Escenario autorizado</label>
+            <label for="rfc-action">Escenario del catálogo</label>
             <div class="action-row"><select id="rfc-action" disabled></select><button id="rfc-propose" type="button" disabled>Registrar solicitud</button><button id="rfc-reload" class="secondary" type="button" disabled>Actualizar</button></div>
             <p id="rfc-selection" class="muted">Seleccione un escenario del catálogo.</p>
+            <dl id="rfc-context" class="own-profile-meta" aria-label="Contexto del escenario"></dl>
             <p id="rfc-notice" role="status" aria-live="polite">Esperando la sesión.</p>
+          </section>
+          <section class="panel" aria-labelledby="rfc-resilience-heading">
+            <h2 id="rfc-resilience-heading">Alcances de resiliencia</h2>
+            <p class="muted">Las pruebas ordinarias no modifican la configuración de red. Las intervenciones requieren autorización administrativa independiente.</p>
+            <h3>Pruebas ordinarias del catálogo</h3><ul id="rfc-ordinary-tests"></ul>
+            <h3>Escenarios en evaluación</h3><ul id="rfc-extension-list"></ul>
+            <p class="muted">Los escenarios en evaluación no se pueden solicitar ni ejecutar desde este catálogo.</p>
           </section>
           <section id="rfc-own-panel" class="panel">
             <h2>Solicitudes de la sesión</h2>

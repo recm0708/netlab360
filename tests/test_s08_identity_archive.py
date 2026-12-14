@@ -8,6 +8,7 @@ import test_s08_identity_accounts as fixture
 from netlab360_accounts_candidate import identity_archive as archive, identity_accounts as accounts, storage
 
 
+# Contrastamos la migración al esquema de archivado, la conservación de trazabilidad y la revocación de autenticación mediante cuentas sintéticas.
 @unittest.skipIf(os.geteuid() == 0, 'La persistencia exige usuario no root')
 class ArchiveTests(unittest.TestCase):
     P, Q, M = fixture.AccountTests.P, fixture.AccountTests.Q, fixture.AccountTests.M
@@ -27,6 +28,7 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(self.rows('SELECT count(*) FROM users'), counts)
         self.assertEqual(self.rows("SELECT count(*) FROM audit_events WHERE event_type='STORAGE_MIGRATED'"), [(4,)])
 
+    # Comprobamos que archivar una cuenta preserve su historia y retire sus datos activos de autenticación sin eliminar los registros asociados.
     def test_archive_preserves_history_and_revokes_authentication(self):
         self.create('test-view', 'VIEWER')
         self.enroll('test-view')

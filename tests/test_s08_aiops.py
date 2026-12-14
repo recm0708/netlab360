@@ -99,6 +99,7 @@ class AiopsContractTests(unittest.TestCase):
         self.assertEqual(result["valid_for_ms"], 0)
         self.assertEqual(result["intent_valid_for_ms"], 0)
 
+    # Contrastamos cortes RCA e Intent distintos; impedimos exponer una evaluación que no corresponde al mismo conjunto de evidencia.
     def test_cut_mismatch(self):
 
         snapshot, value = normal()
@@ -215,6 +216,7 @@ class AiopsContractTests(unittest.TestCase):
                 "2026-11-24T03:00:02Z"
             )
 
+    # Diferenciamos ausencia de publicación, denegación de acceso y contenido inválido al consultar Intent.
     def test_file_absence_and_permission(self):
 
         for error, status in (

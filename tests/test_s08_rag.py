@@ -656,6 +656,7 @@ class RagHttpTests(unittest.TestCase):
             "/api/v1/rag/last", headers=headers
         ).json(), {"exchange": expected, "history": [expected]})
 
+    # Contrastamos la acumulación de respuestas de distintos modos y el límite de continuidad por sesión.
     def test_history_multiple_modes_and_limit(self):
         headers = self.identity()
         first = self.create_exchange(headers)

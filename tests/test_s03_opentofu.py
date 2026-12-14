@@ -17,7 +17,9 @@ mod=importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(mod)
 
 
+# Contrastamos la representación declarativa con el origen de verdad y las guardas de preparación sin aplicar recursos de red.
 class TestS03OpenTofu(unittest.TestCase):
+    # Construimos una representación sintética de los registros del IPAM y vinculamos su identidad al origen de verdad.
     @classmethod
     def setUpClass(cls):
         cls.source=yaml.safe_load(SRC.read_text())
