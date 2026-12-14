@@ -1,6 +1,6 @@
 # Regresión offline: valida sintaxis, IPAM y pruebas sin desplegar la topología.
 # Se ejecuta también cuando cambian los documentos o la licencia.
-name: NETLAB360 - CI regresion B1 B2 B3 IaC B4
+name: "CI · Regresión integral"
 
 on:
   workflow_dispatch:
@@ -21,20 +21,7 @@ on:
       - 'LICENSE'
       - '.github/workflows/ci-regresion-s01.yml'
   pull_request:
-    paths:
-      - 'scripts/**'
-      - 'operacion/**'
-      - 'requirements-cientifico.txt'
-      - 'requirements-identidad.txt'
-      - 'servicios/**'
-      - 'inventario/**'
-      - 'ansible/**'
-      - 'iac/**'
-      - 'tests/**'
-      - '**/*.md'
-      - 'CITATION.cff'
-      - 'LICENSE'
-      - '.github/workflows/ci-regresion-s01.yml'
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -46,6 +33,9 @@ jobs:
     steps:
       - name: Obtener codigo
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Configurar Python
         uses: actions/setup-python@v6
@@ -80,6 +70,13 @@ jobs:
 
       - name: Auditar comentarios y estructura editorial
         run: python scripts/validacion/auditar_estilo_repositorio.py
+
+      # Exigimos propósito y bloques Python documentados en cambios nuevos, sin ocultar deuda heredada.
+      - name: Validar cobertura de comentarios del cambio
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_COMENTARIOS: ${{ github.event.pull_request.base.sha }}
+        run: python -B scripts/validacion/auditar_comentarios.py --policy-base "$BASE_COMENTARIOS"
 
       - name: Validar sintaxis Bash
         shell: bash

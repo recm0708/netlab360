@@ -1,6 +1,6 @@
 # Valida el modelo declarativo S03, sus recursos locales y pruebas.
 # El workflow no autoriza cambios sobre FRRouting activo.
-name: NETLAB360 - S03 SoT OpenTofu CI declarativa
+name: "CI · Infraestructura como código"
 
 on:
   workflow_dispatch:
