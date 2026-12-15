@@ -26,7 +26,7 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
 /* Avisos de transiciones autorizadas. No modificamos lectura, atención ni estado de red. */
 (() => {
   "use strict";
-  const SOUND_KEY="netlab360.toast.sound.v1", LEDGER_KEY="netlab360.toast.ledger.v1";
+  const SOUND_KEY="netlab360.toast.sound.v1";
   const routes=new Set(["/wan","/lan","/observability","/administration"]);
   const important=new Set(["warning","critical"]);
   const recent=(value,now,limit)=>{const age=now-Date.parse(value);return Number.isFinite(age)&&age>=-5000&&age<=limit;};
@@ -68,12 +68,30 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
   }
   const hash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),x=>x.toString(16).padStart(2,"0")).join("");
   let generation=0, previous=new Set(), localSeen=new Set(), localTimes=[], region=null, panel=null, audio=null;
-  const timers=new Set();
-  let pref=false;
+  const timers=new Set(), heldLocks=new Set();
+  let pref=false, memoryLedger=[];
+  // Conservamos exclusión temporal entre pestañas sin persistir huellas de sesión ni eventos.
+  function holdLock(name,ms,still,locks=navigator.locks){
+    return new Promise((resolve,reject)=>{
+      let settled=false;
+      const done=value=>{if(!settled){settled=true;resolve(value);}};
+      const failed=error=>{if(!settled){settled=true;reject(error);}};
+      try{
+        Promise.resolve(locks.request(name,{ifAvailable:true},lock=>{
+          if(!lock||!still()){done(false);return;}
+          return new Promise(release=>{
+            let id;
+            const finish=()=>{clearTimeout(id);heldLocks.delete(finish);release();};
+            heldLocks.add(finish);id=setTimeout(finish,ms);done(true);
+          });
+        })).then(()=>done(false),failed);
+      }catch(error){failed(error);}
+    });
+  }
   function loadPref(){try{return localStorage.getItem(SOUND_KEY)==="on";}catch{return false;}}
   function status(message){const node=panel?.querySelector(".toast-audio-status");if(node)node.textContent=message;}
   function reset(){
-    generation++;previous=new Set();localSeen.clear();localTimes=[];for(const id of timers)clearTimeout(id);timers.clear();
+    generation++;previous=new Set();localSeen.clear();localTimes=[];memoryLedger=[];for(const release of [...heldLocks])release();for(const id of timers)clearTimeout(id);timers.clear();
     if(region)region.remove();if(panel)panel.remove();region=null;panel=null;
     if(audio){const old=audio;audio=null;void old.close().catch(()=>{});}
   }
@@ -132,16 +150,19 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
     if(document.hidden)return;
     for(const event of result.events){
       if(!still()||document.hidden)return;
-      // No almacenamos token, nombre, recurso ni título; solo huellas efímeras por sesión.
+      // Las huellas solo viven en memoria y en nombres de locks efímeros; localStorage conserva exclusivamente preferencias enumeradas.
       try{
         if(!navigator.locks||!crypto.subtle)throw Error("LOCAL_ONLY");
         const scope=await hash("NETLAB360-TOAST-SCOPE|"+token),key=await hash(scope+"|"+event.key);
-        await navigator.locks.request("netlab360-toast-ledger-v1",()=>{
-          if(!still()||document.hidden)return;
-          const stamp=Date.now();const raw=JSON.parse(localStorage.getItem(LEDGER_KEY)||"[]");
-          const claim=ledgerClaim(raw,scope,key,stamp);localStorage.setItem(LEDGER_KEY,JSON.stringify(claim.entries));
-          if(claim.show)display(event,menu,still,true);
-        });
+        const visible=()=>still()&&!document.hidden;
+        if(!visible())return;
+        const claim=ledgerClaim(memoryLedger,scope,key,Date.now());memoryLedger=claim.entries;
+        if(!claim.show)continue;
+        if(!await holdLock("netlab360-toast-event-v2-"+key,300000,visible))continue;
+        // Tres plazas compartidas por sesión durante treinta segundos; el lock de evento evita duplicados aunque no haya plaza.
+        let slot=false;
+        for(let i=0;i<3&&visible()&&!slot;i++)slot=await holdLock("netlab360-toast-rate-v2-"+scope+"-"+i,30000,visible);
+        if(slot&&visible())display(event,menu,still,true);
       }catch{
         if(!still()||document.hidden||localSeen.has(event.key))continue;
         localSeen.add(event.key);if(localSeen.size>512)localSeen.delete(localSeen.values().next().value);
@@ -151,7 +172,7 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
       }
     }
   }
-  globalThis.NetlabToast=Object.freeze({select,ledgerClaim,ingest,reset});
+  globalThis.NetlabToast=Object.freeze({select,ledgerClaim,holdLock,ingest,reset});
 })();
 
 const themeKey = "netlab360.theme.v1";

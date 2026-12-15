@@ -215,9 +215,17 @@ class StructureTests(unittest.TestCase):
         self.assertIn("profileStillCurrent(owner, epoch)", js)
         self.assertLess(html.index('id="session-panel"'), html.index('id="console-mode"'))
 
+    # Limitamos el almacenamiento persistente a preferencias enumeradas, sin datos de sesión ni eventos.
     def test_theme_storage_is_enum_only(self):
         js = (UI / "static/app.js").read_text(encoding="utf-8")
-        self.assertEqual(js.count("localStorage."), 4)
+        self.assertEqual(js.count("localStorage."), 6)
+        calls = re.findall(r"localStorage\.(getItem|setItem)\(\s*([A-Za-z][A-Za-z0-9_]*)\s*(?:,|\))", js)
+        self.assertEqual(sorted(calls), sorted((op, key) for op in ("getItem", "setItem")
+                         for key in ("themeKey", "preferenceKey", "SOUND_KEY")))
+        self.assertIn('localStorage.setItem(SOUND_KEY,pref?"on":"off")', js)
+        self.assertIn('localStorage.getItem(SOUND_KEY)==="on"', js)
+        self.assertNotIn("netlab360.toast.ledger", js)
+        self.assertIn('localStorage.setItem(preferenceKey,value)', js)
         self.assertIn('const themeKey = "netlab360.theme.v1"', js)
         self.assertIn('const themes = ["auto", "light", "dark"]', js)
         self.assertIn("themePreference = validTheme(value)", js)

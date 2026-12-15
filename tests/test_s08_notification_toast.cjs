@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const source=fs.readFileSync('servicios/consola-s08/ui/static/app.js','utf8');
 const from=source.indexOf('/* Avisos de transiciones autorizadas.');
 const to=source.indexOf('const themeKey = "netlab360.theme.v1";',from);
-assert(from>=0&&to>from);const context={};vm.createContext(context);vm.runInContext(source.slice(from,to),context);
+assert(from>=0&&to>from);const context={setTimeout,clearTimeout};vm.createContext(context);vm.runInContext(source.slice(from,to),context);
 const {select,ledgerClaim}=context.NetlabToast;const now=Date.parse('2026-12-15T02:45:00Z'),stamp=new Date(now-10000).toISOString(),old=new Date(now-300000).toISOString();
 const a={rule:'TEST',resource:'HQ',title:'Dato de prueba',severity:'warning',started_at_utc:stamp,state:'firing'};
 const current={transport:'OK',queried_at_utc:stamp,records:[a],truncated:false};
@@ -29,4 +29,23 @@ check(()=>assert.equal(ledgerClaim(log,s,keys[0],now).show,false));
 check(()=>{for(const k of keys.slice(1,3)){const x=ledgerClaim(log,s,k,now);assert(x.show);log=x.entries;}assert.equal(ledgerClaim(log,s,keys[3],now).show,false);});
 check(()=>assert.equal(ledgerClaim(log,other,keys[0],now).show,true));
 check(()=>assert.equal(ledgerClaim(log,s,keys[0],now+300001).show,true));
-console.log('TOAST_UNIT='+n+'/'+n+' | DATOS_SINTETICOS=SOLO_TEST');
+// Contrastamos la contención y liberación sin abrir un navegador ni usar almacenamiento persistente.
+(async()=>{
+  const occupied=new Set();
+  const locks={request(name,options,callback){
+    assert.equal(options.ifAvailable,true);
+    if(occupied.has(name))return Promise.resolve(callback(null));
+    occupied.add(name);return Promise.resolve().then(()=>callback({name})).finally(()=>occupied.delete(name));
+  }};
+  const {holdLock,reset}=context.NetlabToast;
+  assert.equal(await holdLock('event',10000,()=>true,locks),true);n++;
+  assert.equal(await holdLock('event',10000,()=>true,locks),false);n++;
+  assert.equal(await holdLock('denied',10000,()=>false,locks),false);n++;
+  await assert.rejects(holdLock('failure',10000,()=>true,{request(){throw Error('LOCK_ERROR');}}));n++;
+  reset();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(occupied.size,0);n++;
+  assert.equal(await holdLock('event',10000,()=>true,locks),true);n++;
+  reset();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(occupied.size,0);n++;
+  console.log('TOAST_UNIT='+n+'/'+n+' | DATOS_SINTETICOS=SOLO_TEST');
+})().catch(error=>{context.NetlabToast.reset();console.error(error);process.exitCode=1;});
