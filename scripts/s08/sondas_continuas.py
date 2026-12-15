@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """Adquisición Blackbox con destinos fijos y relés Unix sin privilegios."""
 import argparse
-from contextlib import closing
+from contextlib import closing, contextmanager
+import errno
+import fcntl
+import os
+import signal
+import stat
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import math
@@ -147,13 +152,84 @@ class RelayHandler(socketserver.StreamRequestHandler):
             return
 
 
+def socket_identity(path):
+    """Identificamos únicamente sockets privados pertenecientes al proceso relay."""
+    info = path.lstat()
+    if (not stat.S_ISSOCK(info.st_mode) or info.st_uid != os.geteuid()
+            or info.st_gid != os.getegid() or info.st_nlink != 1
+            or info.st_mode & 0o077):
+        raise RuntimeError("RELAY_SOCKET_UNSAFE")
+    return (info.st_dev, info.st_ino, info.st_uid, info.st_gid)
+
+
+def remove_stale_socket(path):
+    """Retiramos solo un socket propio sin listener y con identidad inalterada."""
+    try:
+        identity = socket_identity(path)
+    except FileNotFoundError:
+        return
+    with closing(socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)) as client:
+        client.settimeout(2)
+        try:
+            client.connect(str(path))
+        except OSError as error:
+            if error.errno != errno.ECONNREFUSED:
+                raise RuntimeError("RELAY_SOCKET_STATE_UNKNOWN") from error
+        else:
+            raise RuntimeError("RELAY_SOCKET_ACTIVE")
+    if socket_identity(path) != identity:
+        raise RuntimeError("RELAY_SOCKET_CHANGED")
+    path.unlink()
+
+
+@contextmanager
+def relay_guard(path):
+    """Serializamos arranques en el directorio privado y conservamos el mismo lock."""
+    parent = path.parent
+    info = parent.lstat()
+    if (parent.resolve() != parent or not stat.S_ISDIR(info.st_mode)
+            or info.st_uid != os.geteuid() or info.st_gid != os.getegid()
+            or stat.S_IMODE(info.st_mode) != 0o700):
+        raise RuntimeError("RELAY_DIRECTORY_UNSAFE")
+    lock = parent / "relay.lock"
+    fd = os.open(lock, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    try:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+                or info.st_gid != os.getegid() or info.st_nlink != 1
+                or stat.S_IMODE(info.st_mode) != 0o600):
+            raise RuntimeError("RELAY_LOCK_UNSAFE")
+        named = lock.lstat()
+        if (named.st_dev, named.st_ino) != (info.st_dev, info.st_ino):
+            raise RuntimeError("RELAY_LOCK_CHANGED")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise RuntimeError("RELAY_ALREADY_RUNNING") from error
+        remove_stale_socket(path)
+        yield
+    finally:
+        os.close(fd)
+
+
 def relay(origin):
+    """Reutilizamos el directorio del relay sin confundir un socket activo con uno huérfano."""
     path = RUNTIME / origin.lower() / "probe.sock"
-    if path.exists() or path.is_symlink():
-        raise RuntimeError("RELAY_SOCKET_ALREADY_EXISTS")
-    with Relay(path, origin) as server:
-        path.chmod(0o600)
-        server.serve_forever()
+    with relay_guard(path):
+        identity = None
+        # Cerramos el servidor antes de retirar exclusivamente nuestro socket.
+        try:
+            with Relay(path, origin) as server:
+                path.chmod(0o600)
+                identity = socket_identity(path)
+                server.serve_forever()
+        finally:
+            if identity is not None:
+                try:
+                    if socket_identity(path) == identity:
+                        remove_stale_socket(path)
+                except FileNotFoundError:
+                    pass
 
 
 def acquire(item):
@@ -210,7 +286,15 @@ def main():
         with Gateway(("127.0.0.1", PORT)) as server:
             server.serve_forever()
     else:
-        relay(args.mode)
+        # Convertimos SIGTERM en salida ordenada para liberar el socket propio.
+        def terminate(_signum, _frame):
+            """Permitimos que los contextos del relay cierren sus recursos."""
+            raise SystemExit(0)
+        previous = signal.signal(signal.SIGTERM, terminate)
+        try:
+            relay(args.mode)
+        finally:
+            signal.signal(signal.SIGTERM, previous)
 
 
 if __name__ == "__main__":
