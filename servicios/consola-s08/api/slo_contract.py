@@ -13,6 +13,35 @@ PROBES = {
 }
 
 
+BACKEND_JOB = "netlab360-s08-backends"
+BACKEND_PROBES = {"s2-backend-hq": ("BACKEND_HQ", "HQ", "10.70.20.21", "backend_hq"),
+                  "s2-backend-s1": ("BACKEND_S1", "S1", "10.71.20.21", "backend_s1")}
+BACKEND_RULES = {"NETLAB360S08BackendUnreachable": "Backend HTTP no alcanzable o inválido",
+                 "NETLAB360S08BackendUnknown": "Backend HTTP sin observación"}
+
+
+def backend_probe(identifier):
+    """Derivamos destinos literales de salud; no ampliamos pruebas manuales ni SLO."""
+    if type(identifier) is not str or identifier not in BACKEND_PROBES:
+        raise ValueError("INVALID_BACKEND_PROBE")
+    backend, site, address, module = BACKEND_PROBES[identifier]
+    src = ENDPOINTS["S2"]
+    return {"id":identifier,"origin":"S2","namespace":src.namespace,"backend":backend,
+            "site":site,"address":address,"module":module,"target":f"http://{address}:8088/healthz"}
+
+
+def backend_resource(labels):
+    """Rechazamos sedes, identidades, trabajos y módulos que no correspondan al inventario."""
+    row=backend_probe(labels.get("probe_id"))
+    if (labels.get("alertname") not in BACKEND_RULES or labels.get("phase")!="s08"
+            or labels.get("laboratory")!="netlab360-lab" or labels.get("job")!=BACKEND_JOB
+            or labels.get("origin")!="S2" or labels.get("module")!=row["module"]
+            or labels.get("backend")!=row["backend"] or labels.get("site")!=row["site"]
+            or "synthetic" in labels):
+        raise ValueError("INVALID_BACKEND_SCOPE")
+    return row["backend"]
+
+
 def probe(identifier):
     """Derivar destino literal y contexto de las rutas autorizadas."""
     if type(identifier) is not str or identifier not in PROBES:

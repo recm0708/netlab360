@@ -431,7 +431,8 @@ def main(evidence, resume=False):
         wait(destination_ready, timeout=45)
         rules = query("/api/v1/rules")["groups"]
         if {g["name"]: len(g["rules"]) for g in rules} != {
-                "netlab360-s04-seguridad-de-observacion": 4, "netlab360-s08-sondas": 3}:
+                "netlab360-s04-seguridad-de-observacion": 5, "netlab360-s08-sondas": 3,
+                "netlab360-s08-backends": 2}:
             raise ValueError("RULES_NOT_PRESERVED")
         P["write"](evidence / "historial-operacional.json", inspect("operational"))
         check_windows(evidence)
@@ -440,7 +441,7 @@ def main(evidence, resume=False):
             raise RuntimeError("PROMETHEUS_RESTARTED")
         if not all(P["active"](name) for name in (RECEIVER, AM, *D["UNITS"])):
             raise RuntimeError("SERVICE_EXITED")
-        print("ALERTMANAGER_OPERACIONAL=OK REGLAS=7/7 TARGETS=6/6", flush=True)
+        print("ALERTMANAGER_OPERACIONAL=OK REGLAS=10/10 TARGETS=8/8", flush=True)
     except BaseException:
         if password is not None and P["active"](AM):
             try:

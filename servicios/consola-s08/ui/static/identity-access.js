@@ -333,7 +333,7 @@ submit("username-change-form",async data=>{
   } catch(error) {
     if(error.status===401)throw error;
     if(owner!==session)return;
-    message.textContent=error.status===429?"Espere un minuto antes de reintentar.":"No se confirmó el cambio. Compruebe disponibilidad, nombre, contraseña y código vigente.";
+    message.textContent=error.status===429?"Espere un minuto antes de reintentar.":"No se confirmó el cambio. El nombre debe cumplir la política y estar disponible para esta cuenta; verifique su contraseña y, si corresponde, utilice un código MFA nuevo. Si hubo un error de conexión, compruebe su sesión antes de reintentar.";
     message.hidden=false;
   }
 });
@@ -942,7 +942,7 @@ function drawIdentityNotifications(){
     title.textContent=row.title+" · "+row.resource;
     detail.textContent=(labels[row.state||row.event]||"Aviso")+" · "+dateText(row.received_at_utc||row.started_at_utc)+" · No leída";
     detail.className="muted";actions.className="notification-actions";
-    if(!only&&["/wan","/lan","/observability","/administration"].includes(row.route)&&routes.has(row.route)){
+    if(!only&&["/wan","/lan","/observability","/administration","/topology","/services"].includes(row.route)&&routes.has(row.route)){
       const link=document.createElement("a");link.href=row.route;link.textContent="Ver recurso";actions.append(link);
     }
     const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Leer";

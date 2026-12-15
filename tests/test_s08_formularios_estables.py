@@ -55,3 +55,17 @@ class FormTests(unittest.TestCase):
         self.assertNotIn('Ingrese su cuenta local.',legacy)
         self.assertNotIn('Ingrese sus credenciales para acceder a la consola.',legacy)
         self.assertIn('id="auth-notice" role="status" aria-live="polite"></p>',legacy)
+
+    def test_policy_messages_are_shared_and_accessible(self):
+        """Preservamos restricciones nativas y vinculamos los mensajes locales al campo sin almacenar valores."""
+        js=(UI/'static/ui-polish.js').read_text()
+        html=(UI/'identity-access.html').read_text()
+        css=(UI/'static/styles.css').read_text()
+        self.assertIn('document.addEventListener("invalid"',js)
+        self.assertIn('fieldPolicyMessage(field)',js)
+        self.assertIn('aria-describedby',js)
+        self.assertIn('clearFieldError(field)',js)
+        self.assertIn('3 a 32 caracteres',js)
+        self.assertIn('exactamente 6 dígitos',js)
+        self.assertIn('aria-describedby="username-policy-help"',html)
+        self.assertIn('.nl-field-error',css)

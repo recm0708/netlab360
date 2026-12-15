@@ -121,7 +121,7 @@ function createRfcView(identity, request) {
         if(extra?.schema==="NETLAB360_RESILIENCE_CONTEXT_V1"&&extra.network_mutations_authorized===false&&Array.isArray(extra.ordinary_tests)&&Array.isArray(extra.extensions)&&extra.ordinary_tests.length<=7&&extra.extensions.length<=12){
           resilience=extra;
           for(const row of extra.ordinary_tests){const li=document.createElement("li");li.textContent=`${row.title} · ${row.selections} ${row.selections===1?"selección":"selecciones"} del catálogo`;ordinary.append(li);}
-          for(const row of extra.extensions){if(row.status!=="DESIGN_ONLY"||row.execution_enabled!==false)continue;const li=document.createElement("li");li.textContent=`${row.title}: ${row.limit}`;extensions.append(li);}
+          for(const row of extra.extensions){if(row.status!=="DESIGN_ONLY"||row.execution_enabled!==false)continue;const li=document.createElement("li"),title=document.createElement("strong");title.textContent=`${row.title}:`;li.append(title," "+row.limit);extensions.append(li);}
         }
       }
       catalogSignature=signature;contextSignature=nextContext;catalogCurrent=true;describe();

@@ -27,7 +27,7 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
 (() => {
   "use strict";
   const SOUND_KEY="netlab360.toast.sound.v1";
-  const routes=new Set(["/wan","/lan","/observability","/administration"]);
+  const routes=new Set(["/wan","/lan","/observability","/administration","/topology","/services"]);
   const important=new Set(["warning","critical"]);
   const recent=(value,now,limit)=>{const age=now-Date.parse(value);return Number.isFinite(age)&&age>=-5000&&age<=limit;};
   const transition=(row,kind)=>JSON.stringify([row.rule,row.resource,row.started_at_utc,kind,kind==="security"?row.id??row.key??null:null]);
@@ -67,7 +67,7 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
     entries.push({key,scope,at:now,shown:allowed});return {entries,show:allowed};
   }
   const hash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),x=>x.toString(16).padStart(2,"0")).join("");
-  let generation=0, previous=new Set(), localSeen=new Set(), localTimes=[], region=null, panel=null, audio=null;
+  let generation=0, previous=new Set(), localSeen=new Set(), localTimes=[], region=null, panel=null, settingsButton=null, audio=null;
   const timers=new Set(), heldLocks=new Set();
   let pref=false, memoryLedger=[];
   // Conservamos exclusión temporal entre pestañas sin persistir huellas de sesión ni eventos.
@@ -92,7 +92,7 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
   function status(message){const node=panel?.querySelector(".toast-audio-status");if(node)node.textContent=message;}
   function reset(){
     generation++;previous=new Set();localSeen.clear();localTimes=[];memoryLedger=[];for(const release of [...heldLocks])release();for(const id of timers)clearTimeout(id);timers.clear();
-    if(region)region.remove();if(panel)panel.remove();region=null;panel=null;
+    if(region)region.remove();if(panel)panel.remove();if(settingsButton)settingsButton.remove();region=null;panel=null;settingsButton=null;
     if(audio){const old=audio;audio=null;void old.close().catch(()=>{});}
   }
   // A: resolución, C: aviso importante, D: crítico. Frecuencias y tiempos de las muestras aprobadas.
@@ -119,13 +119,22 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
   }
   function setup(menu,allowed){
     if(panel&&panel.isConnected)return;
-    pref=loadPref();panel=document.createElement("div");panel.className="toast-preferences";
+    pref=loadPref();panel=document.createElement("dialog");panel.className="toast-settings";
+    panel.setAttribute("aria-label","Preferencias de avisos");
+    const heading=document.createElement("h2"),contents=document.createElement("div"),close=document.createElement("button");
+    heading.textContent="Preferencias de avisos";contents.className="toast-preferences";
+    settingsButton=document.createElement("button");settingsButton.type="button";settingsButton.className="secondary notification-icon";
+    settingsButton.textContent="⚙";settingsButton.setAttribute("aria-label","Preferencias de avisos");settingsButton.title="Preferencias de avisos";
+    close.type="button";close.className="secondary";close.textContent="Cerrar";
+    settingsButton.addEventListener("click",()=>{if(allowed()&&!panel.open&&!document.querySelector("dialog[open]"))panel.showModal();});
+    close.addEventListener("click",()=>{if(panel.open)panel.close();});
+    panel.addEventListener("close",()=>{if(allowed()&&settingsButton?.isConnected)settingsButton.focus();});
     const label=document.createElement("label"),toggle=document.createElement("input"),test=document.createElement("button"),msg=document.createElement("span");
     toggle.type="checkbox";toggle.checked=pref;label.append(toggle,document.createTextNode(" Sonido de avisos"));
     test.type="button";test.className="secondary";test.textContent="Probar sonido";msg.className="toast-audio-status muted";msg.setAttribute("role","status");
     const sample=document.createElement("select");sample.setAttribute("aria-label","Señal de prueba");
     for(const [value,text] of [["C","Importante (C)"],["D","Crítica (D)"],["A","Resolución (A)"]]){const option=document.createElement("option");option.value=value;option.textContent=text;sample.append(option);}
-    panel.append(label,sample,test,msg);menu.querySelector(".notification-controls")?.after(panel);
+    contents.append(label,sample,test,msg);panel.append(heading,contents,close);document.body.append(panel);menu.querySelector(".notification-controls")?.append(settingsButton);
     status(pref?"Active el audio mediante la prueba si el navegador lo bloquea.":"Silencio activado.");
     toggle.addEventListener("change",()=>{if(!allowed())return;pref=toggle.checked;try{localStorage.setItem(SOUND_KEY,pref?"on":"off");}catch{}status(pref?"Sonido habilitado; utilice Probar sonido.":"Silencio activado.");});
     test.addEventListener("click",async()=>{
@@ -1251,7 +1260,7 @@ function initializeConsole() {
     const unread=section.transport==="OK"?section.records.filter(row=>row.read===false):[];
     notificationStatus.textContent=section.transport!=="OK"?"Fuente no disponible.":section.truncated?"Cobertura parcial; se muestran los avisos conocidos.":section.display_truncated?"Página de avisos pendientes; el contador cubre el catálogo adquirido.":unread.length?"":"No hay avisos sin leer en esta consulta.";
     for(const row of unread){
-      if(!/^[a-f0-9]{64}$/.test(row.key)||!["/wan","/lan","/observability","/administration"].includes(row.route)||(identityV4&&!allowedIdentityPages.has(row.route)))continue;
+      if(!/^[a-f0-9]{64}$/.test(row.key)||!["/wan","/lan","/observability","/administration","/topology","/services"].includes(row.route)||(identityV4&&!allowedIdentityPages.has(row.route)))continue;
       const article=document.createElement("article"), title=document.createElement("strong"), detail=document.createElement("p"), actions=document.createElement("div");
       title.textContent=row.title+" · "+row.resource;
       const states={firing:row.state?"Activa":"Activación recibida",pending:"Pendiente",resolved:"Resolución recibida",security:"Evento de seguridad"};
@@ -2988,7 +2997,7 @@ function initializeConsole() {
   const alertsSite=document.getElementById("alerts-site"),alertsExport=document.getElementById("alerts-export");
   const alertNames=Object.freeze({
     NETLAB360S04ExporterUnavailable:"Exportador no disponible",NETLAB360S04CollectorUnknown:"Colector sin observación",
-    NETLAB360S04WANAdminDown:"WAN administrativamente inactiva",NETLAB360S04VLANAdminDown:"VLAN administrativamente inactiva"
+    NETLAB360S04WANAdminDown:"WAN administrativamente inactiva",NETLAB360S04VLANAdminDown:"VLAN administrativamente inactiva",NETLAB360S04RouterStopped:"Router detenido"
   });
   function clearAlerts(){
     alertsData=null;alertsExport.disabled=true;

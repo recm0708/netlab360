@@ -61,6 +61,26 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(result["total"], 1)
         self.assertEqual(result["records"][0]["status"], "resolved")
 
+    def test_router_delivery_and_resolution(self):
+        """Conservamos activación, resolución y rechazo de identidad cruzada en SQLite temporal."""
+        labels={'alertname':'NETLAB360S04RouterStopped','phase':'s04','laboratory':'netlab360-lab','router':'R-S2','site':'S2','severity':'critical'}
+        row=alert();row['labels']=labels
+        self.assertEqual(R['record'](self.path,payload(row)),1)
+        self.assertEqual(R['record'](self.path,payload(dict(row,status='resolved'))),1)
+        with self.assertRaises(ValueError):
+            R['record'](self.path,payload(dict(row,labels={**labels,'site':'HQ'})))
+        self.assertEqual(R['inspect'](self.path,'operational')['total'],2)
+
+    def test_backend_delivery_scope(self):
+        """Verificamos recepción, resolución y rechazo de destino cruzado en base temporal."""
+        labels={'alertname':'NETLAB360S08BackendUnreachable','phase':'s08','laboratory':'netlab360-lab','job':'netlab360-s08-backends','origin':'S2','module':'backend_hq','probe_id':'s2-backend-hq','backend':'BACKEND_HQ','site':'HQ','severity':'warning'}
+        row=alert();row['labels']=labels
+        self.assertEqual(R['record'](self.path,payload(row)),1)
+        self.assertEqual(R['record'](self.path,payload(dict(row,status='resolved'))),1)
+        with self.assertRaises(ValueError):
+            R['record'](self.path,payload(dict(row,labels={**labels,'backend':'BACKEND_S1'})))
+        self.assertEqual(R['inspect'](self.path,'operational')['total'],2)
+
     def test_s04_accepted(self):
         row = alert("NETLAB360S04WANAdminDown", "s04")
         row["labels"] = {"alertname": "NETLAB360S04WANAdminDown", "phase": "s04",

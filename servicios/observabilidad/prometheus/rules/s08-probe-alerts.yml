@@ -30,3 +30,25 @@ groups:
           observation: acquisition
         annotations:
           summary: "Sonda sin métrica válida {{ $labels.probe_id }}"
+
+  - name: netlab360-s08-backends
+    interval: 10s
+    rules:
+      - alert: NETLAB360S08BackendUnreachable
+        expr: (probe_success{job="netlab360-s08-backends"} == 0) and on(job,instance,probe_id) (up{job="netlab360-s08-backends"} == 1)
+        for: 20s
+        labels:
+          severity: warning
+          phase: s08
+          observation: service
+        annotations:
+          summary: "Backend {{ $labels.backend }} no alcanzable o con identidad invalida desde S2"
+      - alert: NETLAB360S08BackendUnknown
+        expr: (up{job="netlab360-s08-backends"} == 0) or ((up{job="netlab360-s08-backends"} == 1) unless on(job,instance,probe_id) probe_success{job="netlab360-s08-backends"})
+        for: 20s
+        labels:
+          severity: warning
+          phase: s08
+          observation: acquisition
+        annotations:
+          summary: "Backend {{ $labels.backend }} sin observacion valida"

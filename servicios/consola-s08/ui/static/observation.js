@@ -390,13 +390,16 @@
           NETLAB360S04CollectorUnknown:"Colector sin observación",
           NETLAB360S04WANAdminDown:"WAN administrativamente inactiva",
           NETLAB360S04VLANAdminDown:"VLAN administrativamente inactiva",
+          NETLAB360S04RouterStopped:"Router detenido",
           NETLAB360S08ProbeFailed:"Fallo medido de la sonda",
           NETLAB360S08ProbeAcquisitionFailed:"Fallo de adquisición de métricas",
           NETLAB360S08ProbeMetricMissing:"Métrica de resultado ausente",
+          NETLAB360S08BackendUnreachable:"Backend HTTP no alcanzable o inválido",
+          NETLAB360S08BackendUnknown:"Backend HTTP sin observación",
           NETLAB360S08Validation:"Validación sintética de notificaciones"
         });
         table("notifications",batch.records.map(r=>{
-          const row=rowOf([labels[r.alertname]||"Alerta sin descripción catalogada",names[r.labels?.probe_id]??"—",
+          const row=rowOf([labels[r.alertname]||"Alerta sin descripción catalogada",names[r.labels?.probe_id]??({"s2-backend-hq":"Backend HQ","s2-backend-s1":"Backend S1"}[r.labels?.probe_id])??"—",
             r.status==="firing"?["Activación","fault"]:["Resolución","recovery"],
             format(new Date(r.starts_at_utc)),r.ends_at_utc?format(new Date(r.ends_at_utc)):"—",
             format(new Date(r.received_at_utc))]);

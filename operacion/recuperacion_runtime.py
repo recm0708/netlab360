@@ -36,6 +36,8 @@ PROBES = {
 }
 
 JOB = "netlab360-s08-blackbox"
+BACKEND_JOB = "netlab360-s08-backends"
+BACKENDS = {"s2-backend-hq", "s2-backend-s1"}
 
 RUNTIME = (
     (
@@ -127,6 +129,7 @@ def unit_active(unit):
 
 # Exigimos un objetivo base y cinco sondas con identidades exactas y salud UP; una API disponible no basta.
 def prometheus_ready():
+    """Validamos los destinos reales de ambos grupos de sondas y el exportador."""
 
     response = get_json(9091, "/api/v1/targets")
 
@@ -146,16 +149,20 @@ def prometheus_ready():
         if row["labels"].get("job") == JOB
     ]
 
+    # Las sondas de backend se comprueban aparte; no modificamos el catálogo histórico de SLO.
+    backends = [row for row in rows if row["labels"].get("job") == BACKEND_JOB]
     return (
         len(base) == 1
-        and len(probes) == 5
+        and len(probes) == len(PROBES)
+        and len(backends) == len(BACKENDS)
+        and {row["labels"].get("probe_id") for row in backends} == BACKENDS
         and {
             row["labels"].get("probe_id")
             for row in probes
         } == PROBES
         and all(
             row["health"] == "up"
-            for row in base + probes
+            for row in base + probes + backends
         )
     )
 
@@ -176,14 +183,15 @@ def prom_query(expression):
     return response["data"]["result"]
 
 
-def valid_probe_rows(rows, predicate):
+def valid_probe_rows(rows, predicate, expected=PROBES):
+    """Contrastamos el inventario exacto del grupo y el valor de cada medida."""
 
     return (
-        len(rows) == 5
+        len(rows) == len(expected)
         and {
             row["metric"].get("probe_id")
             for row in rows
-        } == PROBES
+        } == expected
         and all(
             predicate(float(row["value"][1]))
             for row in rows
@@ -194,27 +202,16 @@ def valid_probe_rows(rows, predicate):
 # Verificamos éxito de cada sonda y antigüedad de su muestra; rechazamos datos históricos o excesivamente futuros.
 def probes_ready():
 
-    metric = (
-        'probe_success{job="' + JOB + '"}'
-    )
-
-    rows = prom_query(metric)
-
-    if not valid_probe_rows(
-        rows, lambda value: value == 1
-    ):
-        return False
-
-    stamps = prom_query(
-        "timestamp(" + metric + ")"
-    )
-
-    now = time.time()
-
-    return valid_probe_rows(
-        stamps,
-        lambda value: -5 <= now - value <= 45,
-    )
+    # Exigimos observación independiente y vigente de ambos grupos, sin sustituir medidas ausentes.
+    for job, expected in ((JOB, PROBES), (BACKEND_JOB, BACKENDS)):
+        metric = 'probe_success{job="' + job + '"}'
+        if not valid_probe_rows(prom_query(metric), lambda value: value == 1, expected):
+            return False
+        stamps = prom_query("timestamp(" + metric + ")")
+        now = time.time()
+        if not valid_probe_rows(stamps, lambda value: -5 <= now - value <= 45, expected):
+            return False
+    return True
 
 
 def alerting_ready():
@@ -576,8 +573,8 @@ class ServiceRecovery:
             "GRAFANA_DB_INVALID",
         )
 
-        print("PROMETHEUS_TARGETS=6/6")
-        print("PROMETHEUS_PROBES_FRESH=5/5")
+        print("PROMETHEUS_TARGETS=8/8")
+        print("PROMETHEUS_PROBES_FRESH=5/5 | BACKENDS_FRESH=2/2")
         print("ALERT_RECEIVER=OK")
         print("ALERTMANAGER_DESTINATION=OK")
         print("GRAFANA_DATABASE=OK")

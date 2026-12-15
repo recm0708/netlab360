@@ -63,8 +63,13 @@ def project(raw, scope):
                 or name in S08 and labels.get("phase") == "s08"
                 and labels.get("probe_id") in slo_contract.PROBES
                 and labels.get("laboratory") == "netlab360-lab"
+                or name in slo_contract.BACKEND_RULES
             ):
                 raise ValueError("NOTIFICATION_SCOPE")
+            if name in slo_contract.BACKEND_RULES:
+                slo_contract.backend_resource(labels)
+            if name == "NETLAB360S04RouterStopped":
+                alerts_reader.router_site(labels)
         elif (name != "NETLAB360S08Validation" or labels.get("phase") != "validation"
               or labels.get("synthetic") != "true"):
             raise ValueError("NOTIFICATION_SCOPE")

@@ -21,3 +21,35 @@ modules:
       preferred_ip_protocol: ip4
       ip_protocol_fallback: false
       follow_redirects: false
+
+  backend_hq:
+    prober: http
+    timeout: 3s
+    http:
+      method: GET
+      valid_status_codes: [200]
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+      follow_redirects: false
+      fail_if_body_not_matches_regexp:
+        - '"id"\s*:\s*"BACKEND_HQ"'
+        - '"role"\s*:\s*"backend"'
+        - '"service"\s*:\s*"netlab360-s05-ha"'
+        - '"site"\s*:\s*"HQ"'
+        - '"status"\s*:\s*"healthy"'
+
+  backend_s1:
+    prober: http
+    timeout: 3s
+    http:
+      method: GET
+      valid_status_codes: [200]
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+      follow_redirects: false
+      fail_if_body_not_matches_regexp:
+        - '"id"\s*:\s*"BACKEND_S1"'
+        - '"role"\s*:\s*"backend"'
+        - '"service"\s*:\s*"netlab360-s05-ha"'
+        - '"site"\s*:\s*"S1"'
+        - '"status"\s*:\s*"healthy"'

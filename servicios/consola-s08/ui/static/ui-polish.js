@@ -142,9 +142,65 @@
     button.addEventListener("click",event=>{ event.preventDefault(); hide(); });
     button.addEventListener("contextmenu",event=>{ event.preventDefault(); hide(); });
   }
+  // Explicamos restricciones nativas con mensajes propios; nunca copiamos valores ni sustituimos la autorización del servidor.
+  const validationErrors = new Map();
+  let validationId = 0, firstInvalid = null;
+  function fieldPolicyMessage(field) {
+    const v=field.validity, label=field.name;
+    if(v.valid) return "";
+    if(v.valueMissing) return field.type==="checkbox"?"Marque esta opción para continuar.":"Complete este campo obligatorio.";
+    if(v.badInput) return "Ingrese un número válido.";
+    if(v.typeMismatch) return field.type==="email"?"Ingrese un correo electrónico válido, por ejemplo usuario@ejemplo.com.":"Ingrese una dirección URL válida.";
+    if(v.patternMismatch){
+      if(["username","new_username"].includes(label)) return "Use de 3 a 32 caracteres: comience con una letra minúscula; solo se permiten letras minúsculas, números, guiones y guiones bajos, sin espacios ni acentos.";
+      if(field.pattern==="[0-9]{6}") return "Ingrese exactamente 6 dígitos del autenticador, sin espacios.";
+      if(field.pattern==="[0-9a-f]{32}") return "Ingrese el código de recuperación de 32 caracteres hexadecimales en minúscula, sin espacios.";
+      return field.dataset.policyMessage||field.title||"Utilice el formato indicado para este campo.";
+    }
+    if(v.tooShort) return `Ingrese al menos ${field.minLength} caracteres.`;
+    if(v.tooLong) return `Ingrese como máximo ${field.maxLength} caracteres.`;
+    if(v.rangeUnderflow) return `El valor mínimo permitido es ${field.min}.`;
+    if(v.rangeOverflow) return `El valor máximo permitido es ${field.max}.`;
+    if(v.stepMismatch) return field.step==="1"?"Ingrese un número entero dentro del intervalo permitido.":`Utilice incrementos de ${field.step||1}.`;
+    if(v.customError) return field.validationMessage;
+    return "Revise los requisitos de este campo.";
+  }
+  // Preservamos las descripciones de accesibilidad preexistentes y retiramos solo los atributos propios.
+  function clearFieldError(field){
+    const old=validationErrors.get(field);if(!old)return;
+    const ids=(field.getAttribute("aria-describedby")||"").split(/\s+/).filter(x=>x&&x!==old.node.id);
+    if(ids.length)field.setAttribute("aria-describedby",ids.join(" "));else field.removeAttribute("aria-describedby");
+    if(field.getAttribute("aria-invalid")==="true"){
+      if(old.invalid===null)field.removeAttribute("aria-invalid");else field.setAttribute("aria-invalid",old.invalid);
+    }
+    old.node.remove();validationErrors.delete(field);
+  }
+  function showFieldError(field){
+    const message=fieldPolicyMessage(field);if(!message){clearFieldError(field);return;}
+    let entry=validationErrors.get(field);
+    if(!entry){
+      const node=document.createElement("span");node.className="nl-field-error";node.id=`nl-validation-${++validationId}`;node.setAttribute("role","alert");
+      entry={node,invalid:field.getAttribute("aria-invalid")};validationErrors.set(field,entry);
+      const host=labelFor(field)||field.parentElement;host.append(node);
+      const ids=(field.getAttribute("aria-describedby")||"").split(/\s+/).filter(Boolean);ids.push(node.id);field.setAttribute("aria-describedby",ids.join(" "));
+    }
+    field.setAttribute("aria-invalid","true");if(entry.node.textContent!==message)entry.node.textContent=message;
+  }
+  document.addEventListener("invalid",event=>{
+    const field=event.target;if(!field.matches?.(fields))return;
+    event.preventDefault();showFieldError(field);
+    if(!firstInvalid){firstInvalid=field;queueMicrotask(()=>{const target=firstInvalid;firstInvalid=null;if(target?.isConnected&&target.willValidate&&!target.validity.valid)target.focus();});}
+  },true);
+  for(const type of ["input","change"])document.addEventListener(type,event=>{
+    const field=event.target;if(!validationErrors.has(field))return;
+    if(field.validity.valid)clearFieldError(field);else showFieldError(field);
+  },true);
+  document.addEventListener("reset",event=>{for(const field of [...validationErrors.keys()])if(field.form===event.target)clearFieldError(field);},true);
+  document.addEventListener("submit",event=>{for(const field of [...validationErrors.keys()])if(field.form===event.target)clearFieldError(field);},true);
   // Actualizamos también los campos creados dinámicamente y los requisitos condicionales.
   function sync() {
     queued = false;
+    for (const field of [...validationErrors.keys()]) { if (!field.isConnected || !field.willValidate || field.validity.valid) clearFieldError(field); else showFieldError(field); }
     for (const [input] of passwordFields) if (!input.isConnected) passwordFields.delete(input);
     document.querySelectorAll(fields).forEach(field => {
       mark(field); if (field.type === "password") passwordToggle(field);
@@ -202,7 +258,7 @@
     bindLogout();
     new MutationObserver(records => {
       if (records.some(record => record.type === "attributes" || [...record.addedNodes,...record.removedNodes].some(node => node instanceof Element && (node.matches(fields) || node.querySelector(fields))))) schedule();
-    }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["required","disabled"]});
+    }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["required","disabled","pattern","min","max","step","minlength","maxlength","type"]});
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded",initialize,{once:true}); else initialize();
 })();

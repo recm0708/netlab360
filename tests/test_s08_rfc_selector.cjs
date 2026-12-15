@@ -17,7 +17,7 @@ class Element {
   let now=0, actor={role:'OPERATOR',active:true,csrf:'synthetic'}, calls=[],pause=null;
   const row=(action,family='WAN')=>({action,family,resource:'fixture',stimulus:'Prueba '+action,restoration:'Retorno comprobado',execution_enabled:false});
   let catalog=[row('WAN_PRIMARY'),row('WAN_BACKUP_S1')];
-  const payload=()=>({scenarios:catalog,network_mutations_authorized:false,supervised_requests_enabled:true,resilience:{schema:'NETLAB360_RESILIENCE_CONTEXT_V1',network_mutations_authorized:false,ordinary_tests:[],extensions:[],scenarios:{}}});
+  const payload=()=>({scenarios:catalog,network_mutations_authorized:false,supervised_requests_enabled:true,resilience:{schema:'NETLAB360_RESILIENCE_CONTEXT_V1',network_mutations_authorized:false,ordinary_tests:[],extensions:[{title:"Router virtual",limit:"Límite de ensayo",status:"DESIGN_ONLY",execution_enabled:false}],scenarios:{}}});
   const request=async(url,options)=>{
     assert(!options?.method||options.method==='GET','El sondeo no puede escribir');calls.push(url);
     if(url.endsWith('/catalog')){if(pause)await pause;return {ok:true,json:async()=>payload()};}
@@ -27,6 +27,7 @@ class Element {
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../servicios/consola-s08/ui/static/rfcs.js'),'utf8'),ctx);
   const view=ctx.createRfcView(()=>actor,request);
   await view.sync(true);assert.equal(select.disabled,false);assert.equal(select.options.length,2);
+  const scope=node('rfc-extension-list').children[0];assert.equal(scope.children[0].tag,'strong');assert.equal(scope.children[0].textContent,'Router virtual:');assert.equal(scope.children[1],' Límite de ensayo');
   select.value='WAN_BACKUP_S1';document.activeElement=select;const selected=select.options[1],before=select.replacements;
   let resume;pause=new Promise(r=>resume=r);now+=6000;const polling=view.sync();view.controls();assert.equal(select.disabled,false);assert.equal(select.replacements,before);resume();await polling;pause=null;
   assert.equal(select.options[1],selected);assert.equal(select.value,'WAN_BACKUP_S1');assert.equal(select.replacements,before);

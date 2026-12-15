@@ -286,8 +286,8 @@
     <div class="nl-dialog-content">
       <p id="username-change-description" class="muted">Conservamos su identidad, contraseña, permisos e historial. Al confirmar, deberá iniciar sesión con el nuevo usuario.</p>
       <form id="username-change-form" method="post">
-        <label>Nuevo usuario<input name="new_username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}" required placeholder="Ingrese el nuevo usuario"></label>
-        <p class="muted">Entre 3 y 32 caracteres: letras minúsculas, números, guion o guion bajo. Debe comenzar por una letra.</p>
+        <label>Nuevo usuario<input name="new_username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}" required aria-describedby="username-policy-help" placeholder="Ingrese el nuevo usuario"></label>
+        <p id="username-policy-help" class="muted">De 3 a 32 caracteres. Comience con una letra minúscula; use solo letras minúsculas, números, guion o guion bajo. Sin espacios ni acentos. Ejemplo: tecnico-hq.</p>
         <label>Su contraseña actual<input name="password" type="password" autocomplete="current-password" maxlength="128" required placeholder="Ingrese su contraseña"></label>
         <label id="username-change-factor" hidden>Su código del autenticador<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="Ingrese el código de autenticación"></label>
         <p id="username-change-error" role="alert" class="muted" hidden></p>

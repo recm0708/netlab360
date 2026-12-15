@@ -21,7 +21,9 @@ m = runpy.run_path(sys.argv[1])
 select = m["selection"]
 assert select("/probe/hq-s1-icmp", "HQ")["target"] == "10.71.20.20"
 assert select("/probe/s2-hq-http", "S2")["target"] == "http://10.70.20.23:8080/api/v1/service"
-for path, origin in (("/probe/hq-s1-icmp", "S2"),
+assert select("/probe/s2-backend-hq", "S2")["target"] == "http://10.70.20.21:8088/healthz"
+assert select("/probe/s2-backend-s1", "S2")["target"] == "http://10.71.20.21:8088/healthz"
+for path, origin in (("/probe/hq-s1-icmp", "S2"), ("/probe/s2-backend-hq", "HQ"),
                      ("/probe?target=192.168.47.40", None),
                      ("/probe/hq-s1-icmp?target=x", None),
                      ("/probe/../s2-hq-http", None)):
@@ -63,7 +65,12 @@ assert new.count("job_name: netlab360-s08-blackbox") == 1
 assert "rules/s04-alerts.yml" in new
 assert "scrape_interval: 2s" in new
 assert "scrape_interval: 10s" in new
-assert new.count('targets: ["127.0.0.1:9116"]') == 5
+assert new.count('targets: ["127.0.0.1:9116"]') == 7
+assert new.count("job_name: netlab360-s08-backends") == 1
+assert len(m["S"].PROBES) == 5
+assert len(m["S"].BACKEND_PROBES) == 2
+split=m["render_backends"](old+"\\nalerting:\\n  alertmanagers: []\\n")
+assert split.index("job_name: netlab360-s08-backends") < split.index("alerting:")
 try:
     m["render"](new)
 except ValueError:

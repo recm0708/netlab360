@@ -56,6 +56,34 @@ def promql(expression, end=None):
     return query("/api/v1/query", params)
 
 
+def render_backends(original):
+    """Insertamos el job al final de scrape_configs, preservando otras secciones YAML."""
+    if original.count("scrape_configs:\n") != 1 or S.BACKEND_JOB in original:
+        raise ValueError("BACKEND_CONFIG")
+    head, tail = original.split("scrape_configs:\n", 1)
+    import re
+    boundary = re.search(r"(?m)^[A-Za-z_][A-Za-z_0-9]*:\s*(?:#.*)?$", tail)
+    block, remainder = (tail[:boundary.start()],tail[boundary.start():]) if boundary else (tail,"")
+    job="\n  - job_name: "+S.BACKEND_JOB+"\n    scrape_interval: 10s\n    scrape_timeout: 8s\n    static_configs:\n"
+    for identifier in S.BACKEND_PROBES:
+        row=S.backend_probe(identifier)
+        job += ('      - targets: ["127.0.0.1:9116"]\n'
+                '        labels:\n'
+                f'          probe_id: "{identifier}"\n'
+                '          origin: "S2"\n'
+                f'          module: "{row["module"]}"\n'
+                f'          backend: "{row["backend"]}"\n'
+                f'          site: "{row["site"]}"\n'
+                '          laboratory: netlab360-lab\n'
+                f'          probe_path: "/probe/{identifier}"\n')
+    job += ('    relabel_configs:\n'
+            '      - source_labels: [probe_path]\n'
+            '        target_label: __metrics_path__\n'
+            '      - action: labeldrop\n'
+            '        regex: probe_path\n')
+    return head+"scrape_configs:\n"+block.rstrip()+"\n"+job+("\n"+remainder if remainder else "")
+
+
 def render(original):
     """Preservar íntegramente el YAML S04; añadir solo un archivo y un job."""
     if original.count("rule_files:\n") != 1 or original.count("scrape_configs:\n") != 1:
@@ -74,13 +102,13 @@ def render(original):
                    f'          module: "{row["module"]}"\n'
                    '          laboratory: netlab360-lab\n'
                    f'          probe_path: "/probe/{identifier}"\n')
-    return result + (
+    return render_backends(result + (
         '    relabel_configs:\n'
         '      - source_labels: [probe_path]\n'
         '        target_label: __metrics_path__\n'
         '      - action: labeldrop\n'
         '        regex: probe_path\n'
-    )
+    ))
 
 
 def write_atomic(path, data, mode):
@@ -111,9 +139,11 @@ def target_check(new):
     if len(base) != 1 or base[0]["health"] != "up":
         return False
     probes = [x for x in rows if x["labels"].get("job") == JOB]
-    return (not probes if not new else
+    backends = [x for x in rows if x["labels"].get("job") == S.BACKEND_JOB]
+    return (not probes and not backends if not new else
             len(probes) == 5 and {x["labels"].get("probe_id") for x in probes} == set(S.PROBES)
-            and all(x["health"] == "up" for x in probes))
+            and len(backends) == 2 and {x["labels"].get("probe_id") for x in backends} == set(S.BACKEND_PROBES)
+            and all(x["health"] == "up" for x in probes + backends))
 
 
 def wait(predicate, timeout=35):
@@ -221,13 +251,13 @@ def main(evidence):
         created.append(name)
         unit(name, ["/usr/bin/python3", "-I", "-B", str(INSTALL / "sondas_continuas.py"), "gateway"])
         wait(lambda: PILOT["active"](name) and not free(None, 9116))
-        for identifier in S.PROBES:
+        for identifier in (*S.PROBES, *S.BACKEND_PROBES):
             with OPEN.open("http://127.0.0.1:9116/probe/" + identifier, timeout=8) as response:
                 body = response.read(65537)
             if b"probe_success 1\n" not in body:
                 raise ValueError("INITIAL_PROBE_FAILED:" + identifier)
             (evidence / (identifier + ".prom")).write_bytes(body)
-        print("ADQUISICION_CONTINUA_ENDPOINTS=5/5", flush=True)
+        print("ADQUISICION_CONTINUA_ENDPOINTS=7/7 | SLO=5 | BACKENDS=2", flush=True)
         candidate = render(original.decode()).encode()
         candidate_path = evidence / "prometheus-candidate.yml"
         candidate_path.write_bytes(candidate)
@@ -261,14 +291,14 @@ def main(evidence):
         PILOT["write"](evidence / "ventanas-reales.json", {"source": "PROMETHEUS_REAL", "windows": observations})
         rules = query("/api/v1/rules")["groups"]
         if {g["name"]: len(g["rules"]) for g in rules} != {
-                "netlab360-s04-seguridad-de-observacion": 4, "netlab360-s08-sondas": 3}:
+                "netlab360-s04-seguridad-de-observacion": 5, "netlab360-s08-sondas": 3, "netlab360-s08-backends": 2}:
             raise ValueError("RULES_NOT_PRESERVED")
         if not all(PILOT["active"](name) for name in UNITS):
             raise RuntimeError("OBSERVATION_SERVICE_EXITED")
         if int(run(["/usr/bin/systemctl", "show", "netlab360-s04-prometheus.service",
                     "--property=MainPID", "--value"]).stdout) != pid:
             raise RuntimeError("PROMETHEUS_RESTARTED")
-        print("PROMETHEUS_RELOAD=OK TARGETS=6/6 REGLAS=7/7 VENTANAS_REALES=5/5", flush=True)
+        print("PROMETHEUS_RELOAD=OK TARGETS=8/8 REGLAS=10/10 VENTANAS_REALES=5/5", flush=True)
         print("SERVICIOS_ADQUISICION=5/5", flush=True)
     except BaseException:
         for name in created:

@@ -43,3 +43,13 @@ groups:
         annotations:
           summary: "Subinterfaz VLAN {{ $labels.site }}/{{ $labels.vlan }} administrativamente DOWN"
           description: "Comprobar trunk y configuracion; no equivale a indisponibilidad HTTP."
+
+      - alert: NETLAB360S04RouterStopped
+        expr: label_replace((netlab360_s04_router_running{job="netlab360-s04-multisede",laboratory="netlab360-lab",router=~"R-(HQ|S1|S2)"} == 0) and on(job,instance) (netlab360_s04_source_up{job="netlab360-s04-multisede"} == 1) and on(job,instance) (up{job="netlab360-s04-multisede"} == 1), "site", "$1", "router", "R-(HQ|S1|S2)")
+        for: 6s
+        labels:
+          severity: critical
+          phase: s04
+        annotations:
+          summary: "Router {{ $labels.router }} detenido"
+          description: "Contenedor observado detenido; verificar restauracion y conectividad. No implica caida del host fisico."

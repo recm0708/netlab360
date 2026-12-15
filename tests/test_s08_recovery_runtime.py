@@ -258,14 +258,14 @@ class ServiceRuntimeTests(unittest.TestCase):
             )
 
     @staticmethod
-    def rows(value):
+    def rows(value, expected=runtime.PROBES):
 
         return [
             {
                 "metric": {"probe_id": probe},
                 "value": [time.time(), str(value)],
             }
-            for probe in sorted(runtime.PROBES)
+            for probe in sorted(expected)
         ]
 
     def test_fresh_probes_accepted(self):
@@ -275,9 +275,28 @@ class ServiceRuntimeTests(unittest.TestCase):
             side_effect=[
                 self.rows(1),
                 self.rows(time.time()),
+                self.rows(1, runtime.BACKENDS),
+                self.rows(time.time(), runtime.BACKENDS),
             ],
         ):
             self.assertTrue(runtime.probes_ready())
+
+    def test_missing_or_stale_backend_rejected(self):
+        """La salud del frontal no sustituye las dos observaciones independientes."""
+        for rows in ([], self.rows(1, {"s2-backend-hq"})):
+            with patch.object(runtime, "prom_query", side_effect=[self.rows(1), self.rows(time.time()), rows]):
+                self.assertFalse(runtime.probes_ready())
+        with patch.object(runtime, "prom_query", side_effect=[self.rows(1), self.rows(time.time()), self.rows(1, runtime.BACKENDS), self.rows(time.time()-600, runtime.BACKENDS)]):
+            self.assertFalse(runtime.probes_ready())
+
+    def test_target_inventory_requires_backends(self):
+        """Verificamos un exportador, cinco sondas SLO y dos destinos de backend."""
+        rows=[{"labels":{"job":"netlab360-s04-multisede"},"health":"up"}]
+        for job, identifiers in ((runtime.JOB,runtime.PROBES),(runtime.BACKEND_JOB,runtime.BACKENDS)):
+            rows.extend({"labels":{"job":job,"probe_id":name},"health":"up"} for name in identifiers)
+        for targets, wanted in ((rows,True),(rows[:-1],False)):
+            with patch.object(runtime,"get_json",return_value={"status":"success","data":{"activeTargets":targets}}):
+                self.assertEqual(runtime.prometheus_ready(),wanted)
 
     def test_stale_probes_rejected(self):
 

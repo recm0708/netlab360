@@ -10,12 +10,14 @@ PROBE_RULES = {
     'NETLAB360S08ProbeAcquisitionFailed': 'Adquisición de sonda no disponible',
     'NETLAB360S08ProbeMetricMissing': 'Sonda sin métrica válida',
 }
-NAMES = {**A.RULES, **PROBE_RULES}
+NAMES = {**A.RULES, **PROBE_RULES, **S.BACKEND_RULES}
 
 
 def classify(labels):
     """Admitir solo reglas, recursos y destinos de navegación conocidos."""
     name = labels['alertname']
+    if name in S.BACKEND_RULES:
+        return name, S.backend_resource(labels), "/services"
     if name in PROBE_RULES:
         if labels.get('phase') != 's08' or labels.get('laboratory') != 'netlab360-lab':
             raise ValueError('PROBE_IDENTITY')
@@ -23,6 +25,9 @@ def classify(labels):
         return name, probe['id'], '/observability'
     if name not in A.RULES or labels.get('phase') != 's04':
         raise ValueError('ALERT_IDENTITY')
+    if name == 'NETLAB360S04RouterStopped':
+        A.router_site(labels)
+        return name, labels['router'], '/topology'
     site = labels.get('site', 'GLOBAL')
     if site not in A.SITES:
         raise ValueError('ALERT_SITE')

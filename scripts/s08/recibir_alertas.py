@@ -14,10 +14,23 @@ import sqlite3
 
 MAX_BODY = 131072
 S04 = {"NETLAB360S04ExporterUnavailable", "NETLAB360S04CollectorUnknown",
-       "NETLAB360S04WANAdminDown", "NETLAB360S04VLANAdminDown"}
+       "NETLAB360S04WANAdminDown", "NETLAB360S04VLANAdminDown", "NETLAB360S04RouterStopped"}
 S08 = {"NETLAB360S08ProbeFailed", "NETLAB360S08ProbeAcquisitionFailed",
        "NETLAB360S08ProbeMetricMissing"}
 PROBES = {"hq-s1-icmp", "hq-s2-icmp", "s2-hq-icmp", "s2-hq-tcp", "s2-hq-http"}
+BACKEND_RULES = {"NETLAB360S08BackendUnreachable", "NETLAB360S08BackendUnknown"}
+BACKEND_PROBES = {"s2-backend-hq":("BACKEND_HQ","HQ","backend_hq"),
+                  "s2-backend-s1":("BACKEND_S1","S1","backend_s1")}
+
+
+def validate_backend(labels):
+    """Mantenemos el receptor independiente de la consola y exigimos identidad cerrada."""
+    expected=BACKEND_PROBES.get(labels.get("probe_id"))
+    if (expected is None or expected!=(labels.get("backend"),labels.get("site"),labels.get("module"))
+            or labels.get("phase")!="s08" or labels.get("job")!="netlab360-s08-backends"
+            or labels.get("laboratory")!="netlab360-lab" or labels.get("origin")!="S2"
+            or "synthetic" in labels):
+        raise ValueError("INVALID_BACKEND_SCOPE")
 
 
 def utc(value):
@@ -52,7 +65,13 @@ def normalize(payload):
         name, phase = labels.get("alertname"), labels.get("phase")
         scope = "operational"
         if name in S04 and phase == "s04" and "synthetic" not in labels:
-            pass
+            if name == "NETLAB360S04RouterStopped":
+                router = labels.get("router")
+                if (router not in ("R-HQ", "R-S1", "R-S2") or labels.get("site") != router[2:]
+                        or labels.get("laboratory") != "netlab360-lab"):
+                    raise ValueError("INVALID_ROUTER_IDENTITY")
+        elif name in BACKEND_RULES:
+            validate_backend(labels)
         elif (name in S08 and phase == "s08" and labels.get("probe_id") in PROBES
               and labels.get("laboratory") == "netlab360-lab" and "synthetic" not in labels):
             pass

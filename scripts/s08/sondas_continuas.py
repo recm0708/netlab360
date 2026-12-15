@@ -29,7 +29,8 @@ def selection(path, origin=None):
     """No aceptar parámetros URL, destinos o módulos suministrados por el cliente."""
     if not isinstance(path, str) or not path.startswith("/probe/"):
         raise ValueError("UNKNOWN_PROBE")
-    item = S.probe(path[len("/probe/"):])
+    identifier = path[len("/probe/"):]
+    item = S.backend_probe(identifier) if identifier in S.BACKEND_PROBES else S.probe(identifier)
     if origin is not None and item["origin"] != origin:
         raise ValueError("WRONG_PROBE_ORIGIN")
     return item
@@ -52,13 +53,13 @@ def checked_metrics(raw, item):
     duration = metric(raw, "probe_duration_seconds")
     if not 0 <= duration <= 5:
         raise ValueError("INVALID_PROBE_DURATION")
-    if item["module"] == "http_service" and metric(raw, "probe_success") == 1:
+    if item["module"] in ("http_service", "backend_hq", "backend_s1") and metric(raw, "probe_success") == 1:
         if metric(raw, "probe_http_status_code") != 200:
             raise ValueError("INVALID_HTTP_STATUS")
     # Proyectar únicamente métricas verificadas y no aceptar etiquetas externas.
     lines = [f'probe_success {int(metric(raw, "probe_success"))}',
              f"probe_duration_seconds {duration:.9f}"]
-    if item["module"] == "http_service":
+    if item["module"] in ("http_service", "backend_hq", "backend_s1"):
         code = metric(raw, "probe_http_status_code")
         if code != int(code) or not 0 <= code <= 599:
             raise ValueError("INVALID_HTTP_CODE")
@@ -68,8 +69,15 @@ def checked_metrics(raw, item):
 
 def verify_source(item):
     """Verificar identidad y ruta local sin usar sudo en cada adquisición."""
-    pair = C.ROUTES[item["route"]]
-    src, dst = C.ENDPOINTS[pair.origin], C.ENDPOINTS[pair.destination]
+    # Verificamos el mismo origen S2 autorizado para los destinos fijos de backend.
+    if item["id"] in S.BACKEND_PROBES:
+        if item != S.backend_probe(item["id"]):
+            raise ValueError("BACKEND_SELECTION")
+        src, address = C.ENDPOINTS["S2"], item["address"]
+    else:
+        pair = C.ROUTES[item["route"]]
+        src, dst = C.ENDPOINTS[pair.origin], C.ENDPOINTS[pair.destination]
+        address = dst.address
     def ip(*args):
         result = subprocess.run(["/usr/sbin/ip", "-j", "-4", *args],
                                 capture_output=True, check=True, timeout=1)
@@ -81,8 +89,8 @@ def verify_source(item):
               if x.get("family") == "inet" and x.get("prefixlen") == 24]
     if actual != [src.address]:
         raise ValueError("SOURCE_ADDRESS")
-    route = ip("route", "get", dst.address)
-    if (len(route) != 1 or route[0].get("dst") != dst.address
+    route = ip("route", "get", address)
+    if (len(route) != 1 or route[0].get("dst") != address
             or route[0].get("dev") != src.interface
             or route[0].get("prefsrc", route[0].get("src")) != src.address
             or route[0].get("gateway") != src.gateway):
@@ -119,7 +127,8 @@ class BoundedThreads(socketserver.ThreadingMixIn):
 class Relay(BoundedThreads, socketserver.UnixStreamServer):
     def __init__(self, path, origin):
         self.origin = origin
-        self.slots = threading.BoundedSemaphore(4)
+        # S2 puede atender cinco sondas simultáneas; conservamos un límite fijo.
+        self.slots = threading.BoundedSemaphore(6 if origin == "S2" else 4)
         super().__init__(str(path), RelayHandler)
 
 
