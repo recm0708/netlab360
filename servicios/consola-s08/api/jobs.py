@@ -26,7 +26,7 @@ def transaction(directory):
         db.execute("BEGIN IMMEDIATE")
         try:
             if (db.execute("PRAGMA application_id").fetchone()[0] != storage.APPLICATION_ID
-                    or db.execute("PRAGMA user_version").fetchone()[0] not in (3, 4, 5, 6)):
+                    or db.execute("PRAGMA user_version").fetchone()[0] not in (3, 4, 5, 6, 7)):
                 raise ValueError("UNSUPPORTED_STORAGE_SCHEMA")
             yield db
             db.execute("COMMIT")
@@ -50,7 +50,7 @@ def operator(db, actor, *, auth=None, selection=None, write=False):
         if db.execute('SELECT role,enabled FROM users WHERE username=?', (actor,)).fetchone() != ('OPERATOR', 1):
             raise ValueError('OPERATOR_REQUIRED')
         return 'OPERATOR'
-    if version not in (4, 5, 6) or type(auth) is not tuple or len(auth) != 2:
+    if version not in (4, 5, 6, 7) or type(auth) is not tuple or len(auth) != 2:
         raise ValueError('OPERATOR_REQUIRED')
     from . import identity_sessions
     token, csrf = auth
@@ -61,6 +61,14 @@ def operator(db, actor, *, auth=None, selection=None, write=False):
     if grant is None or grant['username'] != actor:
         raise ValueError('OPERATOR_REQUIRED')
     return grant['role']
+
+
+def historical_actors(db, actor):
+    """Resolvemos alias solo después de autorizar la sesión actual; v3-v6 conservan su alcance."""
+    if db.execute('PRAGMA user_version').fetchone()[0] != 7:
+        return (actor,)
+    from . import identity_names
+    return identity_names.aliases(db,actor)
 
 
 def audit(db, event, job_id, actor, timestamp):
@@ -110,7 +118,7 @@ def get(directory, actor, job_id, *, auth=None):
         db.execute("BEGIN")
         operator(db, actor, auth=auth)
         result = record(db, job_id)
-        if result["actor_id"] != actor:
+        if result["actor_id"] not in historical_actors(db,actor):
             raise ValueError("JOB_NOT_FOUND")
         operator(db, actor, auth=auth, selection=result["data"]["selection"])
         return result
@@ -128,7 +136,7 @@ def claim(directory, job_id, *, auth=None):
         except ValueError:
             # Si la autorización v4 caduca antes de reclamar, cerramos solo la reserva QUEUED.
             # No se ha llamado al broker; no atribuimos limpieza ni resultado de ejecución.
-            if db.execute("PRAGMA user_version").fetchone()[0] not in (4, 5, 6):
+            if db.execute("PRAGMA user_version").fetchone()[0] not in (4, 5, 6, 7):
                 raise
             now = stamp()
             db.execute("UPDATE jobs SET status='CANCELLED',finished_at_utc=? WHERE job_id=?", (now, job_id))
@@ -220,9 +228,12 @@ def history(directory, actor, *, auth=None):
     with closing(storage._connect(path, readonly=True)) as db:
         db.execute("BEGIN")
         role = operator(db, actor, auth=auth)
-        rows = db.execute("SELECT job_id FROM jobs WHERE actor_id=? "
+        # Consultamos la pertenencia estable sin reescribir las atribuciones de los trabajos.
+        owners=historical_actors(db,actor)
+        placeholders=','.join('?' for _ in owners)
+        rows = db.execute("SELECT job_id FROM jobs WHERE actor_id IN ("+placeholders+") "
                           "ORDER BY CASE WHEN status IN ('QUEUED','RUNNING') THEN 0 ELSE 1 END, "
-                          "created_at_utc DESC, job_id DESC LIMIT 50", (actor,)).fetchall()
+                          "created_at_utc DESC, job_id DESC LIMIT 50", owners).fetchall()
         result = []
         for (identifier,) in rows:
             job = record(db, identifier)

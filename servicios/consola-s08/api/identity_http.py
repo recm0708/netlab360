@@ -17,6 +17,7 @@ from . import identity_mfa as mfa, identity_profiles as profiles, identity_rotat
 from . import identity_sessions as sessions, identity_storage as persistence
 from . import security, identity_admin as admin, identity_qr as qr, identity_passwords as passwords
 from . import identity_idle as idle, identity_names as names
+from . import identity_coordination as coordination
 from .auth_http import require_origin
 
 COOKIE = 'netlab360_identity'
@@ -132,10 +133,14 @@ async def payload(request, model):
         raise HTTPException(400) from None
 
 
-def register_identity(app, directory, key, *, rename_enabled=False):
+def register_identity(app, directory, key, *, rename_enabled=False, rename_operation=None):
     """Registrar solo contratos de identidad sobre una base v4 íntegra y una clave explícita."""
     if type(rename_enabled) is not bool:
         raise ValueError("INVALID_RENAME_GATE")
+    # La aplicación operacional utiliza el inode protegido; solo la factoría ASGI aislada inyecta el núcleo de prueba.
+    if rename_operation is not None and not callable(rename_operation):
+        raise ValueError('INVALID_RENAME_OPERATION')
+    perform_rename = coordination.rename_self if rename_operation is None else rename_operation
     persistence.inspect(directory)
     mfa._cipher(key)
     attempts = deque()
@@ -301,7 +306,7 @@ def register_identity(app, directory, key, *, rename_enabled=False):
     # La ruta no se activa por migrar SQLite: exigimos habilitación explícita tras conciliar ejecutores.
     def username_change_available():
         """Comprobar la versión en lectura; el indicador de interfaz no concede autorización."""
-        if not rename_enabled:
+        if not rename_enabled or (rename_operation is None and not coordination.ready()):
             return False
         with closing(sessions._read(directory)) as db:
             return persistence.current_version(db) == names.VERSION
@@ -319,7 +324,7 @@ def register_identity(app, directory, key, *, rename_enabled=False):
             raise HTTPException(403)
         data = await payload(request, Rename)
         # La función de dominio vuelve a comprobar autorización en la escritura y revoca sesiones al confirmar.
-        result_or_deny(await invoke(names.rename_self, directory, cookie(request), csrf(request),
+        result_or_deny(await invoke(perform_rename, directory, cookie(request), csrf(request),
                                     data.password, data.code, key, data.new_username, expensive=True))
         discard = getattr(app.state, 'rag_discard', None)
         if discard is not None:
@@ -527,5 +532,5 @@ def create_identity_app(directory, key, *, port=9140, rename_enabled=False):
 
     from starlette.middleware.trustedhost import TrustedHostMiddleware
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=['127.0.0.1', 'localhost'], www_redirect=False)
-    register_identity(app, directory, key, rename_enabled=rename_enabled)
+    register_identity(app, directory, key, rename_enabled=rename_enabled, rename_operation=names.rename_self)
     return app

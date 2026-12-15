@@ -11,6 +11,7 @@ import stat
 import subprocess
 
 from .rfc_supervised_store import SupervisedStore, require, valid, HEX_ID, HEX_DIGEST
+from . import identity_coordination
 
 STATE=Path('/var/lib/netlab360-s08-rfc')
 ADMIN=Path('/usr/local/libexec/netlab360/s08-rfc-admin.py')
@@ -37,7 +38,7 @@ with sqlite3.connect(p.as_uri()+'?mode=ro',uri=True,timeout=3) as db:
     if version in (2,3):
         # Conservamos la comprobación histórica para bases anteriores.
         row=db.execute("SELECT 1 FROM sessions s JOIN users u ON s.username=u.username WHERE s.token_digest=? AND u.username=? AND u.enabled=1 AND u.role='OPERATOR' AND s.created_at<=? AND s.expires_at>? AND s.expires_at<=s.created_at+28800",args).fetchone()
-    elif version in (4,5,6):
+    elif version in (4,5,6,7):
         # El digest vincula la solicitud a una sesión concreta. No se concede permiso por el rol legado.
         # Una sesión de recuperación, temporal, revocada o sin contexto v4 jamás autoriza la intervención.
         row=db.execute("SELECT 1 FROM sessions s JOIN users u ON s.username=u.username JOIN identity_roles r ON r.username=u.username JOIN identity_session_context x ON x.token_digest=s.token_digest LEFT JOIN identity_mfa m ON m.username=u.username WHERE s.token_digest=? AND u.username=? AND u.enabled=1 AND s.created_at<=? AND s.expires_at>? AND s.expires_at<=s.created_at+28800 AND NOT EXISTS (SELECT 1 FROM identity_password_changes c WHERE c.username=u.username) AND ((r.application_role='MASTER' AND m.confirmed=1 AND x.factor='totp') OR (r.application_role='OPERATOR' AND ((COALESCE(m.confirmed,0)=0 AND x.factor='password') OR (m.confirmed=1 AND x.factor='totp'))))",args).fetchone()
@@ -48,7 +49,7 @@ with sqlite3.connect(p.as_uri()+'?mode=ro',uri=True,timeout=3) as db:
 
 
 # El verificador de lectura usa una política separada; no amplía la autorización de ejecución.
-CHECK_TRACE='import json,sqlite3,sys,time,os,stat,re\nfrom pathlib import Path\np=Path(\'/var/lib/netlab360-s08-console/estado/consola.sqlite3\')\ns=p.lstat()\nif not (stat.S_ISREG(s.st_mode) and s.st_uid==os.geteuid() and stat.S_IMODE(s.st_mode)==0o600 and s.st_nlink==1 and p.resolve(strict=True)==p):\n    raise SystemExit(\'DENIED\')\nactor, session, scope = json.load(sys.stdin)\nif scope not in (\'full\',\'summary\'):\n    raise SystemExit(\'DENIED\')\nif type(actor) is not str or not re.fullmatch(r\'[a-z][a-z0-9_-]{2,31}\',actor) or type(session) is not str or not re.fullmatch(r\'[0-9a-f]{64}\',session):\n    raise SystemExit(\'DENIED\')\nwith sqlite3.connect(p.as_uri()+\'?mode=ro\',uri=True,timeout=3) as db:\n    db.execute(\'PRAGMA query_only=ON\')\n    db.execute(\'BEGIN\')\n    if db.execute(\'PRAGMA application_id\').fetchone()[0]!=0x4E4C5338:\n        raise SystemExit(\'DENIED\')\n    version=db.execute(\'PRAGMA user_version\').fetchone()[0]\n    now=int(time.time())\n    args=(bytes.fromhex(session),actor,now,now)\n    if version in (4,5,6):\n        # El digest vincula la solicitud a una sesión concreta. No se concede permiso por el rol legado.\n        # Una sesión de recuperación, temporal, revocada o sin contexto v4 jamás autoriza la intervención.\n        row=db.execute("SELECT 1 FROM sessions s JOIN users u ON s.username=u.username JOIN identity_roles r ON r.username=u.username JOIN identity_session_context x ON x.token_digest=s.token_digest LEFT JOIN identity_mfa m ON m.username=u.username WHERE s.token_digest=? AND u.username=? AND u.enabled=1 AND s.created_at<=? AND s.expires_at>? AND s.expires_at<=s.created_at+28800 AND NOT EXISTS (SELECT 1 FROM identity_password_changes c WHERE c.username=u.username) AND ((?=\'full\' AND r.application_role=\'MASTER\' AND m.confirmed=1 AND x.factor=\'totp\') OR (r.application_role=? AND ((COALESCE(m.confirmed,0)=0 AND x.factor=\'password\') OR (m.confirmed=1 AND x.factor=\'totp\'))))",args+(scope, \'AUDITOR\' if scope==\'full\' else \'SUPPORT\')).fetchone()\n    else:\n        row=None\n    print(\'VALID\' if row else \'DENIED\')\n'
+CHECK_TRACE='import json,sqlite3,sys,time,os,stat,re\nfrom pathlib import Path\np=Path(\'/var/lib/netlab360-s08-console/estado/consola.sqlite3\')\ns=p.lstat()\nif not (stat.S_ISREG(s.st_mode) and s.st_uid==os.geteuid() and stat.S_IMODE(s.st_mode)==0o600 and s.st_nlink==1 and p.resolve(strict=True)==p):\n    raise SystemExit(\'DENIED\')\nactor, session, scope = json.load(sys.stdin)\nif scope not in (\'full\',\'summary\'):\n    raise SystemExit(\'DENIED\')\nif type(actor) is not str or not re.fullmatch(r\'[a-z][a-z0-9_-]{2,31}\',actor) or type(session) is not str or not re.fullmatch(r\'[0-9a-f]{64}\',session):\n    raise SystemExit(\'DENIED\')\nwith sqlite3.connect(p.as_uri()+\'?mode=ro\',uri=True,timeout=3) as db:\n    db.execute(\'PRAGMA query_only=ON\')\n    db.execute(\'BEGIN\')\n    if db.execute(\'PRAGMA application_id\').fetchone()[0]!=0x4E4C5338:\n        raise SystemExit(\'DENIED\')\n    version=db.execute(\'PRAGMA user_version\').fetchone()[0]\n    now=int(time.time())\n    args=(bytes.fromhex(session),actor,now,now)\n    if version in (4,5,6,7):\n        # El digest vincula la solicitud a una sesión concreta. No se concede permiso por el rol legado.\n        # Una sesión de recuperación, temporal, revocada o sin contexto v4 jamás autoriza la intervención.\n        row=db.execute("SELECT 1 FROM sessions s JOIN users u ON s.username=u.username JOIN identity_roles r ON r.username=u.username JOIN identity_session_context x ON x.token_digest=s.token_digest LEFT JOIN identity_mfa m ON m.username=u.username WHERE s.token_digest=? AND u.username=? AND u.enabled=1 AND s.created_at<=? AND s.expires_at>? AND s.expires_at<=s.created_at+28800 AND NOT EXISTS (SELECT 1 FROM identity_password_changes c WHERE c.username=u.username) AND ((?=\'full\' AND r.application_role=\'MASTER\' AND m.confirmed=1 AND x.factor=\'totp\') OR (r.application_role=? AND ((COALESCE(m.confirmed,0)=0 AND x.factor=\'password\') OR (m.confirmed=1 AND x.factor=\'totp\'))))",args+(scope, \'AUDITOR\' if scope==\'full\' else \'SUPPORT\')).fetchone()\n    else:\n        row=None\n    print(\'VALID\' if row else \'DENIED\')\n'
 
 def audit_session_valid(actor, session, scope):
     """Delegar solo la verificación de lectura al socket sin capacidades adicionales."""
@@ -81,9 +82,11 @@ class AdminRejected(ValueError):
 TRANSIENT = re.compile(r'CONTROLLER_FAILED:s07-preflight\.py:3:(PREFLIGHT_ERROR|RESOURCE_BUSY|READ_FAILED|PREFLIGHT_TIMEOUT|HOST_LOAD_LIMIT)')
 
 
-def admin(*args):
+def admin(*args, coordination_fd=None):
     trusted_admin()
-    p=subprocess.run(['/usr/bin/python3','-I','-B',str(ADMIN),*args],cwd='/',env=ENV,capture_output=True,text=True,timeout=300)
+    # Si el supervisor termina prematuramente, el controlador conserva la misma descripción de archivo.
+    inherited={} if coordination_fd is None else {'pass_fds':(coordination_fd,)}
+    p=subprocess.run(['/usr/bin/python3','-I','-B',str(ADMIN),*args],cwd='/',env=ENV,capture_output=True,text=True,timeout=300,**inherited)
     require(len(p.stdout)<=1048576,'ADMIN_UNCONFIRMED')
     if p.returncode:
         m=re.fullmatch(r'ADMIN_RFC_DENIED_OR_REVIEW=([A-Za-z0-9_.:]{1,200})\s*',p.stdout)
@@ -148,5 +151,8 @@ def main():
     trusted_admin()
     if args.op=='list': result=store.local_list()
     elif args.op=='reconcile': result=store.reconcile_linked(args.id,args.digest,lambda rid:admin('status',rid))
-    else: result=execute(store,args.id,args.digest)
+    else:
+        # Retenemos exclusión con el renombrado desde el consumo hasta la verificación terminal.
+        with identity_coordination.exclusive() as coordination_fd:
+            result=execute(store,args.id,args.digest,controller=lambda *values:admin(*values,coordination_fd=coordination_fd))
     print(json.dumps(result,ensure_ascii=False,indent=2))
