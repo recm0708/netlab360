@@ -63,8 +63,8 @@ class GrafanaTests(unittest.TestCase):
     def test_private_installation_prefix(self):
         prefix = "/opt/netlab360-grafana"
         unit = (ROOT / "operacion/plantillas/netlab360-s08-grafana.service").read_text()
-        self.assertIn(f"WorkingDirectory={prefix}/grafana-13.3.2", unit)
-        self.assertIn(f"--homepath={prefix}/grafana-13.3.2", unit)
+        self.assertIn(f"WorkingDirectory={prefix}/grafana-13.4.0", unit)
+        self.assertIn(f"--homepath={prefix}/grafana-13.4.0", unit)
         self.assertIn(f"--config={prefix}/grafana-config/grafana.ini", unit)
         config = configparser.ConfigParser(interpolation=None)
         config.read(CONFIG / "grafana.ini")

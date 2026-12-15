@@ -152,7 +152,7 @@ def main():
         else:
             raise RuntimeError("ENGINE_NOT_READY")
 
-        if version["version"] != "0.40.21":
+        if version["version"] != "0.40.22":
             raise RuntimeError("ENGINE_VERSION")
 
         if (

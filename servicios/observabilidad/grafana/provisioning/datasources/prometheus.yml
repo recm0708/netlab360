@@ -12,4 +12,4 @@ datasources:
       timeInterval: 10s
       httpMethod: POST
       prometheusType: Prometheus
-      prometheusVersion: 3.7.0
+      prometheusVersion: 3.17.0

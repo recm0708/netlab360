@@ -40,7 +40,7 @@ def get(path, password=None):
 def compare(destination, password):
     """Validar acceso, aprovisionamiento y equivalencia al mismo corte temporal."""
     health = get("/api/health")
-    assert health["version"] == "13.3.2" and health["database"] == "ok"
+    assert health["version"] == "13.4.0" and health["database"] == "ok"
     try:
         get("/api/dashboards/uid/" + DASH)
     except HTTPError as error:
@@ -57,7 +57,7 @@ def compare(destination, password):
         return {p["id"]: [(t["expr"], t["datasource"]["uid"], t["instant"], t["range"])
                           for t in p["targets"]] for p in data["panels"]}
     assert contract(dashboard) == contract(expected)
-    print("GRAFANA_VERSION=13.3.2 DASHBOARD=10/10 FUENTE=OK", flush=True)
+    print("GRAFANA_VERSION=13.4.0 DASHBOARD=10/10 FUENTE=OK", flush=True)
     # Fijar el corte de NETLAB360 para evitar comparar muestras de instantes distintos.
     snapshot = R.collect()
     assert set(snapshot["transport"].values()) == {"OK"}
