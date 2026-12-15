@@ -237,9 +237,11 @@ function timing() {
   const remaining = Math.max(0, session.expires_at - Math.floor(serverAnchor + (performance.now()-monotonicAnchor)/1000));
   const full = session.scope === "FULL";
   const dialog = byId("identity-idle-dialog");
+  globalThis.NetlabIdleWarning.paint(dialog,remaining,full && remaining <= session.expires_at-session.warning_at);
   byId("session-expiry").hidden = full;
   byId("session-expiry").textContent = full ? "" : "Vence en " + Math.floor(remaining/60) + " min " + (remaining%60) + " s";
   if (remaining === 0) {
+    byId("identity-idle-countdown").textContent="00:00";
     if (!busy && !activityPending) void syncIdentityDeadline(true);
     return;
   }
@@ -311,7 +313,7 @@ byId("username-change-open").addEventListener("click",()=>{
   if(busy||session?.scope!=="FULL"||byId("username-change-controls").hidden||document.querySelector("dialog[open]"))return;
   closeUsernameChange();
   const form=byId("username-change-form");
-  form.elements.new_username.value=session.username;
+  form.elements.new_username.value="";
   byId("username-change-factor").hidden=!session.mfa_verified;
   form.elements.code.required=session.mfa_verified===true;
   byId("username-change-dialog").showModal();
@@ -570,7 +572,11 @@ function appendCells(row, cells) {
 function configureRoles() {
   const roles = ["VIEWER", "OPERATOR", "SUPPORT", "AUDITOR"];
   if (session?.role === "MASTER") roles.push("ADMIN");
-  accountForm.elements.role.replaceChildren(...roles.map(role => new Option(role, role)));
+  const field=accountForm.elements.role, previous=field.value;
+  if(JSON.stringify(Array.from(field.options,o=>o.value))!==JSON.stringify(roles)){
+    field.replaceChildren(...roles.map(role => new Option(role, role)));
+    if(roles.includes(previous))field.value=previous;
+  }
 }
 // Alternamos campos y obligatoriedad según la operación, sin enviar campos ajenos al contrato.
 function accountFields() {

@@ -2,12 +2,11 @@
 function createRfcView(identity, request) {
   const select = document.getElementById("rfc-action");
   const propose = document.getElementById("rfc-propose");
-  const reload = document.getElementById("rfc-reload");
   const notice = document.getElementById("rfc-notice");
   const detail = document.getElementById("rfc-selection");
   const rows = document.getElementById("rfc-rows");
   let catalog = [], current = [], busy = false, epoch = 0, enabled = false, pending = null, lastRead = -Infinity;
-  let resilience = null;
+  let resilience = null, catalogSignature = null, contextSignature = null, catalogCurrent = false;
   const context = document.getElementById("rfc-context"), ordinary = document.getElementById("rfc-ordinary-tests"), extensions = document.getElementById("rfc-extension-list");
   const auditPanel=document.getElementById('rfc-audit-panel'),auditRows=document.getElementById('rfc-audit-rows'),auditHead=document.getElementById('rfc-audit-head'),auditStatus=document.getElementById('rfc-audit-status'),auditPrev=document.getElementById('rfc-audit-prev'),auditNext=document.getElementById('rfc-audit-next');
   let auditOffset=0,auditMore=null,auditBusy=false;
@@ -17,13 +16,13 @@ function createRfcView(identity, request) {
   const canWrite = () => mayRequest() && identity().active;
   // Los controles reflejan el rol, la vigencia y el estado de la solicitud; no conceden autoridad.
   function controls() {
-    reload.disabled = busy || !canRead();
     // La consulta puede recorrer todo el catálogo sin conceder permiso de solicitud.
-    select.disabled = busy || !canRead() || !catalog.length;
+    const disabled = !canRead() || !catalog.length;
+    if(select.disabled!==disabled)select.disabled=disabled;
     propose.hidden = !mayRequest();
     document.getElementById("rfc-own-panel").hidden = !mayRequest();
-    document.getElementById("rfc-catalog-heading").textContent = mayRequest() ? "Nueva solicitud" : "Catálogo de intervenciones";
-    propose.disabled = busy || !canWrite() || !enabled || !select.value || current.some(r=>r.state === "PENDING");
+    document.getElementById("rfc-catalog-heading").textContent = mayRequest() ? "Preparar intervención" : "Catálogo de intervenciones";
+    propose.disabled = busy || !canWrite() || !enabled || !catalogCurrent || !select.value || current.some(r=>r.state === "PENDING");
     rows.querySelectorAll("button").forEach(b=>b.disabled=busy||!canWrite()||!enabled);
   }
   // Mostramos el alcance fijo y la restauración definidos por el catálogo.
@@ -41,7 +40,7 @@ function createRfcView(identity, request) {
   function reset() {
     epoch++; busy=false; catalog=[]; current=[]; pending=null; enabled=false;lastRead=-Infinity;
     select.replaceChildren(); rows.replaceChildren(); detail.textContent=""; notice.textContent="Sin solicitudes cargadas.";
-    resilience=null;context.replaceChildren();ordinary.replaceChildren();extensions.replaceChildren();
+    resilience=null;catalogSignature=null;contextSignature=null;catalogCurrent=false;context.replaceChildren();ordinary.replaceChildren();extensions.replaceChildren();
     auditOffset=0;auditMore=null;auditBusy=false;auditPanel.hidden=true;auditRows.replaceChildren();auditHead.replaceChildren();auditStatus.textContent='';auditPrev.disabled=true;auditNext.disabled=true;controls();
   }
   function cell(row, value) { const c=document.createElement("td"); c.textContent=value; row.append(c); return c; }
@@ -99,23 +98,34 @@ function createRfcView(identity, request) {
     const res=await request("/api/v1/rfcs/catalog");if(!res.ok)throw Error("CATALOG_UNAVAILABLE");
     const data=await res.json();if(!still())return;
     if(!Array.isArray(data.scenarios)||data.network_mutations_authorized!==false)throw Error("CATALOG_INVALID");
-    catalog=data.scenarios; enabled=data.supervised_requests_enabled===true;
-    // No convertimos contexto o extensiones en opciones de actuación.
-    resilience=null;ordinary.replaceChildren();extensions.replaceChildren();
-    const extra=data.resilience;
-    if(extra?.schema==="NETLAB360_RESILIENCE_CONTEXT_V1"&&extra.network_mutations_authorized===false&&Array.isArray(extra.ordinary_tests)&&Array.isArray(extra.extensions)&&extra.ordinary_tests.length<=7&&extra.extensions.length<=12){
-      resilience=extra;
-      for(const row of extra.ordinary_tests){const li=document.createElement("li");li.textContent=`${row.title} · ${row.selections} selecciones del catálogo`;ordinary.append(li);}
-      for(const row of extra.extensions){if(row.status!=="DESIGN_ONLY"||row.execution_enabled!==false)continue;const li=document.createElement("li");li.textContent=`${row.title}: ${row.limit}`;extensions.append(li);}
+    enabled=data.supervised_requests_enabled===true;
+    const signature=JSON.stringify(data.scenarios), extra=data.resilience;
+    const nextContext=JSON.stringify(extra??null);
+    // Una lista nativa enfocada puede seguir abierta. No cambiamos sus nodos ni la selección durante el sondeo.
+    const changed=signature!==catalogSignature||nextContext!==contextSignature;
+    catalogCurrent=!changed;
+    if(changed&&(!catalog.length||document.activeElement!==select)){
+      const prior=select.value;
+      if(signature!==catalogSignature){
+        catalog=data.scenarios;select.replaceChildren();
+        // Agrupamos únicamente las acciones entregadas por el catálogo autorizado.
+        const groups=new Map();
+        for(const s of catalog){
+          if(!groups.has(s.family)){const group=document.createElement("optgroup");group.label=s.family;groups.set(s.family,group);select.append(group);}
+          const op=document.createElement("option");op.value=s.action;op.textContent=s.stimulus;groups.get(s.family).append(op);
+        }
+        if(catalog.some(s=>s.action===prior))select.value=prior;
+      }
+      if(nextContext!==contextSignature){
+        resilience=null;ordinary.replaceChildren();extensions.replaceChildren();
+        if(extra?.schema==="NETLAB360_RESILIENCE_CONTEXT_V1"&&extra.network_mutations_authorized===false&&Array.isArray(extra.ordinary_tests)&&Array.isArray(extra.extensions)&&extra.ordinary_tests.length<=7&&extra.extensions.length<=12){
+          resilience=extra;
+          for(const row of extra.ordinary_tests){const li=document.createElement("li");li.textContent=`${row.title} · ${row.selections} ${row.selections===1?"selección":"selecciones"} del catálogo`;ordinary.append(li);}
+          for(const row of extra.extensions){if(row.status!=="DESIGN_ONLY"||row.execution_enabled!==false)continue;const li=document.createElement("li");li.textContent=`${row.title}: ${row.limit}`;extensions.append(li);}
+        }
+      }
+      catalogSignature=signature;contextSignature=nextContext;catalogCurrent=true;describe();
     }
-    const prior=select.value;select.replaceChildren();
-    // Agrupamos por familia y mantenemos el identificador exacto de cada propuesta autorizable.
-    const groups=new Map();
-    for(const s of catalog){
-      if(!groups.has(s.family)){const group=document.createElement("optgroup");group.label=s.family;groups.set(s.family,group);select.append(group);}
-      const op=document.createElement("option");op.value=s.action;op.textContent=s.stimulus;groups.get(s.family).append(op);
-    }
-    if(catalog.some(s=>s.action===prior))select.value=prior;describe();
     await readAudit();
     if(!still())return;
     if(!["OPERATOR","MASTER"].includes(owner.role)||!enabled){current=[];render();notice.textContent=!["OPERATOR","MASTER"].includes(owner.role)?"Consulta de solo lectura. Puede revisar los escenarios sin registrar solicitudes.":"Solicitudes persistentes no habilitadas en esta instancia.";return;}
@@ -123,12 +133,12 @@ function createRfcView(identity, request) {
     const body=await rr.json();if(!still())return;
     if(body.ok!==true||!Array.isArray(body.requests)||body.network_mutations_authorized!==false)throw Error("REQUESTS_INVALID");
     current=body.requests; if(pending && current.some(r=>r.id===pending.id))pending=null; render();
-    notice.textContent="La solicitud no ejecuta cambios. La autorización se realiza exclusivamente desde la CLI administrativa.";
+    notice.textContent=!catalogCurrent?"Catálogo actualizado en origen; termine de seleccionar para renovar las opciones.":"La preparación no ejecuta cambios. La autorización se realiza exclusivamente desde la CLI administrativa.";
   }
   // Acotamos el sondeo y evitamos consultas simultáneas; el fallo no implica actuación.
   async function sync(force=false) {
-    if(!canRead()||busy||(!force&&performance.now()-lastRead<5000))return;lastRead=performance.now();busy=true;controls();const token=epoch;
-    try {await read();}catch{if(token===epoch)notice.textContent="No se pudo consultar el broker. No se ha confirmado ninguna actuación.";}
+    if(!canRead()||busy||document.hidden||(!force&&performance.now()-lastRead<5000))return;lastRead=performance.now();busy=true;controls();const token=epoch;
+    try {await read();}catch{if(token===epoch){catalogCurrent=false;notice.textContent="No se pudo consultar el broker. Reintentaremos automáticamente; no se ha confirmado ninguna actuación.";}}
     finally{if(token===epoch){busy=false;controls();}}
   }
   // Las escrituras se limitan a solicitar o cancelar; un resultado incierto no se interpreta como éxito.
@@ -142,15 +152,15 @@ function createRfcView(identity, request) {
       if(!res.ok)throw Error("REQUEST_UNCONFIRMED");
       const data=await res.json();if(data.ok!==true||data.network_mutations_authorized!==false)throw Error("REQUEST_DENIED");
       if(op==="request")pending=null;await read();
-    }catch{if(token===epoch)notice.textContent="Resultado de solicitud no confirmado. Actualice el historial antes de volver a solicitar.";}
+    }catch{if(token===epoch)notice.textContent="Resultado no confirmado. Consultaremos el historial automáticamente antes de reintentar.";}
     finally{if(token===epoch){busy=false;controls();}}
   }
   select.addEventListener("change",()=>{describe();controls();});
-  reload.addEventListener("click",()=>void sync(true));
+  select.addEventListener("blur",()=>{if(!catalogCurrent){lastRead=-Infinity;void sync(true);}});
   propose.addEventListener("click",()=>{
-    if(!canWrite()||busy||!enabled)return;
+    if(!canWrite()||busy||!enabled||!catalogCurrent||!catalog.some(s=>s.action===select.value))return;
     // Mantener el ID si se perdió la respuesta; un nuevo ID no es un reintento.
-    if(pending && pending.action!==select.value){notice.textContent="Actualice el historial o vuelva a seleccionar la solicitud no confirmada.";return;}
+    if(pending && pending.action!==select.value){notice.textContent="Seleccione la intervención no confirmada o espere la conciliación automática.";return;}
     if(!pending){const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");pending={id,action:select.value};}
     void mutate("request",pending);
   });

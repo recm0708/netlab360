@@ -52,7 +52,9 @@ function createJobsView(context, request, formatDate, preserve = operation => op
   // Construimos las opciones de un selector a partir del catálogo y sus etiquetas.
   function options(field, values, labels = {}) {
     const previous = field.value;
-    field.replaceChildren(...values.map(value => new Option(labels[value] || value,value)));
+    const next=values.map(value=>[value,labels[value]||value]);
+    if(JSON.stringify(Array.from(field.options,o=>[o.value,o.textContent]))===JSON.stringify(next))return;
+    field.replaceChildren(...next.map(([value,label])=>new Option(label,value)));
     if (values.includes(previous)) field.value = previous;
   }
   // Restringimos las opciones a combinaciones admitidas por el catálogo de pruebas.
@@ -71,7 +73,8 @@ function createJobsView(context, request, formatDate, preserve = operation => op
   // Sincronizamos el estado de los controles con la sesión y los trabajos activos.
   function controls() {
     const enabled = permitted() && configured && !pending;
-    fields.forEach(field=>{field.disabled=!enabled || occupied;});
+    const fieldDisabled=!permitted()||!configured||occupied;
+    fields.forEach(field=>{if(field.disabled!==fieldDisabled)field.disabled=fieldDisabled;});
     start.disabled = !enabled || occupied || !selection();
     cancel.disabled = !enabled || !active(selected) || selected?.data?.cancel_requested === true ||
       selected?.data?.execution_quality === "UNCERTAIN" ||

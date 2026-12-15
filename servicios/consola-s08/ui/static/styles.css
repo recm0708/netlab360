@@ -1565,3 +1565,28 @@ td:is([data-state="ok"],[data-state="normal"]) .nl-status-chip::before { backgro
 .toast-audio-status { flex-basis:100%; }
 .netlab-toast :is(button,a):focus-visible,.toast-preferences :is(button,input):focus-visible { outline:2px solid var(--accent) !important; outline-offset:2px !important; }
 @media(max-width:480px) { .netlab-toast-region { top:12px; right:8px; width:calc(100vw - 16px); } }
+
+/* Explicaciones de intervención y ayudas de entrada: no dependen del sondeo. */
+.rfc-description { border:1px solid var(--line); border-radius:8px; padding:12px; margin:12px 0; }
+.rfc-description h3 { margin:0 0 8px; }
+.rfc-description #rfc-context { display:grid; grid-template-columns:minmax(140px,220px) minmax(0,1fr); gap:8px 16px; margin:10px 0 0; }
+.rfc-description #rfc-context dd { text-align:left; margin:0; overflow-wrap:anywhere; }
+input::placeholder, textarea::placeholder { color:var(--muted); opacity:1; }
+@media(max-width:640px) { .rfc-description #rfc-context { grid-template-columns:1fr; gap:4px; } }
+
+/* Contornos uniformes: semántica de color independiente de grosor y geometría. */
+:root { --button-outline:#aebbc8; --button-radius:7px; }
+:root[data-theme="light"] { --button-outline:#52778f; }
+@media(prefers-color-scheme:light) { :root:not([data-theme]) { --button-outline:#52778f; } }
+button { border:1px solid var(--accent); border-radius:var(--button-radius); }
+button.secondary,.header-icon { border:1px solid var(--button-outline); border-radius:var(--button-radius); }
+button.secondary { padding:6px 10px; }
+button.header-icon,.header-icon { padding:0; width:36px; height:36px; min-width:36px; min-height:36px; }
+#logout.header-icon { color:var(--fault); }
+.nl-logout-dialog .nl-danger-button { border:1px solid var(--fault); border-radius:var(--button-radius); }
+#idle-dialog,#identity-idle-dialog { border-width:1px; border-style:solid; }
+#idle-dialog #idle-countdown,#identity-idle-dialog #identity-idle-countdown { color:var(--warn); font-size:2.4rem; font-variant-numeric:tabular-nums; font-weight:700; }
+#idle-dialog[data-countdown="urgent"] #idle-countdown,#identity-idle-dialog[data-countdown="urgent"] #identity-idle-countdown { color:var(--fault); }
+#idle-dialog[data-countdown="urgent"][open],#identity-idle-dialog[data-countdown="urgent"][open] { border-color:var(--fault); box-shadow:0 0 0 2px var(--fault); animation:netlab-session-urgent 1.25s ease-in-out infinite; }
+@keyframes netlab-session-urgent { 0%,100% { box-shadow:0 0 0 1px var(--fault); } 50% { box-shadow:0 0 0 4px var(--fault); } }
+@media(prefers-reduced-motion:reduce) { #idle-dialog[data-countdown="urgent"][open],#identity-idle-dialog[data-countdown="urgent"][open] { animation:none; box-shadow:0 0 0 2px var(--fault); } }

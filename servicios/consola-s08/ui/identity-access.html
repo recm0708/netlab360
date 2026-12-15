@@ -62,8 +62,8 @@
         <h2 id="signin-heading">Iniciar sesión</h2>
         <!-- El backend verifica todas las credenciales antes de emitir una cookie de sesión. -->
         <form id="signin" method="post">
-          <label>Usuario<input name="username" autocomplete="username" required maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}"></label>
-          <label>Contraseña<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+          <label>Usuario<input name="username" autocomplete="username" required maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}" placeholder="Ingrese el usuario"></label>
+          <label>Contraseña<input name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Ingrese su contraseña"></label>
           <button type="submit">Iniciar sesión</button>
         </form>
         <button id="open-enroll" type="button" class="identity-secondary">Configurar autenticador por primera vez</button>
@@ -80,7 +80,7 @@
         </div>
         <!-- El comprobante preliminar reside en una cookie HttpOnly, nunca en el formulario. -->
         <form id="verify-login" method="post">
-          <label id="verify-code-label"><span class="nl-field-title"><span id="verify-code-caption">Código de autenticación</span></span><input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+          <label id="verify-code-label"><span class="nl-field-title"><span id="verify-code-caption">Código de autenticación</span></span><input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="Ingrese el código de autenticación"></label>
           <label class="identity-check"><input name="recovery" type="checkbox"> Utilizar un código de recuperación</label>
           <div class="identity-actions identity-verify-actions"><button id="cancel-verify" type="button" class="identity-secondary">Cancelar</button><button type="submit">Verificar código</button></div>
         </form>
@@ -91,11 +91,11 @@
         <p class="muted">Escanee el QR con su aplicación autenticadora. Para el alta inicial de MASTER, utilice el QR entregado durante el bootstrap local y confirme directamente.</p>
         <!-- Los campos de credenciales se vacían después de cada solicitud. -->
         <form id="enroll" method="post">
-          <label>Usuario<input name="username" autocomplete="username" required maxlength="32"></label>
-          <label>Contraseña<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+          <label>Usuario<input name="username" autocomplete="username" required maxlength="32" placeholder="Ingrese el usuario"></label>
+          <label>Contraseña<input name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Ingrese su contraseña"></label>
           <button id="request-qr" type="button">Generar QR de enrolamiento</button>
           <img id="enroll-qr" alt="Código QR para configurar el autenticador" class="identity-qr" hidden>
-          <label>Código de seis dígitos<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+          <label>Código de seis dígitos<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="Ingrese el código de autenticación"></label>
           <button type="submit">Confirmar autenticador</button>
           <button id="back-login" type="button" class="identity-secondary">Volver al acceso</button>
         </form>
@@ -106,10 +106,10 @@
         <p class="muted">De 15 a 128 caracteres, máximo 256 bytes UTF-8. No utilice su nombre de usuario como contraseña. Si tiene MFA, espere un código nuevo.</p>
         <!-- Comprobamos coincidencia en el navegador y dejamos la política completa al servidor. -->
         <form id="change-password" method="post">
-          <label>Contraseña actual<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
-          <label id="password-code-label">Código de autenticación<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"></label>
-          <label>Nueva contraseña<input name="new_password" type="password" autocomplete="new-password" required minlength="15" maxlength="128"></label>
-          <label>Confirmar nueva contraseña<input name="confirmation" type="password" autocomplete="new-password" required minlength="15" maxlength="128"></label>
+          <label>Contraseña actual<input name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Ingrese su contraseña"></label>
+          <label id="password-code-label">Código de autenticación<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Ingrese el código de autenticación"></label>
+          <label>Nueva contraseña<input name="new_password" type="password" autocomplete="new-password" required minlength="15" maxlength="128" placeholder="Ingrese la nueva contraseña"></label>
+          <label>Confirmar nueva contraseña<input name="confirmation" type="password" autocomplete="new-password" required minlength="15" maxlength="128" placeholder="Repita la nueva contraseña"></label>
           <button type="submit">Cambiar contraseña</button>
         </form>
       </section>
@@ -127,8 +127,8 @@
         <div class="identity-actions" id="username-change-controls" hidden><button id="username-change-open" type="button" class="identity-secondary" title="Modificar el nombre de acceso de esta cuenta">Modificar usuario</button></div>
         <!-- Los campos de perfil no admiten cambios de rol ni de credenciales. -->
         <form id="profile" method="post">
-          <label>Nombre visible<input name="display_name" maxlength="100" autocomplete="name"></label>
-          <label>Correo electrónico (opcional)<input name="email" maxlength="254" type="email" autocomplete="email"></label>
+          <label>Nombre visible<input name="display_name" maxlength="100" autocomplete="name" placeholder="Ingrese el nombre completo"></label>
+          <label>Correo electrónico (opcional)<input name="email" maxlength="254" type="email" autocomplete="email" placeholder="usuario@ejemplo.com"></label>
           <label>Tema preferido<select name="theme"><option value="system">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
           <button type="submit">Guardar perfil</button>
         </form>
@@ -145,15 +145,15 @@
         <p class="muted">El autenticador anterior continúa activo hasta confirmar el nuevo.</p>
         <!-- La preparación requiere reautenticación y un TOTP fresco cuando ya existe un factor. -->
         <form id="rotate-start" method="post">
-          <label>Contraseña actual<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
-          <label id="rotate-code-label">Código del autenticador actual<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label>
+          <label>Contraseña actual<input name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Ingrese su contraseña"></label>
+          <label id="rotate-code-label">Código del autenticador actual<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="Ingrese el código de autenticación"></label>
           <button type="submit">Preparar autenticador</button>
         </form>
         <!-- La sustitución confirmada invalida las sesiones y los códigos anteriores. -->
         <form id="rotate-confirm" method="post" hidden>
           <img id="rotate-qr" alt="QR del nuevo autenticador" class="identity-qr" hidden>
-          <label>Contraseña actual<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
-          <label>Código del nuevo autenticador<input name="new_code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+          <label>Contraseña actual<input name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Ingrese su contraseña"></label>
+          <label>Código del nuevo autenticador<input name="new_code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="Ingrese el código del nuevo autenticador"></label>
           <div class="identity-actions"><button type="submit">Confirmar sustitución</button><button id="cancel-rotation" type="button" class="identity-secondary">Cancelar</button></div>
         </form>
       </section>
@@ -209,7 +209,7 @@
       <p id="identity-idle-description">Por seguridad, confirme que desea continuar.</p>
       <p id="identity-idle-countdown" class="nl-dialog-question" role="timer"></p>
       <p id="identity-idle-notice" role="status"></p>
-      <div class="dialog-actions"><button id="identity-idle-logout" type="button" class="secondary">Cerrar sesión</button><button id="continue-session" type="button">Continuar sesión</button></div>
+      <div class="dialog-actions"><button id="identity-idle-logout" type="button" class="secondary">Cerrar sesión</button><button id="continue-session" type="button">Mantener sesión</button></div>
     </div>
   </dialog>
   <dialog id="logout-confirm-dialog" class="nl-logout-dialog" aria-labelledby="logout-confirm-title" aria-describedby="logout-confirm-description">
@@ -227,13 +227,13 @@
     <div class="nl-dialog-content">
         <!-- La edición se restringe a una cuenta seleccionada; nunca se solicita su contraseña actual. -->
         <form id="account-form" method="post" hidden>
-          <label id="account-name-label">Usuario<input name="username" maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}" autocomplete="off" required></label>
+          <label id="account-name-label">Usuario<input name="username" maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}" autocomplete="off" required placeholder="Ingrese el usuario"></label>
           <label id="account-operation-label" hidden>Operación<select name="operation"><option value="password">Restablecer contraseña</option><option value="role">Cambiar rol</option><option value="enabled">Habilitar o deshabilitar</option><option value="sessions/revoke">Revocar sesiones</option></select></label>
           <label id="account-role-label">Rol<select name="role" required></select></label>
           <label id="account-enabled-label" hidden>Estado<select name="enabled"><option value="true">Habilitada</option><option value="false">Deshabilitada</option></select></label>
           <div id="account-password-fields">
             <label>Modalidad<select name="mode"><option value="random">Generar automáticamente</option><option value="manual">Establecer manualmente</option></select></label>
-            <label id="account-initial-label" hidden>Contraseña inicial<input name="initial_password" type="password" autocomplete="new-password" maxlength="128"></label>
+            <label id="account-initial-label" hidden>Contraseña inicial<input name="initial_password" type="password" autocomplete="new-password" maxlength="128" placeholder="Ingrese la contraseña inicial"></label>
             <label class="identity-check"><input name="force_change" type="checkbox" checked> Exigir cambio al iniciar sesión</label>
             <label id="account-exception-label" class="identity-check" hidden><input name="acknowledge_exception" type="checkbox"> Autorizo una excepción de política; una contraseña débil deberá sustituirse.</label>
           </div>
@@ -258,8 +258,8 @@
       <p id="account-retire-warning" class="muted" hidden>Esta operación es irreversible. Se revocarán las sesiones y se invalidarán las credenciales, MFA y recuperación; se retirarán los datos personales del perfil. Se conservarán la identidad, el rol y el historial. No podrá rehabilitar ni reutilizar esta cuenta.</p>
       <p id="account-disable-warning" class="muted" hidden>Se deshabilitará el acceso y se revocarán las sesiones. La suspensión es reversible para administradores autorizados.</p>
       <form id="account-confirm-form" method="post">
-        <label>Su contraseña<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
-        <label>Su código MFA<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>
+        <label>Su contraseña<input name="password" type="password" autocomplete="current-password" maxlength="128" required placeholder="Ingrese su contraseña"></label>
+        <label>Su código MFA<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="Ingrese el código de autenticación"></label>
         <label class="identity-check"><input name="confirm_operation" type="checkbox" required> Confirmo la operación seleccionada.</label>
         <div class="dialog-actions"><button type="button" id="account-confirm-cancel" class="secondary" autofocus>Cancelar</button><button type="submit" id="account-confirm-accept">Confirmar operación</button></div>
       </form>
@@ -272,10 +272,10 @@
     <div class="nl-dialog-content">
       <p id="idle-policy-target" class="nl-dialog-question"></p>
       <form id="idle-policy-form" method="post">
-        <label>Inactividad permitida (minutos)<input name="minutes" type="number" min="2" max="30" step="1" required></label>
+        <label>Inactividad permitida (minutos)<input name="minutes" type="number" min="2" max="30" step="1" required placeholder="Ingrese los minutos"></label>
         <p id="idle-policy-description" class="muted">Aviso adicional de 1 minuto. Límite absoluto de 8 horas. Las sesiones vigentes se ajustan al nuevo plazo.</p>
-        <label>Su contraseña actual<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
-        <label>Su código del autenticador<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+        <label>Su contraseña actual<input name="password" type="password" autocomplete="current-password" maxlength="128" required placeholder="Ingrese su contraseña"></label>
+        <label>Su código del autenticador<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="Ingrese el código de autenticación"></label>
         <div class="dialog-actions"><button id="idle-policy-cancel" type="button" class="secondary" autofocus>Cancelar</button><button type="submit">Confirmar cambio</button></div>
       </form>
     </div>
@@ -286,10 +286,10 @@
     <div class="nl-dialog-content">
       <p id="username-change-description" class="muted">Conservamos su identidad, contraseña, permisos e historial. Al confirmar, deberá iniciar sesión con el nuevo usuario.</p>
       <form id="username-change-form" method="post">
-        <label>Nuevo usuario<input name="new_username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}" required></label>
+        <label>Nuevo usuario<input name="new_username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}" required placeholder="Ingrese el nuevo usuario"></label>
         <p class="muted">Entre 3 y 32 caracteres: letras minúsculas, números, guion o guion bajo. Debe comenzar por una letra.</p>
-        <label>Su contraseña actual<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
-        <label id="username-change-factor" hidden>Su código del autenticador<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label>
+        <label>Su contraseña actual<input name="password" type="password" autocomplete="current-password" maxlength="128" required placeholder="Ingrese su contraseña"></label>
+        <label id="username-change-factor" hidden>Su código del autenticador<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="Ingrese el código de autenticación"></label>
         <p id="username-change-error" role="alert" class="muted" hidden></p>
         <div class="dialog-actions"><button id="username-change-cancel" type="button" class="secondary" autofocus>Cancelar</button><button type="submit">Confirmar cambio</button></div>
       </form>

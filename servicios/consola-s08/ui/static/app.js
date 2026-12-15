@@ -95,11 +95,27 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
     if(region)region.remove();if(panel)panel.remove();region=null;panel=null;
     if(audio){const old=audio;audio=null;void old.close().catch(()=>{});}
   }
-  function tone(ctx){
-    const oscillator=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime;
-    oscillator.frequency.setValueAtTime(660,t);gain.gain.setValueAtTime(.001,t);
-    gain.gain.exponentialRampToValueAtTime(.065,t+.025);gain.gain.exponentialRampToValueAtTime(.001,t+.16);
-    oscillator.connect(gain);gain.connect(ctx.destination);oscillator.start(t);oscillator.stop(t+.17);
+  // A: resolución, C: aviso importante, D: crítico. Frecuencias y tiempos de las muestras aprobadas.
+  const soundPatterns=Object.freeze({A:[[0,.24,880,880],[.34,.28,1100,1100]],C:[[0,.20,950,950],[.26,.20,660,660],[.52,.20,950,950],[.78,.20,660,660]],D:[[0,.36,600,1250],[.46,.36,600,1250]]});
+  const audioEnd=new WeakMap();
+  function patternFor(event){return event.kind==="resolved"?"A":event.row.severity==="critical"?"D":"C";}
+  function tone(ctx,pattern="C"){
+    if(!Object.hasOwn(soundPatterns,pattern))return false;
+    const start=Math.max(ctx.currentTime,audioEnd.get(ctx)||0),pulses=soundPatterns[pattern];
+    // No superponemos señales ni acumulamos una cola larga de audio.
+    if(start-ctx.currentTime>1.4)return false;
+    for(const [offset,length,from,to] of pulses){
+      const t=start+offset,oscillator=ctx.createOscillator(),gain=ctx.createGain();
+      oscillator.frequency.setValueAtTime(from,t);
+      if(from!==to)oscillator.frequency.linearRampToValueAtTime(to,t+length);
+      gain.gain.setValueAtTime(.001,t);
+      gain.gain.linearRampToValueAtTime(.35,t+.018);
+      gain.gain.setValueAtTime(.35,t+length-.045);
+      gain.gain.exponentialRampToValueAtTime(.001,t+length);
+      oscillator.connect(gain);gain.connect(ctx.destination);oscillator.start(t);oscillator.stop(t+length);
+      oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
+    }
+    const last=pulses.at(-1);audioEnd.set(ctx,start+last[0]+last[1]+.16);return true;
   }
   function setup(menu,allowed){
     if(panel&&panel.isConnected)return;
@@ -107,7 +123,9 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
     const label=document.createElement("label"),toggle=document.createElement("input"),test=document.createElement("button"),msg=document.createElement("span");
     toggle.type="checkbox";toggle.checked=pref;label.append(toggle,document.createTextNode(" Sonido de avisos"));
     test.type="button";test.className="secondary";test.textContent="Probar sonido";msg.className="toast-audio-status muted";msg.setAttribute("role","status");
-    panel.append(label,test,msg);menu.querySelector(".notification-controls")?.after(panel);
+    const sample=document.createElement("select");sample.setAttribute("aria-label","Señal de prueba");
+    for(const [value,text] of [["C","Importante (C)"],["D","Crítica (D)"],["A","Resolución (A)"]]){const option=document.createElement("option");option.value=value;option.textContent=text;sample.append(option);}
+    panel.append(label,sample,test,msg);menu.querySelector(".notification-controls")?.after(panel);
     status(pref?"Active el audio mediante la prueba si el navegador lo bloquea.":"Silencio activado.");
     toggle.addEventListener("change",()=>{if(!allowed())return;pref=toggle.checked;try{localStorage.setItem(SOUND_KEY,pref?"on":"off");}catch{}status(pref?"Sonido habilitado; utilice Probar sonido.":"Silencio activado.");});
     test.addEventListener("click",async()=>{
@@ -115,7 +133,7 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
       try{const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;if(!Audio)throw Error("NO_AUDIO");
         if(!audio||audio.state==="closed")audio=new Audio();const ctx=audio;
         await ctx.resume();if(g!==generation||!allowed()||ctx.state!=="running")return;
-        tone(ctx);status("Prueba de audio reproducida; confirme que la escucha.");
+        if(tone(ctx,sample.value))status("Prueba de audio reproducida; confirme que la escucha.");else status("Hay otra señal en reproducción.");
       }catch{if(g===generation&&allowed())status("Audio no disponible; se conservan los avisos visuales.");}
     });
   }
@@ -139,7 +157,7 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
     // El cierre solo afecta la presentación; la campana y el historial siguen siendo las fuentes persistentes.
     timer=setTimeout(()=>{timers.delete(timer);if(!article.matches(":focus-within")&&!article.matches(":hover"))article.remove();},15000);timers.add(timer);
     if(audioAllowed&&loadPref()){
-      if(audio?.state==="running"){try{tone(audio);}catch{status("Audio no disponible; aviso visual conservado.");}}
+      if(audio?.state==="running"){try{tone(audio,patternFor(event));}catch{status("Audio no disponible; aviso visual conservado.");}}
       else status("Audio bloqueado o no activado en esta página; utilice Probar sonido.");
     }
   }
@@ -167,13 +185,21 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
         if(!still()||document.hidden||localSeen.has(event.key))continue;
         localSeen.add(event.key);if(localSeen.size>512)localSeen.delete(localSeen.values().next().value);
         const stamp=Date.now();localTimes=localTimes.filter(t=>stamp-t<30000);
-        if(localTimes.length<3){localTimes.push(stamp);display(event,menu,still,false);}
-        status("Coordinación entre pestañas no disponible; sonido automático desactivado.");
+        if(localTimes.length<3){localTimes.push(stamp);display(event,menu,still,document.hasFocus());}
+        status("Coordinación entre pestañas no disponible; audio limitado a la pestaña enfocada y activada.");
       }
     }
   }
-  globalThis.NetlabToast=Object.freeze({select,ledgerClaim,holdLock,ingest,reset});
+  globalThis.NetlabToast=Object.freeze({select,ledgerClaim,holdLock,ingest,reset,patternFor,tone});
 })();
+
+/* Alerta visual de inactividad compartida por consola y administración. */
+globalThis.NetlabIdleWarning=Object.freeze({paint(dialog,remaining,warning){
+  const urgent=warning===true&&Number.isFinite(remaining)&&remaining>=0&&remaining<=10;
+  const next=urgent?"urgent":"normal";
+  if(dialog.dataset.countdown!==next)dialog.dataset.countdown=next;
+  return urgent;
+}});
 
 const themeKey = "netlab360.theme.v1";
 const themes = ["auto", "light", "dark"];
@@ -1006,6 +1032,7 @@ function initializeConsole() {
   const recoveryPanel = document.getElementById("session-recovery");
   const recoveryNotice = document.getElementById("recovery-notice");
   const logout = document.getElementById("logout");
+  const consoleSwitch = document.getElementById("console-switch-user");
   const authNotice = document.getElementById("auth-notice");
   const accessState = document.getElementById("access-state");
   const identityLabel = document.getElementById("identity-label");
@@ -1046,6 +1073,8 @@ function initializeConsole() {
     copilotControls();
     observationView.controls();
     logout.disabled = busy || session === null;
+    consoleSwitch.hidden = !identityV4 || session === null;
+    consoleSwitch.disabled = logout.disabled;
     idleLogout.disabled = busy || session === null;
     idleContinue.disabled = busy || session === null ||
       session.expiresAt >= session.absoluteExpiresAt;
@@ -1527,6 +1556,7 @@ function initializeConsole() {
     copilotControls();
     if (!session) return;
     const remaining = Math.ceil(session.expiresAt - serverNow());
+    globalThis.NetlabIdleWarning.paint(idleDialog,Math.max(0,remaining),serverNow()>=session.warningAt);
     if (remaining <= 0) {
       clearOwnProfile();
       clearCopilot();
@@ -1615,7 +1645,7 @@ function initializeConsole() {
   }
 
   // Cerramos la sesión a través del servidor y retiramos la información asociada del navegador.
-  async function closeSession() {
+  async function closeSession(switchAccount=false) {
     if (busy || session === null) return;
     busy = true;
     controls();
@@ -1626,7 +1656,10 @@ function initializeConsole() {
       if (response.status === 401) {
         clearIdentity("Sesión no vigente. Inicie sesión nuevamente.");
       } else if (response.ok && (await response.json()).logged_out === true) {
-        clearIdentity("Sesión cerrada correctamente.");
+        if(switchAccount===true&&identityV4){
+          clearIdentity("Sesión cerrada correctamente.",false);
+          location.replace("/login?switch=1");
+        }else clearIdentity("Sesión cerrada correctamente.");
       } else {
         throw new Error("LOGOUT_NOT_CONFIRMED");
       }
@@ -1643,6 +1676,10 @@ function initializeConsole() {
   logout.addEventListener("click", () => {
     if (busy || !session) return;
     window.NETLAB360Forms.confirmLogout(closeSession);
+  });
+  consoleSwitch.addEventListener("click",()=>{
+    if(!identityV4||busy||!session)return;
+    if(window.confirm("¿Cambiar usuario? Se cerrará la sesión actual y deberá autenticarse nuevamente."))void closeSession(true);
   });
   idleLogout.addEventListener("click", closeSession);
   idleContinue.addEventListener("click", () => renew(true));

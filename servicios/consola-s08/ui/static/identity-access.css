@@ -307,3 +307,8 @@
 .identity-account-confirm form { gap:.8rem; }
 .switch-auth-dialog { width:min(410px,calc(100vw - 28px)); max-width:410px; padding:16px; }
 @media(max-width:640px) { .identity-page .identity-header { flex-wrap:wrap; } }
+
+/* Compartimos el contorno del sistema visual sin sobrescribir iconos de contraseña. */
+.identity-page .identity-header .header-icon { border:1px solid var(--button-outline); border-radius:var(--button-radius); }
+#accounts-panel button.identity-account-icon:not(:disabled) { border:1px solid var(--button-outline); border-radius:var(--button-radius); }
+#accounts-panel button.identity-account-icon:disabled { border-width:1px; border-radius:var(--button-radius); }

@@ -1,0 +1,42 @@
+"""Comprobamos ayudas de entrada propias y límites de la navegación entre cuentas."""
+from html.parser import HTMLParser
+from pathlib import Path
+import unittest
+
+UI=Path(__file__).resolve().parents[1]/'servicios/consola-s08/ui'
+
+class Inputs(HTMLParser):
+    def __init__(self):
+        super().__init__(); self.inputs=[]
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ('input','textarea'):
+            self.inputs.append((tag,dict(attrs)))
+
+class FormTests(unittest.TestCase):
+    def test_textual_fields_have_help(self):
+        for file in ('index.html','identity-access.html','login.html'):
+            parser=Inputs(); parser.feed((UI/file).read_text())
+            for tag,attrs in parser.inputs:
+                if attrs.get('type','text') in ('text','password','number','email','search','tel','url') or tag=='textarea':
+                    with self.subTest(file=file,field=attrs.get('name',attrs.get('id'))):
+                        self.assertTrue(attrs.get('placeholder'))
+
+    def test_rename_starts_empty(self):
+        js=(UI/'static/identity-access.js').read_text()
+        self.assertIn('form.elements.new_username.value="";',js)
+        self.assertNotIn('form.elements.new_username.value=session.username;',js)
+
+    def test_switch_requires_confirmed_logout(self):
+        html=(UI/'index.html').read_text(); js=(UI/'static/app.js').read_text()
+        self.assertEqual(html.count('id="console-switch-user"'),1)
+        self.assertIn('consoleSwitch.hidden = !identityV4 || session === null',js)
+        self.assertIn('if(window.confirm(',js)
+        close=js.split('async function closeSession(switchAccount=false)',1)[1].split('// El cierre voluntario',1)[0]
+        self.assertLess(close.index('logged_out === true'),close.index('location.replace("/login?switch=1")'))
+
+    def test_read_only_poll_does_not_disable_job_selectors(self):
+        js=(UI/'static/jobs.js').read_text()
+        self.assertIn('const fieldDisabled=!permitted()||!configured||occupied',js)
+        self.assertIn('JSON.stringify(Array.from(field.options',js)
+        self.assertIn('start.disabled = !enabled || occupied || !selection()',js)

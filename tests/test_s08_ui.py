@@ -103,7 +103,11 @@ class StructureTests(unittest.TestCase):
         rfc_js = (UI / "static/rfcs.js").read_text(encoding="utf-8")
         self.assertIn("propose.hidden = !mayRequest()", rfc_js)
         self.assertIn('getElementById("rfc-own-panel").hidden = !mayRequest()', rfc_js)
-        self.assertIn("select.disabled = busy || !canRead() || !catalog.length", rfc_js)
+        self.assertIn("const disabled = !canRead() || !catalog.length", rfc_js)
+        self.assertIn("if(select.disabled!==disabled)select.disabled=disabled", rfc_js)
+        self.assertIn("document.activeElement!==select", rfc_js)
+        self.assertIn("signature!==catalogSignature", rfc_js)
+        self.assertNotIn('id="rfc-reload"', (UI / "index.html").read_text())
         self.assertNotIn("scrollIntoView", jobs_js)
         self.assertIn(
             "authRequest, formatPanama, preserveConsoleScroll)",

@@ -224,10 +224,12 @@
     // Ajustamos los controles de consulta a las condiciones de la vista activa.
     function controls(){
       const active=permitted();
-      scope.disabled=!active;
+      if(scope.disabled===active)scope.disabled=!active;
       el("http-export").disabled=!active||!data||!httpHistory(data,Number(el("span").value)).rows.length;
       const option=scope.querySelector('option[value="validation"]');
-      option.hidden=!["OPERATOR","MASTER"].includes(context()?.role);option.disabled=option.hidden;
+      const hidden=!["OPERATOR","MASTER"].includes(context()?.role);
+      if(option.hidden!==hidden)option.hidden=hidden;
+      if(option.disabled!==hidden)option.disabled=hidden;
       if(option.hidden&&scope.value==="validation"){scope.value="operational";table("notifications",[]);text("notify-status","Esperando notificaciones operacionales.");}
     }
     // Preservamos la posición de lectura al actualizar la observabilidad.

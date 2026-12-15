@@ -74,6 +74,7 @@ jobs:
           node --check servicios/consola-s08/ui/static/app.js
           node --check servicios/consola-s08/ui/static/identity-access.js
           node tests/test_s08_notification_toast.cjs
+          node tests/test_s08_rfc_selector.cjs
 
       - name: Auditar comentarios y estructura editorial
         run: python scripts/validacion/auditar_estilo_repositorio.py
