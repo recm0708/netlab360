@@ -14,7 +14,9 @@ import recuperacion_autonoma as auto
 
 class RecoveryCheckpointTests(unittest.TestCase):
 
+    """Contrastamos las transiciones de contratos, marcadores y puntos de control sin ejecutar operaciones sobre la infraestructura."""
     def setUp(self):
+        """Preparamos referencias anterior y siguiente con hashes sintéticos para verificar continuidad e invariantes de identidad."""
         self.old = {
             "revision": "a" * 40,
             "reference": {
@@ -109,6 +111,7 @@ class RecoveryCheckpointTests(unittest.TestCase):
             auto.next_contract(self.old, {}, "current")
 
     def test_service_readiness_retry_only_once(self):
+        """Admitimos un único reintento de disponibilidad después de contrastar operaciones pendientes y gestión administrativa."""
         recovery = Mock()
         service = Mock()
         service.apply.side_effect = [
@@ -127,6 +130,7 @@ class RecoveryCheckpointTests(unittest.TestCase):
         recovery.verify_management.assert_called_once()
 
     def test_service_integrity_error_not_retried(self):
+        """Impedimos reintentos cuando el error corresponde a contenido protegido incompatible."""
         recovery = Mock()
         service = Mock()
         service.apply.side_effect = RuntimeError(
@@ -144,6 +148,7 @@ class RecoveryCheckpointTests(unittest.TestCase):
         service.apply.assert_called_once()
 
     def test_unresolved_operation_blocks_retry(self):
+        """Rechazamos la continuación automática cuando permanece una operación administrativa sin resolver."""
         recovery = Mock()
         service = Mock()
         service.apply.side_effect = RuntimeError(
@@ -165,6 +170,7 @@ class RecoveryCheckpointTests(unittest.TestCase):
         service.apply.assert_called_once()
 
     def test_second_timeout_is_not_repeated(self):
+        """Limitamos el reintento de servicios para impedir ciclos indefinidos ante una dependencia que continúa indisponible."""
         recovery = Mock()
         service = Mock()
         service.apply.side_effect = RuntimeError(
@@ -184,7 +190,9 @@ class RecoveryCheckpointTests(unittest.TestCase):
 
 class RecoveryExecutionTests(unittest.TestCase):
 
+    """Reproducimos la ejecución completa y las interrupciones del orquestador mediante contratos temporales y ejecutores simulados."""
     def setUp(self):
+        """Aislamos los contratos y puntos de control en un directorio temporal, sustituyendo todas las operaciones reales por dobles de prueba."""
         from contextlib import ExitStack
         from tempfile import TemporaryDirectory
 
@@ -298,6 +306,7 @@ class RecoveryExecutionTests(unittest.TestCase):
         self.assertIsNone(auto.load_progress())
 
     def test_failure_then_resume_services(self):
+        """Interrumpimos el inicio de servicios después de acreditar la red y comprobamos que la reanudación no repite su reconstrucción."""
         self.classify.return_value = "ARRANQUE_FRIO_CANDIDATO"
 
         self.services.side_effect = [

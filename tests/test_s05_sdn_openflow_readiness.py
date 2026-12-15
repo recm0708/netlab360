@@ -22,7 +22,9 @@ UUID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 
 class OpenFlowReadinessTests(unittest.TestCase):
 
+    """Simulamos la disponibilidad del controlador autorizado sin crear bridges, enlaces ni recursos de red."""
     def test_expected_controller_connected(self):
+        """Comprobamos que la conexión corresponde al controlador asociado al bridge previsto y no a otro controlador disponible."""
         with patch.object(
             sdn, "ovs",
             side_effect=[
@@ -92,6 +94,7 @@ class OpenFlowReadinessTests(unittest.TestCase):
                 sdn.openflow_connected()
 
     def test_delayed_connection(self):
+        """Reproducimos una conexión tardía mediante un reloj simulado y exigimos disponibilidad antes del plazo de recuperación."""
         clock = [0.0]
 
         def sleep(seconds):
@@ -114,6 +117,7 @@ class OpenFlowReadinessTests(unittest.TestCase):
         self.assertLess(clock[0], 90)
 
     def test_timeout_without_network_mutation(self):
+        """Agotamos el presupuesto temporal sin ejecutar comandos privilegiados ni reconstruir recursos."""
         clock = [0.0]
 
         def sleep(seconds):
@@ -140,6 +144,7 @@ class OpenFlowReadinessTests(unittest.TestCase):
         self.assertEqual(clock[0], 12)
 
     def test_transient_query_timeout(self):
+        """Simulamos una consulta temporalmente agotada y comprobamos que la espera continúa hasta confirmar la conexión."""
         clock = [0.0]
 
         def sleep(seconds):
@@ -163,6 +168,7 @@ class OpenFlowReadinessTests(unittest.TestCase):
             sdn.wait_openflow(timeout=90)
 
     def test_identity_error_not_retried(self):
+        """Impedimos que un controlador con identidad incompatible sea tratado como un problema transitorio de disponibilidad."""
         with (
             patch.object(
                 sdn, "openflow_connected",

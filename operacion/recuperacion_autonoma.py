@@ -214,6 +214,7 @@ def clear_progress():
 
 @contextmanager
 def boot_lock():
+    """Serializamos las recuperaciones mediante un bloqueo administrativo exclusivo y verificamos su propiedad antes de adquirirlo."""
     directory = ADMIN / "state"
     secure_path(directory, True)
     path = directory / "recovery-execution.lock"
@@ -251,6 +252,7 @@ def verify_markers(contract):
         mirror(name, expected)
 
 def next_contract(contract, hashes, current_boot):
+    """Construimos el contrato siguiente conservando las identidades y sustituyendo únicamente la referencia de arranque y los marcadores acreditados."""
     require(
         set(hashes) == set(MARKERS)
         and all(
@@ -268,6 +270,7 @@ def next_contract(contract, hashes, current_boot):
     return result
 
 def checkpoint_contract(record, current, current_boot):
+    """Contrastamos los contratos anterior y siguiente para impedir reanudaciones de etapas parciales, revisiones ajenas o arranques no conciliados."""
     require(
         record.get("schema") == "NETLAB360_RECOVERY_PROGRESS_V1",
         "RECOVERY_PROGRESS_SCHEMA_INVALID",
