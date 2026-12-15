@@ -8,7 +8,7 @@ from . import identity_sessions as sessions, security
 EVENTS = frozenset('''USER_CREATED PROFILE_UPDATED PROFILE_NAME_UPDATED PROFILE_EMAIL_UPDATED PROFILE_THEME_UPDATED PROFILE_PHOTO_UPDATED PROFILE_PHOTO_REMOVED
 MASTER_BOOTSTRAP_PENDING MASTER_MFA_CONFIRMED MFA_CONFIRM_FAILED MFA_VERIFIED MFA_FAILED
 RECOVERY_CODE_CONSUMED REAUTH_FAILED REAUTH_CHANGE_REQUIRED ACCOUNT_CREATED ACCOUNT_CREATED_RANDOM
-ACCOUNT_CREATED_MANUAL ACCOUNT_CREATED_MANUAL_TEMPORARY ACCOUNT_ENABLED ACCOUNT_DISABLED ACCOUNT_ARCHIVED ACCOUNT_ROLE_CHANGED PASSWORD_CHANGED
+ACCOUNT_CREATED_MANUAL ACCOUNT_CREATED_MANUAL_TEMPORARY ACCOUNT_ENABLED ACCOUNT_DISABLED ACCOUNT_ARCHIVED ACCOUNT_ROLE_CHANGED ACCOUNT_USERNAME_CHANGED PASSWORD_CHANGED
 PASSWORD_RESET PASSWORD_RESET_RANDOM PASSWORD_RESET_EXCEPTION PASSWORD_INITIAL_EXCEPTION
 PASSWORD_EXCEPTION_CONFIRMATION_REQUIRED MFA_ENROLL_FAILED MFA_ENROLL_PENDING MFA_CONFIRMED
 SESSIONS_REVOKED SESSION_IDLE_POLICY_CHANGED LOGIN_FAILED LOGIN_ACCEPTED LOGIN_RECOVERY_RESTRICTED SESSION_LOGOUT
@@ -38,6 +38,8 @@ def read(directory, token, *, global_view=False, before=None, limit=50):
         if actor is None:
             return None
         username = actor['username']
+        from . import identity_names
+        owned = set(identity_names.aliases(db,username))
         rows = []
         # Filtramos la pertenencia en Python sobre eventos conocidos, sin devolver el JSON de origen.
         sql = ('SELECT event_id,event_type,observed_at_utc,details_json FROM audit_events '
@@ -53,12 +55,12 @@ def read(directory, token, *, global_view=False, before=None, limit=50):
             target = _identifier(data.get('target', data.get('username')))
             # La supervisión local no representa una cuenta de aplicación; solo el titular puede verla en su historial.
             local = kind.startswith('MFA_SUPERVISED_') and source == 'local-supervisor'
-            if not source or not target or (not global_view and (username != target if local else username not in (source, target))):
+            if not source or not target or (not global_view and (target not in owned if local else not owned.intersection((source,target)))):
                 continue
             # Ocultamos la identidad de terceros en la vista personal; la global requiere autorización.
             rows.append({'id': eid, 'event': kind, 'observed_at_utc': stamp,
-                         'actor': ('supervision-local' if global_view else 'administracion') if local else (source if global_view or source == username else 'administracion'),
-                         'target': target if global_view or target == username else 'tercero'})
+                         'actor': ('supervision-local' if global_view else 'administracion') if local else (source if global_view or source in owned else 'administracion'),
+                         'target': target if global_view or target in owned else 'tercero'})
             if kind == 'SESSION_IDLE_POLICY_CHANGED':
                 from . import identity_idle as idle
                 old, new = data.get('previous_idle_seconds'), data.get('idle_seconds')

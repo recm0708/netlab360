@@ -19,8 +19,8 @@ def list_accounts(directory, token, *, after='', limit=50, state='all'):
         if actor is None:
             return None
         version = persistence.current_version(db)
-        archive_supported = version in (5, 6)
-        idle_supported = version == idle.VERSION
+        archive_supported = version in (5, 6, 7)
+        idle_supported = version in (idle.VERSION, 7)
         archived_sql = 'EXISTS(SELECT 1 FROM identity_archive a WHERE a.username=u.username)' if archive_supported else '0'
         stamp_sql = '(SELECT archived_at_utc FROM identity_archive a WHERE a.username=u.username)' if archive_supported else 'NULL'
         state_sql = {'all': '', 'active': ' AND NOT '+archived_sql+' AND (u.enabled=1 OR '+pending_sql+')',

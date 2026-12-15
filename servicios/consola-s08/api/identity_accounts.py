@@ -114,7 +114,10 @@ def provision_account(directory, actor, password, code, key, username, role, *,
         if not _session_bound(db, actor, 'accounts:create', _binding):
             return None
         actor_role = _reauth(db, actor, password, code, key, 'accounts:create')
-        if not _allowed_target(actor_role, role) or db.execute('SELECT 1 FROM users WHERE username=?', (username,)).fetchone():
+        from . import identity_names
+        # Reservamos los alias previos para que una nueva generación no herede historia ni marcas.
+        if (not _allowed_target(actor_role, role) or identity_names.reserved(db, username) or
+                db.execute('SELECT 1 FROM users WHERE username=?', (username,)).fetchone()):
             return None
         # Generamos solo tras autorizar. Una excepción manual débil siempre caduca al primer acceso.
         generated = passwords.generate() if mode == 'random' else None

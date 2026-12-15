@@ -126,7 +126,7 @@ jobs:
               else:
                   yield node
           identity = {case.id() for case in cases(suite) if case.id().startswith('test_s08_identity_')}
-          assert len(identity) == 186, f'Inventario de pruebas de identidad inesperado: {len(identity)} != 186'
+          assert len(identity) == 196, f'Inventario de pruebas de identidad inesperado: {len(identity)} != 196'
           assert 'test_s08_identity_http.IdentityHttpTests.test_account_transition_revokes_previous_session' in identity, 'Falta el caso de cambio de cuenta'
           assert sum(case.startswith('test_s08_identity_archive.ArchiveTests.') for case in identity) == 4, 'Faltan casos de archivado'
           result = unittest.TextTestRunner(verbosity=2).run(suite)

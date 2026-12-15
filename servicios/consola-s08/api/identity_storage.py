@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from . import storage
 
 VERSION = 4
-SUPPORTED_VERSIONS = (4, 5, 6)
+SUPPORTED_VERSIONS = (4, 5, 6, 7)
 SECURITY_TABLES = ("identity_mfa_rotation", "identity_session_context", "identity_profile_options", "identity_password_changes", "identity_admin_enrollment", "identity_recovery", "identity_attempts", "identity_mfa")
 TABLES = storage.TABLES_V3 | {"identity_roles", *SECURITY_TABLES}
 # No alteramos las restricciones del rol legado ni sus consumidores protegidos.
@@ -110,7 +110,7 @@ def validate_current(db):
 
 def is_archived(db, username):
     """Excluir identidades retiradas sin consultar tablas inexistentes en v4."""
-    return current_version(db) in (5, 6) and db.execute(
+    return current_version(db) in (5, 6, 7) and db.execute(
         "SELECT 1 FROM identity_archive WHERE username=?", (username,)).fetchone() is not None
 
 

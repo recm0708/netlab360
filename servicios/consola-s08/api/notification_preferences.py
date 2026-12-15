@@ -42,12 +42,15 @@ def digest(parts):
 def owner(directory, actor):
     """Distinguir generaciones de cuenta y no almacenar nombres en la base auxiliar."""
     path = storage._directory(directory, create=False)
+    from . import identity_names
     with closing(storage._connect(path, readonly=True)) as db:
+        db.execute('BEGIN')
         row = db.execute('SELECT created_at_utc FROM users WHERE username=? AND enabled=1',
                          (actor['username'],)).fetchone()
-    if row is None:
-        raise ValueError('NOTIFICATION_IDENTITY_CHANGED')
-    return digest([actor['username'], row[0]])
+        if row is None:
+            raise ValueError('NOTIFICATION_IDENTITY_CHANGED')
+        # Conservamos el hash de la generación original incluso si cambia su nombre visible de acceso.
+        return digest(list(identity_names.principal(db, actor['username'])))
 
 
 def event_key(kind, row):

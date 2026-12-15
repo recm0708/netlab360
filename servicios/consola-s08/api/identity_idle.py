@@ -36,7 +36,7 @@ def valid(value):
 
 def seconds(db, username):
     """Los esquemas históricos conservan el plazo anterior; v6 usa la política de cuenta."""
-    if persistence.current_version(db) != VERSION:
+    if persistence.current_version(db) not in (VERSION, 7):
         return DEFAULT
     row = db.execute('SELECT idle_seconds FROM identity_idle_policy WHERE username=?', (username,)).fetchone()
     if row is None:
@@ -103,7 +103,7 @@ def set_policy(directory, actor, password, code, key, target, value, *, _binding
         return False
     # La modificación de inactividad exige esquema v6, sesión vinculada y reautenticación antes de ajustar los plazos.
     with mfa.transaction(directory) as db:
-        if persistence.current_version(db) != VERSION or not accounts._session_bound(db, actor, 'accounts:assign', _binding):
+        if persistence.current_version(db) not in (VERSION, 7) or not accounts._session_bound(db, actor, 'accounts:assign', _binding):
             return False
         target_row = accounts._account(db,target)
         actor_row = accounts._account(db,actor)

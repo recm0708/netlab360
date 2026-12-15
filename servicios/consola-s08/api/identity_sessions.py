@@ -91,7 +91,7 @@ def _issue(db, username, row, factor, now):
     db.execute('DELETE FROM sessions WHERE expires_at<=? OR username=?', (now, username))
     db.execute('INSERT INTO sessions VALUES (?,?,?,?,?)', (digest(token), username, digest(csrf_for(token)), now, expiry))
     db.execute('INSERT INTO identity_session_context VALUES (?,?)', (digest(token), factor))
-    if persistence.current_version(db) == idle.VERSION:
+    if persistence.current_version(db) in (idle.VERSION, 7):
         db.execute('INSERT INTO identity_last_activity VALUES (?,?)',(digest(token),now))
     db.execute('DELETE FROM identity_attempts WHERE username=?', (username,))
     mfa.event(db, 'LOGIN_RECOVERY_RESTRICTED' if factor == 'recovery' else 'LOGIN_ACCEPTED', username)
@@ -299,7 +299,7 @@ def touch(directory, token, csrf, *, confirmed=False):
         row, scope = found
         if scope == 'FULL' and (confirmed is True or now < row[6]-GRACE):
             expiry = min(row[5]+TTL, max(row[6], now+idle.seconds(db,row[0])+GRACE))
-            if persistence.current_version(db) == idle.VERSION:
+            if persistence.current_version(db) in (idle.VERSION, 7):
                 db.execute('UPDATE identity_last_activity SET last_at=? WHERE token_digest=?',(now,digest(token)))
             db.execute('UPDATE sessions SET expires_at=? WHERE token_digest=?', (expiry, digest(token)))
         return _snapshot(_lookup(db, token, now), token, now)
