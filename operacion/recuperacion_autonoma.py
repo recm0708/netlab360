@@ -2,11 +2,12 @@
 """Recuperamos el laboratorio desde una copia administrativa no editable.
 
 Solo el administrador instala y autoriza esta modalidad. La comprobación
-no aplica acciones de red y el modo de arranque rechaza estados parciales.
+no aplica acciones de red; el arranque solo reanuda etapas acreditadas.
 """
 
 import argparse
-from contextlib import closing
+from contextlib import closing, contextmanager
+import fcntl
 import hashlib
 import json
 import os
@@ -182,6 +183,179 @@ def atomic_json(path, value):
             os.unlink(temp)
 
 
+# Conservamos un punto de control administrativo independiente del contrato.
+# Una interrupción no autoriza reconstruir recursos parcialmente modificados.
+def progress_path():
+    directory = ADMIN / "state"
+    secure_path(directory, True)
+    return directory / "recovery-progress.json"
+
+def load_progress():
+    path = progress_path()
+    if not path.exists() and not path.is_symlink():
+        return None
+    secure_path(path, False)
+    record = json.loads(path.read_text())
+    require(isinstance(record, dict), "RECOVERY_PROGRESS_INVALID")
+    return record
+
+def save_progress(record):
+    atomic_json(progress_path(), record)
+
+def clear_progress():
+    path = progress_path()
+    secure_path(path, False)
+    path.unlink()
+    fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+@contextmanager
+def boot_lock():
+    directory = ADMIN / "state"
+    secure_path(directory, True)
+    path = directory / "recovery-execution.lock"
+    fd = os.open(
+        path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600
+    )
+    try:
+        secure_path(path, False)
+        info = os.fstat(fd)
+        require(
+            stat.S_ISREG(info.st_mode)
+            and info.st_uid == info.st_gid == 0
+            and info.st_nlink == 1
+            and stat.S_IMODE(info.st_mode) == 0o600,
+            "RECOVERY_LOCK_INVALID",
+        )
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(fd)
+
+def verify_markers(contract):
+    require(
+        set(contract["markers_sha256"]) == set(MARKERS),
+        "MARKER_CATALOG_MISMATCH",
+    )
+    for name, relative in MARKERS.items():
+        path = BOOTSTRAP / relative
+        secure_path(path, False)
+        expected = contract["markers_sha256"][name]
+        require(
+            digest(path) == expected,
+            "PRIVATE_MARKER_CHANGED:" + name,
+        )
+        mirror(name, expected)
+
+def next_contract(contract, hashes, current_boot):
+    require(
+        set(hashes) == set(MARKERS)
+        and all(
+            isinstance(value, str)
+            and re.fullmatch(r"[0-9a-f]{64}", value)
+            for value in hashes.values()
+        ),
+        "RECOVERY_CHECKPOINT_MARKERS_INVALID",
+    )
+    result = dict(contract)
+    result["reference"] = dict(
+        contract["reference"], boot_id=current_boot
+    )
+    result["markers_sha256"] = dict(hashes)
+    return result
+
+def checkpoint_contract(record, current, current_boot):
+    require(
+        record.get("schema") == "NETLAB360_RECOVERY_PROGRESS_V1",
+        "RECOVERY_PROGRESS_SCHEMA_INVALID",
+    )
+    require(
+        record.get("phase") == "NETWORK_READY",
+        "RECOVERY_PARTIAL_NETWORK_REVIEW_REQUIRED",
+    )
+
+    previous = record["previous_contract"]
+    following = record["next_contract"]
+    recorded_boot = record["boot_id"]
+
+    require(
+        previous["reference"]["boot_id"] != recorded_boot,
+        "RECOVERY_CHECKPOINT_BOOT_INVALID",
+    )
+    require(
+        current == previous or current == following,
+        "RECOVERY_CHECKPOINT_CONTRACT_MISMATCH",
+    )
+    require(
+        following == next_contract(
+            previous, following["markers_sha256"], recorded_boot
+        ),
+        "RECOVERY_CHECKPOINT_CONTENT_INVALID",
+    )
+    require(
+        recorded_boot == current_boot or current == following,
+        "RECOVERY_CHECKPOINT_PREVIOUS_BOOT_UNCOMMITTED",
+    )
+    return following
+
+def verify_live_network(recovery):
+    recovery.verify_management()
+    recovery.verify_router_identity()
+    recovery.verify_router_pin()
+    wait_ready("baseline")
+    wait_ready("ha")
+
+    # Importamos solo el constructor SDN de la fuente protegida.
+    import importlib.util
+    path = SOURCE / "scripts/laboratorio/s05_sdn_ovs_faucet_aislado.py"
+    spec = importlib.util.spec_from_file_location(
+        "netlab360_sdn_live_recovery", path
+    )
+    require(
+        spec is not None and spec.loader is not None,
+        "SDN_MODULE_INVALID",
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    require(
+        module.ovs("get-controller", module.BRIDGE)
+        == f"tcp:127.0.0.1:{module.CONTROL_PORT}",
+        "SDN_CONTROLLER_MISMATCH",
+    )
+    require(
+        module.ovs(
+            "get", "Bridge", module.BRIDGE,
+            "other_config:datapath-id"
+        ).strip('"') == module.DPID,
+        "SDN_DPID_MISMATCH",
+    )
+    require(
+        module.ovs(
+            "get", "Bridge", module.BRIDGE, "fail_mode"
+        ).strip('"') == "secure",
+        "SDN_FAIL_MODE_MISMATCH",
+    )
+    module.status()
+    print("RECOVERY_LIVE_NETWORK=OK")
+
+def start_services(recovery):
+    # systemctl start no reinicia una unidad que ya está activa.
+    # Repetimos solo el plan de servicios ante una espera agotada.
+    try:
+        ServiceRecovery(recovery).apply()
+    except RuntimeError as exc:
+        if not str(exc).startswith("RECOVERY_READINESS_TIMEOUT:"):
+            raise
+
+        verify_transactions()
+        recovery.verify_management()
+        print("RECOVERY_SERVICE_RETRY=1/1")
+        ServiceRecovery(recovery).apply()
+
 class AutonomousRecovery(GuidedRecovery):
     """Reutilizamos las acciones aceptadas y conciliamos los marcadores por etapa."""
 
@@ -217,56 +391,167 @@ class AutonomousRecovery(GuidedRecovery):
         return result
 
 
-# La entrada distingue verificación en caliente de recuperación en arranque frío; solo esta última requiere autorización y quiescencia.
+def run_recovery(args):
+    revision = verify_source()
+    contract_path = ADMIN / "contract.json"
+    secure_path(contract_path, False)
+    contract = json.loads(contract_path.read_text())
+
+    require(
+        contract["schema"] == "NETLAB360_S08_AUTONOMOUS_PREPARATION_V1",
+        "CONTRACT_SCHEMA_INVALID",
+    )
+    require(
+        contract["revision"] == revision
+        and contract["marker_paths"] == MARKERS,
+        "CONTRACT_MISMATCH",
+    )
+
+    reference = contract["reference"]
+    current_boot = boot_id()
+
+    verify_pin(reference)
+    verify_unit_manifest(
+        contract["unit_sha256"], contract["dropin_sha256"]
+    )
+
+    status = classify(reference, observe(reference))
+    print("AUTONOMOUS_CLASSIFICATION=" + status)
+
+    if args.check:
+        verify_markers(contract)
+        print("AUTONOMOUS_SOURCE_AND_MARKERS=OK")
+        require(
+            status == "ACTIVA_REQUIERE_VALIDACION_FUNCIONAL",
+            "LIVE_REFERENCE_REQUIRED",
+        )
+        ServiceRecovery(None).check_live()
+        print("AUTONOMOUS_CHECK=OK")
+        return
+
+    require(
+        contract.get("autonomous_authorized") is True
+        and contract.get("safeguard_confirmed") is True,
+        "AUTONOMOUS_AUTHORIZATION_REQUIRED",
+    )
+
+    verify_transactions()
+
+    arm = dict(
+        contract,
+        schema="NETLAB360_S08_RECOVERY_ARM_V1",
+        runtime_ready=True,
+        operations_quiescent=True,
+    )
+    recovery = AutonomousRecovery(arm)
+
+    record = load_progress()
+
+    if record is not None:
+        following = checkpoint_contract(
+            record, contract, current_boot
+        )
+        verify_markers(following)
+
+        if record["boot_id"] == current_boot:
+            require(
+                status == "ACTIVA_REQUIERE_VALIDACION_FUNCIONAL",
+                "RECOVERY_CHECKPOINT_NETWORK_INCOMPLETE",
+            )
+
+            verify_live_network(recovery)
+            start_services(recovery)
+            verify_markers(following)
+            atomic_json(contract_path, following)
+            clear_progress()
+
+            print("RECOVERY_RESUMED_FROM_CHECKPOINT=OK")
+            print("RECOVERY_AUTONOMOUS_COMPLETE=OK")
+            return
+
+        # Solo retiramos un registro de un arranque anterior
+        # cuando el contrato siguiente ya fue publicado.
+        require(
+            status == "ARRANQUE_FRIO_CANDIDATO",
+            "RECOVERY_PREVIOUS_CHECKPOINT_STATE_INVALID",
+        )
+        require(
+            contract == following,
+            "RECOVERY_PREVIOUS_CHECKPOINT_UNCOMMITTED",
+        )
+        clear_progress()
+
+    verify_markers(contract)
+    print("AUTONOMOUS_SOURCE_AND_MARKERS=OK")
+
+    # Una activación administrativa en el mismo arranque no
+    # necesita repetir la construcción si todo sigue vigente.
+    if (
+        status == "ACTIVA_REQUIERE_VALIDACION_FUNCIONAL"
+        and reference["boot_id"] == current_boot
+    ):
+        verify_live_network(recovery)
+        ServiceRecovery(recovery).check_live()
+        print("RECOVERY_ALREADY_ACTIVE=OK")
+        return
+
+    require(
+        status == "ARRANQUE_FRIO_CANDIDATO",
+        "COLD_BOOT_REQUIRED",
+    )
+
+    verify_quiescent()
+
+    save_progress({
+        "schema": "NETLAB360_RECOVERY_PROGRESS_V1",
+        "phase": "NETWORK_STARTED",
+        "boot_id": current_boot,
+        "previous_contract": contract,
+    })
+
+    recovery.apply_network()
+
+    following = next_contract(
+        contract,
+        {
+            name: digest(BOOTSTRAP / relative)
+            for name, relative in MARKERS.items()
+        },
+        current_boot,
+    )
+
+    verify_markers(following)
+
+    save_progress({
+        "schema": "NETLAB360_RECOVERY_PROGRESS_V1",
+        "phase": "NETWORK_READY",
+        "boot_id": current_boot,
+        "previous_contract": contract,
+        "next_contract": following,
+    })
+
+    print("RECOVERY_NETWORK_CHECKPOINT=COMMITTED")
+
+    start_services(recovery)
+    verify_markers(following)
+    atomic_json(contract_path, following)
+    clear_progress()
+
+    print("RECOVERY_AUTONOMOUS_COMPLETE=OK")
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group(required=True)
-    modes.add_argument('--check', action='store_true')
-    modes.add_argument('--boot', action='store_true')
+    modes.add_argument("--check", action="store_true")
+    modes.add_argument("--boot", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
-    revision = verify_source()
-    contract_path = ADMIN / 'contract.json'
-    secure_path(contract_path, False)
-    contract = json.loads(contract_path.read_text())
-    require(contract['schema'] == 'NETLAB360_S08_AUTONOMOUS_PREPARATION_V1', 'CONTRACT_SCHEMA_INVALID')
-    require(contract['revision'] == revision and contract['marker_paths'] == MARKERS, 'CONTRACT_MISMATCH')
-    require(set(contract['markers_sha256']) == set(MARKERS), 'MARKER_CATALOG_MISMATCH')
-    reference = contract['reference']
-    verify_pin(reference)
-    verify_unit_manifest(contract['unit_sha256'], contract['dropin_sha256'])
-    for name, relative in MARKERS.items():
-        path = BOOTSTRAP / relative
-        secure_path(path, False)
-        expected = contract['markers_sha256'][name]
-        require(digest(path) == expected, 'PRIVATE_MARKER_CHANGED:' + name)
-        mirror(name, expected)
-    status = classify(reference, observe(reference))
-    print('AUTONOMOUS_CLASSIFICATION=' + status)
-    print('AUTONOMOUS_SOURCE_AND_MARKERS=OK')
-    if args.check:
-        require(status == 'ACTIVA_REQUIERE_VALIDACION_FUNCIONAL', 'LIVE_REFERENCE_REQUIRED')
-        ServiceRecovery(None).check_live()
-        print('AUTONOMOUS_CHECK=OK')
-        return
-    require(contract.get('autonomous_authorized') is True and contract.get('safeguard_confirmed') is True,
-            'AUTONOMOUS_AUTHORIZATION_REQUIRED')
-    require(status == 'ARRANQUE_FRIO_CANDIDATO', 'COLD_BOOT_REQUIRED')
-    verify_quiescent()
-    verify_transactions()
-    arm = dict(contract, schema='NETLAB360_S08_RECOVERY_ARM_V1', runtime_ready=True, operations_quiescent=True)
-    recovery = AutonomousRecovery(arm)
-    recovery.apply_network()
-    ServiceRecovery(recovery).apply()
-    # Revalidamos las copias publicadas y guardamos la referencia del arranque nuevo.
-    new = dict(contract)
-    new['reference'] = dict(reference, boot_id=boot_id())
-    new['markers_sha256'] = {name: digest(BOOTSTRAP / relative) for name, relative in MARKERS.items()}
-    for name, expected in new['markers_sha256'].items():
-        mirror(name, expected)
-    atomic_json(contract_path, new)
-    print('RECOVERY_AUTONOMOUS_COMPLETE=OK')
 
+    if args.check:
+        run_recovery(args)
+    else:
+        with boot_lock():
+            run_recovery(args)
 
 if __name__ == '__main__':
     main()

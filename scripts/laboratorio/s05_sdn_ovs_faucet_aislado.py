@@ -178,6 +178,75 @@ def owned_bridge() -> bool:
     return True
 
 
+# Contrastamos exclusivamente el controlador asociado al bridge autorizado.
+def openflow_connected() -> bool:
+    reference = ovs("get", "Bridge", BRIDGE, "controller")
+
+    if reference == "[]":
+        return False
+
+    if reference.startswith("[") and reference.endswith("]"):
+        reference = reference[1:-1].strip()
+
+    if not re.fullmatch(
+        r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}",
+        reference,
+    ):
+        raise RuntimeError("SDN_CONTROLLER_REFERENCE_INVALID")
+
+    target = ovs(
+        "get", "Controller", reference, "target"
+    ).strip('"')
+
+    if target != f"tcp:127.0.0.1:{CONTROL_PORT}":
+        raise RuntimeError("SDN_CONTROLLER_TARGET_MISMATCH")
+
+    connected = ovs(
+        "get", "Controller", reference, "is_connected"
+    ).lower()
+
+    if connected not in ("true", "false"):
+        raise RuntimeError("SDN_CONTROLLER_STATE_INVALID")
+
+    return connected == "true"
+
+# Repetimos solo consultas de disponibilidad, nunca la creacion de recursos.
+def wait_openflow(*, timeout: float = 90.0) -> None:
+    if timeout <= 0:
+        raise ValueError("OPENFLOW_TIMEOUT_INVALID")
+
+    deadline = time.monotonic() + timeout
+    delay = 1.0
+    attempt = 0
+
+    while time.monotonic() < deadline:
+        attempt += 1
+
+        try:
+            if openflow_connected():
+                print(
+                    f"S05_SDN_OPENFLOW_CONECTADO=OK_INTENTO_{attempt}",
+                    flush=True,
+                )
+                return
+        except subprocess.TimeoutExpired:
+            print(
+                f"S05_SDN_OPENFLOW_CONSULTA_PENDIENTE={attempt}",
+                flush=True,
+            )
+
+        remaining = deadline - time.monotonic()
+
+        if remaining <= 0:
+            break
+
+        time.sleep(min(delay, remaining))
+        delay = min(delay + 1.0, 5.0)
+
+    raise RuntimeError(
+        "Faucet/OVS no establecieron canal OpenFlow"
+    )
+
 def build_and_validate_ports(*, reuse=False):
     """Construimos los enlaces efímeros y validamos OpenFlow."""
     for site, (host, peer, port, addr) in HOSTS.items():
@@ -195,16 +264,7 @@ def build_and_validate_ports(*, reuse=False):
         print(f"S05_SDN_HOST_{site.upper()}={ns}/{addr}/OFPORT_{port}", flush=True)
     ovs("set-controller", BRIDGE, f"tcp:127.0.0.1:{CONTROL_PORT}")
     print("S05_SDN_OVS_CONTROLLER_CONFIGURADO=LOCALHOST", flush=True)
-    for attempt in range(1, 16):
-        connected = ovs("--format=csv", "--data=bare",
-                        "--no-heading", "--columns=is_connected",
-                        "list", "Controller").lower()
-        if "true" in connected.splitlines():
-            print(f"S05_SDN_OPENFLOW_CONECTADO=OK_INTENTO_{attempt}", flush=True)
-            break
-        time.sleep(1)
-    else:
-        raise RuntimeError("Faucet/OVS no establecieron canal OpenFlow")
+    wait_openflow()
     # El canal TCP puede estar conectado ANTES de instalarse el pipeline.
     # Reintentar la aceptacion sin volver a crear ningun recurso.
     last = None
@@ -433,9 +493,52 @@ def recover_existing(expected_id):
                 "protocols=OpenFlow13",
             )
 
-        build_and_validate_ports(reuse=existing)
+        try:
+            build_and_validate_ports(reuse=existing)
+        except RuntimeError as exc:
+            if str(exc) != "Faucet/OVS no establecieron canal OpenFlow":
+                raise
+
+            print("S05_SDN_RECOVERY_LATE_OPENFLOW=RETRY", flush=True)
+
+            identity = root(
+                "docker", "inspect", "--format", "{{.Id}}",
+                CONTROLLER,
+            ).stdout.strip()
+
+            if identity != expected_id:
+                raise RuntimeError("RECOVERY_CONTAINER_MISMATCH")
+
+            if not owned_bridge() or not owned_controller():
+                raise RuntimeError("RECOVERY_SDN_OWNERSHIP_INVALID")
+
+            if ovs(
+                "get", "Bridge", BRIDGE, "other_config:datapath-id"
+            ).strip('"') != DPID:
+                raise RuntimeError("RECOVERY_DPID_MISMATCH")
+
+            if ovs(
+                "get", "Bridge", BRIDGE, "fail_mode"
+            ).strip('"') != "secure":
+                raise RuntimeError("RECOVERY_FAIL_MODE_MISMATCH")
+
+            wait_openflow(timeout=45.0)
+
+            # La conexión OpenFlow puede preceder a la instalación
+            # de reglas. Repetimos únicamente su comprobación.
+            for attempt in range(1, 4):
+                try:
+                    status(allow_recovery=True)
+                    break
+                except (RuntimeError, subprocess.TimeoutExpired):
+                    if attempt == 3:
+                        raise
+                    time.sleep(3)
+
+            print("S05_SDN_RECOVERY_LATE_OPENFLOW=OK", flush=True)
 
         state["status"] = "active"
+        state.pop("error", None)
 
         state_write(state)
 
@@ -500,9 +603,7 @@ def status(*, allow_recovery: bool = False) -> None:
         if addr not in ns_addr:
             raise RuntimeError(f"IP del cliente SDN {site} no coincide")
         print(f"S05_SDN_OFPORT_{site.upper()}={port}_VLAN_{410 if site in ('a', 'b') else 420}", flush=True)
-    connected = ovs("--format=csv", "--data=bare", "--no-heading",
-                    "--columns=is_connected", "list", "Controller").lower()
-    if "true" not in connected.splitlines():
+    if not openflow_connected():
         raise RuntimeError("Controlador OpenFlow desconectado")
     print("S05_SDN_FAUCET_OPENFLOW=CONNECTED", flush=True)
     flows = root("ovs-ofctl", "-O", "OpenFlow13", "dump-flows", BRIDGE,
