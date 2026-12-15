@@ -13,6 +13,7 @@ class Inputs(HTMLParser):
         if tag in ('input','textarea'):
             self.inputs.append((tag,dict(attrs)))
 
+# Comprobamos ayudas, estabilidad y navegación sin convertir la interfaz en autorización.
 class FormTests(unittest.TestCase):
     def test_textual_fields_have_help(self):
         for file in ('index.html','identity-access.html','login.html'):
@@ -40,3 +41,17 @@ class FormTests(unittest.TestCase):
         self.assertIn('const fieldDisabled=!permitted()||!configured||occupied',js)
         self.assertIn('JSON.stringify(Array.from(field.options',js)
         self.assertIn('start.disabled = !enabled || occupied || !selection()',js)
+
+    def test_login_compact_and_without_redundant_notice(self):
+        """Conservamos estados de seguridad y limitamos el ancho al panel de acceso inicial."""
+        identity=(UI/'static/identity-access.js').read_text()
+        css=(UI/'static/identity-access.css').read_text()
+        legacy=(UI/'login.html').read_text()
+        self.assertIn('show("login"); notice("");',identity)
+        self.assertNotIn('Ingrese su cuenta local.',identity)
+        self.assertIn('element.hidden = !message;',identity)
+        self.assertIn('> :is(#login-panel,#notice) { max-width:400px;',css)
+        self.assertIn('padding-block-end:calc(clamp(1.5rem,5vw,5rem) + 1.5rem)',css)
+        self.assertNotIn('Ingrese su cuenta local.',legacy)
+        self.assertNotIn('Ingrese sus credenciales para acceder a la consola.',legacy)
+        self.assertIn('id="auth-notice" role="status" aria-live="polite"></p>',legacy)

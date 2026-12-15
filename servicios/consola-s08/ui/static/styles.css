@@ -1590,3 +1590,6 @@ button.header-icon,.header-icon { padding:0; width:36px; height:36px; min-width:
 #idle-dialog[data-countdown="urgent"][open],#identity-idle-dialog[data-countdown="urgent"][open] { border-color:var(--fault); box-shadow:0 0 0 2px var(--fault); animation:netlab-session-urgent 1.25s ease-in-out infinite; }
 @keyframes netlab-session-urgent { 0%,100% { box-shadow:0 0 0 1px var(--fault); } 50% { box-shadow:0 0 0 4px var(--fault); } }
 @media(prefers-reduced-motion:reduce) { #idle-dialog[data-countdown="urgent"][open],#identity-idle-dialog[data-countdown="urgent"][open] { animation:none; box-shadow:0 0 0 2px var(--fault); } }
+
+/* No reservamos espacio para el estado de acceso cuando no hay ningún mensaje. */
+.login-card #auth-notice:empty { margin:0; }

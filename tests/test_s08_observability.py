@@ -342,7 +342,12 @@ assert.equal(M.validateNotifications({...empty,transport:"UNAVAILABLE",total:nul
         self.assertIn('read("/api/v1/observability/probes",1048576)', js)
         self.assertIn('read("/api/v1/alerts/notifications/"+selected,2097152)', js)
         # Conservamos la restricción de notificaciones de validación a los dos roles autorizados.
-        self.assertIn('option.hidden=!["OPERATOR","MASTER"].includes(context()?.role);', js)
+        # Conservamos la restricción y evitamos mutaciones redundantes del selector durante el sondeo.
+        self.assertIn('const hidden=!["OPERATOR","MASTER"].includes(context()?.role);', js)
+        self.assertIn('if(option.hidden!==hidden)option.hidden=hidden;', js)
+        self.assertIn('if(option.disabled!==hidden)option.disabled=hidden;', js)
+        self.assertIn('if(option.hidden&&scope.value==="validation"){scope.value="operational";', js)
+        self.assertIn('if(scope.disabled===active)scope.disabled=!active;', js)
         self.assertIn('selected==="validation"&&!["OPERATOR","MASTER"].includes(context().role)', js)
         self.assertIn("observationView.clear();", (ui / "static/app.js").read_text())
         self.assertIn('rel="noopener noreferrer">Abrir Grafana', (ui / "index.html").read_text())

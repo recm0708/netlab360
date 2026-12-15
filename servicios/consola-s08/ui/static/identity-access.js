@@ -999,7 +999,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&securityA
 window.addEventListener("focus",()=>{if(!document.hidden&&securityAllowed())void querySecurityNotifications();});
 
 // La reanudación obtiene CSRF desde el servidor sin guardar credenciales en el navegador.
-if (location.pathname === "/login") { show("login"); notice("Ingrese su cuenta local."); }
+if (location.pathname === "/login") { show("login"); notice(""); }
 else void perform(async () => {
   try { await render(await request("/resume","POST",undefined,{"X-Netlab360-Resume":"1"})); }
   catch (error) { if (error.status === 401) loginAgain("Inicie sesión."); else throw error; }

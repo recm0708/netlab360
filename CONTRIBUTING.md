@@ -12,3 +12,4 @@ Usamos un contorno de un píxel, radio compartido y colores semánticos de tema;
 La cuenta regresiva de inactividad emplea advertencia normal y alerta roja durante los diez segundos finales, sin alterar el vencimiento del servidor.
 Respetamos la preferencia de movimiento reducido. Los avisos sonoros originales C, D y A distinguen advertencia, criticidad y resolución recibida, no prueban por sí mismos el retorno funcional.
 No almacenamos eventos o credenciales en el navegador para coordinar avisos.
+Evitamos textos introductorios redundantes y lenguaje educativo en las vistas operacionales; conservamos avisos de seguridad, estados, límites y ayudas necesarias para decidir o actuar.

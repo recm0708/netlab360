@@ -312,3 +312,9 @@
 .identity-page .identity-header .header-icon { border:1px solid var(--button-outline); border-radius:var(--button-radius); }
 #accounts-panel button.identity-account-icon:not(:disabled) { border:1px solid var(--button-outline); border-radius:var(--button-radius); }
 #accounts-panel button.identity-account-icon:disabled { border-width:1px; border-radius:var(--button-radius); }
+
+/* Centramos el acceso inicial dentro del panel derecho; preservamos los otros formularios y mensajes útiles. */
+.identity-page:not([data-access-layout="full"]) .identity-content:has(> #login-panel:not([hidden])) > :is(#login-panel,#notice) { max-width:400px; margin-inline:auto; }
+@media (min-width:801px) {
+  .identity-page:not([data-access-layout="full"]) .identity-content:has(> #login-panel:not([hidden])) { padding-block-end:calc(clamp(1.5rem,5vw,5rem) + 1.5rem); }
+}
