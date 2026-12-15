@@ -30,13 +30,21 @@ def dedicated_app(directory, port=9145, *, identity_v4=False):
         # Bajo el mismo lock comprobamos esquema y material criptográfico antes de recuperar trabajos.
         key=None
         rfc=None
+        rename_flag=os.environ.get('NETLAB360_S08_IDENTITY_RENAME','0')
+        if rename_flag not in ('0','1') or (rename_flag=='1' and (not identity_v4 or port!=9140)):
+            raise ValueError('INVALID_IDENTITY_RENAME_MODE')
         if identity_v4:
             from . import identity_custody as custody, identity_storage as persistence
             key=custody.load_key(directory)
             with closing(storage._connect(storage._directory(directory,create=False),readonly=True)) as db:
                 db.execute('BEGIN')
-                persistence.validate_current(db)
+                version=persistence.validate_current(db)
                 custody.verify_material(db,key)
+            # No migramos durante el arranque. La activación explícita exige v7 y el inode administrado por root.
+            if rename_flag=='1':
+                from . import identity_coordination
+                if version!=7 or not identity_coordination.ready():
+                    raise ValueError('IDENTITY_RENAME_PRECONDITIONS')
             flag=os.environ.get('NETLAB360_S08_SUPERVISED_RFC','0')
             if flag not in ('0','1'):
                 raise ValueError('INVALID_RFC_MODE')
@@ -45,6 +53,6 @@ def dedicated_app(directory, port=9145, *, identity_v4=False):
         jobs.recover_interrupted(directory)
         yield create_app(directory, job_transport=broker_client.request,
                          job_stream=broker_client.request_stream, console_port=port,
-                         identity_key=key,rfc_transport=rfc)
+                         identity_key=key,rfc_transport=rfc,identity_rename_enabled=rename_flag=='1')
     finally:
         os.close(fd)

@@ -16,7 +16,7 @@ HOST = "127.0.0.1"
 PORT = 9140
 
 
-def create_app(directory: Path | None = None, *, job_transport=None, job_stream=None, console_port=9140, rfc_transport=None, identity_key=None) -> FastAPI:
+def create_app(directory: Path | None = None, *, job_transport=None, job_stream=None, console_port=9140, rfc_transport=None, identity_key=None, identity_rename_enabled=False) -> FastAPI:
     """Crear la API de arranque o habilitar identidades sobre una base v2 explícita."""
     if os.geteuid() == 0:
         raise RuntimeError("S08_ROOT_FORBIDDEN")
@@ -29,6 +29,9 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
     # La clave explícita selecciona v4: nunca activar autenticación nueva por detección implícita.
     if identity_key is not None and directory is None:
         raise ValueError("IDENTITY_STORAGE_REQUIRED")
+    # El esquema v7 no habilita cambios de cuenta por sí solo; exigimos una decisión del despliegue dedicado.
+    if type(identity_rename_enabled) is not bool or (identity_rename_enabled and (identity_key is None or console_port != 9140)):
+        raise ValueError("INVALID_IDENTITY_RENAME_MODE")
     # Solo el despliegue dedicado habilita el transporte de propuestas.
     rfc_flag=os.environ.get("NETLAB360_S08_SUPERVISED_RFC", "0")
     if rfc_flag not in ("0", "1"):
@@ -94,7 +97,7 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
             from fastapi.exceptions import RequestValidationError
             from .identity_http import register_identity
             app.state.identity_v4_enabled = True
-            register_identity(app, directory, identity_key)
+            register_identity(app, directory, identity_key, rename_enabled=identity_rename_enabled)
 
             @app.exception_handler(RequestValidationError)
             async def invalid_identity_request(request, exc):

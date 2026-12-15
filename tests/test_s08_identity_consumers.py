@@ -47,6 +47,33 @@ class ConsumerTests(unittest.TestCase):
         self.assertEqual(p.returncode,0,p.stderr)
         return p.stdout.strip()=='VALID'
 
+    def test_production_factory_explicit_gate(self):
+        """La factoría real requiere autorización explícita y un bloqueo disponible; no migra el fixture por sí sola."""
+        from unittest.mock import patch
+        from fastapi.testclient import TestClient
+        from netlab360_accounts_candidate.main import create_app
+        from netlab360_accounts_candidate import identity_http as http
+        self.migrate(); grant=self.master()
+        # Comprobamos la aplicación completa, no la factoría aislada que inyecta el núcleo de pruebas.
+        with patch.object(coord,'ready',return_value=True):
+            for flag in (False,True):
+                app=create_app(self.directory,identity_key=self.key,identity_rename_enabled=flag)
+                with TestClient(app,base_url='http://127.0.0.1:9140') as client:
+                    client.cookies.set(http.COOKIE,grant['token'])
+                    response=client.get('/api/v1/identity/username-change')
+                    self.assertEqual(response.status_code,200)
+                    self.assertEqual(response.json(),{'available':flag})
+                    if not flag:
+                        self.assertEqual(client.post('/api/v1/identity/username-change',json={'new_username':'new-master','password':self.P,'code':self.fresh()},headers={'Origin':'http://127.0.0.1:9140','X-CSRF-Token':grant['csrf_token']}).status_code,403)
+        with patch.object(coord,'ready',return_value=False):
+            app=create_app(self.directory,identity_key=self.key,identity_rename_enabled=True)
+            with TestClient(app,base_url='http://127.0.0.1:9140') as client:
+                client.cookies.set(http.COOKIE,grant['token'])
+                self.assertEqual(client.get('/api/v1/identity/username-change').json(),{'available':False})
+        self.assertEqual(self.rows('SELECT username FROM users'),[(self.M,)])
+        with self.assertRaises(ValueError):
+            create_app(self.directory,identity_key=self.key,identity_rename_enabled=True,console_port=9145)
+
     def test_jobs_history_and_attribution(self):
         """La cuenta actual consulta sus trabajos anteriores; no cambiamos el actor de auditoría."""
         self.migrate(); grant=self.ordinary('old-operator','OPERATOR')
@@ -165,5 +192,7 @@ class CoordinationTests(unittest.TestCase):
         self.assertIn('f /run/netlab360-s08-identity.lock 0640 root netlab360-s08-api - -',conf)
         api=ROOT/'servicios/consola-s08/api'
         self.assertIn('with identity_coordination.exclusive() as coordination_fd:',(api/'rfc_supervised_admin.py').read_text())
-        self.assertIn('register_identity(app, directory, identity_key)',(api/'main.py').read_text())
+        self.assertIn('register_identity(app, directory, identity_key, rename_enabled=identity_rename_enabled)',(api/'main.py').read_text())
+        self.assertIn('identity_rename_enabled=False',(api/'main.py').read_text())
+        self.assertIn("os.environ.get('NETLAB360_S08_IDENTITY_RENAME','0')",(api/'service_runtime.py').read_text())
         self.assertIn('rename_enabled=False',(api/'identity_http.py').read_text())
