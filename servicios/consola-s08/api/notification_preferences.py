@@ -42,14 +42,20 @@ def digest(parts):
 def owner(directory, actor):
     """Distinguir generaciones de cuenta y no almacenar nombres en la base auxiliar."""
     path = storage._directory(directory, create=False)
-    from . import identity_names
     with closing(storage._connect(path, readonly=True)) as db:
         db.execute('BEGIN')
         row = db.execute('SELECT created_at_utc FROM users WHERE username=? AND enabled=1',
                          (actor['username'],)).fetchone()
         if row is None:
             raise ValueError('NOTIFICATION_IDENTITY_CHANGED')
-        # Conservamos el hash de la generación original incluso si cambia su nombre visible de acceso.
+        # Conservamos el contrato de las generaciones históricas sin importar MFA.
+        version = db.execute('PRAGMA user_version').fetchone()[0]
+        if version in (1, 2, 3, 4, 5, 6):
+            return digest([actor['username'], row[0]])
+        if version != 7:
+            raise ValueError('NOTIFICATION_IDENTITY_SCHEMA')
+        # Solo v7 necesita resolver el alias persistente; nunca degradamos a la clave mutable.
+        from . import identity_names
         return digest(list(identity_names.principal(db, actor['username'])))
 
 
