@@ -16,7 +16,7 @@ from . import identity_accounts as accounts, identity_audit as audit, identity_a
 from . import identity_mfa as mfa, identity_profiles as profiles, identity_rotation as rotation
 from . import identity_sessions as sessions, identity_storage as persistence
 from . import security, identity_admin as admin, identity_qr as qr, identity_passwords as passwords
-from . import identity_idle as idle
+from . import identity_idle as idle, identity_names as names
 from .auth_http import require_origin
 
 COOKIE = 'netlab360_identity'
@@ -56,6 +56,11 @@ class Reauth(Input):
 
 class Change(Reauth):
     new_password: str
+
+
+class Rename(Reauth):
+    """El nombre nuevo no identifica otra cuenta ni modifica su rol."""
+    new_username: str
 
 
 class RotationConfirm(Input):
@@ -127,8 +132,10 @@ async def payload(request, model):
         raise HTTPException(400) from None
 
 
-def register_identity(app, directory, key):
+def register_identity(app, directory, key, *, rename_enabled=False):
     """Registrar solo contratos de identidad sobre una base v4 íntegra y una clave explícita."""
+    if type(rename_enabled) is not bool:
+        raise ValueError("INVALID_RENAME_GATE")
     persistence.inspect(directory)
     mfa._cipher(key)
     attempts = deque()
@@ -288,6 +295,37 @@ def register_identity(app, directory, key):
         discard = getattr(app.state, 'rag_discard', None)
         if discard is not None:
             discard(cookie(request))
+        clear(response)
+        return {'changed': True, 'reauthentication_required': True}
+
+    # La ruta no se activa por migrar SQLite: exigimos habilitación explícita tras conciliar ejecutores.
+    def username_change_available():
+        """Comprobar la versión en lectura; el indicador de interfaz no concede autorización."""
+        if not rename_enabled:
+            return False
+        with closing(sessions._read(directory)) as db:
+            return persistence.current_version(db) == names.VERSION
+
+    @app.get('/api/v1/identity/username-change', summary='Consultar disponibilidad de cambio de usuario')
+    async def username_change_status(request: Request):
+        await authorize(request, 'profile:write:self')
+        return {'available': await invoke(username_change_available)}
+
+    @app.post('/api/v1/identity/username-change', summary='Cambiar el nombre de la cuenta propia')
+    async def username_change(request: Request, response: Response):
+        """Revalidar origen, CSRF, sesión completa y factores; no aceptar otra cuenta objetivo."""
+        await authorize(request, 'profile:write:self', write=True)
+        if not await invoke(username_change_available):
+            raise HTTPException(403)
+        data = await payload(request, Rename)
+        # La función de dominio vuelve a comprobar autorización en la escritura y revoca sesiones al confirmar.
+        result_or_deny(await invoke(names.rename_self, directory, cookie(request), csrf(request),
+                                    data.password, data.code, key, data.new_username, expensive=True))
+        discard = getattr(app.state, 'rag_discard', None)
+        if discard is not None:
+            discard(cookie(request))
+        challenges.cancel(request.cookies.get(CHALLENGE_COOKIE))
+        clear_challenge(response)
         clear(response)
         return {'changed': True, 'reauthentication_required': True}
 
@@ -461,7 +499,7 @@ def register_identity(app, directory, key):
         return {'revoked': True}
 
 
-def create_identity_app(directory, key, *, port=9140):
+def create_identity_app(directory, key, *, port=9140, rename_enabled=False):
     """Aplicación ASGI aislada para pruebas; no registra módulos operacionales ni inicia listeners."""
     if port not in (9140, 9145):
         raise ValueError('INVALID_CONSOLE_PORT')
@@ -489,5 +527,5 @@ def create_identity_app(directory, key, *, port=9140):
 
     from starlette.middleware.trustedhost import TrustedHostMiddleware
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=['127.0.0.1', 'localhost'], www_redirect=False)
-    register_identity(app, directory, key)
+    register_identity(app, directory, key, rename_enabled=rename_enabled)
     return app

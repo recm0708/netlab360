@@ -103,6 +103,7 @@ function clearSecrets() {
   clearAccountSecret();
   clearAccountConfirmation();
   closeIdlePolicy();
+  closeUsernameChange();byId("username-change-controls").hidden=true;
   globalThis.NetlabHeaderIdentity.paint(byId("identity-active-user"),null);
 }
 // Aceptamos solo la representación Base64 acotada del PNG local.
@@ -264,7 +265,7 @@ function auditEventLabel(item){
   const label=eventLabels[item.event]||"Evento de seguridad";
   return item.event==="SESSION_IDLE_POLICY_CHANGED"&&Number.isInteger(item.previous_idle_seconds)&&Number.isInteger(item.idle_seconds)?label+" ("+item.previous_idle_seconds/60+" → "+item.idle_seconds/60+" min)":label;
 }
-const eventLabels = Object.freeze({LOGIN_ACCEPTED:"Inicio de sesión", LOGIN_FAILED:"Acceso fallido", SESSION_LOGOUT:"Cierre de sesión", LOGIN_RECOVERY_RESTRICTED:"Acceso de recuperación", PASSWORD_CHANGED:"Contraseña modificada", PASSWORD_RESET:"Contraseña restablecida", PASSWORD_RESET_RANDOM:"Contraseña aleatoria restablecida", PASSWORD_RESET_EXCEPTION:"Excepción de contraseña", PROFILE_NAME_UPDATED:"Nombre modificado", PROFILE_EMAIL_UPDATED:"Correo modificado", PROFILE_THEME_UPDATED:"Tema modificado", PROFILE_PHOTO_UPDATED:"Fotografía actualizada", PROFILE_PHOTO_REMOVED:"Fotografía eliminada", MFA_ROTATION_STARTED:"Renovación iniciada", MFA_ROTATION_CONFIRMED:"MFA renovado", MFA_ROTATION_FAILED:"Renovación rechazada", MFA_ROTATION_CANCELLED:"Renovación cancelada", MFA_SUPERVISED_STARTED:"Recuperación supervisada iniciada", MFA_SUPERVISED_FAILED:"Recuperación supervisada rechazada", MFA_SUPERVISED_CONFIRMED:"Recuperación supervisada confirmada", MFA_SUPERVISED_CANCELLED:"Recuperación supervisada cancelada", MFA_CONFIRMED:"MFA confirmado", MFA_ENROLL_PENDING:"Enrolamiento pendiente", MASTER_MFA_CONFIRMED:"MFA maestro confirmado", SESSIONS_REVOKED:"Sesiones revocadas", SESSION_IDLE_POLICY_CHANGED:"Política de inactividad modificada", ACCOUNT_ROLE_CHANGED:"Rol modificado", ACCOUNT_DISABLED:"Cuenta deshabilitada", ACCOUNT_ARCHIVED:"Cuenta archivada", ACCOUNT_ENABLED:"Cuenta habilitada", REAUTH_FAILED:"Reautenticación rechazada", ACCOUNT_CREATED:"Cuenta creada", ACCOUNT_CREATED_RANDOM:"Cuenta creada con contraseña aleatoria", ACCOUNT_CREATED_MANUAL:"Cuenta creada con contraseña manual"});
+const eventLabels = Object.freeze({LOGIN_ACCEPTED:"Inicio de sesión", LOGIN_FAILED:"Acceso fallido", SESSION_LOGOUT:"Cierre de sesión", LOGIN_RECOVERY_RESTRICTED:"Acceso de recuperación", PASSWORD_CHANGED:"Contraseña modificada", PASSWORD_RESET:"Contraseña restablecida", PASSWORD_RESET_RANDOM:"Contraseña aleatoria restablecida", PASSWORD_RESET_EXCEPTION:"Excepción de contraseña", PROFILE_NAME_UPDATED:"Nombre modificado", PROFILE_EMAIL_UPDATED:"Correo modificado", PROFILE_THEME_UPDATED:"Tema modificado", PROFILE_PHOTO_UPDATED:"Fotografía actualizada", PROFILE_PHOTO_REMOVED:"Fotografía eliminada", MFA_ROTATION_STARTED:"Renovación iniciada", MFA_ROTATION_CONFIRMED:"MFA renovado", MFA_ROTATION_FAILED:"Renovación rechazada", MFA_ROTATION_CANCELLED:"Renovación cancelada", MFA_SUPERVISED_STARTED:"Recuperación supervisada iniciada", MFA_SUPERVISED_FAILED:"Recuperación supervisada rechazada", MFA_SUPERVISED_CONFIRMED:"Recuperación supervisada confirmada", MFA_SUPERVISED_CANCELLED:"Recuperación supervisada cancelada", MFA_CONFIRMED:"MFA confirmado", MFA_ENROLL_PENDING:"Enrolamiento pendiente", MASTER_MFA_CONFIRMED:"MFA maestro confirmado", SESSIONS_REVOKED:"Sesiones revocadas", SESSION_IDLE_POLICY_CHANGED:"Política de inactividad modificada", ACCOUNT_ROLE_CHANGED:"Rol modificado", ACCOUNT_USERNAME_CHANGED:"Usuario modificado", ACCOUNT_DISABLED:"Cuenta deshabilitada", ACCOUNT_ARCHIVED:"Cuenta archivada", ACCOUNT_ENABLED:"Cuenta habilitada", REAUTH_FAILED:"Reautenticación rechazada", ACCOUNT_CREATED:"Cuenta creada", ACCOUNT_CREATED_RANDOM:"Cuenta creada con contraseña aleatoria", ACCOUNT_CREATED_MANUAL:"Cuenta creada con contraseña manual"});
 // Proyectamos solo el historial autorizado del titular.
 async function audit() {
   const owner = session;
@@ -287,6 +288,54 @@ async function audit() {
   if (owner !== session) return;
   byId("session-detail").textContent = rows.length ? "Inicio: " + dateText(rows[0].created_at) + " · MFA: " + (rows[0].mfa_verified ? "Verificado" : "No configurado") : "Sin sesiones disponibles.";
 }
+// La disponibilidad proviene del servidor; ni el botón ni la URL activan el cambio.
+async function refreshUsernameChange(owner) {
+  const controls=byId("username-change-controls");controls.hidden=true;
+  if(!owner||owner!==session||owner.scope!=="FULL")return;
+  try {
+    const result=await request("/username-change");
+    if(owner===session&&owner.scope==="FULL")controls.hidden=result.available!==true;
+  } catch(error) {
+    if(owner===session)controls.hidden=true;
+  }
+}
+function closeUsernameChange(restoreFocus=false) {
+  const dialog=byId("username-change-dialog"), open=dialog.open;
+  byId("username-change-form").reset();
+  const message=byId("username-change-error");message.textContent="";message.hidden=true;
+  if(open)dialog.close();
+  if(open&&restoreFocus&&!byId("username-change-controls").hidden)byId("username-change-open").focus();
+}
+// Reutilizamos la sesión completa y nunca aceptamos un usuario objetivo proporcionado por el formulario.
+byId("username-change-open").addEventListener("click",()=>{
+  if(busy||session?.scope!=="FULL"||byId("username-change-controls").hidden||document.querySelector("dialog[open]"))return;
+  closeUsernameChange();
+  const form=byId("username-change-form");
+  form.elements.new_username.value=session.username;
+  byId("username-change-factor").hidden=!session.mfa_verified;
+  form.elements.code.required=session.mfa_verified===true;
+  byId("username-change-dialog").showModal();
+});
+for(const id of ["username-change-close","username-change-cancel"]){
+  byId(id).addEventListener("click",()=>{if(!busy)closeUsernameChange(true);});
+}
+byId("username-change-dialog").addEventListener("cancel",event=>{event.preventDefault();if(!busy)closeUsernameChange(true);});
+submit("username-change-form",async data=>{
+  const owner=session, message=byId("username-change-error");
+  if(!owner||owner.scope!=="FULL"||!byId("username-change-dialog").open||byId("username-change-controls").hidden)return;
+  message.hidden=true;message.textContent="";
+  try {
+    const result=await request("/username-change","POST",{new_username:data.new_username,password:data.password,code:owner.mfa_verified?data.code:null});
+    if(result.changed!==true||result.reauthentication_required!==true)throw new Error("CAMBIO_NO_CONFIRMADO");
+    closeUsernameChange();loginAgain("Usuario modificado. Inicie sesión con su nuevo nombre.");
+  } catch(error) {
+    if(error.status===401)throw error;
+    if(owner!==session)return;
+    message.textContent=error.status===429?"Espere un minuto antes de reintentar.":"No se confirmó el cambio. Compruebe disponibilidad, nombre, contraseña y código vigente.";
+    message.hidden=false;
+  }
+});
+
 // Cargamos los atributos propios y la fotografía desde la sesión vigente.
 async function profile(savedTheme = false) {
   const owner = session;
@@ -303,12 +352,14 @@ async function profile(savedTheme = false) {
   const photo = byId("photo"); photo.removeAttribute("src");
   photo.hidden = !data.has_photo; byId("no-photo").hidden = data.has_photo;
   if (data.has_photo) photo.src = prefix + "/photo";
+  void refreshUsernameChange(owner);
 }
 // Mostramos vistas según el alcance comprobado por la API.
 async function render(grant) {
   // El alcance se determina en el servidor; una sesión temporal no lee perfil ni auditoría.
   clearSecurityNotifications();
   clearNotificationLog();
+  closeUsernameChange();byId("username-change-controls").hidden=true;
   session = grant; setClock(grant); lastActivity = performance.now();
   securityBell.hidden=!securityAllowed();
   byId("session-summary").hidden = false;

@@ -103,7 +103,7 @@
       <!-- La sesión temporal solo admite el cambio de contraseña y el cierre. -->
       <section id="password-panel" class="panel" hidden>
         <h2 id="password-heading">Cambiar contraseña</h2>
-        <p class="muted">De 15 a 128 caracteres, máximo 256 bytes UTF-8. No utilice su identificador como contraseña. Si tiene MFA, espere un código nuevo.</p>
+        <p class="muted">De 15 a 128 caracteres, máximo 256 bytes UTF-8. No utilice su nombre de usuario como contraseña. Si tiene MFA, espere un código nuevo.</p>
         <!-- Comprobamos coincidencia en el navegador y dejamos la política completa al servidor. -->
         <form id="change-password" method="post">
           <label>Contraseña actual<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
@@ -123,7 +123,9 @@
       <section id="profile-panel" class="panel" hidden>
         <h2>Mi perfil</h2>
         <div class="identity-photo-row"><img id="photo" alt="Fotografía de perfil" class="identity-photo" hidden><span id="no-photo" class="identity-avatar" aria-hidden="true">N</span><div><strong id="profile-user"></strong><p id="profile-role" class="muted"></p></div></div>
-        <!-- Los campos editables no incluyen usuario ni rol. -->
+        <!-- El nombre de acceso se modifica solo en un diálogo de reautenticación independiente. -->
+        <div class="identity-actions" id="username-change-controls" hidden><button id="username-change-open" type="button" class="identity-secondary" title="Modificar el nombre de acceso de esta cuenta">Modificar usuario</button></div>
+        <!-- Los campos de perfil no admiten cambios de rol ni de credenciales. -->
         <form id="profile" method="post">
           <label>Nombre visible<input name="display_name" maxlength="100" autocomplete="name"></label>
           <label>Correo electrónico (opcional)<input name="email" maxlength="254" type="email" autocomplete="email"></label>
@@ -275,6 +277,21 @@
         <label>Su contraseña actual<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
         <label>Su código del autenticador<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
         <div class="dialog-actions"><button id="idle-policy-cancel" type="button" class="secondary" autofocus>Cancelar</button><button type="submit">Confirmar cambio</button></div>
+      </form>
+    </div>
+  </dialog>
+  <!-- Cambiamos solo el nombre de acceso; la identidad y los privilegios se conservan. -->
+  <dialog id="username-change-dialog" class="nl-logout-dialog identity-account-confirm" aria-labelledby="username-change-heading" aria-describedby="username-change-description">
+    <div class="nl-dialog-heading"><h2 id="username-change-heading">Modificar nombre de usuario</h2><button type="button" id="username-change-close" class="nl-dialog-close" aria-label="Cerrar diálogo">×</button></div>
+    <div class="nl-dialog-content">
+      <p id="username-change-description" class="muted">Conservamos su identidad, contraseña, permisos e historial. Al confirmar, deberá iniciar sesión con el nuevo usuario.</p>
+      <form id="username-change-form" method="post">
+        <label>Nuevo usuario<input name="new_username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" minlength="3" maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}" required></label>
+        <p class="muted">Entre 3 y 32 caracteres: letras minúsculas, números, guion o guion bajo. Debe comenzar por una letra.</p>
+        <label>Su contraseña actual<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+        <label id="username-change-factor" hidden>Su código del autenticador<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label>
+        <p id="username-change-error" role="alert" class="muted" hidden></p>
+        <div class="dialog-actions"><button id="username-change-cancel" type="button" class="secondary" autofocus>Cancelar</button><button type="submit">Confirmar cambio</button></div>
       </form>
     </div>
   </dialog>

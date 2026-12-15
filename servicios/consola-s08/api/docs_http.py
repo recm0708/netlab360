@@ -83,6 +83,8 @@ OPERATION_SUMMARIES = {
     ('post', '/api/v1/identity/continue'): 'Continuar sesión',
     ('post', '/api/v1/identity/logout'): 'Cerrar sesión',
     ('post', '/api/v1/identity/password'): 'Cambiar contraseña',
+    ('get', '/api/v1/identity/username-change'): 'Consultar disponibilidad de cambio de usuario',
+    ('post', '/api/v1/identity/username-change'): 'Modificar nombre de usuario propio',
     ('get', '/api/v1/identity/profile'): 'Consultar perfil',
     ('put', '/api/v1/identity/profile'): 'Actualizar perfil',
     ('get', '/api/v1/identity/photo'): 'Consultar fotografía',
