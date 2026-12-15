@@ -383,6 +383,11 @@
         text("notify-status",batch.transport==="OK"?number(batch.total,"count")+" registros · "+(batch.truncated?"Últimos 200 · ":"")+
           (selected==="validation"?"Validación sintética, no operacional.":batch.total===0?"No hay notificaciones operacionales registradas.":"Notificaciones operacionales."):"Fuente "+batch.transport+"; cantidad no confirmada.");
         const labels=Object.freeze({
+          // Homologamos las descripciones conocidas con el catálogo de la consola.
+          NETLAB360S04ExporterUnavailable:"Exportador no disponible",
+          NETLAB360S04CollectorUnknown:"Colector sin observación",
+          NETLAB360S04WANAdminDown:"WAN administrativamente inactiva",
+          NETLAB360S04VLANAdminDown:"VLAN administrativamente inactiva",
           NETLAB360S08ProbeFailed:"Fallo medido de la sonda",
           NETLAB360S08ProbeAcquisitionFailed:"Fallo de adquisición de métricas",
           NETLAB360S08ProbeMetricMissing:"Métrica de resultado ausente",

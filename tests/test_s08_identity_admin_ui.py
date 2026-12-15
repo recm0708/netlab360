@@ -120,7 +120,7 @@ class AdminUiTests(unittest.TestCase):
         self.assertIn('protectedOwnAccount(item)',js)
         self.assertIn('accountIconButton("gear","Gestionar: cuenta propia protegida",null)',js)
         self.assertIn('accountIconButton("trash","Archivar: cuenta propia protegida",null)',js)
-        self.assertIn('if (headerLogout) byId("appearance-menu").after(logout)',js)
+        self.assertIn('byId("appearance-menu").after(switchUser,logout)',js)
         self.assertIn('logout.classList.toggle("header-icon",headerLogout)',js)
         self.assertIn('button.identity-account-icon:disabled',css)
         self.assertIn('identity-idle-action',css)

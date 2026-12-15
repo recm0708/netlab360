@@ -272,7 +272,7 @@
 /* Mostramos el rechazo sin desplazar la página de seguridad. */
 .identity-page[data-access-layout="full"] .identity-content #notice[data-error="true"]:not([hidden]) { position:fixed; top:78px; right:24px; z-index:100; max-width:min(480px,calc(100vw - 48px)); border-color:var(--fault); background:var(--surface); box-shadow:0 4px 16px #0004; }
 
-/* Cambio de cuenta exclusivo de ADMIN: reutilizamos el acceso y MFA existentes. */
+/* Conservamos las propiedades de los diálogos de cambio de cuenta y MFA existentes. */
 .identity-page #identity-nav #switch-user { display:flex; align-items:center; justify-content:center; gap:10px; width:calc(100% - 12px); min-height:42px; margin:.5rem 6px; padding:8px 10px; color:var(--text); background:var(--surface); border:1px solid var(--control-line); }
 .identity-page #identity-nav #switch-user:hover { color:var(--accent); background:var(--table-head); }
 .identity-page.identity-menu-collapsed #identity-nav #switch-user { width:42px; margin:.5rem auto; padding:8px 2px; }
@@ -296,3 +296,14 @@
 .identity-page .identity-header #logout.header-icon { width:36px; height:36px; min-height:36px; min-width:36px; flex:0 0 36px; padding:0; margin:0; }
 .identity-page .identity-header #logout.header-icon .nav-text { display:none; }
 .identity-page .identity-header #logout.header-icon svg { width:20px; height:20px; }
+
+/* Alineamos los controles de sesión de todos los perfiles completos. */
+.identity-page .identity-header #switch-user.header-icon { width:36px; height:36px; min-width:36px; min-height:36px; padding:0; margin:0; flex:0 0 36px; }
+.identity-page .identity-header #switch-user.header-icon .nav-text { display:none; }
+.identity-page .identity-header #switch-user.header-icon svg { width:20px; height:20px; }
+.identity-page .identity-header-actions { flex-wrap:wrap; justify-content:flex-end; min-width:0; flex:0 1 auto; }
+.identity-page .identity-header #switch-user[hidden] { display:none; }
+#idle-policy-dialog { width:min(410px,calc(100vw - 28px)); max-width:410px; }
+.identity-account-confirm form { gap:.8rem; }
+.switch-auth-dialog { width:min(410px,calc(100vw - 28px)); max-width:410px; padding:16px; }
+@media(max-width:640px) { .identity-page .identity-header { flex-wrap:wrap; } }

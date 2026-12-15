@@ -155,8 +155,9 @@ class IdentityUiTests(unittest.TestCase):
         self.assertIn('repeating-linear-gradient',css)
         js=(UI/'static/identity-access.js').read_text()
         self.assertIn('NETLAB360Forms.confirmLogout',js)
-        self.assertIn('nav.append(logout)',js)
-        self.assertIn('nav.append(switchUser)',js)
+        # Verificamos el traslado de los controles sin duplicarlos y el cierre confirmado.
+        self.assertIn('byId("appearance-menu").after(switchUser,logout)',js)
+        self.assertIn('switchUser.hidden=!canSwitchAccount()',js)
         self.assertIn('session.role !== "ADMIN"',js)
         self.assertIn('id="switch-credentials-dialog"',html)
         self.assertIn('id="switch-verify-dialog"',html)
@@ -177,7 +178,7 @@ class IdentityUiTests(unittest.TestCase):
         html=self.client.get('/login').text
         self.assertIn('id="identity-menu-toggle"',html)
         self.assertNotIn('id="identity-console-template"',html)
-        self.assertIn('<button id="return-console"',html)
+        self.assertNotIn('<button id="return-console"',html)
         self.assertNotIn('id="identity-console-links"',html)
         self.assertIn('id="identity-sections-template"',html)
         css=(UI/'static/identity-access.css').read_text()
@@ -195,11 +196,11 @@ class IdentityUiTests(unittest.TestCase):
         self.assertRegex(html, r'<button id="return-console-header"[^>]+ hidden>')
         self.assertLess(html.index('id="return-console-header"'), html.index('id="appearance-menu"'))
         self.assertIn('const canReturn = full && allowedConsoleReturn();',nav)
-        for name in ("return-console", "return-console-header"):
+        for name in ("return-console-header",):
             self.assertIn(f'byId("{name}").hidden = !canReturn;',nav)
             self.assertIn(f'byId("{name}").addEventListener("click", returnToConsole);',nav)
         self.assertIn('#return-console-header { width:36px; height:36px;',css)
-        # Ejecutamos la guarda y ambos accesos sobre estados sintéticos, sin abrir una sesión real.
+        # Ejecutamos la guarda del único acceso sobre estados sintéticos, sin abrir una sesión real.
         guard = nav[nav.index("function allowedConsoleReturn()"):nav.index("// Conservamos el estado visual")]
         program = r"""
 const assert = require("node:assert/strict");
@@ -218,8 +219,8 @@ for (const [grant, allowed, expected] of [
 ]) {
   session = grant; document.documentElement.dataset.allowedPages = allowed;
   destinations.length = 0;
-  handlers["return-console"](); handlers["return-console-header"]();
-  assert.deepEqual(destinations, expected ? ["/home","/home"] : []);
+  handlers["return-console-header"]();
+  assert.deepEqual(destinations, expected ? ["/home"] : []);
 }
 """
         subprocess.run(["node","-e",program],check=True)

@@ -1,6 +1,27 @@
 /* Preferencia visual compartida entre acceso y consola. No contiene datos de sesión. */
 "use strict";
 
+
+// Presentamos solo el titular autenticado; la abreviatura no participa en la autorización.
+function paintHeaderIdentity(element, owner, displayName = "") {
+  if (!element) return;
+  if (!owner || !owner.username || !owner.role) {
+    element.textContent=""; element.removeAttribute("title");
+    element.removeAttribute("aria-label"); element.hidden=true; return;
+  }
+  const full=typeof displayName==="string"?displayName.trim().replace(/\s+/g," "):"";
+  const words=full.split(" ");
+  // Dos componentes son suficientes; no adivinamos apellidos compuestos ambiguos.
+  let shown=owner.username;
+  if(words.length===2&&words.every(word=>/^\p{L}[\p{L}\p{M}'’\-]*$/u.test(word))) {
+    shown=words[1]+", "+Array.from(words[0])[0].toLocaleUpperCase("es")+".";
+  }
+  element.textContent=shown+" — "+owner.role;
+  element.title=(full||owner.username)+" · "+owner.username+" · "+owner.role;
+  element.setAttribute("aria-label",element.title); element.hidden=false;
+}
+globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
+
 const themeKey = "netlab360.theme.v1";
 const themes = ["auto", "light", "dark"];
 const systemTheme = matchMedia("(prefers-color-scheme: dark)");
@@ -996,11 +1017,13 @@ function initializeConsole() {
   }
   function drawActiveNotifications(){
     activeNotificationRows.replaceChildren();
-    if(location.pathname!=="/observability"||!notificationAllowed()||!notificationData)return;
+    if(location.pathname!=="/observability"||!notificationAllowed())return;
+    if(!notificationData){activeNotificationStatus.textContent="Consultando fuente de alertas vigentes…";return;}
     const section=notificationData.current;
     if(!activeNotificationFresh(section)){activeNotificationStatus.textContent="Fuente no disponible o caducada; no equivale a cero alertas.";return;}
     const rows=section.records;
     activeNotificationStatus.textContent=section.truncated?"Cobertura parcial · "+rows.length+" registros visibles.":Number.isSafeInteger(section.firing_count)&&Number.isSafeInteger(section.pending_count)?"Activas: "+section.firing_count+" · Pendientes: "+section.pending_count+".":"Recuento no confirmado.";
+    if(!section.truncated&&section.firing_count===0&&section.pending_count===0&&rows.length===0){const row=activeNotificationRows.insertRow(),cell=row.insertCell();cell.colSpan=6;cell.textContent="No hay alertas vigentes en la fuente consultada.";}
     const labels={NONE:"Sin asignación",QUEUED:"Atención solicitada",OWNED:"A mi cargo",ASSIGNED:"Asignada"};
     for(const row of rows){
       if(!/^[a-f0-9]{64}$/.test(row.key)||!["firing","pending"].includes(row.state))continue;
@@ -1016,7 +1039,6 @@ function initializeConsole() {
       cell.append(actions);tr.append(cell);activeNotificationRows.append(tr);
     }
   }
-  document.getElementById("active-notification-refresh").addEventListener("click",()=>void queryNotifications());
   function drawNotifications(){
     if(!notificationAllowed()||!notificationData)return;
     const data=notificationData;
@@ -1113,6 +1135,21 @@ function initializeConsole() {
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&notificationAllowed())void queryNotifications();});
   window.addEventListener("focus",()=>{if(!document.hidden&&notificationAllowed())void queryNotifications();});
   // Proyectamos únicamente el perfil autorizado, sin persistir nombre ni correo.
+    // El encabezado solo conserva nombre visible y rol de la sesión actual, no correo ni foto.
+  const activeHeader=document.getElementById("console-active-user");
+  let activeHeaderEpoch=0;
+  async function loadHeaderIdentity(){
+    const owner=session,epoch=++activeHeaderEpoch;
+    if(!owner||!identityV4||serverNow()>=owner.expiresAt)return;
+    try{
+      const response=await authRequest("/api/v1/identity/profile");if(!response.ok)return;
+      const data=await response.json();
+      if(epoch!==activeHeaderEpoch||!session||session.username!==owner.username||session.role!==owner.role||session.csrf!==owner.csrf||serverNow()>=session.expiresAt||data.username!==owner.username||data.role!==owner.role)return;
+      globalThis.NetlabHeaderIdentity.paint(activeHeader,owner,data.display_name);
+    }catch{/* Conservamos el usuario confirmado si el perfil no está disponible. */}
+  }
+  window.addEventListener("focus",()=>{if(!document.hidden)void loadHeaderIdentity();});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)void loadHeaderIdentity();});
   const sessionPanel = document.getElementById("session-panel");
   const ownName = document.getElementById("session-name");
   const ownEmail = document.getElementById("session-email");
@@ -1156,6 +1193,7 @@ function initializeConsole() {
   function clearOwnProfile() {
     profileEpoch++;
     ownName.textContent = "";
+    activeHeaderEpoch++;globalThis.NetlabHeaderIdentity.paint(activeHeader,null);
     resetOwnPhoto();
     document.getElementById("console-mode").textContent = "Modo no confirmado";
     ownEmail.textContent = "";
@@ -1183,6 +1221,7 @@ function initializeConsole() {
           data.role !== owner.role) return;
       if (typeof data.display_name === "string" && data.display_name.trim())
         ownName.textContent = data.display_name;
+      globalThis.NetlabHeaderIdentity.paint(activeHeader,owner,data.display_name);
       resetOwnPhoto(ownName.textContent);
       if (data.has_photo === true) void loadOwnPhoto(owner, epoch);
       if (typeof data.email === "string" && data.email.trim()) {
@@ -1247,7 +1286,7 @@ function initializeConsole() {
       formatPanama(new Date(session.expiresAt * 1000));
     identityLabel.setAttribute("aria-label", "Mi perfil: " + session.username + " · " + session.role);
     identityLabel.title = "Mi perfil";
-    if (first || identityChanged) { ownName.textContent = session.username; resetOwnPhoto(session.username); }
+    if (first || identityChanged) { ownName.textContent = session.username; resetOwnPhoto(session.username); globalThis.NetlabHeaderIdentity.paint(activeHeader,session); void loadHeaderIdentity(); }
     ownLink.hidden = !identityV4;
     // La navegación procede del servidor; los endpoints vuelven a comprobar cada permiso.
     if (identityV4) {

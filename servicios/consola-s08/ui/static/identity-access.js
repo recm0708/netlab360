@@ -36,18 +36,19 @@ function identityNavigation(names) {
   nav.hidden = !full; toggle.hidden = !full;
   local.replaceChildren();
   const canReturn = full && allowedConsoleReturn();
-  byId("return-console").hidden = !canReturn;
   byId("return-console-header").hidden = !canReturn;
   const logout = byId("logout");
-  // Reutilizamos un único botón y su confirmación; el rol solo determina la ubicación visual.
-  const headerLogout = full && session?.scope === "FULL" && session.role === "ADMIN";
-  logout.classList.toggle("header-icon",headerLogout);
-  if (!full) { byId("switch-user").hidden = true; summary.append(logout); intro.insertBefore(summary,nav); return; }
-  if (headerLogout) byId("appearance-menu").after(logout);
-  else nav.append(logout);
+  // Un único conjunto de controles en cabecera para las sesiones completas.
+  const headerLogout = full && session?.scope === "FULL";
   const switchUser = byId("switch-user");
-  nav.append(switchUser);
-  switchUser.hidden = session?.scope !== "FULL" || session.role !== "ADMIN" || session.mfa_verified !== true;
+  logout.classList.toggle("header-icon",headerLogout);
+  switchUser.classList.toggle("header-icon",headerLogout);
+  if (!full) {
+    switchUser.hidden=true; summary.append(logout); intro.insertBefore(summary,nav);
+    globalThis.NetlabHeaderIdentity.paint(byId("identity-active-user"),null); return;
+  }
+  byId("appearance-menu").after(switchUser,logout);
+  switchUser.hidden=!canSwitchAccount();
   document.querySelector(".identity-content").prepend(summary);
   // Cada enlace corresponde a un panel autorizado; el menú no altera los permisos del servidor.
   for (const item of byId("identity-sections-template").content.children) {
@@ -70,7 +71,6 @@ function allowedConsoleReturn() {
 function returnToConsole() {
   if (allowedConsoleReturn()) location.assign("/home");
 }
-byId("return-console").addEventListener("click", returnToConsole);
 byId("return-console-header").addEventListener("click", returnToConsole);
 // Conservamos el estado visual durante la página; ningún dato de identidad se guarda en el navegador.
 let identityCollapsed = matchMedia("(max-width: 800px)").matches;
@@ -103,6 +103,7 @@ function clearSecrets() {
   clearAccountSecret();
   clearAccountConfirmation();
   closeIdlePolicy();
+  globalThis.NetlabHeaderIdentity.paint(byId("identity-active-user"),null);
 }
 // Aceptamos solo la representación Base64 acotada del PNG local.
 function qr(id, data) {
@@ -188,8 +189,13 @@ credentialsDialog.addEventListener("cancel", event => {
 verifyDialog.addEventListener("cancel", event => {
   event.preventDefault(); if (!busy) byId("cancel-verify").click();
 });
+// El cambio de cuenta destruye la sesión anterior y nunca concede un rol nuevo.
+function canSwitchAccount() {
+  return session?.scope==="FULL" && ["MASTER","ADMIN","OPERATOR","SUPPORT","AUDITOR","VIEWER"].includes(session.role) &&
+    (!["MASTER","ADMIN"].includes(session.role)||session.mfa_verified===true);
+}
 action("switch-user", async () => {
-  if (!session || session.scope !== "FULL" || session.role !== "ADMIN" || session.mfa_verified !== true) return;
+  if (!canSwitchAccount() || !window.confirm("¿Cambiar usuario? Se cerrará la sesión actual y deberá autenticarse nuevamente.")) return;
   const result = await request("/logout", "POST");
   if (result.logged_out !== true) throw new Error("LOGOUT_NOT_CONFIRMED");
   clearSecrets(); session = null; stopSecurityAudit(); clearSecurityNotifications();
@@ -286,6 +292,7 @@ async function profile(savedTheme = false) {
   const owner = session;
   const data = await request("/profile");
   if (!owner || owner !== session || data.username !== owner.username || data.role !== owner.role) return;
+  globalThis.NetlabHeaderIdentity.paint(byId("identity-active-user"),owner,data.display_name);
   byId("profile-user").textContent = data.username;
   byId("profile-role").textContent = data.role;
   const form = byId("profile");
@@ -321,11 +328,13 @@ async function render(grant) {
     if (grant.mfa_verified && ["MASTER", "ADMIN"].includes(grant.role)) sections.push("accounts");
     if (["MASTER", "ADMIN", "AUDITOR"].includes(grant.role)) sections.push("global-audit");
     show(...sections);
+    globalThis.NetlabHeaderIdentity.paint(byId("identity-active-user"),grant);
     await profile(); await audit();
     if (sections.includes("accounts")) await loadAccounts();
     if (sections.includes("global-audit")) await loadGlobalAudit();
     startSecurityAudit();
     void refreshNotificationLog(true);
+    setTimeout(()=>void querySecurityNotifications(),0);
     notice("");
   } else { loginAgain("Alcance de sesión no reconocido."); return; }
   for (const [id,label] of [["change-password","password-code-label"],["rotate-start","rotate-code-label"]]) {
@@ -823,65 +832,107 @@ action("notification-log-first",async()=>loadNotificationLog());
 setInterval(()=>void refreshNotificationLog(),5000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshNotificationLog();});
 window.addEventListener("focus",()=>void refreshNotificationLog());
-// El centro de seguridad reutiliza la lectura compartida y no consulta recursos de red.
+// Compartimos las fuentes autorizadas con la consola sin ampliar el ámbito de cada rol.
 const securityBell=byId("security-notification-menu");
-let securityEpoch=0,securityBusy=false,securityLast=-Infinity,securityKnown=0;
-function securityAllowed(){return session?.scope==="FULL"&&["MASTER","ADMIN","AUDITOR"].includes(session.role)&&(!["MASTER","ADMIN"].includes(session.role)||session.mfa_verified===true)&&serverAnchor+(performance.now()-monotonicAnchor)/1000<session.warning_at;}
+let securityEpoch=0,securityBusy=false,securityLast=-Infinity,securityKnown=0,securityData=null;
+const securityFilter=byId("security-notification-filter");
+function securityAllowed(){return canSwitchAccount()&&serverAnchor+(performance.now()-monotonicAnchor)/1000<session.warning_at;}
+function securityOnly(){return session?.role==="ADMIN";}
 function clearSecurityNotifications(){
-  securityEpoch++;securityBusy=false;securityLast=-Infinity;securityKnown=0;securityBell.open=false;securityBell.hidden=true;
+  securityEpoch++;securityBusy=false;securityLast=-Infinity;securityKnown=0;securityData=null;securityBell.open=false;securityBell.hidden=true;
+  securityFilter.value="all";byId("security-notification-filter-label").hidden=true;
   byId("security-notification-read-all").disabled=true;
   byId("security-notification-list").replaceChildren();byId("security-notification-badge").hidden=true;
   byId("security-notification-count").textContent="Sin consulta.";byId("security-notification-status").textContent="";
+}
+// Filtramos únicamente secciones devueltas por el servidor y conservamos la primera lectura compartida.
+function drawIdentityNotifications(){
+  const data=securityData;if(!data||!securityAllowed())return;
+  const only=securityOnly();
+  byId("security-notification-heading").textContent=only?"Notificaciones de seguridad":"Notificaciones";
+  byId("security-notification-filter-label").hidden=only;
+  const securityOption=byId("identity-notification-security-option");
+  securityOption.hidden=!data.security;securityOption.disabled=!data.security;
+  if(!data.security&&securityFilter.value==="security")securityFilter.value="all";
+  const names=only?["security"]:["current","history",...(data.security?["security"]:[])];
+  const sections=names.map(kind=>data[kind]);
+  const section=only||securityFilter.value==="all"?{
+    transport:sections.some(s=>s.transport==="OK")?"OK":"UNAVAILABLE",
+    truncated:sections.some(s=>s.transport!=="OK"||s.truncated),
+    display_truncated:sections.some(s=>s.display_truncated),
+    records:sections.filter(s=>s.transport==="OK").flatMap(s=>s.records)
+      .sort((a,b)=>Date.parse(b.received_at_utc||b.started_at_utc)-Date.parse(a.received_at_utc||a.started_at_utc))
+  }:data[securityFilter.value];
+  if(!section)return;
+  const exact=Number.isSafeInteger(data.unread_count)&&data.unread_count>=0;
+  const known=Number.isSafeInteger(data.unread_visible_count)&&data.unread_visible_count>=0?data.unread_visible_count:0;
+  const count=exact?String(data.unread_count):known?"Al menos "+known:"Sin información";
+  securityKnown=known;byId("security-notification-read-all").disabled=known===0;
+  const badge=byId("security-notification-badge");badge.hidden=exact&&data.unread_count===0;badge.textContent=exact?String(data.unread_count):known?known+"+":"?";
+  byId("security-notification-bell").setAttribute("aria-label","Notificaciones · No leídas: "+count);
+  const active=data.current?.transport==="OK"&&!data.current.truncated&&Number.isSafeInteger(data.current.firing_count)?String(data.current.firing_count):"Sin información";
+  byId("security-notification-count").textContent=(only?"":"Activas: "+active+" · ")+"No leídas: "+count;
+  const unread=section.transport==="OK"?section.records.filter(row=>row.read===false):[];
+  byId("security-notification-status").textContent=section.transport!=="OK"?"Fuente no disponible.":section.truncated?"Cobertura parcial; se muestran los avisos conocidos.":section.display_truncated?"Página de avisos pendientes; el contador cubre el catálogo adquirido.":unread.length?"":"Sin avisos no leídos en el alcance consultado.";
+  const list=byId("security-notification-list"),scroll=list.scrollTop;
+  list.replaceChildren();
+  const routes=new Set((document.documentElement.dataset.allowedPages||"").split(" "));
+  const labels={firing:"Activación",pending:"Pendiente",resolved:"Resolución recibida",security:"Evento de seguridad"};
+  for(const row of unread){
+    if(!/^[a-f0-9]{64}$/.test(row.key))continue;
+    const article=document.createElement("article"),title=document.createElement("strong"),detail=document.createElement("p"),actions=document.createElement("div");
+    title.textContent=row.title+" · "+row.resource;
+    detail.textContent=(labels[row.state||row.event]||"Aviso")+" · "+dateText(row.received_at_utc||row.started_at_utc)+" · No leída";
+    detail.className="muted";actions.className="notification-actions";
+    if(!only&&["/wan","/lan","/observability","/administration"].includes(row.route)&&routes.has(row.route)){
+      const link=document.createElement("a");link.href=row.route;link.textContent="Ver recurso";actions.append(link);
+    }
+    const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Leer";
+    button.addEventListener("click",async()=>{if(button.disabled)return;button.disabled=true;try{await querySecurityNotifications(row.key);}finally{button.disabled=false;}});
+    actions.append(button);article.append(title,detail,actions);list.append(article);
+  }
+  list.scrollTop=scroll;
+  const alertsLink=byId("identity-alerts-link");alertsLink.hidden=only||!routes.has("/observability");
 }
 async function querySecurityNotifications(key=null){
   if(!securityAllowed())return;
   const epoch=securityEpoch,owner=session.username,role=session.role,csrf=session.csrf_token;
   const current=()=>epoch===securityEpoch&&securityAllowed()&&session.username===owner&&session.role===role&&session.csrf_token===csrf;
-  // El usuario no pierde su pulsación si la campana está consultando una fuente.
+  // Las escrituras esperan consultas en tránsito; nunca sobreviven a un cambio de sesión.
   if(key){while(securityBusy||busy){await new Promise(resolve=>setTimeout(resolve,50));if(!current())return;}}
   if(!current()||securityBusy||busy||(!key&&performance.now()-securityLast<2200))return;
-  const bulk=key==="read-all";
+  const bulk=key==="read-all",only=securityOnly();
   securityBusy=true;securityLast=performance.now();
   try{
-    const path="/api/v1/notification-security"+(bulk?"/read-all":key?"/"+key+"/read":"");
+    const path=(only?"/api/v1/notification-security":"/api/v1/notification-center")+(bulk?"/read-all":key?"/"+key+"/read":"");
     const headers=key?{"X-CSRF-Token":csrf,...(bulk?{"X-Netlab360-Read-All":"confirmed"}:{})}:{};
     const response=await fetch(path,{method:key?"POST":"GET",headers,credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(key?60000:20000)});
     if(!current())return;
     if(response.status===401||response.status===403){clearSecurityNotifications();return;}
-    if(response.status===429){if(key)byId("security-notification-status").textContent="No se confirmó la escritura; vuelva a consultar.";return;}
-    if(!response.ok)throw Error("SECURITY_NOTIFICATIONS_UNAVAILABLE");
+    if(response.status===429){if(key)byId("security-notification-status").textContent="No se confirmó la escritura; vuelva a consultar.";else if(!securityData)byId("security-notification-status").textContent="Consulta en curso; se actualizará automáticamente.";return;}
+    if(!response.ok)throw Error("NOTIFICATIONS_UNAVAILABLE");
     const data=await response.json();if(!current())return;
-    if(data.schema!=="NETLAB360_NOTIFICATION_CENTER_V1"||data.network_mutations_authorized!==false||!data.security||!Array.isArray(data.security.records)||data.security.records.length>100)throw Error("SECURITY_NOTIFICATIONS_INVALID");
-    const exact=Number.isSafeInteger(data.unread_count)&&data.unread_count>=0;
-    const known=Number.isSafeInteger(data.unread_visible_count)&&data.unread_visible_count>=0?data.unread_visible_count:0;
-    const count=exact?String(data.unread_count):known?"Al menos "+known:"Sin información";
-    securityKnown=known;byId("security-notification-read-all").disabled=known===0;
-    const badge=byId("security-notification-badge");badge.hidden=exact&&data.unread_count===0;badge.textContent=exact?String(data.unread_count):known?known+"+":"?";
-    byId("security-notification-bell").setAttribute("aria-label","Notificaciones de seguridad · No leídas: "+count);
-    byId("security-notification-count").textContent="No leídas: "+count;
-    byId("security-notification-status").textContent=data.security.transport!=="OK"?"Fuente no disponible.":data.security.truncated?"Cobertura parcial de auditoría.":data.security.display_truncated?"Página de avisos pendientes; el contador cubre el catálogo adquirido.":data.security.records.some(row=>row.read===false)?"":"Sin avisos no leídos en el alcance consultado.";
-    const list=byId("security-notification-list");list.replaceChildren();
-    for(const row of data.security.records.filter(row=>row.read===false)){
-      if(!/^[a-f0-9]{64}$/.test(row.key)||row.event!=="security")continue;
-      const article=document.createElement("article"),title=document.createElement("strong"),detail=document.createElement("p");
-      title.textContent=row.title+" · "+row.resource;detail.textContent=dateText(row.started_at_utc)+" · "+(row.read?"Leída":"No leída");detail.className="muted";article.append(title,detail);
-      if(!row.read){const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Leer";button.addEventListener("click",async()=>{if(button.disabled)return;button.disabled=true;try{await querySecurityNotifications(row.key);}finally{button.disabled=false;}});article.append(button);}
-      list.append(article);
-    }
+    const permittedSecurity=["MASTER","ADMIN","AUDITOR"].includes(role);
+    const validSection=x=>x&&Array.isArray(x.records)&&x.records.length<=200;
+    if(data.schema!=="NETLAB360_NOTIFICATION_CENTER_V1"||data.network_mutations_authorized!==false||
+      (only?(!validSection(data.security)||data.current||data.history):(!validSection(data.current)||!validSection(data.history)))||
+      (data.security&&(!permittedSecurity||!validSection(data.security))))throw Error("NOTIFICATIONS_INVALID");
+    securityData=data;drawIdentityNotifications();
     if(bulk){
       const b=data.bulk_read;
-      if(!b||!Number.isSafeInteger(b.marked_count)||b.marked_count<0||b.scope!=="security-authorized"||typeof b.coverage_complete!=="boolean")throw Error("BULK_READ_CONTRACT");
+      if(!b||!Number.isSafeInteger(b.marked_count)||b.marked_count<0||b.scope!==(only?"security-authorized":"all-authorized")||typeof b.coverage_complete!=="boolean")throw Error("BULK_READ_CONTRACT");
       byId("security-notification-status").textContent=b.marked_count+" lecturas nuevas confirmadas. "+(b.coverage_complete?"Catálogo autorizado consultado completo.":"Cobertura parcial: solo se leyeron los avisos conocidos; pueden existir otros.");
     }
     if(key)void refreshNotificationLog(true);
-  }catch{if(current()){securityKnown=0;byId("security-notification-read-all").disabled=true;byId("security-notification-list").replaceChildren();byId("security-notification-badge").hidden=true;byId("security-notification-count").textContent="Sin información.";byId("security-notification-status").textContent="Consulta no disponible.";}}
+  }catch{if(current()){securityData=null;securityKnown=0;byId("security-notification-read-all").disabled=true;byId("security-notification-list").replaceChildren();byId("security-notification-badge").hidden=true;byId("security-notification-count").textContent="Sin información.";byId("security-notification-status").textContent="Consulta no disponible.";}}
   finally{if(epoch===securityEpoch)securityBusy=false;}
 }
 securityBell.addEventListener("toggle",()=>{if(securityBell.open)void querySecurityNotifications();});
+securityFilter.addEventListener("change",drawIdentityNotifications);
 byId("security-notification-refresh").addEventListener("click",()=>void querySecurityNotifications());
 byId("security-notification-read-all").addEventListener("click",async event=>{
   const button=event.currentTarget;if(!securityAllowed()||button.disabled)return;
-  if(!window.confirm("¿Leer todos los avisos de seguridad autorizados, incluidos los no visibles? Si la fuente es parcial, solo se leerán los avisos conocidos."))return;
+  if(!window.confirm("¿Leer todos los avisos autorizados, incluidos los no visibles? Si la fuente es parcial, solo se leerán los conocidos. Las alertas activas y su atención no cambiarán."))return;
   button.disabled=true;try{await querySecurityNotifications("read-all");}finally{button.disabled=!securityAllowed()||securityKnown===0;}
 });
 setInterval(()=>{if(!securityAllowed()){if(!securityBell.hidden)clearSecurityNotifications();}else{securityBell.hidden=false;if(!document.hidden)void querySecurityNotifications();}},30000);
