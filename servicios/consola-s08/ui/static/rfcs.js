@@ -103,13 +103,18 @@ function createRfcView(identity, request) {
     // No convertimos contexto o extensiones en opciones de actuación.
     resilience=null;ordinary.replaceChildren();extensions.replaceChildren();
     const extra=data.resilience;
-    if(extra?.schema==="NETLAB360_RESILIENCE_CONTEXT_V1"&&extra.network_mutations_authorized===false&&Array.isArray(extra.ordinary_tests)&&Array.isArray(extra.extensions)&&extra.ordinary_tests.length<=7&&extra.extensions.length<=4){
+    if(extra?.schema==="NETLAB360_RESILIENCE_CONTEXT_V1"&&extra.network_mutations_authorized===false&&Array.isArray(extra.ordinary_tests)&&Array.isArray(extra.extensions)&&extra.ordinary_tests.length<=7&&extra.extensions.length<=12){
       resilience=extra;
       for(const row of extra.ordinary_tests){const li=document.createElement("li");li.textContent=`${row.title} · ${row.selections} selecciones del catálogo`;ordinary.append(li);}
       for(const row of extra.extensions){if(row.status!=="DESIGN_ONLY"||row.execution_enabled!==false)continue;const li=document.createElement("li");li.textContent=`${row.title}: ${row.limit}`;extensions.append(li);}
     }
     const prior=select.value;select.replaceChildren();
-    for(const s of catalog){const op=document.createElement("option");op.value=s.action;op.textContent=s.family+" · "+s.stimulus;select.append(op);}
+    // Agrupamos por familia y mantenemos el identificador exacto de cada propuesta autorizable.
+    const groups=new Map();
+    for(const s of catalog){
+      if(!groups.has(s.family)){const group=document.createElement("optgroup");group.label=s.family;groups.set(s.family,group);select.append(group);}
+      const op=document.createElement("option");op.value=s.action;op.textContent=s.stimulus;groups.get(s.family).append(op);
+    }
     if(catalog.some(s=>s.action===prior))select.value=prior;describe();
     await readAudit();
     if(!still())return;

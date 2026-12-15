@@ -48,6 +48,24 @@ class SupervisedHttpTests(unittest.TestCase):
     def test_arbitrary(self):
         h=self.login();self.assertEqual(self.submit(h,action='ens33').status_code,400);self.assertEqual(self.submit(h,command='ip link').status_code,400);self.assertEqual(self.submit(h,id='invalid').status_code,400)
     # Ninguna ruta web permite aprobar o ejecutar intervenciones administrativas.
+    def test_expanded_catalog_and_inert_request(self):
+        h=self.login(); result=self.client2.get('/api/v1/rfcs/catalog')
+        self.assertEqual(result.status_code,200)
+        data=result.json();self.assertEqual(len(data['scenarios']),42)
+        self.assertEqual(set(data['resilience']['scenarios']),{r['action'] for r in data['scenarios']})
+        self.assertFalse(data['network_mutations_authorized'])
+        preview=self.client2.post('/api/v1/rfcs/preview',headers=h,json={'action':'MULTISITE_ISOLATE'})
+        self.assertEqual(preview.status_code,200);self.assertFalse(preview.json()['approval_granted'])
+        request=self.submit(h,action='MULTISITE_ISOLATE')
+        self.assertEqual(request.status_code,202);self.assertEqual(request.json()['request']['state'],'PENDING')
+        self.assertFalse(request.json()['execution_enabled']);self.assertFalse(request.json()['network_mutations_authorized'])
+        self.assertEqual(self.client2.post('/api/v1/rfcs/requests/'+self.rid+'/execute',headers=h,json={}).status_code,404)
+
+    def test_expanded_viewer_cannot_request(self):
+        h=self.login('viewer','VIEWER');result=self.client2.get('/api/v1/rfcs/catalog')
+        self.assertEqual(result.status_code,200);self.assertEqual(len(result.json()['scenarios']),42)
+        self.assertEqual(self.submit(h,action='SITE_ISOLATE_S2').status_code,403)
+
     def test_no_web_authority(self):
         h=self.login()
         for path in ('/api/v1/rfcs/approve','/api/v1/rfcs/execute','/api/v1/rfcs/requests/'+self.rid+'/execute'):

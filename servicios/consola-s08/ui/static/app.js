@@ -22,6 +22,138 @@ function paintHeaderIdentity(element, owner, displayName = "") {
 }
 globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
 
+
+/* Avisos de transiciones autorizadas. No modificamos lectura, atención ni estado de red. */
+(() => {
+  "use strict";
+  const SOUND_KEY="netlab360.toast.sound.v1", LEDGER_KEY="netlab360.toast.ledger.v1";
+  const routes=new Set(["/wan","/lan","/observability","/administration"]);
+  const important=new Set(["warning","critical"]);
+  const recent=(value,now,limit)=>{const age=now-Date.parse(value);return Number.isFinite(age)&&age>=-5000&&age<=limit;};
+  const transition=(row,kind)=>JSON.stringify([row.rule,row.resource,row.started_at_utc,kind,kind==="security"?row.id??row.key??null:null]);
+  function select(data,now,previous=new Set()){
+    const rows=new Map(),observed=new Set();
+    const valid=(row)=>row&&typeof row.rule==="string"&&typeof row.resource==="string"&&
+      typeof row.title==="string"&&Number.isFinite(Date.parse(row.started_at_utc))&&important.has(row.severity);
+    const put=(row,kind,stamp)=>{const key=transition(row,kind);if(!rows.has(key))rows.set(key,{key,row,kind,stamp});};
+    const current=data?.current,history=data?.history,security=data?.security;
+    const fresh=current?.transport==="OK"&&recent(current.queried_at_utc,now,45000)&&Array.isArray(current.records);
+    if(fresh){
+      for(const row of current.records){
+        if(!valid(row))continue;
+        if(row.state==="pending")observed.add(transition(row,"pending"));
+        if(row.state==="firing"&&(recent(row.started_at_utc,now,120000)||previous.has(transition(row,"pending"))))put(row,"firing",row.started_at_utc);
+      }
+    }
+    if(history?.transport==="OK"&&Array.isArray(history.records)){
+      for(const row of history.records){
+        if(!valid(row)||!recent(row.received_at_utc,now,120000))continue;
+        if(row.event==="firing")put(row,"firing",row.received_at_utc);
+        // La resolución recibida no equivale a retorno funcional. Exigimos un corte vigente completo sin alerta del mismo recurso.
+        if(row.event==="resolved"&&Number.isFinite(Date.parse(row.ended_at_utc))&&Date.parse(row.ended_at_utc)>=Date.parse(row.started_at_utc)&&fresh&&!current.truncated&&
+          !current.records.some(a=>a.rule===row.rule&&a.resource===row.resource))put(row,"resolved",row.received_at_utc);
+      }
+    }
+    if(security?.transport==="OK"&&Array.isArray(security.records)){
+      for(const row of security.records)if(valid(row)&&row.event==="security"&&recent(row.started_at_utc,now,120000))put(row,"security",row.started_at_utc);
+    }
+    // Conservamos activación y resolución en el orden cronológico sin duplicar Prometheus y Alertmanager.
+    return {events:[...rows.values()].sort((a,b)=>Date.parse(a.stamp)-Date.parse(b.stamp)),observed:fresh&&!current.truncated?observed:previous};
+  }
+  function ledgerClaim(raw,scope,key,now){
+    const entries=Array.isArray(raw)?raw.filter(x=>x&&/^[a-f0-9]{64}$/.test(x.key)&&/^[a-f0-9]{64}$/.test(x.scope)&&Number.isFinite(x.at)&&x.at<=now&&now-x.at<=300000).slice(-511):[];
+    if(entries.some(x=>x.key===key&&x.scope===scope))return {entries,show:false};
+    const allowed=entries.filter(x=>x.scope===scope&&x.shown===true&&now-x.at<30000).length<3;
+    entries.push({key,scope,at:now,shown:allowed});return {entries,show:allowed};
+  }
+  const hash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),x=>x.toString(16).padStart(2,"0")).join("");
+  let generation=0, previous=new Set(), localSeen=new Set(), localTimes=[], region=null, panel=null, audio=null;
+  const timers=new Set();
+  let pref=false;
+  function loadPref(){try{return localStorage.getItem(SOUND_KEY)==="on";}catch{return false;}}
+  function status(message){const node=panel?.querySelector(".toast-audio-status");if(node)node.textContent=message;}
+  function reset(){
+    generation++;previous=new Set();localSeen.clear();localTimes=[];for(const id of timers)clearTimeout(id);timers.clear();
+    if(region)region.remove();if(panel)panel.remove();region=null;panel=null;
+    if(audio){const old=audio;audio=null;void old.close().catch(()=>{});}
+  }
+  function tone(ctx){
+    const oscillator=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime;
+    oscillator.frequency.setValueAtTime(660,t);gain.gain.setValueAtTime(.001,t);
+    gain.gain.exponentialRampToValueAtTime(.065,t+.025);gain.gain.exponentialRampToValueAtTime(.001,t+.16);
+    oscillator.connect(gain);gain.connect(ctx.destination);oscillator.start(t);oscillator.stop(t+.17);
+  }
+  function setup(menu,allowed){
+    if(panel&&panel.isConnected)return;
+    pref=loadPref();panel=document.createElement("div");panel.className="toast-preferences";
+    const label=document.createElement("label"),toggle=document.createElement("input"),test=document.createElement("button"),msg=document.createElement("span");
+    toggle.type="checkbox";toggle.checked=pref;label.append(toggle,document.createTextNode(" Sonido de avisos"));
+    test.type="button";test.className="secondary";test.textContent="Probar sonido";msg.className="toast-audio-status muted";msg.setAttribute("role","status");
+    panel.append(label,test,msg);menu.querySelector(".notification-controls")?.after(panel);
+    status(pref?"Active el audio mediante la prueba si el navegador lo bloquea.":"Silencio activado.");
+    toggle.addEventListener("change",()=>{if(!allowed())return;pref=toggle.checked;try{localStorage.setItem(SOUND_KEY,pref?"on":"off");}catch{}status(pref?"Sonido habilitado; utilice Probar sonido.":"Silencio activado.");});
+    test.addEventListener("click",async()=>{
+      if(!allowed())return;const g=generation;
+      try{const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;if(!Audio)throw Error("NO_AUDIO");
+        if(!audio||audio.state==="closed")audio=new Audio();const ctx=audio;
+        await ctx.resume();if(g!==generation||!allowed()||ctx.state!=="running")return;
+        tone(ctx);status("Prueba de audio reproducida; confirme que la escucha.");
+      }catch{if(g===generation&&allowed())status("Audio no disponible; se conservan los avisos visuales.");}
+    });
+  }
+  function display(event,menu,allowed,audioAllowed){
+    if(!allowed())return;
+    if(!region){region=document.createElement("section");region.className="netlab-toast-region";region.setAttribute("aria-label","Avisos recientes");document.body.append(region);}
+    const article=document.createElement("article"),message=document.createElement("div"),title=document.createElement("strong"),detail=document.createElement("p"),actions=document.createElement("div"),close=document.createElement("button");
+    article.className="netlab-toast";article.dataset.kind=event.kind==="resolved"?"recovery":event.row.severity;
+    message.setAttribute("role",event.row.severity==="critical"&&event.kind!=="resolved"?"alert":"status");message.setAttribute("aria-atomic","true");
+    title.textContent=event.kind==="resolved"?"Resolución recibida":event.row.severity==="critical"?"Alerta crítica":"Aviso importante";
+    detail.textContent=event.row.title+" · "+event.row.resource+(event.kind==="resolved"?" · Sin alerta vigente en el corte; retorno funcional no confirmado.":event.kind==="firing"?" · Activación observada.":" · Evento de seguridad.");
+    message.append(title,detail);actions.className="notification-actions";
+    const allowedRoutes=new Set((document.documentElement.dataset.allowedPages||"").split(" "));
+    if(routes.has(event.row.route)&&allowedRoutes.has(event.row.route)){const link=document.createElement("a");link.href=event.row.route;link.textContent="Ver recurso";actions.append(link);}
+    const bell=document.createElement("button");bell.type="button";bell.className="secondary";bell.textContent="Ver campana";
+    bell.addEventListener("click",()=>{if(allowed()){menu.open=true;menu.querySelector("summary")?.focus();}});actions.append(bell);
+    close.type="button";close.className="secondary";close.textContent="Cerrar aviso";
+    let timer;const dismiss=()=>{if(timer){clearTimeout(timer);timers.delete(timer);}article.remove();};
+    close.addEventListener("click",dismiss);actions.append(close);article.append(message,actions);region.append(article);
+    while(region.children.length>3)region.firstElementChild.remove();
+    // El cierre solo afecta la presentación; la campana y el historial siguen siendo las fuentes persistentes.
+    timer=setTimeout(()=>{timers.delete(timer);if(!article.matches(":focus-within")&&!article.matches(":hover"))article.remove();},15000);timers.add(timer);
+    if(audioAllowed&&loadPref()){
+      if(audio?.state==="running"){try{tone(audio);}catch{status("Audio no disponible; aviso visual conservado.");}}
+      else status("Audio bloqueado o no activado en esta página; utilice Probar sonido.");
+    }
+  }
+  async function ingest(data,token,now,menu,allowed){
+    if(!allowed()||typeof token!=="string"||!token||!Number.isFinite(now))return;
+    const g=generation,still=()=>g===generation&&allowed();setup(menu,()=>g===generation&&allowed());
+    const result=select(data,now,previous);previous=result.observed;
+    if(document.hidden)return;
+    for(const event of result.events){
+      if(!still()||document.hidden)return;
+      // No almacenamos token, nombre, recurso ni título; solo huellas efímeras por sesión.
+      try{
+        if(!navigator.locks||!crypto.subtle)throw Error("LOCAL_ONLY");
+        const scope=await hash("NETLAB360-TOAST-SCOPE|"+token),key=await hash(scope+"|"+event.key);
+        await navigator.locks.request("netlab360-toast-ledger-v1",()=>{
+          if(!still()||document.hidden)return;
+          const stamp=Date.now();const raw=JSON.parse(localStorage.getItem(LEDGER_KEY)||"[]");
+          const claim=ledgerClaim(raw,scope,key,stamp);localStorage.setItem(LEDGER_KEY,JSON.stringify(claim.entries));
+          if(claim.show)display(event,menu,still,true);
+        });
+      }catch{
+        if(!still()||document.hidden||localSeen.has(event.key))continue;
+        localSeen.add(event.key);if(localSeen.size>512)localSeen.delete(localSeen.values().next().value);
+        const stamp=Date.now();localTimes=localTimes.filter(t=>stamp-t<30000);
+        if(localTimes.length<3){localTimes.push(stamp);display(event,menu,still,false);}
+        status("Coordinación entre pestañas no disponible; sonido automático desactivado.");
+      }
+    }
+  }
+  globalThis.NetlabToast=Object.freeze({select,ledgerClaim,ingest,reset});
+})();
+
 const themeKey = "netlab360.theme.v1";
 const themes = ["auto", "light", "dark"];
 const systemTheme = matchMedia("(prefers-color-scheme: dark)");
@@ -1002,6 +1134,7 @@ function initializeConsole() {
   }
   function notificationAllowed(){return session!==null && session.role!=="ADMIN" && serverNow()<session.warningAt;}
   function resetNotifications(){
+    globalThis.NetlabToast.reset();
     notificationEpoch++;notificationBusy=false;notificationData=null;notificationLast=-Infinity;
     notificationContext=null;contextBusy=false;notificationFilter.value="all";securityOption.hidden=true;securityOption.disabled=true;
     notificationMenu.open=false;notificationMenu.hidden=true;notificationBadge.hidden=true;
@@ -1106,6 +1239,7 @@ function initializeConsole() {
       const data=await response.json();if(!current())return;
       if(data.schema!=="NETLAB360_NOTIFICATION_CENTER_V1"||data.network_mutations_authorized!==false||![data.current,data.history,...(data.security?[data.security]:[])].every(x=>x&&Array.isArray(x.records)&&x.records.length<=200))throw new Error("NOTIFICATIONS_CONTRACT");
       notificationData=data;drawNotifications();drawActiveNotifications();
+      void globalThis.NetlabToast.ingest(data,csrf,serverNow()*1000,notificationMenu,current).catch(()=>{});
       if(bulk){
         const b=data.bulk_read;
         if(!b||!Number.isSafeInteger(b.marked_count)||b.marked_count<0||b.scope!=="all-authorized"||typeof b.coverage_complete!=="boolean")throw Error("BULK_READ_CONTRACT");

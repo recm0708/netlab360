@@ -9,7 +9,7 @@ import sqlite3
 import stat
 import time
 
-from .rfc_contract import preview
+from .rfc_contract import supervised_preview as preview
 from . import rfc_trace
 from .rfc_store import secure, canonical, HEX_ID, HEX_DIGEST, TTL_NS, CAPACITY
 

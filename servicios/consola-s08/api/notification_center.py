@@ -33,6 +33,11 @@ def classify(labels):
     return name, site, '/observability'
 
 
+def severity(labels):
+    value = labels.get('severity')
+    return value if value in ('info', 'warning', 'critical') else 'unknown'
+
+
 def project_current(payload, received, transport):
     """Separar la consulta vigente de la recepción histórica de webhooks."""
     out = {'transport': transport, 'queried_at_utc': received,
@@ -62,7 +67,7 @@ def project_current(payload, received, transport):
                 raise ValueError('DUPLICATE_ALERT')
             seen.add(key)
             result.append({'rule': name, 'title': NAMES[name], 'resource': resource,
-                           'severity': 'warning', 'state': item['state'], 'started_at_utc': stamp,
+                           'severity': severity(labels), 'state': item['state'], 'started_at_utc': stamp,
                            'route': route})
         result.sort(key=lambda x: (x['state'] != 'firing', x['started_at_utc'], x['rule'], x['resource']))
         out.update(records=result[:200], firing_count=sum(r['state']=='firing' for r in result),
@@ -105,7 +110,7 @@ def project_history(data):
                 continue
             seen.add(key)
             result.append({'id': row['id'], 'rule': name, 'title': NAMES[name], 'resource': resource,
-                           'severity': 'warning', 'event': row['status'], 'started_at_utc': start,
+                           'severity': severity(labels), 'event': row['status'], 'started_at_utc': start,
                            'ended_at_utc': end, 'received_at_utc': received, 'route': route})
         out.update(total=total, records=result, truncated=total>len(rows))
     except (ValueError, KeyError, TypeError, AttributeError, OverflowError):

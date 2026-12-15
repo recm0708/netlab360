@@ -51,6 +51,15 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual(result['records'][0]['route'], '/observability')
         self.assertNotIn('labels', result['records'][0])
 
+    def test_severity_comes_from_source(self):
+        for severity in ('critical', 'warning', 'info', 'unexpected'):
+            expected=severity if severity!='unexpected' else 'unknown'
+            result=C.project_current(active(item(severity=severity)),NOW,'OK')
+            self.assertEqual(result['records'][0]['severity'],expected)
+            h=historical();h['records'][0]['labels']['severity']=severity
+            self.assertEqual(C.project_history(h)['records'][0]['severity'],expected)
+        self.assertEqual(C.project_current(active(item()),NOW,'OK')['records'][0]['severity'],'unknown')
+
     def test_source_unavailable(self):
         self.assertIsNone(C.project_current(None, NOW, 'UNAVAILABLE')['firing_count'])
         self.assertIsNone(C.project_history({'transport':'UNAVAILABLE'})['total'])

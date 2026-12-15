@@ -890,6 +890,7 @@ const securityFilter=byId("security-notification-filter");
 function securityAllowed(){return canSwitchAccount()&&serverAnchor+(performance.now()-monotonicAnchor)/1000<session.warning_at;}
 function securityOnly(){return session?.role==="ADMIN";}
 function clearSecurityNotifications(){
+  globalThis.NetlabToast.reset();
   securityEpoch++;securityBusy=false;securityLast=-Infinity;securityKnown=0;securityData=null;securityBell.open=false;securityBell.hidden=true;
   securityFilter.value="all";byId("security-notification-filter-label").hidden=true;
   byId("security-notification-read-all").disabled=true;
@@ -969,6 +970,7 @@ async function querySecurityNotifications(key=null){
       (only?(!validSection(data.security)||data.current||data.history):(!validSection(data.current)||!validSection(data.history)))||
       (data.security&&(!permittedSecurity||!validSection(data.security))))throw Error("NOTIFICATIONS_INVALID");
     securityData=data;drawIdentityNotifications();
+    void globalThis.NetlabToast.ingest(data,csrf,(serverAnchor+(performance.now()-monotonicAnchor)/1000)*1000,securityBell,current).catch(()=>{});
     if(bulk){
       const b=data.bulk_read;
       if(!b||!Number.isSafeInteger(b.marked_count)||b.marked_count<0||b.scope!==(only?"security-authorized":"all-authorized")||typeof b.coverage_complete!=="boolean")throw Error("BULK_READ_CONTRACT");

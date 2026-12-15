@@ -68,6 +68,13 @@ jobs:
           raise SystemExit(0 if result.wasSuccessful() else 1)
           PYTHON
 
+      - name: Validar avisos de notificaciones con Node.js del ejecutor
+        run: |
+          node --version
+          node --check servicios/consola-s08/ui/static/app.js
+          node --check servicios/consola-s08/ui/static/identity-access.js
+          node tests/test_s08_notification_toast.cjs
+
       - name: Auditar comentarios y estructura editorial
         run: python scripts/validacion/auditar_estilo_repositorio.py
 

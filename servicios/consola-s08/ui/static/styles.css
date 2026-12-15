@@ -1553,3 +1553,15 @@ td:is([data-state="ok"],[data-state="normal"]) .nl-status-chip::before { backgro
 .nl-dialog-heading { padding:.8rem 1rem; }
 .nl-dialog-content { padding:1rem; }
 @media(max-width:640px) { .nl-active-user { max-width:100%; flex:1 1 100%; } }
+
+/* Avisos no modales, con tokens de tema existentes y foco visible en sus controles. */
+.netlab-toast-region { position:fixed; top:72px; right:16px; z-index:1000; width:min(380px,calc(100vw - 32px)); display:grid; gap:8px; pointer-events:none; }
+.netlab-toast { pointer-events:auto; background:var(--surface); color:var(--text); border:1px solid var(--line); border-left:4px solid var(--warn); border-radius:9px; padding:12px; box-shadow:0 6px 20px #0003; overflow-wrap:anywhere; }
+.netlab-toast[data-kind="critical"] { border-left-color:var(--fault); }
+.netlab-toast[data-kind="recovery"] { border-left-color:var(--recovery); }
+.netlab-toast p { margin:5px 0 8px; }
+.netlab-toast .notification-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.toast-preferences { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:8px 0; }
+.toast-audio-status { flex-basis:100%; }
+.netlab-toast :is(button,a):focus-visible,.toast-preferences :is(button,input):focus-visible { outline:2px solid var(--accent) !important; outline-offset:2px !important; }
+@media(max-width:480px) { .netlab-toast-region { top:12px; right:8px; width:calc(100vw - 16px); } }

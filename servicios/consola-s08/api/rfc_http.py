@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 from . import sessions, identity_access, rfc_trace
 from .auth_http import COOKIE, MAX_BODY, require_origin
-from .rfc_contract import catalog, preview
+from .rfc_contract import catalog, preview, supervised_catalog, supervised_preview
 from . import resilience_catalog
 
 
@@ -34,7 +34,7 @@ def register_rfc(app: FastAPI, directory, transport=None):
         if request.query_params:
             raise HTTPException(400)
         return {"schema": "NETLAB360_S08_RFC_CATALOG_V1", "mode": "PREVIEW_ONLY",
-                "scenarios": catalog(), "resilience": resilience_catalog.project(), "supervised_requests_enabled": transport is not None and (not identity_access.v4_enabled(request) or actor["role"] in ("OPERATOR", "MASTER")), "approval_granted": False,
+                "scenarios": supervised_catalog() if transport is not None else catalog(), "resilience": resilience_catalog.project(supervised=transport is not None), "supervised_requests_enabled": transport is not None and (not identity_access.v4_enabled(request) or actor["role"] in ("OPERATOR", "MASTER")), "approval_granted": False,
                 "network_mutations_authorized": False}
 
     # Exigimos operador, CSRF y una solicitud JSON válida para la vista previa sin ejecución.
@@ -51,7 +51,8 @@ def register_rfc(app: FastAPI, directory, transport=None):
                 raise HTTPException(413)
             raw.extend(chunk)
         try:
-            result = preview(json.loads(bytes(raw), object_pairs_hook=unique_object))
+            selector = supervised_preview if transport is not None else preview
+            result = selector(json.loads(bytes(raw), object_pairs_hook=unique_object))
         except (ValueError, TypeError, RecursionError, UnicodeError):
             raise HTTPException(400) from None
         if await identity(request, operator=True, csrf=True) != actor:
@@ -142,7 +143,7 @@ def register_rfc(app: FastAPI, directory, transport=None):
         owner=await own(request,write=True)
         data=await body(request)
         if set(data)!={'id','action'} or type(data['id']) is not str or not re.fullmatch(r'[0-9a-f]{32}',data['id']): raise HTTPException(400)
-        try: preview({'action':data['action']})
+        try: supervised_preview({'action':data['action']})
         except ValueError: raise HTTPException(400) from None
         return await send(request,owner,'request',write=True,id=data['id'],action=data['action'])
 

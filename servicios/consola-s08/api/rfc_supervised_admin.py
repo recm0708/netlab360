@@ -15,7 +15,7 @@ from . import identity_coordination
 
 STATE=Path('/var/lib/netlab360-s08-rfc')
 ADMIN=Path('/usr/local/libexec/netlab360/s08-rfc-admin.py')
-ADMIN_SHA='0bc702b8eccdc08f2a36bc7b4f3b1b2fb4e4eeaaceb29e29a29e13d1ef1628b7'
+ADMIN_SHA='4477e3d0189dd51d245e6cb2fb1767df04d53076392cd09a11d164cf62e662db'
 ENV={'PATH':'/usr/sbin:/usr/bin:/sbin:/bin','HOME':'/root','LC_ALL':'C.UTF-8'}
 # La comprobación de sesión se ejecuta sin privilegios, sobre la base de la aplicación.
 CHECK="""import json,sqlite3,sys,time,os,stat,re

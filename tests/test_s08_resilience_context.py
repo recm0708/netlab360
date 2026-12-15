@@ -36,6 +36,14 @@ class ContextTests(unittest.TestCase):
             with self.assertRaises(ValueError): R.preview({'action':row['title']})
         self.assertTrue(C.project()['ordinary_tests'])
 
+    def test_expanded_matrix_remains_non_executable(self):
+        result=C.project()
+        self.assertEqual(len(result['extensions']),12)
+        self.assertEqual(len({r['title'] for r in result['extensions']}),12)
+        for name in ('Router virtual','Switch virtual','Servidor o contenedor','Segmento/VLAN','Sede HQ','Sede S1','Sede S2','Topología lógica completa','Nodo VM completo'):
+            self.assertIn(name,{r['title'] for r in result['extensions']})
+        self.assertEqual(len(R.catalog()),6)
+
     def test_ui_context_is_separate(self):
         html=(ROOT/'servicios/consola-s08/ui/index.html').read_text()
         js=(ROOT/'servicios/consola-s08/ui/static/rfcs.js').read_text()

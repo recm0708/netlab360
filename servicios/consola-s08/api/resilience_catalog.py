@@ -13,14 +13,22 @@ DETAIL = {
 
 # Son alcances de estudio, no identificadores que el broker acepte.
 EXTENSIONS = (
-    ('Enlace WAN de respaldo', 'Evaluar la pérdida de redundancia sin afirmar conmutación si el principal sigue activo.'),
-    ('Router o sucursal', 'Evaluar indisponibilidad local. Un router único por sede no dispone de redundancia de router.'),
-    ('Servicio o dominio independiente', 'Evaluar aislamiento y retorno con guarda propia; no confundir recuperación con conmutación.'),
-    ('Mantenimiento de topología o VM', 'Operación administrativa separada; exige quiescencia, respaldo, canal de gestión y retorno independiente.'),
+    ('Enlace WAN de respaldo', 'Candidato administrativo: WAN_BACKUP_S1/S2; exige principal operativo, alerta real, FIB y retorno. Pendiente de instalación y ensayo; no implica conmutación.'),
+    ('Enlace LAN y puerto/interfaz', 'Candidato administrativo: LAN_PORT_HQ/S1/S2 para puertos de servicios; pendiente de instalación y ensayo. SDN_PORT y LACP_MEMBER conservan sus recursos fijos.'),
+    ('Segmento/VLAN', 'Candidato administrativo: nueve VLAN_GATEWAY para pérdida de puerta de enlace, pendiente de ensayo. No acredita aislamiento completo de capa 2.'),
+    ('Router virtual', 'Candidato administrativo ROUTER_ISOLATE_HQ/S1/S2: aislamiento de interfaces de datos sin detener FRR. Pendiente de ensayo; no equivale a apagar el contenedor.'),
+    ('Switch virtual', 'Candidato administrativo: LAN_SWITCH_HQ/S1/S2 para bridge lógico LAN; pendiente de instalación y ensayo. No equivale a apagar la sede.'),
+    ('Servidor o contenedor', 'Detención controlada propuesta: identificar servicio, dependencias y persistencia; verificar aplicación, no solo proceso.'),
+    ('Servicio o dominio independiente', 'Detención controlada propuesta: comprobar fuente real, dependencias, guarda de retorno y respuesta funcional. HTTP_HA cubre solo el backend HQ.'),
+    ('Sede HQ', 'Candidato administrativo SITE_ISOLATE_HQ: aislamiento WAN y bridge LAN; no detiene servicios ni el contenedor. Pendiente de ensayo.'),
+    ('Sede S1', 'Candidato administrativo SITE_ISOLATE_S1: aislamiento WAN y bridge LAN; pendiente de ensayo, no apagado de contenedor.'),
+    ('Sede S2', 'Candidato administrativo SITE_ISOLATE_S2: aislamiento WAN y bridge LAN; pendiente de ensayo, no apagado de contenedor.'),
+    ('Topología lógica completa', 'Candidato MULTISITE_ISOLATE para WAN/LAN multisede; no detiene SDN ni la VM. El apagado completo requiere recuperación externa y evidencia independiente.'),
+    ('Nodo VM completo', 'Mantenimiento separado: respaldo, canal VMware independiente, arranque y recuperación externa; no apagar host físico ni ens33.'),
 )
 
 
-def project():
+def project(*, supervised=False):
     """Presentar contexto sin cambiar los datos que vinculan y autorizan una RFC."""
     rows = rfc_contract.catalog()
     if {r['action'] for r in rows} != set(DETAIL) or len(rows) != len(DETAIL):
@@ -35,6 +43,34 @@ def project():
             'result': 'Antecedente aceptado; sin resultado de un ensayo actual.',
             'execution_enabled': False,
         }
+    # Presentamos objetivos y límites adicionales sin atribuir un ensayo real ni autorizar cambios.
+    if supervised:
+        for row in rfc_contract.supervised_catalog()[len(rows):]:
+            action=row['action']; family=row['family']
+            impact='Puede interrumpir tráfico de datos; no afecta el plano administrativo.'
+            evidence='Identidad fija, observación real del estímulo, alerta operacional y retorno funcional.'
+            if action.startswith('WAN_BACKUP_'):
+                impact='Pérdida de redundancia, no implica conmutación; el principal debe continuar operativo.'
+                evidence='Estado del respaldo, alerta WAN, FIB principal y conectividad antes/durante/después.'
+            elif family=='VLAN':
+                impact='Pérdida de la puerta de enlace; no equivale a apagar todo el segmento de capa 2.'
+                evidence='Identidad VLAN, alerta de subinterfaz, acceso a puerta de enlace y retorno.'
+            elif family=='Servicio HTTP':
+                impact='Interrumpe el frontal HTTP, no apaga la VM ni los backends; la conectividad IP debe permanecer disponible.'
+                evidence='Estado de unidad, dos backends saludables, rechazo TCP, alertas TCP/HTTP reales y retorno del frontal.'
+            elif family=='Segmento VLAN':
+                impact='Aislamiento de todos los puertos dedicados y puerta de enlace de una VLAN; conserva el troncal y las otras VLAN.'
+                evidence='Membresía L2 exacta, journal por miembro, alerta real de VLAN, acceso remoto y continuidad de VLAN vecinas.'
+            elif family in ('Router','Sede','Multisede'):
+                impact='Aislamiento lógico WAN/LAN: no detiene el proceso FRR, el contenedor, el dominio SDN ni la VM.'
+                evidence='Identidad por miembro, journal previo, alertas WAN, ICMP/FIB y restauración de todos los miembros propios.'
+            scenarios[action]={
+                'goal':row['stimulus'], 'impact':impact, 'watchdog_seconds_reference':120,
+                'preconditions':'Preflight, exclusión, autorización administrativa separada y watchdog previo a la intervención.',
+                'evidence_required':evidence, 'restoration':row['restoration'],
+                'result':'Candidato local validado por pruebas automatizadas; pendiente de ensayo real y aceptación.',
+                'execution_enabled':False,
+            }
     jobs = job_contract.catalog()
     families = {
         'test.ping.short': 'Conectividad, RTT y pérdida (corta)', 'test.ping.long': 'Conectividad, RTT y pérdida (larga)',
