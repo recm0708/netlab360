@@ -260,6 +260,8 @@ class StructureTests(unittest.TestCase):
             return (high + 0.05) / (low + 0.05)
 
         history = (UI / "static/history.js").read_text(encoding="utf-8")
+        # Contrastamos las relaciones de luminancia de los tokens semánticos
+        # en los temas oscuro, claro y automático.
         for selector in (":root", ':root[data-theme="light"]', ":root:not([data-theme])"):
             colors = palette(selector)
             for state in ("ok", "warn", "fault", "recovery", "unknown", "text", "muted", "accent"):

@@ -63,6 +63,8 @@ class TestS05LACPS1Failover(unittest.TestCase):
             "alias": "S05_S1_1234567890abcdef",
             "before": {"mgmt": {}, "switch": {}},
         }
+        # Aislamos las operaciones LACP de S1 y verificamos las llamadas de
+        # restauración mediante sustitutos controlados.
         with ExitStack() as stack:
             stack.enter_context(mock.patch.object(module, "precheck", return_value=record))
             stack.enter_context(mock.patch.object(

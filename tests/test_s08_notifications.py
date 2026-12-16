@@ -105,6 +105,8 @@ class HttpTests(unittest.TestCase):
         from fastapi.testclient import TestClient
         from netlab360_s08_notifications import security, sessions, storage
         from netlab360_s08_notifications.main import create_app
+        # Creamos usuarios sintéticos para comprobar el acceso autorizado al
+        # historial de notificaciones sin consultar datos privados.
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / "estado"
             storage.initialize(directory)

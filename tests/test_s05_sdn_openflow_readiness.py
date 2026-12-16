@@ -25,6 +25,8 @@ class OpenFlowReadinessTests(unittest.TestCase):
     """Simulamos la disponibilidad del controlador autorizado sin crear bridges, enlaces ni recursos de red."""
     def test_expected_controller_connected(self):
         """Comprobamos que la conexión corresponde al controlador asociado al bridge previsto y no a otro controlador disponible."""
+        # Simulamos la identidad del controlador y el estado de conexión para
+        # acreditar el contrato de consulta OpenFlow.
         with patch.object(
             sdn, "ovs",
             side_effect=[
@@ -123,6 +125,8 @@ class OpenFlowReadinessTests(unittest.TestCase):
         def sleep(seconds):
             clock[0] += seconds
 
+        # Utilizamos un reloj simulado para verificar el agotamiento del plazo
+        # sin esperar ni intervenir el controlador real.
         with (
             patch.object(
                 sdn.time, "monotonic",
@@ -150,6 +154,8 @@ class OpenFlowReadinessTests(unittest.TestCase):
         def sleep(seconds):
             clock[0] += seconds
 
+        # Reproducimos consultas transitoriamente vencidas para comprobar la
+        # tolerancia del mecanismo de espera.
         with (
             patch.object(
                 sdn.time, "monotonic",
@@ -169,6 +175,8 @@ class OpenFlowReadinessTests(unittest.TestCase):
 
     def test_identity_error_not_retried(self):
         """Impedimos que un controlador con identidad incompatible sea tratado como un problema transitorio de disponibilidad."""
+        # Exigimos rechazo inmediato cuando la identidad del controlador no
+        # coincide, sin tratarlo como retraso recuperable.
         with (
             patch.object(
                 sdn, "openflow_connected",

@@ -298,6 +298,8 @@ class SDNRecoveryTests(unittest.TestCase):
 
         identity = "a" * 64
 
+        # Simulamos las precondiciones y operaciones SDN sobre recursos
+        # existentes para contrastar su recuperación.
         with (
             patch.object(
                 sdn,
@@ -333,6 +335,8 @@ class SDNRecoveryTests(unittest.TestCase):
 
         state = {"status": "active"}
 
+        # Contrastamos las operaciones previstas cuando la recuperación
+        # detecta recursos que no pueden reutilizarse.
         with (
             patch.object(
                 sdn,
@@ -364,6 +368,8 @@ class SDNRecoveryTests(unittest.TestCase):
 
         snapshots = []
 
+        # Aislamos las operaciones privilegiadas de recuperación SDN para
+        # verificar el tratamiento de las condiciones simuladas.
         with (
             patch.object(
                 sdn,

@@ -162,6 +162,8 @@ class LanValidatorManagementTests(unittest.TestCase):
 
         v = self.validator
 
+        # Preparamos un estado LAN temporal para contrastar la identidad
+        # histórica sin utilizar los archivos operacionales.
         with tempfile.TemporaryDirectory() as directory:
 
             state = Path(directory) / "lan-state.json"

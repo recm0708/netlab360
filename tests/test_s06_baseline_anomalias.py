@@ -32,6 +32,8 @@ class BaselineMLTests(unittest.TestCase):
         folder=m.RAW/session
         folder.mkdir(mode=0o700)
         lines=[]
+        # Construimos ventanas sintéticas normales con etiquetas y alcance
+        # explícitos para verificar el tratamiento de la línea base.
         for j in range(1,n+1):
             r={
                 "schema":m.SCHEMA,"session_id":session,

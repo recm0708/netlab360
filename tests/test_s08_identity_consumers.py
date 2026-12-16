@@ -156,6 +156,8 @@ class CoordinationTests(unittest.TestCase):
     """Usamos un inode temporal propiedad del proceso para probar el contrato de exclusión."""
     def test_contention_and_release(self):
         """Impedimos dos operaciones concurrentes y liberamos la exclusión tras una excepción."""
+        # Contrastamos la exclusión mutua y liberación del bloqueo ante
+        # concurrencia y excepciones mediante un archivo temporal.
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/'lock'; p.touch(mode=0o640);p.chmod(0o640)
             uid,gid=os.geteuid(),p.stat().st_gid

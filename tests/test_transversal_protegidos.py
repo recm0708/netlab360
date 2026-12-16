@@ -106,12 +106,16 @@ class ProtectedInstallationTests(unittest.TestCase):
 
         rows[0]["destino"] = "/usr/local/libexec/other"
 
+        # Construimos un manifiesto temporal para comprobar las restricciones
+        # del instalador de recursos protegidos.
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             manifest = root / installer.MANIFEST
 
             manifest.parent.mkdir(parents=True)
 
+            # Serializamos las entradas del manifiesto mediante el esquema
+            # esperado para contrastar sus campos y validaciones.
             with manifest.open("w", encoding="utf-8") as f:
                 writer = csv.DictWriter(
                     f,

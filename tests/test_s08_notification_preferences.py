@@ -148,6 +148,8 @@ class HttpTests(unittest.TestCase):
         from fastapi.testclient import TestClient
         from netlab_pref_test import sessions
         from netlab_pref_test.main import create_app
+        # Preparamos usuarios de lectura y operación para contrastar
+        # reconocimiento, permisos y protección CSRF.
         with tempfile.TemporaryDirectory() as tmp:
             directory=Path(tmp)/'estado';storage.initialize(directory);storage.migrate(directory)
             for u,r in [('viewer','VIEWER'),('operator','OPERATOR')]:security.create_user(directory,u,'synthetic test phrase only',r)
@@ -177,14 +179,21 @@ class HttpTests(unittest.TestCase):
             d['current']['records']=[r,dict(r,resource='hq-s1-icmp'),dict(r,resource='hq-s2-icmp')]
             d['current']['firing_count']=3;d['history']['truncated']=True
             return d
+        # Aislamos la persistencia para comprobar lecturas consecutivas y
+        # masivas sin modificar alertas reales.
         with tempfile.TemporaryDirectory() as tmp:
             directory=Path(tmp)/'estado';storage.initialize(directory);storage.migrate(directory)
             security.create_user(directory,'viewer','synthetic test phrase only','VIEWER')
+            # Vinculamos las escrituras a una sesión de prueba, origen y
+            # confirmación explícita del alcance.
             with TestClient(create_app(directory),base_url='http://127.0.0.1:9140') as client:
                 base='/api/v1/notification-center';token=sessions.issue(directory,'viewer')
                 client.cookies.set('netlab360_session',token['token'])
                 headers={'Origin':'http://127.0.0.1:9140','X-CSRF-Token':token['csrf_token']}
                 confirmed={**headers,'X-Netlab360-Read-All':'confirmed'}
+                # Contrastamos el límite de consultas, las lecturas
+                # consecutivas, las denegaciones y la confirmación de lectura
+                # masiva.
                 with patch.object(C,'collect',side_effect=catalog):
                     first=client.get(base);self.assertEqual(first.status_code,200)
                     keys=[r['key'] for r in first.json()['current']['records']]

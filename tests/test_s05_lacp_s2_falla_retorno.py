@@ -63,6 +63,8 @@ class TestS05LACPS2Failover(unittest.TestCase):
             "alias": "S05_S2_1234567890abcdef",
             "before": {"mgmt": {}, "switch": {}},
         }
+        # Contrastamos la degradación y recuperación de S2 con identidades y
+        # operaciones simuladas.
         with ExitStack() as stack:
             stack.enter_context(mock.patch.object(module, "precheck", return_value=record))
             stack.enter_context(mock.patch.object(

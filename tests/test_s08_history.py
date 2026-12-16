@@ -129,6 +129,8 @@ class HistoryHttpTests(unittest.TestCase):
             storage.migrate(directory)
             security.create_user(directory,"viewer","synthetic test phrase only","VIEWER")
             token=sessions.issue(directory,"viewer")["token"]
+            # Comprobamos autenticación, rutas y ventanas históricas
+            # permitidas antes de consultar el proveedor de observabilidad.
             with TestClient(create_app(directory),base_url="http://127.0.0.1:9140") as client:
                 path="/api/v1/history/collection/5m"
                 with patch.object(h,"collect",return_value=h.project("collection","5m",END,fixture("collection"),"OK")) as collect:

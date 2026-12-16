@@ -100,9 +100,13 @@ class ProviderTests(unittest.TestCase):
             "inference": args["inference"],
         }
 
+        # Fijamos el reloj monotónico para contrastar los límites temporales
+        # de adquisición del proveedor.
         with patch.object(
             provider.time, "monotonic", return_value=102.0
         ):
+            # Fijamos el instante de adquisición y sustituimos la fuente NOC
+            # por evidencia controlada.
             with patch.object(
                 provider.acquisition, "now", return_value=END
             ):
@@ -146,6 +150,8 @@ class ProviderTests(unittest.TestCase):
             "inference": (None, NOW, "NOT_STARTED"),
         }
 
+        # Aislamos el tiempo y las fuentes de adquisición para contrastar el
+        # comportamiento del proveedor con entradas de prueba.
         with patch.object(
             provider.time, "monotonic", return_value=102.0
         ):
@@ -191,17 +197,25 @@ class ProviderTests(unittest.TestCase):
         incoming = BytesIO(contract.canonical(request))
         outgoing = BytesIO()
 
+        # Simulamos la invocación del trabajador sin modificar los argumentos
+        # del proceso operacional.
         with patch.object(
             provider.sys, "argv", ["proveedor_rca.py"]
         ):
+            # Entregamos la solicitud serializada mediante una entrada
+            # estándar simulada.
             with patch.object(
                 provider.sys, "stdin",
                 SimpleNamespace(buffer=incoming)
             ):
+                # Capturamos exclusivamente la salida estándar del trabajador
+                # para comprobar su contrato.
                 with patch.object(
                     provider.sys, "stdout",
                     SimpleNamespace(buffer=outgoing)
                 ):
+                    # Controlamos el reloj de ejecución para contrastar la
+                    # duración y vigencia de la respuesta.
                     with patch.object(
                         provider.time, "monotonic",
                         return_value=102.0
@@ -374,6 +388,8 @@ class ProviderTests(unittest.TestCase):
 
         fixed = datetime.fromisoformat(END)
 
+        # Fijamos el instante de verificación para comprobar la
+        # correspondencia entre solicitud y respuesta del trabajador.
         with patch.object(supervisor, "datetime") as clock:
             clock.now.return_value = fixed
 
@@ -417,6 +433,8 @@ class ProviderTests(unittest.TestCase):
     def test_atomic_publication(self):
         raw = contract.canonical(contract.build(rca_fixture()))
 
+        # Preparamos un directorio temporal y metadatos controlados para
+        # contrastar la custodia de los artefactos RCA.
         with TemporaryDirectory() as tmp:
             path = Path(tmp)
             path.chmod(0o750)

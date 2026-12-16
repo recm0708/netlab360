@@ -34,6 +34,8 @@ def load(site):
 class TestS05SucursalesLACP(unittest.TestCase):
     def test_identidad_de_sede_y_no_colision_con_hq(self):
         for site, (sw, client, ip, gw, vlan, protected) in SITES.items():
+            # Contrastamos el direccionamiento, VLAN, recursos protegidos y
+            # propiedad de cada agregado de sucursal.
             with self.subTest(site=site):
                 m = load(site)
                 self.assertEqual(m.SW, sw)

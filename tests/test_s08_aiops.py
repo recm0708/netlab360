@@ -292,6 +292,8 @@ class AiopsHttpTests(unittest.TestCase):
 
         self.login("operator")
 
+        # Verificamos el rechazo de parámetros y métodos no autorizados antes
+        # de consultar el proveedor AIOps.
         with patch.object(reader,"collect") as collect:
 
             for query in ("?path=x","?command=x","?refresh=true"):

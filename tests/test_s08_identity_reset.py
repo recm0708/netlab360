@@ -71,6 +71,9 @@ class BootstrapTests(unittest.TestCase):
         import tempfile
         from pathlib import Path
         from contextlib import closing
+        # Preparamos un almacenamiento migrado y un factor sintético para
+        # contrastar la recuperación administrativa sin usar identidades
+        # reales.
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp)/'estado'
             storage = accounts.persistence.storage

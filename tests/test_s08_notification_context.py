@@ -134,10 +134,17 @@ class SixRoleTests(unittest.TestCase):
         grants['ADMIN']=sessions.login(self.directory,'test-admin',self.P,self.fresh(seed),self.key)
         grants['MASTER']=sessions.login(self.directory,self.M,self.P,self.fresh(),self.key)
         read_shared=False
+        # Sustituimos las fuentes operacionales y de seguridad para comprobar
+        # los alcances sin adquirir registros privados.
         with patch.object(center,'collect',side_effect=alerts) as operational, patch.object(ctx,'collect_security',side_effect=sec) as security:
+            # Contrastamos individualmente las sesiones y los permisos
+            # esperados de cada perfil.
             for role,grant in grants.items():
                 self.assertIsNotNone(grant,role)
                 self.assertEqual(grant['scope'],'FULL',role)
+                # Verificamos el alcance del registro de lecturas, su
+                # paginación y la separación entre consultas propias y
+                # globales.
                 with TestClient(main.create_app(self.directory,identity_key=self.key),base_url='http://127.0.0.1:9140') as client:
                     client.cookies.set(http.COOKIE,grant['token'])
                     expected=role in ctx.SECURITY_ROLES
@@ -178,6 +185,8 @@ class SixRoleTests(unittest.TestCase):
             def many_security(*args):
                 """Proyectamos un catálogo sintético que supera el máximo visible."""
                 return {'transport':'OK','records':[ctx.security_projection([event(i)],NOW)['records'][0] for i in range(10,160)],'truncated':False}
+            # Simulamos una fuente de seguridad extensa para comprobar la
+            # lectura masiva autorizada y sus límites por perfil.
             with patch.object(ctx,'collect_security',side_effect=many_security):
                 for role in ('VIEWER','OPERATOR','SUPPORT','AUDITOR','ADMIN','MASTER'):
                     grant=grants[role]

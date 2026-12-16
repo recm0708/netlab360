@@ -363,6 +363,8 @@ class HttpTests(unittest.TestCase):
         from fastapi.testclient import TestClient
         from netlab360_s08_observation import security, sessions, storage
         from netlab360_s08_observation.main import create_app
+        # Verificamos las rutas de observabilidad con una sesión de lectura y
+        # un almacenamiento temporal independiente.
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / "estado"
             storage.initialize(directory)

@@ -199,6 +199,8 @@ class DocsTests(unittest.TestCase):
         from netlab360_s08_docs import storage, identity_storage, docs_http
         from netlab360_s08_docs.main import create_app
         methods = {"get", "post", "put", "patch", "delete", "head", "options"}
+        # Aislamos el almacenamiento y los transportes de la aplicación para
+        # contrastar los esquemas API sin ejecutar intervenciones.
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / "estado"
             storage.initialize(directory)
@@ -268,6 +270,8 @@ class DocsTests(unittest.TestCase):
         from fastapi.testclient import TestClient
         from netlab360_s08_docs import storage, security, sessions
         from netlab360_s08_docs.main import create_app
+        # Preparamos identidades sintéticas y rutas documentales para
+        # comprobar el acceso al explorador según permisos.
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / "estado"
             storage.initialize(directory)
@@ -277,6 +281,8 @@ class DocsTests(unittest.TestCase):
             app = create_app(directory)
             routes = ("/docs", "/docs?embedded=1", "/openapi.json", "/docs/init.js",
                       "/docs/theme.css", "/docs/assets/swagger-ui.css")
+            # Contrastamos las respuestas sin sesión, con VIEWER y con
+            # OPERATOR, incluida la disponibilidad de los recursos Swagger.
             with TestClient(app, base_url="http://127.0.0.1:9140") as client:
                 for route in routes:
                     self.assertEqual(client.get(route).status_code, 401)

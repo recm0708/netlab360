@@ -85,6 +85,8 @@ class GrafanaTests(unittest.TestCase):
             self.assertEqual(panels[i]["type"], "state-timeline")
             self.assertFalse(panels[i]["fieldConfig"]["defaults"]["custom"]["spanNulls"])
         self.assertEqual(panels[3]["fieldConfig"]["defaults"]["unit"], "ms")
+        # Verificamos las tablas de cobertura y sus transformaciones para
+        # conservar los denominadores y las muestras ausentes.
         for i, nominal in ((6, 30), (8, 90), (10, 360)):
             p = panels[i]
             self.assertEqual(p["type"], "table")
@@ -108,6 +110,8 @@ class GrafanaTests(unittest.TestCase):
     def test_sli_cards(self):
         dashboard = json.loads((CONFIG / "dashboards/sondas.json").read_text())
         panels = {p["id"]: p for p in dashboard["panels"]}
+        # Contrastamos dimensiones, ubicación y presentación de los
+        # indicadores y tablas de cobertura complementarias.
         for panel_id in (5, 7, 9):
             panel = panels[panel_id]
             self.assertEqual(panel["type"], "stat")

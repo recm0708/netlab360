@@ -21,6 +21,8 @@ def meta_session(folder: Path, token="0123456789abcdef",
                  label="DEGRADED", windows=4):
     folder.mkdir(parents=True)
     rows=[]
+    # Generamos ventanas por sesión con etiquetas verificadas y estados
+    # coherentes del mecanismo de protección.
     for i in range(1,windows+1):
         x={
             "schema":m.WINDOW_SCHEMA, "session_id":folder.name,

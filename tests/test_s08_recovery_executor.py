@@ -204,6 +204,8 @@ class RecoveryServiceTests(unittest.TestCase):
             for unit in names
         ]
 
+        # Verificamos el orden relativo de servicios dependientes para impedir
+        # una recuperación prematura.
         for before, after in (
             (
                 "netlab360-s08-observe-bb-hq.service",

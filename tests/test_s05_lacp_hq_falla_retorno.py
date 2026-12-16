@@ -54,6 +54,8 @@ class TestS05LACPHQFailover(unittest.TestCase):
             "alias": "S05_HQ_1234567890abcdef",
             "before": {"mgmt": {}, "switch": {}},
         }
+        # Simulamos la adquisición, intervención y salvaguarda de HQ para
+        # comprobar el retorno sin alterar interfaces reales.
         with ExitStack() as stack:
             stack.enter_context(mock.patch.object(module, "precheck", return_value=record))
             stack.enter_context(mock.patch.object(

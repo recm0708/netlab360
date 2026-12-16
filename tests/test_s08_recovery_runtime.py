@@ -92,6 +92,8 @@ class PersistentUnitTests(unittest.TestCase):
             "/etc/systemd/system/" + units.TEMPLATE
         )
 
+        # Sustituimos la lectura de una definición systemd para contrastar su
+        # tratamiento sin consultar archivos instalados.
         with patch.object(
             runtime, "read",
             return_value=(
@@ -339,6 +341,8 @@ class DropInContractTests(unittest.TestCase):
 
         unit = runtime.CONSOLE_UNIT
 
+        # Representamos una definición efectiva con el complemento autorizado
+        # de la consola.
         with patch.object(
             runtime,
             "read",
@@ -360,6 +364,8 @@ class DropInContractTests(unittest.TestCase):
 
         unit = runtime.CONSOLE_UNIT
 
+        # Contrastamos el rechazo de complementos ajenos agregados a la
+        # definición efectiva.
         with patch.object(
             runtime,
             "read",
@@ -383,6 +389,8 @@ class DropInContractTests(unittest.TestCase):
 
         unit = runtime.CONSOLE_UNIT
 
+        # Simulamos una unidad sin el complemento esperado para comprobar las
+        # restricciones de recuperación.
         with patch.object(
             runtime,
             "read",
@@ -438,6 +446,8 @@ class DropInContractTests(unittest.TestCase):
 
             return Path("/etc/systemd/system") / unit
 
+        # Sustituimos la adquisición de unidades efectivas para verificar el
+        # alcance de las definiciones comprobadas.
         with (
             patch.object(
                 runtime, "effective_unit",
@@ -494,6 +504,8 @@ class ProtectedMetadataTests(unittest.TestCase):
         path = Path(runtime.CONSOLE_DROPIN)
         data = b"protected configuration"
 
+        # Reproducimos una denegación de lectura de metadatos para comprobar
+        # el tratamiento seguro de la ruta.
         with (
             patch.object(
                 Path, "lstat",
@@ -526,6 +538,8 @@ class ProtectedMetadataTests(unittest.TestCase):
 
         path = Path(runtime.CONSOLE_DROPIN)
 
+        # Representamos metadatos de un propietario no autorizado para
+        # verificar la guarda de custodia.
         with (
             patch.object(
                 runtime, "read",
@@ -567,6 +581,8 @@ class ProtectedMetadataTests(unittest.TestCase):
 
         path = Path(runtime.CONSOLE_DROPIN)
 
+        # Simulamos las respuestas sucesivas de metadatos protegidos para
+        # comprobar la validación de las definiciones.
         with (
             patch.object(
                 runtime, "read",

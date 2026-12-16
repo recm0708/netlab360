@@ -81,6 +81,8 @@ class HttpTests(unittest.TestCase):
         from fastapi.testclient import TestClient
         from netlab_attention_test import sessions
         from netlab_attention_test.main import create_app
+        # Preparamos tres identidades sintéticas para contrastar la atención
+        # voluntaria de alertas y sus restricciones de autorización.
         with tempfile.TemporaryDirectory() as tmp:
             directory=Path(tmp)/'estado';storage.initialize(directory);storage.migrate(directory)
             for user,role in (('operator','OPERATOR'),('second-op','OPERATOR'),('viewer','VIEWER')):
