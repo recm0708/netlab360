@@ -43,7 +43,12 @@ def collect():
     snapshot = read_snapshot()
     boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
     status = H.public(snapshot, datetime.now(timezone.utc), boot)
-    return status, snapshot if status['observed_at_utc'] is not None else None
+    if status['observed_at_utc'] is None:
+        return status, None
+    # Derivamos cobertura solo de un corte vigente y sin alterar su contenido.
+    detail = dict(snapshot)
+    detail['scopes'] = H.scope_summary(snapshot.get('checks'), status['state'])
+    return status, detail
 
 
 def register_health(app, directory):

@@ -10,6 +10,16 @@ La adquisición periódica protegida y el lector HTTP están instalados. Inicio 
 
 Los apartados de pilotos y refinamientos que siguen describen resultados y limitaciones de sus cortes históricos, no el estado vigente de instalación.
 
+## Agregación por sede y dominio
+
+La revisión candidata centraliza la cobertura de salud en el backend, mediante un catálogo de 24 comprobaciones: tres routers, dos evaluaciones de redundancia WAN, nueve gateways VLAN, tres agregaciones LACP, un frontal HTTP, un dominio SDN y cinco sondas. Conservamos los denominadores esperados, las cantidades conocidas, normales, degradadas, en fallo y desconocidas.
+
+Cada sede contiene sus recursos locales y las rutas compartidas que le corresponden. No sumamos los denominadores de las sedes para reconstruir el total global porque algunas comprobaciones pertenecen a ambos extremos. El dominio SDN independiente se conserva separado de las sedes. La salud no constituye atribución causal ni demuestra disponibilidad de todos los servicios.
+
+Proyectamos las nuevas agregaciones exclusivamente en el detalle autenticado, desde el mismo corte vigente. Conservamos el contrato público mínimo, los plazos de caducidad y las restricciones de autorización. El frontend presenta los resultados del servidor y muestra ausencia de cobertura cuando faltan esos datos.
+
+Esta ampliación no genera nuevas adquisiciones ni modifica los ejecutores de red. Las pruebas reales, la medición de sobrecarga, el despliegue protegido y la aceptación visual permanecen pendientes.
+
 ## Adquisición y contratos
 
 El piloto de adquisición verifica el registro protegido de identidades FRR y consulta exclusivamente destinos del inventario. El publicador combina estas observaciones con HA, LACP y las cinco sondas reales de Blackbox. La salud global es una evaluación del alcance medido, no una garantía de ausencia de incidentes. Conservamos separados el estado de proceso de systemd, la salud funcional y los indicadores históricos de disponibilidad. Una fuente ausente o caducada nunca se convierte en normalidad. Los procesos periódicos en espera no se interpretan como fallas.

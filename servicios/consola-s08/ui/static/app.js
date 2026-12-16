@@ -2183,13 +2183,34 @@ function initializeConsole() {
       parent.append(tr);
     }
     const resources=document.createDocumentFragment();
+    // Presentamos únicamente denominadores acreditados por el servidor.
+    function scopeText(value){
+      const valid=["NORMAL","DEGRADED","FAULT","OFFLINE","UNKNOWN"];
+      if(!value||!valid.includes(value.state)||!Number.isInteger(value.known)||!Number.isInteger(value.expected)||value.expected<1||value.known<0||value.known>value.expected)return ["UNKNOWN","Sin cobertura acreditada"];
+      return [value.state,`${value.known} / ${value.expected} comprobaciones vigentes`];
+    }
+    if(selected==="all"){
+      const labels={routers:"Routers",wan:"Redundancia WAN",vlan:"VLAN",lacp:"LACP",ha:"HA HTTP",sdn:"SDN",probes:"Sondas"};
+      for(const [key,label] of Object.entries(labels)){
+        const [state,coverage]=scopeText(snapshot?.scopes?.domains?.[key]);
+        row(resources,["Dominio · "+label,H.status(state),coverage]);
+      }
+    }
     for(const site of visible){
       const card=document.createElement("article"),title=document.createElement("h3");card.className="site-card";title.textContent=site;card.append(title);
       const router=m.observed("router:"+site),l=m.observed("noc:LACP-"+site),ids=H.vlans.filter(v=>v.startsWith(String(H.sites.indexOf(site)+1))),vs=H.count(ids.map(v=>m.observed("vlan:"+v)));
       const ws=site==="HQ"?H.links:H.links.filter(k=>k.includes("-"+site+"-"));
       const w=H.count(ws.map(k=>m.network?.wan?.[k]?.state||"UNKNOWN"));
       for(const [label,state,value] of [["Router",router,H.status(router)[0]],["WAN",w.state,w.text],["VLAN",vs.state,vs.text],["LACP",l,H.status(l)[0]]]){const p=document.createElement("p");p.textContent=label+" · "+value;p.dataset.state=H.status(state)[1];card.append(p);}
-      cards.append(card);row(resources,["Router "+site,H.status(router),"Identidad y ejecución"]);
+      // Conservamos el detalle existente y añadimos la agregación acreditada por sede.
+      const [siteState,coverage]=scopeText(snapshot?.scopes?.sites?.[site]);
+      const aggregate=document.createElement("p");
+      aggregate.textContent="Salud · "+H.status(siteState)[0]+" · "+coverage;
+      aggregate.dataset.state=H.status(siteState)[1];
+      card.append(aggregate);
+      cards.append(card);
+      row(resources,["Sede "+site,H.status(siteState),coverage]);
+      row(resources,["Router "+site,H.status(router),"Identidad y ejecución"]);
       for(const id of ids)row(resources,["VLAN "+id,H.status(m.observed("vlan:"+id)),"ICMP cliente → gateway"]);
       row(resources,["LACP "+site,H.status(l),"Miembros de agregación"]);
     }
