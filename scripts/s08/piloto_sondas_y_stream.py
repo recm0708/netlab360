@@ -10,6 +10,7 @@ import math
 from pathlib import Path
 import pwd
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -185,6 +186,29 @@ def package(stage, name, version, binary_names, cache=None):
     print("PAQUETE_EXTRAIDO=" + name + "=" + version, flush=True)
     version_result = run([str(binary), "--version"])
     print((version_result.stdout + version_result.stderr).strip(), flush=True)
+    return binary
+
+
+def release_binary(stage, name, version, binary_names, cache=None):
+    """Preparamos el binario oficial; retenemos las dos plantillas auxiliares APT de Alertmanager."""
+    helper = runpy.run_path(str(REPO / "scripts/s08/artefactos_observabilidad.py"))
+    if name == "prometheus-alertmanager" and version == "0.35.1":
+        # Conservamos el montaje privado de plantillas; el ejecutable Debian no se utiliza.
+        legacy = cache if cache is not None and (cache / name).is_dir() else None
+        binary = package(stage, name, "0.28.1+ds-3", binary_names, legacy)
+        target = binary.with_name("alertmanager.oficial")
+        helper["prepare"](REPO, "alertmanager", target.parent, override_name=target.name)
+        target.replace(binary)
+    elif name == "prometheus-blackbox-exporter" and version == "0.30.0":
+        folder = stage / name / "extract/usr/bin"
+        folder.mkdir(parents=True, mode=0o755)
+        # Los servicios sin privilegios deben poder atravesar los directorios preparados.
+        for parent in (stage / name, stage / name / "extract", folder.parent, folder):
+            parent.chmod(0o755)
+        binary = helper["prepare"](REPO, "blackbox_exporter", folder)[0]
+    else:
+        raise ValueError("RELEASE_NOT_ALLOWED")
+    print("BINARIO_OFICIAL=" + name + "=" + version, flush=True)
     return binary
 
 
@@ -542,11 +566,11 @@ def main():
     # Los pilotos seleccionados comparten una etapa de preparación y registran el cierre de sus recursos incluso cuando alguno falla.
     try:
         if args.only in ("all", "blackbox"):
-            bb = package(stage, "prometheus-blackbox-exporter", "0.26.0-2",
+            bb = release_binary(stage, "prometheus-blackbox-exporter", "0.30.0",
                          ("prometheus-blackbox-exporter", "blackbox_exporter"), cache)
             blackbox(stage, evidence, prefix, bb)
         if args.only in ("all", "alertmanager"):
-            am = package(stage, "prometheus-alertmanager", "0.28.1+ds-3",
+            am = release_binary(stage, "prometheus-alertmanager", "0.35.1",
                          ("prometheus-alertmanager", "alertmanager"), cache)
             alertmanager(stage, evidence, prefix, am)
         if args.only in ("all", "iperf"):

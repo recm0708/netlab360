@@ -220,7 +220,7 @@ def resume_installation(stage):
     secure(PROM_SECRET, os.getuid(), None, 0o600, "regular file")
     for name in ("webhook.secret", "web.yml", "alertmanager.yml"):
         secure(INSTALL / name, 0, user.pw_gid, 0o640, "regular file")
-    binary = P["package"](stage, "prometheus-alertmanager", "0.28.1+ds-3",
+    binary = P["release_binary"](stage, "prometheus-alertmanager", "0.35.1",
                           ("prometheus-alertmanager", "alertmanager"), CACHE)
     share = P["alertmanager_share"](binary)
     mapping = {INSTALL / "alertmanager": (binary, 0o755),
@@ -323,7 +323,7 @@ def main(evidence, resume=False):
             password = secrets.token_urlsafe(32)
             webhook = secrets.token_urlsafe(32)
             digest = bcrypt_hash(password)
-            binary = P["package"](stage, "prometheus-alertmanager", "0.28.1+ds-3",
+            binary = P["release_binary"](stage, "prometheus-alertmanager", "0.35.1",
                               ("prometheus-alertmanager", "alertmanager"), CACHE)
             share = P["alertmanager_share"](binary)
             user = account()

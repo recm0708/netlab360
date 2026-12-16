@@ -210,7 +210,7 @@ def main(evidence):
     changed = False
     # El despliegue de sondas prepara binarios y archivos con permisos explícitos antes de activar las unidades y verificar su adquisición.
     try:
-        binary = PILOT["package"](stage, "prometheus-blackbox-exporter", "0.26.0-2",
+        binary = PILOT["release_binary"](stage, "prometheus-blackbox-exporter", "0.30.0",
                                   ("prometheus-blackbox-exporter", "blackbox_exporter"), CACHE)
         for directory in (INSTALL, INSTALL / "consola", INSTALL / "consola/api"):
             sudo("/usr/bin/install", "-d", "-o", "root", "-g", "root", "-m", "0755", str(directory))
