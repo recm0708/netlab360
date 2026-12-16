@@ -72,6 +72,70 @@ a.equal(H.count(['INVALID']).text,'— / 1');
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 
 
+    def test_product_version_projection(self):
+        """Contrastamos una fuente común de versión y la conservación del contrato HTTP."""
+        import ast
+        api = UI.parent / 'api'
+        source = (api / 'ui_http.py').read_text(encoding='utf-8')
+        tree = ast.parse(source)
+        names = {'PRODUCT_VERSION', 'PRODUCT_VERSION_MARKER'}
+        nodes = [n for n in tree.body if isinstance(n, ast.Assign) and
+                 any(isinstance(t, ast.Name) and t.id in names for t in n.targets)
+                 or isinstance(n, ast.FunctionDef) and n.name == 'render_product_version']
+        namespace = {}
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), '<version>', 'exec'), namespace)
+        version = namespace['PRODUCT_VERSION']
+        self.assertRegex(version, r'^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(?:alpha|beta|rc)\.[1-9][0-9]*)?$')
+        render = namespace['render_product_version']
+        marker = namespace['PRODUCT_VERSION_MARKER']
+        for name in ('login.html', 'index.html', 'identity-access.html'):
+            page = (UI / name).read_text(encoding='utf-8')
+            self.assertEqual(page.count(marker), 1)
+            self.assertEqual(render(page).count('Versión '+version+'</span>'), 1)
+        for invalid in ('', marker+marker):
+            with self.assertRaises(ValueError):
+                render(invalid)
+        for name in ('identity_ui.py','identity_navigation.py'):
+            self.assertIn('render_product_version(source)', (api/name).read_text())
+        self.assertIn('version="0.1.0"', (api/'main.py').read_text())
+        self.assertIn('data["info"]["x-netlab360-product-version"] = PRODUCT_VERSION', (api/'docs_http.py').read_text())
+        self.assertIn("'id':'netlab360'", (api/'technology_http.py').read_text())
+        self.assertIn("'installed_at_utc':None", (api/'technology_http.py').read_text())
+
+    @unittest.skipUnless(shutil.which('node'), 'Node requerido')
+    def test_technology_cut_units_and_expiry(self):
+        """Contrastamos segundos, milisegundos, caducidad y ausencia de inventario."""
+        code = r'''
+const fs=require('node:fs'),vm=require('node:vm'),a=require('node:assert/strict');
+const s=fs.readFileSync(process.argv[1],'utf8');
+const start=s.indexOf('const NetlabHealthUI ='),end=s.indexOf('document.addEventListener("DOMContentLoaded", () => {',start);
+a.ok(start>=0&&end>start);
+const H=vm.runInNewContext(s.slice(start,end)+'\nNetlabHealthUI;');
+const stamp='2026-12-16T09:09:42.978+00:00',epoch=Date.parse(stamp)/1000;
+const schema='NETLAB360_TECHNOLOGY_V1';
+const cut={schema,observed_at_utc:stamp,network_mutations_authorized:false,records:[{id:'prometheus',version:'3.17.0'}]};
+const data={schema,snapshot:cut,network_mutations_authorized:false};
+const read=(d=data,status=200,t=epoch+6.533,now=1001)=>H.acceptTechnology(d,status,t,1000,now);
+a.equal(read().snapshot.records[0].version,'3.17.0');
+a.equal(read().until,61000);
+a.equal(read(data,200,epoch+179).until,2000);
+a.equal(read(data,200,epoch+179,2000),null);
+a.equal(read(data,200,epoch+180),null);
+a.equal(read(data,200,epoch-6),null);
+a.equal(read(data,200,epoch-4).until,61000);
+a.equal(read(data,200,epoch*1000),null);
+a.equal(read(data,403),null);
+a.equal(read({...data,snapshot:null}),null);
+a.equal(read({...data,snapshot:{...cut,observed_at_utc:'invalido'}}),null);
+a.equal(read({...data,snapshot:{...cut,records:null}}),null);
+a.equal(read({...data,network_mutations_authorized:true}),null);
+a.equal(read({...data,snapshot:{...cut,network_mutations_authorized:true}}),null);
+'''
+        result = subprocess.run(['node','-e',code,str(UI/'static/app.js')],
+                                capture_output=True,text=True,timeout=15)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+
+
     @unittest.skipUnless(shutil.which('node'), 'Node requerido')
     def test_domain_read_routes_after_dashboard_replacement(self):
         """Las subpáginas conservan el catálogo compartido, guardas y destinos fijos."""

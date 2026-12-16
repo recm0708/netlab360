@@ -7,6 +7,7 @@ import sys
 from fastapi import HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 from . import identity_access, readers
+from .ui_http import PRODUCT_VERSION
 
 DIRECTORY=Path('/run/netlab360-s08-health')
 SCHEMA='NETLAB360_TECHNOLOGY_V1'
@@ -38,6 +39,15 @@ def snapshot():
             version=getattr(module,'__version__',None)
             if isinstance(version,str) and version==row.get('version'):
                 row['active_version']=version
+        # Identificamos el producto cargado en este proceso, separado del catálogo tecnológico local.
+        if any(row['id'] == 'netlab360' for row in records) or len(records) >= 200:
+            return None
+        records.append({'id':'netlab360','label':'NETLAB360','version':PRODUCT_VERSION,
+                        'active_version':PRODUCT_VERSION,'compatible_version':None,
+                        'official_version':None,'official_published_at_utc':None,
+                        'official_checked_at_utc':None,'installed_at_utc':None,
+                        'date_source':None,'source':'Versión declarada del producto',
+                        'unit':None,'process_state':None})
         return value
     except (OSError,ValueError,TypeError,KeyError,AttributeError,RecursionError):return None
 

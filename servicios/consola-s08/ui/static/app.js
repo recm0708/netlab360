@@ -312,6 +312,13 @@ const NetlabHealthUI = (() => {
     const until=started+remaining(value);
     return now<until?{snapshot,until}:null;
   }
+  // Contrastamos la vigencia del inventario con el reloj del servidor en segundos.
+  function acceptTechnology(data,status,serverSeconds,started,now){
+    const cut=data?.snapshot,age=serverSeconds*1000-Date.parse(cut?.observed_at_utc);
+    if(status!==200||data?.schema!=="NETLAB360_TECHNOLOGY_V1"||data.network_mutations_authorized!==false||cut?.network_mutations_authorized!==false||!Array.isArray(cut.records)||!Number.isFinite(age)||age< -5000||age>=180000)return null;
+    const until=started+Math.min(60000,180000-Math.max(0,age));
+    return now<until?{snapshot:cut,until}:null;
+  }
   function aggregate(values){
     if(!values.length)return "UNKNOWN";
     const normalized=values.map(state);
@@ -364,7 +371,7 @@ const NetlabHealthUI = (() => {
     setInterval(()=>{if(performance.now()>=until)apply(target,"UNKNOWN");},500);
     setInterval(refresh,5000);void refresh();
   }
-  return Object.freeze({states,processes,sites,links,vlans,probes,units,status,remaining,accept,aggregate,count,model,apply,login,setupHelp});
+  return Object.freeze({states,processes,sites,links,vlans,probes,units,status,remaining,accept,acceptTechnology,aggregate,count,model,apply,login,setupHelp});
 })();
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -2196,8 +2203,7 @@ function initializeConsole() {
       const {status,data}=await debugRead("/api/v1/technology",262144);
       if(epoch!==dashboardEpoch||!dashboardAllowed())return;
       if(status===401||status===403){clearDashboard();void recover();return;}
-      const cut=data?.snapshot,age=serverNow()-Date.parse(cut?.observed_at_utc);
-      technologyCut=status===200&&data?.schema==="NETLAB360_TECHNOLOGY_V1"&&data.network_mutations_authorized===false&&cut?.network_mutations_authorized===false&&Array.isArray(cut.records)&&Number.isFinite(age)&&age>=-5000&&age<180000?{snapshot:cut,until:started+Math.min(60000,180000-Math.max(0,age))}:null;
+      technologyCut=NetlabHealthUI.acceptTechnology(data,status,serverNow(),started,performance.now());
       renderDashboard();
     }catch{if(epoch===dashboardEpoch&&dashboardAllowed())renderDashboard();}
     finally{if(epoch===dashboardEpoch)technologyBusy=false;}

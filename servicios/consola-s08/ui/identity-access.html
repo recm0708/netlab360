@@ -45,6 +45,19 @@
     <section class="identity-intro">
       <p class="eyebrow">CENTRO DE OPERACIONES DE RED</p>
       <h1 class="identity-brand-name">NETLAB360</h1>
+      <svg class="nl-login-network" viewBox="0 0 260 156" fill="none" aria-hidden="true" focusable="false">
+        <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="130" cy="78" r="66" stroke-dasharray="3 6" opacity=".45"/>
+          <path d="M106 65 53 32M154 65 207 32M106 91 53 124M154 91 207 124M53 32v92M207 32v92M53 124h154" opacity=".75"/>
+          <rect x="106" y="54" width="48" height="48" rx="12" stroke-width="2"/>
+          <path d="M118 66h24v16h-24zM124 90h12M130 82v8"/>
+          <rect x="38" y="20" width="30" height="24" rx="5"/><rect x="192" y="20" width="30" height="24" rx="5"/>
+          <path d="M45 28h16M45 35h16M199 28h16M199 35h16"/>
+          <rect x="38" y="112" width="30" height="24" rx="5"/><rect x="192" y="112" width="30" height="24" rx="5"/>
+          <path d="M45 120h16M45 127h16M199 120h16M199 127h16"/>
+          <circle cx="130" cy="12" r="4"/><circle cx="130" cy="144" r="4"/>
+        </g>
+      </svg>
       <p class="muted">Supervisión, diagnóstico y administración segura de infraestructura de red.</p>
       <p class="login-scope">Acceso autorizado · Conexión local</p>
       <div id="session-summary" hidden><p id="session-user"></p><p id="session-scope" class="muted"></p><p id="session-expiry" class="muted"></p><button id="logout" type="button" aria-label="Cerrar sesión" title="Cerrar sesión"><svg class="nav-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg><span class="nav-text">Cerrar sesión</span></button></div>
@@ -196,7 +209,7 @@
       </section>
     </div>
   </main>
-  <footer class="nl-copyright">© 2026 Ruben Enrique Cañizares Miranda · NETLAB360</footer>
+  <footer class="nl-copyright">© 2026 Ruben Enrique Cañizares Miranda · NETLAB360<span class="nl-product-version">Versión no disponible</span></footer>
   <dialog id="switch-credentials-dialog" class="nl-logout-dialog switch-auth-dialog" aria-labelledby="signin-heading">
     <div id="switch-credentials-slot"></div>
     <button id="switch-cancel" type="button" class="secondary">Cancelar cambio</button>
@@ -243,6 +256,7 @@
   </dialog>
   <!-- Iconos locales sin datos externos; los botones conservan nombres accesibles. -->
   <template id="account-symbols">
+    <svg data-symbol="clock" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
     <svg data-symbol="gear" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2.5h2l.7 2.6 2 .8 2.4-1.3 2 2-1.3 2.4.8 2 2.6.7v2.6l-2.6.7-.8 2 1.3 2.4-2 2-2.4-1.3-2 .8-.7 2.6h-2.6l-.7-2.6-2-.8-2.4 1.3-2-2 1.3-2.4-.8-2-2.6-.7v-2.6l2.6-.7.8-2L3.5 6.6l2-2 2.4 1.3 2-.8.7-2.6z" transform="translate(.1 -.3) scale(.96)"/><circle cx="12" cy="12" r="3"/></svg>
     <svg data-symbol="trash" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>
     <svg data-symbol="shield" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 4 6v6c0 4 3.5 7 8 9 4.5-2 8-5 8-9V6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-4.5"/></svg>

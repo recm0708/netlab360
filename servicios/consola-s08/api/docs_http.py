@@ -10,6 +10,7 @@ from .debug_http import CATALOG
 from . import sessions, swagger_assets
 from . import identity_access
 from .auth_http import COOKIE
+from .ui_http import PRODUCT_VERSION
 
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
        "connect-src 'self'; img-src data:; font-src 'self' data:; "
@@ -160,6 +161,7 @@ def register_docs(app: FastAPI, directory):
         if identity_access.v4_enabled(request):
             from .identity_http import COOKIE as identity_cookie
         data = deepcopy(app.openapi())
+        data["info"]["x-netlab360-product-version"] = PRODUCT_VERSION
         data["servers"] = [{"url": "/"}]
         data.setdefault("components", {}).setdefault("securitySchemes", {})["SessionCookie"] = {
             "type": "apiKey", "in": "cookie", "name": (identity_cookie if identity_access.v4_enabled(request) else COOKIE),

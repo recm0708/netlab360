@@ -662,9 +662,8 @@ async function loadAccounts(after = "") {
       cell.append(actions);
     } else cell.textContent = item.archived ? "Solo historial" : item.idle_manageable ? "" : "No delegable";
     if(item.idle_manageable===true){
-      const button=document.createElement("button");button.type="button";button.className="identity-secondary identity-idle-action";
-      button.textContent="Inactividad";button.setAttribute("aria-label","Configurar inactividad: "+item.username);
-      button.addEventListener("click",()=>openIdlePolicy(item));
+      const button=accountIconButton("clock","Configurar inactividad: "+item.username,()=>openIdlePolicy(item));
+      button.classList.add("identity-idle-action");
       (cell.querySelector(".identity-account-actions")||cell).append(button);
     }
   }

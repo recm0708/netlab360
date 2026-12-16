@@ -133,12 +133,35 @@ class AssetTests(unittest.TestCase):
         self.assertNotIn("min-width:1200px", common[0])
         for name, expected in (("nl-resource-table", (29, 18, 53)),
                                ("nl-probe-table", (26, 18, 17, 22, 17)),
-                               ("nl-service-table", (72, 28))):
+                               ("nl-service-table", (16, 12, 9, 9, 12, 17, 15, 10))):
             selector = re.escape(f"#main #home-view .{name} :is(th,td):nth-child(")
             matches = re.findall(selector + r"(\d+)\)\s*\{\s*width:(\d+)%;\s*\}", shared)
             widths = [(int(index), int(width)) for index, width in matches]
             self.assertEqual(widths, list(enumerate(expected, 1)))
             self.assertEqual(sum(width for _, width in widths), 100)
+        # Contrastamos el esquema CSS con los encabezados reales.
+        html = (static.parent / "index.html").read_text()
+        table = re.search(
+            r'<table class="dashboard-table nl-service-table">(.*?)</table>',
+            html, re.S
+        )
+        self.assertIsNotNone(table)
+        headers = re.findall(
+            r'<th scope="col">([^<]+)</th>', table.group(1)
+        )
+        self.assertEqual(headers, [
+            "Componente", "Estado del proceso",
+            "Versión instalada", "Versión activa",
+            "Compatible / gestor", "Publicación oficial",
+            "Última instalación local", "Origen"
+        ])
+        self.assertNotIn(
+            "box-shadow:inset 2px 0 0 currentColor", shared
+        )
+        self.assertIn(
+            "#main #home-view .nl-service-table { width:100%; min-width:1160px;",
+            shared
+        )
         self.assertIn(".nl-status-chip { display:inline-flex", shared)
         self.assertIn("#main #home-view .dashboard-table td[data-state] { box-shadow:none; }", shared)
         self.assertIn('marker.className="nl-status-chip"', js)

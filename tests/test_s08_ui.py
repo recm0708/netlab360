@@ -591,7 +591,42 @@ class CompactConsoleTests(unittest.TestCase):
         self.assertNotIn("#main > .content-tools:has(#refresh-slot", css)
         self.assertIn('id="refresh-menu"', html.split("</header>")[0])
         self.assertIn("refresh.hidden=automatic", js)
-        self.assertIn(".appearance-menu .header-popover-panel { width:min(168px", css)
+        # Verificamos geometría compartida sin depender del orden CSS.
+        import re
+        panel = re.findall(
+            r"\.appearance-menu \.header-popover-panel\s*\{([^}]+)\}",
+            css
+        )
+        self.assertEqual(len(panel), 1)
+        declarations = {
+            key.strip(): value.strip()
+            for key, value in (
+                item.split(":", 1)
+                for item in panel[0].split(";") if ":" in item
+            )
+        }
+        self.assertEqual(
+            declarations.get("width"),
+            "min(168px,calc(100vw - 24px))"
+        )
+        self.assertEqual(declarations.get("box-sizing"), "border-box")
+        self.assertEqual(declarations.get("padding"), "12px")
+        selector = re.search(
+            r"\.header-popover\.appearance-menu \.theme-control select"
+            r"\s*\{([^}]+)\}", css
+        )
+        self.assertIsNotNone(selector)
+        select_properties = {
+            key.strip(): value.strip()
+            for key, value in (
+                item.split(":", 1)
+                for item in selector.group(1).split(";") if ":" in item
+            )
+        }
+        self.assertEqual(select_properties.get("height"), "34px")
+        self.assertEqual(select_properties.get("min-height"), "34px")
+        self.assertEqual(select_properties.get("box-sizing"), "border-box")
+        self.assertEqual(select_properties.get("width"), "100%")
         self.assertIn("#refresh-menu #refresh-auto-label { gap:8px; }", css)
         self.assertIn('M20 11a8 8 0 0 0-14-5L3 9', html)
         self.assertIn(
