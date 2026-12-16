@@ -16,5 +16,6 @@ TimeoutStartSec=20min
 RemainAfterExit=yes
 Restart=no
 
+# Vinculamos la recuperación autónoma al arranque normal del sistema.
 [Install]
 WantedBy=multi-user.target

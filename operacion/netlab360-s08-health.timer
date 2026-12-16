@@ -16,5 +16,6 @@ OnUnitInactiveSec=3s
 AccuracySec=500ms
 Unit=netlab360-s08-health.service
 
+# Habilitamos el temporizador como consumidor del arranque operacional.
 [Install]
 WantedBy=multi-user.target

@@ -828,6 +828,7 @@ async function refreshSecurityAudit(){
     if(session===owner && error.status===401)loginAgain("La sesión ha vencido.");
   } finally { auditRefreshing=false; }
 }
+// Reiniciamos exclusivamente el temporizador de actualización de auditoría.
 function startSecurityAudit(){
   stopSecurityAudit();
   auditTimer=setInterval(()=>void refreshSecurityAudit(),5000);
@@ -876,6 +877,7 @@ async function loadNotificationLog(before=null){
     }
   }finally{if(epoch===notificationLogEpoch)notificationLogBusy=false;}
 }
+// Actualizamos el registro reciente sin sustituir las páginas históricas seleccionadas.
 async function refreshNotificationLog(force=false){
   if(session?.scope!=="FULL"||notificationLogBefore!==null||notificationLogBusy||document.hidden)return;
   if(serverAnchor+(performance.now()-monotonicAnchor)/1000>=session.warning_at)return;
@@ -951,6 +953,7 @@ function drawIdentityNotifications(){
   list.scrollTop=scroll;
   const alertsLink=byId("identity-alerts-link");alertsLink.hidden=only||!routes.has("/observability");
 }
+// Vinculamos las consultas de seguridad a la identidad, sesión y permisos vigentes.
 async function querySecurityNotifications(key=null){
   if(!securityAllowed())return;
   const epoch=securityEpoch,owner=session.username,role=session.role,csrf=session.csrf_token;

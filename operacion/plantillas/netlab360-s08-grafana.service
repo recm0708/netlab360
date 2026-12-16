@@ -27,5 +27,6 @@ TasksMax=256
 TimeoutStopSec=20
 LimitCORE=0
 
+# Integramos el servicio de visualización al arranque normal.
 [Install]
 WantedBy=multi-user.target

@@ -60,6 +60,41 @@ class PoliticaComentariosTests(unittest.TestCase):
             self.assertFalse(audit.policy_inspect('a.py',text)['purpose'])
         self.assertFalse(audit.policy_inspect('a.css','// comentario invalido\n:root {}')['purpose'])
 
+    def test_inline_script_comment_context(self):
+        """Distinguimos JavaScript incrustado, marcado y bloques de datos."""
+        code = (
+            '<!-- Propósito del documento -->\n'
+            '<script>\n'
+            '// Contrastamos el contrato de consulta\n'
+            'function query() {}\n'
+            '</script>\n'
+            '// No es un comentario HTML\n'
+            '<script type="application/json">\n'
+            '// No es JavaScript ejecutable\n'
+            '</script>\n'
+            '<script src="external.js">\n'
+            '// No constituye un script local\n'
+            '</script>\n'
+        )
+        notes = audit.lexical_notes('a.html', code)
+        self.assertEqual(notes, [1, 3])
+
+    def test_inline_script_negative_coverage(self):
+        """Una función sin explicación local sigue siendo candidata."""
+        code = (
+            '<!-- Propósito del documento -->\n'
+            '<script>\n' + '\n' * 20
+            + 'function query() {}\n</script>\n'
+        )
+        row = audit.policy_inspect('a.html', code)
+        self.assertTrue(row['review'])
+        explained = code.replace(
+            'function query()',
+            '// Consultamos el recurso autorizado\nfunction query()'
+        )
+        row = audit.policy_inspect('a.html', explained)
+        self.assertFalse(row['review'])
+
     def test_policy_blocks(self):
         source='"""Calculamos valores."""\n\n'+self.function()
         row=audit.policy_inspect('a.py',source)

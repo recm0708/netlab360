@@ -16,10 +16,12 @@
     return {date:p.day + "/" + p.month + "/" + p.year,
       time:p.hour + ":" + p.minute + ":" + p.second + " " + p.dayPeriod};
   }
+  // Presentamos fecha y hora válidas sin fabricar valores ausentes.
   function format(value) {
     const p = parts(value);
     return p ? p.date + " · " + p.time : "No disponible";
   }
+  // Incluimos la fecha en las etiquetas cuando las observaciones abarcan varios días.
   function ticks(values) {
     const rows = values.map(parts);
     const multiDay = new Set(rows.filter(Boolean).map(p=>p.date)).size > 1;

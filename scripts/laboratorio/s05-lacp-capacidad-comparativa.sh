@@ -16,7 +16,9 @@ PORT=5216
 REPO="$HOME/proyectos/netlab360"
 DIR="$HOME/netlab360-bootstrap/s05/evidencias/lacp-p1b"
 OWNED=""
+# Identificamos las etapas del ensayo en su salida de diagnóstico.
 section() { printf '\n========== %s ==========\n' "$1"; }
+# Finalizamos ante una precondición inválida con un código de error explícito.
 die() { printf 'S05_P1B_ERROR=%s\n' "$*" >&2; exit 2; }
 
 # Comprobamos dependencias de medición y la línea base administrativa antes de iniciar el piloto.

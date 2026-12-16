@@ -88,8 +88,11 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
       }catch(error){failed(error);}
     });
   }
+  // Recuperamos únicamente la preferencia enumerada de sonido y toleramos su indisponibilidad.
   function loadPref(){try{return localStorage.getItem(SOUND_KEY)==="on";}catch{return false;}}
+  // Actualizamos el estado accesible del control de audio cuando existe.
   function status(message){const node=panel?.querySelector(".toast-audio-status");if(node)node.textContent=message;}
+  // Liberamos temporizadores, bloqueos, referencias y recursos de audio al cambiar de contexto.
   function reset(){
     generation++;previous=new Set();localSeen.clear();localTimes=[];memoryLedger=[];for(const release of [...heldLocks])release();for(const id of timers)clearTimeout(id);timers.clear();
     if(region)region.remove();if(panel)panel.remove();if(settingsButton)settingsButton.remove();region=null;panel=null;settingsButton=null;
@@ -117,6 +120,7 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
     }
     const last=pulses.at(-1);audioEnd.set(ctx,start+last[0]+last[1]+.16);return true;
   }
+  // Construimos las preferencias de avisos sin duplicar el diálogo existente.
   function setup(menu,allowed){
     if(panel&&panel.isConnected)return;
     pref=loadPref();panel=document.createElement("dialog");panel.className="toast-settings";
@@ -146,6 +150,7 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
       }catch{if(g===generation&&allowed())status("Audio no disponible; se conservan los avisos visuales.");}
     });
   }
+  // Presentamos avisos autorizados y distinguimos criticidad de resolución recibida.
   function display(event,menu,allowed,audioAllowed){
     if(!allowed())return;
     if(!region){region=document.createElement("section");region.className="netlab-toast-region";region.setAttribute("aria-label","Avisos recientes");document.body.append(region);}
@@ -219,6 +224,7 @@ function validTheme(value) {
 }
 
 let explicitThemePreference = false;
+// Validamos la preferencia persistente de apariencia antes de aplicarla.
 function readTheme() {
   try {
     const stored = localStorage.getItem(themeKey);
@@ -1192,6 +1198,7 @@ function initializeConsole() {
   const securityOption=document.getElementById("notification-security-option");
   const contextLabels=Object.freeze({services:"Servicios",advisory:"Diagnóstico asesor",rfc:"Trazabilidad RFC"});
   const contextStates=Object.freeze({FAILED:"Fallo del proceso",STOPPED:"Proceso detenido",TRANSITION:"En transición",UNKNOWN:"Sin información",RECENT_WINDOW:"Ventana reciente",HISTORICAL:"Histórico",ABSTAIN_WINDOW:"Abstención",FUTURE:"Fecha futura no válida",NOT_STARTED:"Sin datos",INVALID:"Datos inválidos",UNAVAILABLE:"No disponible",CUT_MISMATCH:"Cortes no coincidentes",NO_RCA:"Sin RCA",PENDING:"Pendiente",CLAIMED:"Reclamada",LINKED:"Vinculada",VERIFIED:"Verificada",CANCELLED:"Cancelada",EXPIRED:"Vencida",FAILED_NO_STIMULUS:"Sin estímulo",FAILED_BASELINE_VERIFIED:"Fallo con retorno verificado",REVIEW_REQUIRED:"Revisión requerida"});
+  // Presentamos el contexto asesor separado de los incidentes y avisos pendientes.
   function drawNotificationContext(){
     notificationList.replaceChildren();
     notificationStatus.textContent="Contexto de consulta, no incidentes confirmados ni avisos pendientes de lectura.";
@@ -1211,6 +1218,7 @@ function initializeConsole() {
       const article=document.createElement("article"),link=document.createElement("a");link.href="/rfcs";link.textContent="Consultar solicitudes propias";article.append(link);notificationList.append(article);
     }
   }
+  // Vinculamos la consulta contextual a la sesión y al ciclo activo de la campana.
   async function queryNotificationContext(){
     if(!notificationAllowed()||!notificationMenu.open||notificationFilter.value!=="context"||contextBusy)return;
     const epoch=notificationEpoch,csrf=session.csrf;
@@ -1227,7 +1235,9 @@ function initializeConsole() {
     }catch{if(current()&&notificationFilter.value==="context")drawNotificationContext();}
     finally{if(epoch===notificationEpoch)contextBusy=false;}
   }
+  // Restringimos la campana operacional al alcance y vigencia de la sesión.
   function notificationAllowed(){return session!==null && session.role!=="ADMIN" && serverNow()<session.warningAt;}
+  // Invalidamos consultas anteriores y retiramos datos de notificaciones al finalizar la sesión.
   function resetNotifications(){
     globalThis.NetlabToast.reset();
     notificationEpoch++;notificationBusy=false;notificationData=null;notificationLast=-Infinity;
@@ -1267,6 +1277,7 @@ function initializeConsole() {
       cell.append(actions);tr.append(cell);activeNotificationRows.append(tr);
     }
   }
+  // Proyectamos avisos autorizados con cobertura explícita y acciones delimitadas.
   function drawNotifications(){
     if(!notificationAllowed()||!notificationData)return;
     const data=notificationData;
@@ -1313,6 +1324,7 @@ function initializeConsole() {
       article.append(title,detail,actions);notificationList.append(article);
     }
   }
+  // Revalidamos la identidad de sesión durante las consultas y escrituras de avisos.
   async function queryNotifications(key=null,action=null){
     if(!notificationAllowed())return;
     const epoch=notificationEpoch, csrf=session.csrf;
@@ -1386,6 +1398,7 @@ function initializeConsole() {
   const ownPhoto = document.getElementById("session-photo");
   const ownInitial = document.getElementById("session-initial");
 
+  // Retiramos la imagen anterior y conservamos una representación local mediante iniciales.
   function resetOwnPhoto(name = "") {
     ownPhoto.removeAttribute("src");
     ownPhoto.hidden = true;
@@ -2234,10 +2247,12 @@ function initializeConsole() {
     }catch{if(epoch===dashboardEpoch&&dashboardAllowed())renderDashboard();}
     finally{if(epoch===dashboardEpoch)technologyBusy=false;}
   }
+  // Coordinamos las adquisiciones del tablero según permisos, vigencia y consultas en curso.
   async function updateDashboard(){
     if(!dashboardAllowed()||dashboardBusy||serverNow()>=session.warningAt)return;
     const epoch=dashboardEpoch;dashboardBusy=true;
     const canAiops=!identityV4||(document.documentElement.getAttribute("data-allowed-pages")||"").split(" ").includes("/incidents");
+    // Descartamos respuestas de ciclos anteriores y tratamos la caducidad de sesión.
     async function get(key,path){
       const started=performance.now();let result;
       try{result=await debugRead(path,key==="aiops"?2097152:524288);}catch{result={status:0,data:null};}

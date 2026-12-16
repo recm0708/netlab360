@@ -116,10 +116,70 @@ def meaningful(text):
     return bool(len(re.findall(r'\w+', value)) >= 2 and not PLACEHOLDER.match(value))
 
 
+def inline_script_lines(text):
+    """Identificamos comentarios JavaScript dentro de scripts HTML reales."""
+    from html.parser import HTMLParser
+
+    class InlineScripts(HTMLParser):
+        """Conservamos los límites del script y su tipo declarado."""
+
+        def __init__(self):
+            super().__init__(convert_charrefs=False)
+            self.in_script = False
+            self.javascript = False
+            self.script_lines = set()
+            self.notes = set()
+
+        def handle_starttag(self, tag, attrs):
+            if tag != 'script':
+                return
+            values = dict(attrs)
+            self.in_script = True
+            kind = (values.get('type') or '').strip().lower()
+            self.javascript = (
+                'src' not in values
+                and kind in (
+                    '', 'module', 'text/javascript',
+                    'application/javascript',
+                    'text/ecmascript', 'application/ecmascript'
+                )
+            )
+
+        def handle_endtag(self, tag):
+            if tag == 'script':
+                self.in_script = False
+                self.javascript = False
+
+        def handle_data(self, data):
+            if not self.in_script:
+                return
+            start = self.getpos()[0]
+            # Solo reconocemos señales léxicas al inicio de cada línea.
+            for number, line in enumerate(data.splitlines(), start):
+                self.script_lines.add(number)
+                value = line.lstrip()
+                if self.javascript and value.startswith(('//', '/*')) and meaningful(value):
+                    self.notes.add(number)
+
+    parser = InlineScripts()
+    parser.feed(text)
+    parser.close()
+    return parser.script_lines, parser.notes
+
 def lexical_notes(path, text):
     """Reconocemos señales de comentario por sintaxis; no interpretamos cadenas como prueba semántica."""
     suffix = Path(path).suffix.lower()
-    if suffix in {'.html', '.htm', '.xml', '.svg', '.vue', '.svelte'}:
+    if suffix in {'.html', '.htm'}:
+        # Distinguimos el marcado HTML de los scripts JavaScript incrustados.
+        script_lines, js_notes = inline_script_lines(text)
+        html_notes = {
+            i for i, line in enumerate(text.splitlines(), 1)
+            if i not in script_lines
+            and line.lstrip().startswith('<!--')
+            and meaningful(line.lstrip().removeprefix('<!--'))
+        }
+        return sorted(html_notes | js_notes)
+    if suffix in {'.xml', '.svg', '.vue', '.svelte'}:
         prefixes = ('<!--',)
     elif suffix in {'.css', '.scss'}:
         prefixes = ('/*',) if suffix == '.css' else ('/*', '//')

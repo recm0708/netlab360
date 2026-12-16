@@ -66,6 +66,7 @@
           </details>
           <details id="notification-menu" class="header-popover" hidden>
             <summary id="notification-bell" class="header-icon" aria-label="Notificaciones operacionales" title="Notificaciones operacionales"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="notification-badge" hidden></span></summary>
+            <!-- Separamos avisos, cobertura y controles autorizados dentro de la campana. -->
             <section class="header-popover-panel panel notification-panel" aria-labelledby="notification-heading">
               <h2 id="notification-heading">Notificaciones</h2>
               <p id="notification-counts" class="muted" role="status">Sin consulta.</p>
@@ -213,6 +214,7 @@
             </section>
             <p id="rfc-notice" role="status" aria-live="polite">Esperando la sesión.</p>
           </section>
+          <!-- Distinguimos pruebas ordinarias e intervenciones sujetas a autorización administrativa. -->
           <section class="panel" aria-labelledby="rfc-resilience-heading">
             <h2 id="rfc-resilience-heading">Alcances de resiliencia</h2>
             <p class="muted">Las pruebas ordinarias no modifican la configuración de red. Las intervenciones requieren autorización administrativa independiente.</p>
@@ -220,6 +222,7 @@
             <h3>Alcances y límites de las intervenciones</h3><ul id="rfc-extension-list"></ul>
             <p class="muted">Esta lista es informativa. Use el selector superior para preparar únicamente las intervenciones disponibles; la ejecución requiere autorización administrativa.</p>
           </section>
+          <!-- Presentamos exclusivamente las solicitudes correspondientes a la sesión. -->
           <section id="rfc-own-panel" class="panel">
             <h2>Solicitudes de la sesión</h2>
             <div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Solicitudes de la sesión"><table class="dashboard-table"><thead><tr><th>Escenario</th><th>Estado</th><th>Vigencia</th><th>Identificador</th><th>Acción / referencia</th></tr></thead><tbody id="rfc-rows"></tbody></table></div>
@@ -376,6 +379,7 @@
             <div id="obs-cards" class="obs-window-grid"></div>
             <details class="obs-disclosure"><summary>Detalle de cobertura, presupuesto de error y burn rate</summary><div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Cobertura y presupuesto de error"><table class="dashboard-table obs-detail"><thead><tr><th>Ventana</th><th>Sonda</th><th>SLI</th><th>Adquiridas / nominal</th><th>Adq. correctas</th><th>Medidas</th><th>Éxitos</th><th>Presupuesto restante</th><th>Burn rate</th><th>Calidad / evaluación</th></tr></thead><tbody id="obs-windows"></tbody></table></div></details>
           </section>
+          <!-- Conservamos la atención de alertas vigentes independientemente de su lectura. -->
           <section id="active-notification-panel" class="panel" aria-labelledby="active-notification-heading">
             <h2 id="active-notification-heading">Gestión de alertas vigentes</h2>
             <p class="muted">Las alertas se mantienen mientras la fuente las declare vigentes, aunque el aviso ya esté leído. Reconocer o coordinar atención no modifica la red.</p>
