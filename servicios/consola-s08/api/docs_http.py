@@ -106,6 +106,7 @@ OPERATION_SUMMARIES = {
     ('post', '/api/v1/identity/accounts/{target}/sessions/revoke'): 'Revocar sesiones de cuenta',
     ('post', '/api/v1/identity/accounts/{target}/idle-policy'): 'Modificar política de inactividad',
     ('get', '/api/v1/operational-health'): 'Consultar salud operacional',
+    ('get', '/api/v1/technology'): 'Consultar inventario tecnológico',
     ('get', '/api/v1/sources'): 'Consultar fuentes',
     ('get', '/api/v1/metrics'): 'Consultar métricas',
     ('get', '/api/v1/diagnostics'): 'Consultar diagnóstico de red',

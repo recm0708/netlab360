@@ -237,7 +237,8 @@ class DocsTests(unittest.TestCase):
                 ))
             )
             self.assertEqual(observed, set(docs_http.OPERATION_SUMMARIES))
-            self.assertEqual(len(observed), 78)
+            self.assertEqual(len(observed), 79)
+            self.assertIn(('get', '/api/v1/technology'), observed)
             for summary in docs_http.OPERATION_SUMMARIES.values():
                 self.assertTrue(summary.strip())
                 self.assertNotIn(summary, ("Detail", "Center", "Security Center", "Context"))
