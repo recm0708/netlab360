@@ -65,7 +65,7 @@ exec > >(tee "$LOG") 2>&1
 echo "========== B2 FRR V3 | VERIFICACION DE ACCESO Y ARRANQUE AISLADO =========="
 date -Is
 hostname
-echo "Snapshot base: confirmado por operador; no se inspecciona VMware."
+echo "Salvaguarda administrativa: confirmada por el operador."
 echo "========== PREPARAR ARCHIVOS FRR =========="
 sudo docker run --rm --network none --cap-drop ALL \
   --entrypoint /bin/cat "$IMAGE" /etc/frr/daemons > "$TMP/daemons"

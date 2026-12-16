@@ -3,7 +3,7 @@
 
 plan y precheck no modifican sistema. up crea 12 netns y enlaces exclusivos.
 down limpia recursos propios. No modifica ens33/VMnet8 ni rutas del host.
-Supone los 3 FRR y cuatro WAN funcionales, con snapshot VMware disponible.
+Supone los 3 FRR y cuatro WAN funcionales, con una salvaguarda administrativa disponible.
 """
 from __future__ import annotations
 

@@ -5,7 +5,7 @@ set -Eeuo pipefail
 
 if [[ "$#" -ne 1 || "$1" != "--snapshot-confirmado" ]]; then
   echo "Uso: bash $0 --snapshot-confirmado"
-  echo "Necesita snapshot NETLAB360-BASE-HERRAMIENTAS verificado por el operador."
+  echo "Necesita una salvaguarda administrativa verificada por el operador."
   exit 2
 fi
 [[ "$(hostname)" == "netlab360-lab" ]] || { echo "Host no esperado"; exit 2; }

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Prueba B2: VLAN L2 efimera mediante namespaces y veth.
-# Precondicion humana: snapshot VMware confirmado. No modifica ens33.
+# Precondicion humana: respaldo administrativo confirmado. No modifica ens33.
 set -Eeuo pipefail
 
 if [[ "${1:-}" != "--snapshot-confirmado" ]]; then
-  echo "BLOQUEADO: confirmar antes snapshot VMware NETLAB360-BASE-HERRAMIENTAS."
+  echo "BLOQUEADO: confirmar antes la salvaguarda administrativa."
   echo "Despues: bash $0 --snapshot-confirmado"
   exit 2
 fi
@@ -63,7 +63,7 @@ trap cleanup EXIT
 
 echo "========== B2 | EXPERIMENTO VLAN L2 AISLADO =========="
 date -Is
-echo "Este script no puede comprobar el snapshot VMware: operador lo ha confirmado."
+echo "La salvaguarda administrativa fue confirmada por el operador."
 for ns in nl360-sw nl360-a nl360-b; do
   sudo ip netns add "$ns"
   sudo ip -n "$ns" link set lo up

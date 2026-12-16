@@ -11,6 +11,8 @@ on:
       - 'operacion/**'
       - 'requirements-cientifico.txt'
       - 'requirements-identidad.txt'
+      - 'requirements-api-s08.txt'
+      - 'requirements-pruebas-s08.txt'
       - 'servicios/**'
       - 'inventario/**'
       - 'ansible/**'
@@ -115,11 +117,11 @@ jobs:
       - name: Instalar dependencias API segun inventario
         run: |
           python --version
-          python -m pip install --disable-pip-version-check -c requirements-cientifico.txt fastapi uvicorn pydantic httpx plotly pillow cryptography==46.0.5
+          python -m pip install --disable-pip-version-check -r requirements-pruebas-s08.txt
           # La rueda QR se instala sin dependencias implícitas y con identidad verificada.
           python -m pip install --disable-pip-version-check --no-deps --require-hashes -r requirements-identidad.txt
           python -m pip check
-          python -c "import fastapi, uvicorn, pydantic, httpx, cryptography, PIL, qrcode; from qrcode.image.pil import PilImage"
+          python -c "import fastapi, uvicorn, pydantic, httpx, httpx2, cryptography, PIL, qrcode; from qrcode.image.pil import PilImage"
 
       # No aceptamos que la integración de identidad desaparezca por omisiones o por falta de dependencias.
       - name: Validar contrato y rutas S08
