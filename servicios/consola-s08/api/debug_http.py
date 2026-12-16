@@ -87,6 +87,8 @@ def register_debug(app: FastAPI, directory, acquire, health, capabilities):
             last = time.monotonic()
             started = last
             records, summary = [], {}
+            # Limitamos la adquisición al diagnóstico seleccionado y
+            # devolvemos una proyección sin detalles internos de excepciones.
             try:
                 if key == "health":
                     data = await health()

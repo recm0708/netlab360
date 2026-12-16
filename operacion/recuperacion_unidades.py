@@ -31,6 +31,8 @@ def persistent_definition(name, text):
     section = None
     result = []
 
+    # Conservamos las directivas originales y retiramos exclusivamente el
+    # indicador de unidad transitoria dentro de su sección.
     for line in text.splitlines():
 
         value = line.strip()

@@ -64,6 +64,8 @@ def normalize(payload):
             raise ValueError("INVALID_LABELS")
         name, phase = labels.get("alertname"), labels.get("phase")
         scope = "operational"
+        # Separamos alertas operacionales de validaciones sintéticas y
+        # comprobamos la identidad correspondiente a cada regla autorizada.
         if name in S04 and phase == "s04" and "synthetic" not in labels:
             if name == "NETLAB360S04RouterStopped":
                 router = labels.get("router")

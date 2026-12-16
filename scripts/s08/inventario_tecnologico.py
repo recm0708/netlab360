@@ -202,6 +202,9 @@ def directory_attested(path, parent, info, owners):
 def binary_sha256(path, owners=(0,)):
     """Leemos el ejecutable como datos, sin seguir enlaces ni ejecutar código de servicio."""
     fd = None
+    # Abrimos la jerarquía mediante descriptores controlados y comprobamos
+    # identidad, permisos y estabilidad del ejecutable antes de acreditar su
+    # contenido.
     try:
         if not path.is_absolute() or '..' in path.parts:
             return None

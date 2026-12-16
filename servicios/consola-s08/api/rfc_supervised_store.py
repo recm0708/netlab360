@@ -143,6 +143,9 @@ class SupervisedStore:
                 rid=msg['id']; row=self.get(db,rid)
                 if row is not None:
                     require((row['actor'],row['session'])==owner,'NOT_FOUND')
+                # Conservamos la identidad de cada propuesta, limitamos
+                # solicitudes pendientes por sesión y permitimos cancelar
+                # únicamente las propuestas que siguen pendientes.
                 if op=='supervised_request':
                     if row is not None:
                         require(row['action']==msg['action'],'ID_CONFLICT')

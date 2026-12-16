@@ -143,6 +143,8 @@ class IssuesSpanishTests(unittest.TestCase):
         rows.append({"number":181,"pull_request":{"url":"..."}})
         self.assertEqual(len(m.check_baseline(rows)),53)
 
+    # Distinguimos las etiquetas heredadas reconocidas del catálogo
+    # desconocido y conservamos el significado explícito de bloqueo.
     def test_accessibility_and_bloqueado_explicit(self):
         self.assertEqual(m.ALIASES["accessibility"], "tipo:accesibilidad")
         self.assertIn("estado:bloqueado", m.DEFINITIONS)

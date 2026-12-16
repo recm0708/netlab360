@@ -42,6 +42,8 @@ def digest(parts):
 def owner(directory, actor):
     """Distinguir generaciones de cuenta y no almacenar nombres en la base auxiliar."""
     path = storage._directory(directory, create=False)
+    # Derivamos la clave de preferencias desde la generación persistente de la
+    # identidad y evitamos depender de nombres modificables.
     with closing(storage._connect(path, readonly=True)) as db:
         db.execute('BEGIN')
         row = db.execute('SELECT created_at_utc FROM users WHERE username=? AND enabled=1',

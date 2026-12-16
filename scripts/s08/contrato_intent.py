@@ -181,9 +181,12 @@ def freshness(snapshot, as_of):
     if now < end:
         status = "FUTURE"
 
+    # Clasificamos como histórico un resultado cuyo diagnóstico causal no
+    # pertenece a la ventana reciente.
     elif rca_state["status"] != "RECENT_WINDOW":
         status = "HISTORICAL"
 
+    # Impedimos utilizar costos vencidos como evidencia operacional actual.
     elif (now - end).total_seconds() > MAX_COST_AGE:
         status = "HISTORICAL"
 

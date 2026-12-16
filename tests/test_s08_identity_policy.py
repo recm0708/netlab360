@@ -95,6 +95,8 @@ class TotpTests(unittest.TestCase):
 @unittest.skipIf(os.geteuid() == 0, "La persistencia oficial exige usuario sin root")
 class MigrationTests(unittest.TestCase):
     """Utilizamos el almacenamiento v3 real del repositorio, en un directorio temporal."""
+    # Construimos una base sintética migrada para comprobar conservación de
+    # identidades, sesiones y trabajos sin utilizar cuentas reales.
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

@@ -24,6 +24,8 @@ def enabled():
 def state():
     """Fallamos cerrado si falta el marcador, corresponde a otro boot o no tiene custodia válida."""
     if not enabled():return 'READY'
+    # Comprobamos custodia, formato y pertenencia al arranque actual;
+    # mantenemos el bloqueo cuando el marcador no es confiable.
     try:
         d=os.open(DIRECTORY,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
         try:

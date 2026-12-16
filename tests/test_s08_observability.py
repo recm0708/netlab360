@@ -334,6 +334,8 @@ assert.equal(M.validateNotifications({...empty,transport:"UNAVAILABLE",total:nul
         self.assertIn("grid-column:span 14", css)
         self.assertIn("grid-column:span 6", css)
 
+    # Comprobamos restricciones estáticas del frontend, límites de adquisición
+    # y visibilidad de las notificaciones de validación.
     def test_static_safety(self):
         ui = ROOT / "servicios/consola-s08/ui"
         js = (ui / "static/observation.js").read_text()

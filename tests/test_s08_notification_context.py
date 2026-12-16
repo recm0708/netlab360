@@ -37,6 +37,8 @@ class ContextTests(unittest.TestCase):
             self.assertEqual(X.security_projection(rows,NOW)['transport'],'INVALID')
         self.assertTrue(X.security_projection([event(i) for i in range(1,101)],NOW)['truncated'])
 
+    # Contrastamos la paginación completa de auditoría, sus límites y el
+    # rechazo de páginas repetidas.
     def test_security_pagination_complete_and_bounded(self):
         from types import SimpleNamespace
         from unittest.mock import Mock

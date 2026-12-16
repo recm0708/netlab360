@@ -57,6 +57,8 @@ def project(raw, scope):
         name = row["alertname"]
         if labels.get("alertname") != name:
             raise ValueError("NOTIFICATION_NAME")
+        # Validamos el ámbito y la procedencia de las alertas antes de
+        # incorporar sus transiciones al historial autorizado.
         if scope == "operational":
             if "synthetic" in labels or not (
                 name in alerts_reader.RULES and labels.get("phase") == "s04"

@@ -33,6 +33,9 @@ def dedicated_app(directory, port=9145, *, identity_v4=False):
         rename_flag=os.environ.get('NETLAB360_S08_IDENTITY_RENAME','0')
         if rename_flag not in ('0','1') or (rename_flag=='1' and (not identity_v4 or port!=9140)):
             raise ValueError('INVALID_IDENTITY_RENAME_MODE')
+        # Verificamos la custodia de identidad y las precondiciones de las
+        # capacidades opcionales antes de crear la aplicación, sin migrar la
+        # base durante el arranque.
         if identity_v4:
             from . import identity_custody as custody, identity_storage as persistence
             key=custody.load_key(directory)

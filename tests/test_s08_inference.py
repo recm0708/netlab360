@@ -112,7 +112,11 @@ class InferenceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 m._check_directory(SimpleNamespace(st_uid=0,st_mode=mode))
 
+    # Contrastamos la lectura del corte de inferencia y el rechazo de archivos
+    # ambiguos o enlaces simbólicos.
     def test_snapshot_read_and_link_rejection(self):
+        # Ejercitamos la apertura de archivos en un directorio aislado; los
+        # permisos de propietario se contrastan en pruebas independientes.
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             payload = {**fixture(),"source":m.SOURCE}

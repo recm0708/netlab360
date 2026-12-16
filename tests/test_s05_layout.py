@@ -60,6 +60,8 @@ class GeometryTests(unittest.TestCase):
             )))
         return result
 
+    # Comprobamos que los cuatro enlaces WAN respeten los extremos de los
+    # routers y los carriles asignados a cada sede.
     def test_wan_links_connect_router_ports_and_have_lanes(self):
         links = self.wan_paths()
         self.assertEqual(len(links), 4)

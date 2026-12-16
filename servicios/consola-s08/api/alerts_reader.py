@@ -141,6 +141,8 @@ def active_alerts(payload, received, transport):
         if payload["status"] != "success" or not isinstance(incoming, list) or len(incoming) > 1000:
             raise ValueError("INVALID_ALERTS")
         rows = []
+        # Proyectamos exclusivamente reglas conocidas, validamos sede y estado
+        # y acotamos el resultado del proveedor.
         for item in incoming:
             labels = item["labels"]
             name = labels["alertname"]

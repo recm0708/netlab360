@@ -212,6 +212,9 @@ class RefreshContinuityTests(unittest.TestCase):
 
         self.assertIn("CONTINUIDAD_DOM=OK", result.stdout)
 
+    # Contrastamos que los consumidores operacionales utilicen la
+    # reconciliación de contenido para preservar la continuidad de la
+    # interfaz.
     def test_operational_integration(self):
 
         app = (STATIC / "app.js").read_text()

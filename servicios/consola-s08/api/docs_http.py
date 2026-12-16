@@ -189,6 +189,8 @@ def register_docs(app: FastAPI, directory):
             for method, operation in operations.items():
                 if method not in ("get", "post", "put", "patch", "delete", "head", "options"):
                     continue
+                # Agrupamos las operaciones OpenAPI por dominio funcional sin
+                # modificar las autorizaciones aplicadas por el servidor.
                 if path.startswith(("/api/v1/auth/", "/api/v1/identity/")):
                     tag = "Identidad y sesión"
                 elif path.startswith(("/api/v1/history/", "/api/v1/observability/", "/api/v1/alerts/")) or path in ("/api/v1/metrics", "/api/v1/alerts"):

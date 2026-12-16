@@ -460,12 +460,16 @@ def run_recovery(args):
 
     record = load_progress()
 
+    # Conciliamos cualquier punto de recuperación persistente antes de
+    # continuar con el contrato operacional.
     if record is not None:
         following = checkpoint_contract(
             record, contract, current_boot
         )
         verify_markers(following)
 
+        # Reanudamos el arranque actual únicamente después de verificar la
+        # red, los servicios y el contrato siguiente.
         if record["boot_id"] == current_boot:
             require(
                 status == "ACTIVA_REQUIERE_VALIDACION_FUNCIONAL",

@@ -16,6 +16,8 @@ MAX=262144
 
 def snapshot():
     """Aceptamos exclusivamente un archivo vigente del boot actual, propiedad de la administración."""
+    # Leemos el corte tecnológico mediante una ruta protegida y descartamos
+    # versiones caducadas, ambiguas o ajenas al boot actual.
     try:
         d=os.open(DIRECTORY,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
         try:

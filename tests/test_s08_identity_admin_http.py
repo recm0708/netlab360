@@ -75,6 +75,8 @@ class AdminHttpTests(unittest.TestCase):
         self.assertEqual(self.post('/login',{'username':'test-view','password':self.P}).status_code,401)
         self.assertEqual(self.action(grant,'/'+self.M+'/enabled',enabled=False).status_code,403)
 
+    # Contrastamos el archivado autorizado, la separación de filtros y la
+    # imposibilidad de reactivar una identidad archivada.
     def test_archive_http_filters_and_no_reactivation(self):
         from netlab360_accounts_candidate import identity_archive as archive, identity_http as http
         from fastapi.testclient import TestClient

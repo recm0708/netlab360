@@ -49,21 +49,33 @@ def project(*, supervised=False):
             action=row['action']; family=row['family']
             impact='Puede interrumpir tráfico de datos; no afecta el plano administrativo.'
             evidence='Identidad fija, observación real del estímulo, alerta operacional y retorno funcional.'
+            # Delimitamos la intervención al puerto de acceso y exigimos
+            # evidencia del recurso afectado.
             if action.startswith('LAN_PORT_'):
                 impact='Interrumpe el puerto de acceso del cliente de servicios de la sede seleccionada; conserva los demás puertos y el router.'
                 evidence='Estado del puerto fijo, acceso desde otra sede, alerta del recurso y restauración de conectividad.'
+            # Distinguimos la interrupción del bridge de la detención del
+            # router o del contenedor.
             elif action.startswith('LAN_SWITCH_'):
                 impact='Deshabilita el bridge lógico de la LAN seleccionada y puede afectar las tres VLAN; no detiene el router ni el contenedor.'
                 evidence='Estado del bridge, conectividad externa, acceso a puertas de enlace, alerta real y retorno.'
+            # Exigimos comprobar conmutación al respaldo y recuperación
+            # posterior del enlace principal.
             elif action=='WAN_PRIMARY_S2':
                 impact='Interrumpe el enlace principal HQ–S2; el respaldo debe conservar conectividad y asumir la ruta.'
                 evidence='FIB en ambos sentidos, enlace primario, alerta WAN, ICMP y retorno a ruta principal.'
+            # Delimitamos el aislamiento a la WAN de datos y preservamos la
+            # gestión administrativa.
             elif action=='WAN_ISOLATE_ALL':
                 impact='Interrumpe los cuatro enlaces WAN de datos; conserva las LAN, servicios y gestión administrativa local.'
                 evidence='Estado de los cuatro enlaces, alertas WAN, pérdida de conectividad intersede y retorno OSPF/FIB.'
+            # Diferenciamos pérdida de redundancia de conmutación efectiva del
+            # tráfico.
             elif action.startswith('WAN_BACKUP_'):
                 impact='Pérdida de redundancia, no implica conmutación; el principal debe continuar operativo.'
                 evidence='Estado del respaldo, alerta WAN, FIB principal y conectividad antes/durante/después.'
+            # Distinguimos pérdida de la puerta de enlace del aislamiento
+            # completo del segmento L2.
             elif family=='VLAN':
                 impact='Pérdida de la puerta de enlace; no equivale a apagar todo el segmento de capa 2.'
                 evidence='Identidad VLAN, alerta de subinterfaz, acceso a puerta de enlace y retorno.'

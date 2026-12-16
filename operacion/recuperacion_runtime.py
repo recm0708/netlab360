@@ -514,10 +514,14 @@ class ServiceRecovery:
 
             wait_for(probes_ready)
 
+        # Exigimos disponibilidad efectiva del sistema de alertas antes de
+        # aceptar esta etapa.
         elif stage == "alertas":
 
             wait_for(alerting_ready)
 
+        # Contrastamos la disponibilidad de la base de Grafana mediante su
+        # contrato HTTP local.
         elif stage == "proveedores":
 
             wait_for(

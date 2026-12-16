@@ -88,8 +88,12 @@ def validate_rows(db):
 def migrate_v7(directory, key):
     """Migramos únicamente una base v6 verificada y comprobamos todos los factores antes de confirmar."""
     path = storage._directory(directory, create=False)
+    # Ejecutamos la migración dentro de una transacción exclusiva y
+    # preservamos la integridad de los factores autenticadores.
     with closing(storage._connect(path, readonly=False)) as db:
         db.execute('BEGIN IMMEDIATE')
+        # Verificamos esquema, archivo e integridad MFA antes de confirmar la
+        # nueva versión; revertimos ante cualquier fallo.
         try:
             before = version(db)
             if before not in (6, VERSION):
@@ -168,6 +172,8 @@ def rename_self(directory, token, csrf, password, code, key, new_username):
     No registramos todavía una ruta HTTP: la coordinación de ejecutores externos se integra aparte.
     """
     security.validate_username(new_username)
+    # Validamos sesión, titularidad, unicidad y trabajos pendientes antes de
+    # autorizar el cambio de nombre de la identidad.
     with mfa.transaction(directory) as db:
         if version(db)!=VERSION:
             return False
