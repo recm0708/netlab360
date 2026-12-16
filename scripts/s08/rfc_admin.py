@@ -632,6 +632,8 @@ def restore_fixed_target(action,identity):
     """Levantar solo el objetivo vinculado, aun cuando otra precondición se haya degradado."""
     if restore_target_state(action,identity):
         return
+    # Restauramos el recurso mediante su identidad protegida y comprobamos que
+    # el namespace corresponde al destino original.
     if action in ROUTER_ACTIONS:
         plan=router_plan(action); pf,ids=protected_router_context()
         with pf.exclusive(pf.STATE/'preflight.lock'):
@@ -827,6 +829,8 @@ def group_write(key,expected,up):
     pf,ids=protected_router_context();site,dev=key.split('/')
     if segment_switch_port(site,dev):
         segment_switch_write(pf,ids,key,expected,up);return
+    # Distinguimos la intervención del bridge de las acciones sobre interfaces
+    # del router y conservamos la identidad del namespace.
     if dev=='br0':
         action='LAN_SWITCH_'+site
         if up:
@@ -1159,12 +1163,20 @@ def observe_resource(action, up):
         frontend_probe(up,identity)
     elif action in GROUP_ACTIONS:
         group_probes(action,up,identity)
+    # Verificamos el resultado mediante la observación específica del router
+    # autorizado.
     elif action in ROUTER_ACTIONS:
         observe_router_resource(action,up,identity)
+    # Contrastamos el estado efectivo del recurso LAN con la identidad
+    # registrada.
     elif action in LAN_ACTIONS:
         observe_lan(action,up,identity)
+    # Comprobamos el backend y el rol esperado del frontal HTTP según la etapa
+    # del ensayo.
     elif action=='HTTP_HA':
         http_probe('BACKEND_HQ' if up else 'BACKEND_S1','PRINCIPAL' if up else 'RESPALDO')
+    # Contrastamos miembros activos, direccionamiento, VLAN y conectividad
+    # para verificar la degradación o restauración del agregado.
     elif action=='LACP_MEMBER':
         expected=2 if up else 1
         for ns,dev in ((CLIENT_NS,'bond0'),(CLIENT_NS,'s5c2'),(SW_NS,'s5bond0'),(SW_NS,'s5p1'),(SW_NS,'s5p2')):
@@ -1217,6 +1229,8 @@ def set_resource(action, identity, up):
     require(current==identity,'RESOURCE_IDENTITY_CHANGED')
     if actual is up:
         return
+    # Limitamos la escritura al recurso del catálogo y verificamos
+    # posteriormente la identidad y el estado alcanzado.
     if action in SERVICE_ACTIONS:
         output('/usr/bin/systemctl','start' if up else 'stop',HTTP_FRONT_UNIT,timeout=20)
     elif action in ROUTER_ACTIONS:
@@ -1277,6 +1291,8 @@ class ResourceGuard:
             require(row['state'] in ('PREPARED','ARMED','APPLYING','FAULT_OBSERVED','RESTORING','RESTORED','REVIEW_REQUIRED'),'RESOURCE_STATE_DENIED')
             b=row['binding']; action=b['action']; identity=b['identity']
             require(b['boot']==boot_id(),'RESOURCE_BOOT_CHANGED')
+            # Restauramos recursos individuales o agrupados según su journal y
+            # acreditamos el retorno mediante observación funcional.
             try:
                 if action in GROUP_ACTIONS:
                     owned=any(e['state']=='APPLYING' for e in row['events'])
@@ -1312,6 +1328,8 @@ class ResourceGuard:
         require(action in RESOURCE_ACTIONS,'RESOURCE_ACTION_DENIED')
         trusted(self.directory,directory=True)
         rid=secrets.token_hex(16)
+        # Impedimos iniciar otra intervención mientras existan recursos sin
+        # verificar y armamos la recuperación antes de autorizar cambios.
         with self.journal().lock():
             for path in self.directory.glob('*.json'):
                 require(self.read(path.stem)['state']=='VERIFIED','RESOURCE_UNRESOLVED')
@@ -1638,12 +1656,20 @@ def main():
     trusted(RESOURCE_STATE,directory=True)
     os.umask(0o077)
     journal = AdminJournal(STATE,RealBackend())
+    # Delegamos la recuperación al journal independiente que conserva la
+    # identidad del recurso intervenido.
     if args.op=='recover-resource':
         row=ResourceGuard().restore(args.id)
+    # Preparamos exclusivamente la acción seleccionada mediante el contrato
+    # administrativo del RFC.
     elif args.op=='prepare':
         row = journal.prepare(args.action)
+    # Delegamos la cancelación al journal para conservar sus restricciones de
+    # transición.
     elif args.op=='cancel':
         row = journal.cancel(args.id)
+    # Consultamos el estado persistente bajo exclusión mutua para no observar
+    # una transición incompleta.
     elif args.op=='status':
         with journal.lock():
             row = journal.load(args.id)

@@ -214,6 +214,8 @@ def transform_perf(session: str, records: list[dict]) -> tuple[list[dict], dict]
             "namespace": rec["source_namespace"],
             "destination": rec.get("destination_ip", rec.get("destination_url")),
         }
+        # Separamos las mediciones HTTP e ICMP por catálogo, unidades y
+        # condiciones de validez de sus resultados.
         if rec["kind"] == "http":
             if rec.get("probe_id") != "S2_A_FRONTAL_HQ_HTTP":
                 raise ValueError("Sonda HTTP ajena a catalogo")

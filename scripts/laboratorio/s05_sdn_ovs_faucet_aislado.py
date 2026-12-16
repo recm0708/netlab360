@@ -219,6 +219,8 @@ def wait_openflow(*, timeout: float = 90.0) -> None:
     delay = 1.0
     attempt = 0
 
+    # Esperamos el establecimiento efectivo del canal OpenFlow con un plazo
+    # acotado y tolerancia a consultas transitorias.
     while time.monotonic() < deadline:
         attempt += 1
 
@@ -493,6 +495,8 @@ def recover_existing(expected_id):
                 "protocols=OpenFlow13",
             )
 
+        # Limitamos la recuperación tardía al fallo identificado de OpenFlow y
+        # verificamos la identidad del controlador y del bridge.
         try:
             build_and_validate_ports(reuse=existing)
         except RuntimeError as exc:

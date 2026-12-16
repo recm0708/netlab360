@@ -413,6 +413,8 @@ def graph(inv: dict, snap: dict | None, ns: set[str] | None, ext: dict,
         links.append({"id": "TRUNK-" + site, "from": "R-" + site,
                       "to": switch, "type": "lan", "role": "trunk",
                       "status": "unknown", "detail": "Trunk 802.1Q, estado L2 no observado"})
+        # Representamos los hosts y enlaces de acceso mediante IPAM y
+        # observaciones autorizadas sin atribuirles existencia física.
         for vlan in d["vlans"]:
             vid = int(vlan["id"])
             ipnet = ipaddress.ip_network(vlan["subnet"], strict=True)
@@ -732,6 +734,8 @@ def serve(port: int) -> None:
             route = urlsplit(self.path).path
             if route in ("/", "/index.html"):
                 self.send(200, STATIC.read_bytes(), "text/html; charset=utf-8")
+            # Publicamos la topología adquirida y devolvemos indisponibilidad
+            # cuando no podemos construir una representación válida.
             elif route == "/api/v1/graph":
                 try:
                     data = current()

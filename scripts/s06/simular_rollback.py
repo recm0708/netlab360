@@ -177,21 +177,28 @@ def run_case(case: str) -> dict:
             x.approve(operator_role="viewer")
         except Refusal as exc:
             refused = str(exc)
+    # Comprobamos el rechazo de una interfaz ajena al recurso autorizado.
     elif case == "wrong_target":
         try:
             x.approve(target={**TARGET, "device": "ens33"})
         except Refusal as exc:
             refused = str(exc)
+    # Contrastamos la denegación cuando la disciplina de cola original no
+    # coincide con la referencia.
     elif case == "wrong_qdisc":
         try:
             x.approve(original_qdisc="netem")
         except Refusal as exc:
             refused = str(exc)
+    # Verificamos que una diferencia en la referencia administrativa impida la
+    # aprobación simulada.
     elif case == "wrong_management":
         try:
             x.approve(management={**MANAGEMENT, "gateway": "192.168.47.3"})
         except Refusal as exc:
             refused = str(exc)
+    # Comprobamos el rechazo de una duración fuera de los límites previstos
+    # para el ensayo.
     elif case == "bad_ttl":
         try:
             x.approve(ttl=3600)

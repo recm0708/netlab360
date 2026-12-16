@@ -129,6 +129,8 @@ def exercise() -> None:
     changed = False
     saved_handlers: dict[int, object] = {}
     error = None
+    # Protegemos el retorno de S1 y contrastamos la línea base de dos miembros
+    # antes de intervenir el enlace autorizado.
     try:
         rescue = failsafe_arm()
         for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):

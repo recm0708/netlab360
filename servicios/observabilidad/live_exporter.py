@@ -302,6 +302,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         target = urlsplit(self.path).path
         snap, events, counters = get_state()
+        # Publicamos salud según la vigencia del corte y mantenemos separados
+        # los contratos de eventos, métricas y presentación.
         if target == "/healthz":
             payload = {"status": "ok" if snap.get("fresh") else "degraded",
                        "source": "live", "live_monitoring": True,

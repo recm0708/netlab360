@@ -418,6 +418,8 @@ def up() -> None:
         "before": before,
     }
     write_state(data)
+    # Integramos los agregados LACP de S1 y conservamos la propiedad de los
+    # dispositivos virtuales creados.
     try:
         cmd("ip", "netns", "add", CLIENT, root=True)
         ip_ns(CLIENT, "link", "set", "lo", "up")

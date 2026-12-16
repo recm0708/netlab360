@@ -418,6 +418,8 @@ def up() -> None:
         "before": before,
     }
     write_state(data)
+    # Construimos los extremos LACP de S2 con direcciones propias y
+    # asociaciones explícitas de sus interfaces.
     try:
         cmd("ip", "netns", "add", CLIENT, root=True)
         ip_ns(CLIENT, "link", "set", "lo", "up")

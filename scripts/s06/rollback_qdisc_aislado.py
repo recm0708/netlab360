@@ -380,6 +380,8 @@ def main() -> None:
     args = p.parse_args()
     os.umask(0o077)
     verify_installed()
+    # Coordinamos las etapas del ensayo aislado de qdisc y distinguimos sus
+    # resultados de la red operacional.
     if args.action == "prepare":
         data = prepare()
         print("S06_038B_PREPARED=" + data["token"])

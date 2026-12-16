@@ -116,6 +116,8 @@ def exercise() -> None:
     changed = False
     saved_handlers: dict[int, object] = {}
     error = None
+    # Armamos la recuperación de S2 y comprobamos la identidad del miembro y
+    # el estado inicial del agregado.
     try:
         rescue = failsafe_arm()
         for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):

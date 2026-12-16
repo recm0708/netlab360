@@ -412,11 +412,15 @@ def main() -> None:
         print("S06_042_GUARD_AUDIT=OK_READONLY")
         print("S06_042_TARGET=" + NS + "/" + DEV)
         print("S06_042_QDISC=BASELINE")
+    # Registramos el armado previo del temporizador y la aplicación autorizada
+    # sobre la cola protegida.
     elif args.action == "start":
         data = start(args.approve)
         print("S06_042_TIMER_ARMED_BEFORE_TC=OK")
         print("S06_042_PRODUCTION_QDISC=APPLIED")
         print("S06_042_TOKEN=" + data["token"])
+    # Delegamos el vencimiento al controlador de recuperación vinculado al
+    # identificador de la intervención.
     elif args.action == "expire":
         data = expire(args.token)
         print("S06_042_EXPIRY_STATE=" + data["state"])

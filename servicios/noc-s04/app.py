@@ -313,6 +313,8 @@ def serve(port: int) -> None:
             path = urlsplit(self.path).path
             if path == "/":
                 self.send_body(200, PAGE.encode("utf-8"), "text/html; charset=utf-8")
+            # Diferenciamos la salud del servidor NOC de la disponibilidad
+            # efectiva de la infraestructura monitorizada.
             elif path == "/healthz":
                 value = {"service": "netlab360-s04-noc", "healthy": True,
                          "note": "salud API NOC, no disponibilidad de infraestructura"}

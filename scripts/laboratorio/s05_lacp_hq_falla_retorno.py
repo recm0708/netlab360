@@ -116,6 +116,8 @@ def exercise() -> None:
     changed = False
     saved_handlers: dict[int, object] = {}
     error = None
+    # Armamos la restauración de HQ y verificamos la identidad del miembro
+    # antes de reproducir la pérdida de redundancia.
     try:
         rescue = failsafe_arm()
         for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):

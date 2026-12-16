@@ -445,6 +445,8 @@ def main() -> None:
     args = parser.parse_args()
     os.umask(0o077)
     trusted_install()
+    # Separamos preparación, ejecución, vencimiento y limpieza del ensayo veth
+    # sin utilizarlo como etiqueta de entrenamiento.
     if args.action == "prepare":
         d = prepare()
         print("S06_040_PREPARED=" + d["token"])

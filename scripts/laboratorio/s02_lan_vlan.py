@@ -49,6 +49,8 @@ def plan() -> dict:
     if d.get("schema_version") != "0.2" or set(d["sites"]) != set(ROUTERS):
         raise ValueError("Inventario S02 inesperado")
     out = {}
+    # Derivamos los hosts de prueba desde el inventario de cada sede y
+    # comprobamos la pertenencia a sus subredes.
     for site in ROUTERS:
         vlans = d["sites"][site]["vlans"]
         if len(vlans) != 3 or len(set(v["id"] for v in vlans)) != 3:

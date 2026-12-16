@@ -194,6 +194,8 @@ def main():
     match=SRC_RE.fullmatch(source.name)
     assert match
     destination=OUT/("S06_FAULT_HTTP_HQ_"+match.group(1)+".json")
+    # Preservamos la evidencia mediante escritura exclusiva en un directorio
+    # privado y contrastamos sus campos cuando ya existe.
     if a.save:
         if OUT.is_symlink():
             raise ValueError("output_symlink")

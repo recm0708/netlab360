@@ -284,6 +284,8 @@ def main() -> None:
         result = baseline()
         print("S06_038_ROOT_AUDIT=OK")
         print("S06_038_BASELINE=" + json.dumps(result, sort_keys=True))
+    # Programamos el ensayo del temporizador protegido sin atribuirle todavía
+    # una restauración real de qdisc.
     elif args.action == "arm-test":
         plan = schedule_test(args.ttl)
         print("S06_038_ROOT_TIMER_ARMED=OK")

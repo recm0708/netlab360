@@ -139,6 +139,8 @@ def verified_training() -> tuple[dict, dict]:
         ("DEGRADED", degraded_ids, 4),
         ("RECOVERY", recovery_ids, 6),
     ]:
+        # Rechazamos sesiones incompletas o incompatibles y vinculamos los
+        # datos controlados a su evidencia original antes del entrenamiento.
         for i, sid in enumerate(ids):
             info = inspect_session(sid, label, "TRAIN" if label != "RECOVERY"
                                    else "RECOVERY_ANALYSIS")

@@ -116,6 +116,8 @@ def lacp_observation() -> dict:
     for site, (switch, client) in LACP_SITES.items():
         unknown = {"status": "unknown", "switch_members": None,
                    "client_members": None, "source": "iproute2 JSON + /proc/net/bonding (si falta ad_num_ports)"}
+        # Validamos la custodia del estado LACP y derivamos su disponibilidad
+        # desde los miembros observados en ambos extremos.
         try:
             state = safe_json(LACP_STATES / ("state-" + site.lower() + ".json"),
                               "NETLAB360_S05_LACP_" + site + "_V1")

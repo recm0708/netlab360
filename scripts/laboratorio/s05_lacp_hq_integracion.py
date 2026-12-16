@@ -418,6 +418,8 @@ def up() -> None:
         "before": before,
     }
     write_state(data)
+    # Construimos el cliente y los agregados LACP de HQ con identidades
+    # propias y miembros asociados a sus extremos.
     try:
         cmd("ip", "netns", "add", CLIENT, root=True)
         ip_ns(CLIENT, "link", "set", "lo", "up")

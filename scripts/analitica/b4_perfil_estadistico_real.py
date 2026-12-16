@@ -76,6 +76,8 @@ def analyze_csv(path: Path) -> dict:
         if not NEEDED.issubset(reader.fieldnames):
             raise ValueError("Columnas B2 faltantes: " +
                              ", ".join(sorted(NEEDED - set(reader.fieldnames))))
+        # Validamos unicidad, orden temporal y fase de cada sondeo antes de
+        # incorporar sus observaciones al perfil estadístico.
         for row in reader:
             if None in row or any(v is None for v in row.values()):
                 raise ValueError("Fila CSV malformada")
