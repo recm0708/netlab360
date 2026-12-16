@@ -5,10 +5,7 @@
 Utilizamos Ubuntu Desktop 26.04.1 LTS sobre arquitectura
 amd64 como plataforma de referencia de NETLAB360.
 
-Registramos las versiones observadas antes de incorporar
-la consola interactiva. El inventario no constituye una
-garantía de disponibilidad futura de versiones idénticas
-ni acredita una instalación desde un sistema limpio.
+Conservamos el perfil de reconstrucción de referencia y conciliamos las versiones observadas de las dependencias de red, virtualización, automatización, Python y SQLite utilizadas por NETLAB360. Las utilidades auxiliares mantienen su referencia histórica. El inventario no garantiza la disponibilidad futura de versiones idénticas ni acredita una instalación desde un sistema limpio.
 
 ## Dependencias
 

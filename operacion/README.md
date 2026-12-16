@@ -29,6 +29,7 @@ sin duplicar sus implementaciones.
 | [instalar.sh](instalar.sh) | Instalar dependencias del laboratorio |
 | [verificar.sh](verificar.sh) | Comprobar requisitos del sistema sin instalar paquetes |
 | [imagenes.tsv](imagenes.tsv) | Registrar referencias inmutables de imágenes OCI |
+| [artefactos-externos.tsv](artefactos-externos.tsv) | Versiones y procedencia verificable de Prometheus, Alertmanager, Blackbox Exporter, Grafana y Ollama |
 | [Perfil Ubuntu 26.04](perfiles/ubuntu-26.04-amd64/README.md) | Inventario de dependencias del sistema |
 | [Dependencias científicas](../requirements-cientifico.txt) | Versiones de bibliotecas Python del entorno científico de referencia |
 | [Dependencias API](../requirements-api-s08.txt) | Versiones fijadas de la consola operacional |
