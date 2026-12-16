@@ -327,10 +327,7 @@ vigentes ni autorización administrativa.
 
 ## Validación
 
-Ejecutamos las pruebas HTTP con las dependencias científicas.
-El job dedicado de CI instala únicamente FastAPI, Uvicorn,
-Pydantic y HTTPX con las restricciones de versiones del
-inventario científico, sin instalar los modelos históricos.
+Ejecutamos las pruebas HTTP con el contrato de regresión de la consola, separado del entorno científico congelado. El job dedicado de CI utiliza [requirements-pruebas-s08.txt](../../requirements-pruebas-s08.txt), que incorpora [requirements-api-s08.txt](../../requirements-api-s08.txt), y verifica por separado [requirements-identidad.txt](../../requirements-identidad.txt). No instala ni modifica los modelos históricos. HTTPX2 se utiliza en las pruebas de TestClient; HTTPX se conserva para los consumidores compatibles.
 La prueba de reconstrucción del entorno completo permanece
 pendiente.
 
@@ -477,13 +474,13 @@ Presentamos cada ruta de diagnóstico inteligente en una tarjeta independiente y
 
 ### Presentación de Inicio y documentación interactiva
 
-Estabilizamos las columnas de procedencia y vigencia en Inicio, manteniendo completas las palabras y el desplazamiento de la tabla. Compactamos Swagger mediante estilos exclusivos del marco, alineamos el selector de servidor con el título cuando ambos comparten contenedor y traducimos rótulos conocidos de presentación. Conservamos rutas, métodos HTTP, parámetros, valores, esquemas, ejemplos JSON y restricciones de ejecución originales. No modificamos los recursos del proveedor ni el contrato de la API.
+En Inicio presentamos únicamente las tecnologías directamente utilizadas por el proyecto, con las columnas Componente, Versión y Última actualización local acreditada. El inventario administrativo completo conserva las versiones, procedencia y fechas originales; no inventamos datos ausentes. Los estados de procesos se consultan en un apartado independiente. Excluimos el propio producto del catálogo de dependencias y mostramos su versión en los pies de acceso, consola y seguridad. Compactamos Swagger mediante estilos exclusivos del marco, alineamos el selector de servidor con el título cuando ambos comparten contenedor y traducimos rótulos conocidos de presentación. Conservamos rutas, métodos HTTP, parámetros, valores, esquemas, ejemplos JSON y restricciones de ejecución originales. No modificamos los recursos del proveedor ni el contrato de la API.
 
 ## Solicitudes, diagnóstico y copiloto integrados
 
 Desplegamos la consola oficial en `127.0.0.1:9140` con pruebas activas, observabilidad, ML/RCA, Copilot RAG y solicitudes supervisadas. La consola conserva su identidad no privilegiada; el proveedor RAG y el broker Unix tienen identidades y límites propios. Validamos la solicitud HTTP, la autorización local, la ejecución de retardo protegida, su restauración, el rechazo de reutilización y la auditoría vinculada. Conservamos la base NOOP histórica y los resultados de los seis ejecutores y los dos pilotos bajo carga.
 
-Consultamos los diseños de [RAG](../../docs/diseno/s08-copiloto-rag.md), [observabilidad](../../docs/diseno/s08-observabilidad-integrada.md), [RCA](../../docs/diseno/s08-diagnostico-rca-integrado.md) y [RFC](../../docs/diseno/s08-rfc-supervisadas.md). Desplegamos también la administración de identidades y MFA. Mantenemos pendientes la comprobación operacional por rol, la custodia externa, el retiro selectivo de interfaces tras equivalencia integral, la actualización tecnológica, el arranque autónomo y la aceptación integral.
+Consultamos los diseños de [RAG](../../docs/diseno/s08-copiloto-rag.md), [observabilidad](../../docs/diseno/s08-observabilidad-integrada.md), [RCA](../../docs/diseno/s08-diagnostico-rca-integrado.md) y [RFC](../../docs/diseno/s08-rfc-supervisadas.md). Desplegamos también la administración de identidades y MFA. Mantenemos pendientes la comprobación operacional por rol, la custodia externa, el retiro selectivo de interfaces tras equivalencia integral, la instalación independiente y la aceptación integral. Las dependencias actualizadas y la recuperación autónoma posterior al reinicio del invitado se comprobaron en la instalación existente.
 
 ## Uso actual del encabezado y acceso seguro
 

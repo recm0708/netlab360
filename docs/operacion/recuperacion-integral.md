@@ -134,9 +134,9 @@ El contrato del siguiente arranque se actualiza después de recuperar
 la infraestructura. La recuperación exige un contrato vigente; no cubre
 recursos incompatibles ni intervenciones inconclusas.
 
-La instalación desde cero, restauración independiente de respaldos,
-regresión con versiones actualizadas y aceptación funcional integral
-requieren comprobaciones separadas.
+Tras actualizar las tecnologías del proyecto verificamos un reinicio del invitado con consola disponible aproximadamente a los 32 segundos y recuperación autónoma completa a los 215 segundos. Comprobamos cinco etapas, cuatro contenedores, 21 espacios de nombres, ocho objetivos Prometheus, cinco sondas y dos backends vigentes. La salud final fue NORMAL. El reinicio del invitado no equivale al apagado físico del anfitrión.
+
+La instalación desde cero, restauración independiente de respaldos y aceptación funcional integral requieren comprobaciones separadas.
 
 
 ## Documentación relacionada

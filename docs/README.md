@@ -88,6 +88,7 @@ Organizamos la documentación vigente por responsabilidad. Cada documento descri
 - [Recuperación integral de NETLAB360](operacion/recuperacion-integral.md)
 - [Resiliencia supervisada y recuperación](operacion/resiliencia-supervisada.md)
 - [Centro de notificaciones operacionales](operacion/centro-notificaciones.md)
+- [Salud operacional de la red](operacion/salud-operacional.md)
 
 ## Validación
 
@@ -118,5 +119,3 @@ Organizamos la documentación vigente por responsabilidad. Cada documento descri
 - [NOC de observabilidad](../servicios/noc-s04/README.md)
 - [NOC topológico](../servicios/topologia-s05/README.md)
 - [NOC histórico](../servicios/noc-historico/README.md)
-
-[Salud operacional de la red](operacion/salud-operacional.md)

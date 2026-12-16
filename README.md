@@ -14,15 +14,18 @@ Desarrollamos NETLAB360 para integrar tres sedes (HQ, S1 y S2) en un laboratorio
 | FRRouting y OSPF | Enrutamiento y redundancia WAN |
 | VLAN y LACP | Segmentación y agregación Ethernet |
 | OpenTofu y Ansible | Metadatos declarativos y reconciliación de FRR |
-| Prometheus y NOC | Telemetría, incidentes y visualización |
+| Prometheus, Blackbox Exporter, Alertmanager, Grafana y NOC | Telemetría, sondas, alertas y visualización |
 | Open vSwitch y Faucet | Control SDN en dominio aislado |
 | HTTP HA | Selección de backend principal y alternativo |
-| Python y scikit-learn | Análisis experimental de telemetría |
+| Python, scikit-learn, NumPy, Pandas y SciPy | Análisis experimental de telemetría e inferencia |
+| Ollama y Qwen3 cuantizado | Copiloto documental local con recuperación de evidencias y abstención |
 | SQLite y systemd | Persistencia, autorización, auditoría y recuperación supervisada |
 | API HTTP sobre socket Unix | Consultas y actuaciones RFC con control de acceso |
 | FastAPI, Uvicorn, Plotly y Swagger UI | Consola web autenticada, visualización y documentación de API |
 
 ## Estado de implementación
+
+La versión del producto se obtiene de una fuente común en la aplicación y se presenta en los pies de acceso, consola y seguridad. El contrato HTTP mantiene su versión independiente. La revisión instalada es candidata y no constituye una publicación estable.
 
 | Componente | Estado comprobado |
 |---|---|
@@ -37,11 +40,11 @@ Desarrollamos NETLAB360 para integrar tres sedes (HQ, S1 y S2) en un laboratorio
 | Actuación supervisada | Seis ejecutores protegidos, solicitudes persistentes, autorización administrativa local y dos pilotos UDP bajo carga aceptados |
 | Copiloto documental | RAG local, fundamentación, historial de sesión y abstención; sin autoridad de red |
 | Identidades y administración | Seis roles, seis cuentas habilitadas con MFA, perfiles propios y administración desplegados; aceptación operacional por rol y custodia externa pendientes |
-| Reconstrucción y extensiones | Arranque en frío, instalación limpia, ampliaciones multivendor y evaluación científica pendientes |
+| Reconstrucción y extensiones | Recuperación autónoma acreditada en la instalación histórica y tras actualización; instalación independiente, aceptación funcional final, ampliaciones multivendor y evaluación científica adicional pendientes |
 
 La consola utiliza HTML, CSS y JavaScript locales, apariencia clara, oscura o automática, filtros por sede, actualización configurable desde el encabezado, consultas históricas por selección y exportaciones delimitadas. El perfil propio reúne identidad, modalidad de operación y vencimiento; el acceso y la navegación mantienen autorización de servidor. La topología única conserva el inventario completo de la fuente NOC y sus observaciones originales; no se atribuye conectividad a un estado administrativo ni a la existencia de un contenedor.
 
-Validamos Swagger, consultas GET y exportaciones mediante el navegador. Integramos posteriormente las pruebas de red, la observabilidad, el diagnóstico RCA, el copiloto y las solicitudes supervisadas. Completamos el refinamiento de presentación y el contraste incremental de las interfaces; conservamos las fuentes y páginas independientes hasta acreditar su equivalencia integral, sus dependencias y la recuperación. El mantenimiento tecnológico y la aceptación operacional por rol siguen pendientes. Los resultados y límites específicos se documentan por componente. La [matriz de cobertura](docs/gestion/cobertura-academica-netlab360.md) registra los resultados y las brechas de validación.
+Validamos Swagger, consultas GET y exportaciones mediante el navegador. Integramos posteriormente las pruebas de red, la observabilidad, el diagnóstico RCA, el copiloto y las solicitudes supervisadas. Completamos el refinamiento de presentación y el contraste incremental de las interfaces; conservamos las fuentes y páginas independientes hasta acreditar su equivalencia integral, sus dependencias y la recuperación. Actualizamos las tecnologías del proyecto conservando sus contratos y los modelos científicos congelados. La aceptación operacional por rol y los ensayos finales permanecen pendientes. Los resultados y límites específicos se documentan por componente. La [matriz de cobertura](docs/gestion/cobertura-academica-netlab360.md) registra los resultados y las brechas de validación.
 
 ## Documentación
 
@@ -87,7 +90,7 @@ Las regresiones de software no sustituyen las comprobaciones de la infraestructu
 
 ## Alcance y limitaciones
 
-El laboratorio funciona dentro de una única máquina virtual. La disponibilidad lógica no acredita redundancia física ni disponibilidad continua. Los modelos de diagnóstico inteligente se evaluaron bajo un protocolo ICMP controlado; el escenario HTTP es independiente. La actuación supervisada conserva incertidumbre, autorización humana y alcance acotado, sin remediación autónoma. La consola oficial está desplegada y sus servicios están activos; la reconstrucción autónoma tras apagado completo y la aceptación integral todavía requieren validación independiente.
+El laboratorio funciona dentro de una única máquina virtual. La disponibilidad lógica no acredita redundancia física ni disponibilidad continua. Los modelos de diagnóstico inteligente se evaluaron bajo un protocolo ICMP controlado; el escenario HTTP es independiente. La actuación supervisada conserva incertidumbre, autorización humana y alcance acotado, sin remediación autónoma. La consola oficial está desplegada. Acreditamos recuperación autónoma en la instalación histórica y un reinicio del invitado con las dependencias actualizadas; la instalación independiente, restauración externa y aceptación integral requieren comprobaciones separadas.
 
 ## Autoría, licencia y contribuciones
 

@@ -30,7 +30,10 @@ sin duplicar sus implementaciones.
 | [verificar.sh](verificar.sh) | Comprobar requisitos del sistema sin instalar paquetes |
 | [imagenes.tsv](imagenes.tsv) | Registrar referencias inmutables de imágenes OCI |
 | [Perfil Ubuntu 26.04](perfiles/ubuntu-26.04-amd64/README.md) | Inventario de dependencias del sistema |
-| [Dependencias científicas](../requirements-cientifico.txt) | Versiones de bibliotecas Python observadas |
+| [Dependencias científicas](../requirements-cientifico.txt) | Versiones de bibliotecas Python del entorno científico de referencia |
+| [Dependencias API](../requirements-api-s08.txt) | Versiones fijadas de la consola operacional |
+| [Dependencias de identidad](../requirements-identidad.txt) | Artefactos y versiones verificadas de identidad |
+| [Dependencias de regresión](../requirements-pruebas-s08.txt) | Entorno de pruebas HTTP separado de producción y de los modelos congelados |
 
 ## Verificación inicial
 

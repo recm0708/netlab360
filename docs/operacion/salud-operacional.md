@@ -4,17 +4,23 @@
 
 Consolidamos observaciones vigentes de HQ, S1, S2 y el dominio SDN independiente. El catálogo contiene cuatro enlaces WAN, ocho extremos OSPF, nueve gateways VLAN y cuatro pruebas SDN de alcance fijo. Una respuesta ICMP a un gateway no certifica todos los servicios ni todas las ACL. Una ausencia esperada de respuesta SDN se interpreta junto con la conectividad positiva, el controlador y los puertos observados.
 
+## Implementación vigente
+
+La adquisición periódica protegida y el lector HTTP están instalados. Inicio utiliza cortes vigentes de salud, indicadores funcionales por sede, estados de servicios independientes del catálogo tecnológico y consultas autorizadas de inferencia, RCA e Intent. El catálogo visible se limita a las dependencias propias de NETLAB360 y muestra componente, versión instalada y fecha local acreditada; el inventario técnico original permanece separado. La versión del producto se presenta en el pie de página. Acreditamos el arranque integrado del consumidor tras el reinicio del invitado y la recuperación en caliente de las revisiones de interfaz. La aceptación visual comunicada por el usuario no sustituye los ensayos de falla, permisos efectivos ni la validación de todos los navegadores.
+
+Los apartados de pilotos y refinamientos que siguen describen resultados y limitaciones de sus cortes históricos, no el estado vigente de instalación.
+
 ## Adquisición y contratos
 
 El piloto de adquisición verifica el registro protegido de identidades FRR y consulta exclusivamente destinos del inventario. El publicador combina estas observaciones con HA, LACP y las cinco sondas reales de Blackbox. La salud global es una evaluación del alcance medido, no una garantía de ausencia de incidentes. Conservamos separados el estado de proceso de systemd, la salud funcional y los indicadores históricos de disponibilidad. Una fuente ausente o caducada nunca se convierte en normalidad. Los procesos periódicos en espera no se interpretan como fallas.
 
-El publicador administrativo candidato usa una copia root no modificable por la aplicación ni por el operador. Genera un corte atómico de lectura para el grupo de la consola, ligado al identificador de arranque y a la vigencia de sus fuentes. La API pública proyecta únicamente estado, esquema y fecha del corte; la API de detalle exige autorización de red. El endpoint de salud de FastAPI conserva su contrato anterior. Ninguna de estas rutas ejecuta adquisición ni intervenciones.
+El publicador administrativo usa una copia root no modificable por la aplicación ni por el operador. Genera un corte atómico de lectura para el grupo de la consola, ligado al identificador de arranque y a la vigencia de sus fuentes. La API pública proyecta únicamente estado, esquema, fecha del corte y plazo restante de vigencia; la API de detalle exige autorización de red. El endpoint de salud de FastAPI conserva su contrato anterior. Ninguna de estas rutas ejecuta adquisición ni intervenciones.
 
 ## Operación y aceptación
 
 Probamos primero la adquisición en la instalación existente sin activar el temporizador. Las unidades systemd y la regla tmpfiles son candidatas; su instalación permanente y orden de inicio requieren conciliación con la recuperación autónoma. No habilitamos autoinicio ni alteramos la política sudo en esta intervención. El piloto con espera de diez segundos publicó cuatro cortes normales, pero solo 31 de 61 muestras fueron vigentes. Optimizamos las pruebas ICMP de alcance fijo (dos paquetes espaciados 200 ms, espera de un segundo y concurrencia máxima de tres en VLAN o dos en SDN) y proponemos tres segundos de espera entre ciclos. Conservamos las ventanas de vigencia; exigimos contrastar la continuidad y coste antes de instalar permanentemente. Los estados de mantenimiento y recuperación requieren fuentes autorizadas adicionales antes de usarse. Las publicaciones reales de inferencia, RCA e Intent, el estado funcional de proveedores y el tablero/login se integran en los incrementos siguientes.
 
-## Continuidad del desarrollo
+## Continuidad del desarrollo (registro histórico)
 
 Seguimiento: [#293](https://github.com/recm0708/netlab360/issues/293), [#205](https://github.com/recm0708/netlab360/issues/205), [#242](https://github.com/recm0708/netlab360/issues/242), [#294](https://github.com/recm0708/netlab360/issues/294), [#295](https://github.com/recm0708/netlab360/issues/295) y [#211](https://github.com/recm0708/netlab360/issues/211). Conservamos el avance en la rama `s08/salud-operacional` y un PR borrador con los controles no acreditados. Las etapas siguientes abarcan despliegue periódico protegido, acceso y tablero, componentes visuales reutilizables, sesiones, notificaciones, resiliencia y regresión. El mantenimiento tecnológico #283 permanece suspendido durante el desarrollo activo. Los cortes y registros reales se custodian fuera de Git.
 
