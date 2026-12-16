@@ -319,6 +319,35 @@ const NetlabHealthUI = (() => {
     const until=started+Math.min(60000,180000-Math.max(0,age));
     return now<until?{snapshot:cut,until}:null;
   }
+
+  const productComponents = Object.freeze([
+    ["netlab360","NETLAB360"], ["python3.14","Python"], ["python3","Python"],
+    ["fastapi","FastAPI"], ["uvicorn","Uvicorn"], ["starlette","Starlette"],
+    ["pydantic","Pydantic"], ["pydantic-core","Pydantic Core"], ["plotly","Plotly"],
+    ["httpx","HTTPX"], ["sqlite3","SQLite"], ["cryptography","cryptography"],
+    ["pillow","Pillow"], ["qrcode","qrcode"],
+    ["docker-ce","Docker"], ["docker.io","Docker"], ["containerd.io","containerd"],
+    ["docker-compose-plugin","Docker Compose"], ["frr","FRRouting"],
+    ["openvswitch-switch","Open vSwitch"], ["faucet","Faucet"],
+    ["opentofu","OpenTofu"], ["ansible-core","Ansible Core"], ["ansible","Ansible"],
+    ["iperf3","iPerf3"], ["prometheus","Prometheus"], ["blackbox_exporter","Blackbox Exporter"],
+    ["alertmanager","Alertmanager"], ["grafana","Grafana"], ["ollama","Ollama"],
+    ["model:qwen3","Qwen3 4B Instruct Q4_K_M"], ["science:scikit-learn","scikit-learn"],
+    ["science:numpy","NumPy"], ["science:pandas","Pandas"], ["science:scipy","SciPy"],
+    ["science:joblib","joblib"]
+  ]);
+  // Proyectamos solo tecnologías propias del proyecto; no modificamos el inventario original.
+  function technologyRows(cut){
+    if(!Array.isArray(cut?.records))return [];
+    const records=new Map(cut.records.map(r=>[r.id,r])), seen=new Set(), rows=[];
+    for(const [id,label] of productComponents){
+      const r=records.get(id);if(!r||seen.has(label))continue;
+      seen.add(label);
+      rows.push({id,label,version:r.version||"—",installed_at_utc:r.installed_at_utc||null});
+    }
+    return rows;
+  }
+
   function aggregate(values){
     if(!values.length)return "UNKNOWN";
     const normalized=values.map(state);
@@ -371,7 +400,7 @@ const NetlabHealthUI = (() => {
     setInterval(()=>{if(performance.now()>=until)apply(target,"UNKNOWN");},500);
     setInterval(refresh,5000);void refresh();
   }
-  return Object.freeze({states,processes,sites,links,vlans,probes,units,status,remaining,accept,acceptTechnology,aggregate,count,model,apply,login,setupHelp});
+  return Object.freeze({states,processes,sites,links,vlans,probes,units,status,remaining,accept,acceptTechnology,technologyRows,aggregate,count,model,apply,login,setupHelp});
 })();
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -2162,19 +2191,16 @@ function initializeConsole() {
       row(measurements,[id,H.status(status),typeof duration==="number"&&Number.isFinite(duration)&&duration>=0?(duration*1000).toFixed(3):"—",typeof availability==="number"&&Number.isFinite(availability)&&availability>=0&&availability<=100?availability.toFixed(2)+" %":"—",w?.quality==="OBSERVED"?"Completa":w?.quality==="PARTIAL"?"Parcial":"—"]);
     }
     reconcileConsole(document.getElementById("health-probe-rows"),measurements);
-    const services=document.createDocumentFragment();
-    // Proyectamos la adquisición tecnológica separada de la salud de procesos; nunca sustituimos una fecha ausente.
-    const records=Array.isArray(tech?.records)?tech.records:[],used=new Set();
+    // Conservamos las fechas locales y el catálogo de procesos sin mezclarlos con las versiones.
+    const services=document.createDocumentFragment(), processes=document.createDocumentFragment();
     const date=value=>typeof value==="string"&&Number.isFinite(Date.parse(value))?formatPanama(new Date(value)):"Sin registro";
-    const official=r=>r?.official_version?`${r.official_version} · Publicada: ${date(r.official_published_at_utc)} · Consultada: ${date(r.official_checked_at_utc)}`:"Sin registro";
-    const cells=r=>[r?.version||"—",r?.active_version||"—",r?.compatible_version||"Sin registro",official(r),date(r?.installed_at_utc),[r?.source||"Código NETLAB360",r?.date_source].filter(Boolean).join(" · ")];
-    for(const [unit,label] of Object.entries(H.units)){
-      const r=records.find(v=>v.unit===unit);if(r)used.add(r.id);
-      row(services,[label,H.processes[snapshot?.services?.[unit]]||H.processes.UNKNOWN,...cells(r)]);
-    }
-    for(const r of records.filter(v=>!used.has(v.id)))row(services,[r.label,r.process_state?H.processes[snapshot?.services?.[r.unit]]||H.processes[{active:"ACTIVE",inactive:"STOPPED",activating:"TRANSITION",failed:"FAILED"}[r.process_state]]||H.processes.UNKNOWN:"—",...cells(r)]);
+    const rows=H.technologyRows(tech);
+    const installedDate=value=>{if(typeof value!=="string"||!Number.isFinite(Date.parse(value)))return "Sin registro";const parts=Object.fromEntries(new Intl.DateTimeFormat("es-PA",{timeZone:"America/Panama",day:"2-digit",month:"2-digit",year:"numeric"}).formatToParts(new Date(value)).map(p=>[p.type,p.value]));return `${parts.day}/${parts.month}/${parts.year}`;};
+    for(const r of rows)row(services,[r.label,r.version,installedDate(r.installed_at_utc)]);
+    for(const [unit,label] of Object.entries(H.units))row(processes,[label,H.processes[snapshot?.services?.[unit]]||H.processes.UNKNOWN]);
     reconcileConsole(document.getElementById("health-service-rows"),services);
-    document.getElementById("technology-status").textContent=tech?"Inventario local: "+date(tech.observed_at_utc)+" · Publicación oficial no implica compatibilidad; las fechas corresponden a instalaciones locales acreditadas.":"Sin inventario tecnológico vigente.";
+    reconcileConsole(document.getElementById("health-process-rows"),processes);
+    document.getElementById("technology-status").textContent=tech?`${rows.length} componentes del proyecto · Inventario local: ${date(tech.observed_at_utc)}`:"Sin inventario tecnológico vigente.";
   }
   // Invalidamos inmediatamente datos de una sesión anterior y solicitudes pendientes.
   function clearDashboard(){dashboardEpoch++;dashboardBusy=false;healthBusy=false;technologyBusy=false;dashboardSignature="";healthCut=null;diagnosticCut=null;aiopsCut=null;technologyCut=null;portalStatus=null;renderDashboard(true);}

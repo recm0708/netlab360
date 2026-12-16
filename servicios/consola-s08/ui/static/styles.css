@@ -577,16 +577,12 @@ button.secondary, .topology-action {
 #main #home-view .nl-probe-table :is(th,td):nth-child(3) { width:17%; }
 #main #home-view .nl-probe-table :is(th,td):nth-child(4) { width:22%; }
 #main #home-view .nl-probe-table :is(th,td):nth-child(5) { width:17%; }
-/* Las ocho columnas conservan una anchura legible y desplazamiento interno si es necesario. */
-#main #home-view .nl-service-table { width:100%; min-width:1160px; max-width:none; table-layout:fixed; }
-#main #home-view .nl-service-table :is(th,td):nth-child(1) { width:16%; }
-#main #home-view .nl-service-table :is(th,td):nth-child(2) { width:12%; }
-#main #home-view .nl-service-table :is(th,td):nth-child(3) { width:9%; }
-#main #home-view .nl-service-table :is(th,td):nth-child(4) { width:9%; }
-#main #home-view .nl-service-table :is(th,td):nth-child(5) { width:12%; }
-#main #home-view .nl-service-table :is(th,td):nth-child(6) { width:17%; }
-#main #home-view .nl-service-table :is(th,td):nth-child(7) { width:15%; }
-#main #home-view .nl-service-table :is(th,td):nth-child(8) { width:10%; }
+/* Las tres columnas del catálogo directo se adaptan al ancho disponible. */
+#main #home-view .nl-service-table { width:100%; min-width:0; max-width:100%; table-layout:fixed; }
+#main #home-view .nl-service-table :is(th,td):nth-child(1) { width:40%; }
+#main #home-view .nl-service-table :is(th,td):nth-child(2) { width:30%; }
+#main #home-view .nl-service-table :is(th,td):nth-child(3) { width:30%; }
+#main #home-view .nl-service-table :is(th,td) { overflow-wrap:anywhere; }
 #main #home-view .dashboard-table-wrap { overflow:auto; }
 
 /* Diagnóstico RCA: presentación independiente y compatible con ambos temas. */

@@ -21,7 +21,7 @@ class HealthPresentationTests(unittest.TestCase):
         for name in ('login.html', 'identity-access.html'):
             self.assertIn('id="public-network-health"', (UI / name).read_text())
         html = (UI / 'index.html').read_text()
-        for key in ('network-health-state', 'dash-ospf', 'health-probe-rows', 'health-service-rows'):
+        for key in ('network-health-state', 'dash-ospf', 'health-probe-rows', 'health-service-rows', 'health-process-rows'):
             self.assertEqual(html.count('id="'+key+'"'), 1)
         self.assertIn('class="nl-context-help"', html)
         js = (UI / 'static/app.js').read_text()
@@ -71,6 +71,26 @@ a.equal(H.count(['INVALID']).text,'— / 1');
         result = subprocess.run(['node','-e',code,str(UI/'static/app.js')],capture_output=True,text=True,timeout=15)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 
+
+    @unittest.skipUnless(shutil.which('node'), 'Node requerido')
+    def test_project_technology_catalog(self):
+        """Filtramos por identificadores acreditados y conservamos fechas, ausencia y estados separados."""
+        code = r"""
+const fs=require('node:fs'),vm=require('node:vm'),a=require('node:assert/strict');
+const s=fs.readFileSync(process.argv[1],'utf8');
+const start=s.indexOf('const NetlabHealthUI ='),end=s.indexOf('document.addEventListener("DOMContentLoaded", () => {',start);
+const H=vm.runInNewContext(s.slice(start,end)+'\nNetlabHealthUI;');
+const cut={records:[{id:'snap:gnome-46-2404',version:'1'},{id:'mesa',version:'2'},{id:'nftables',version:'1'},{id:'ubuntu',version:'26.04.1'},{id:'netlab360',version:'0.9.0-beta.2'},{id:'fastapi',version:'0.168.1',installed_at_utc:'2026-12-16T02:35:28+00:00'},{id:'docker-ce',version:'29'},{id:'docker.io',version:'28'},{id:'python3.14',version:'3.14.1'},{id:'python3',version:'3.14'},{id:'science:numpy',version:'2.0'}]};
+const before=JSON.stringify(cut),rows=H.technologyRows(cut);
+a.equal(JSON.stringify(rows.map(r=>r.id)),JSON.stringify(['netlab360','python3.14','fastapi','docker-ce','science:numpy']));
+a.equal(rows[2].installed_at_utc,'2026-12-16T02:35:28+00:00');
+a.equal(rows[0].installed_at_utc,null);a.equal(JSON.stringify(cut),before);
+a.equal(H.technologyRows(null).length,0);a.equal(H.technologyRows({records:[]}).length,0);
+a.equal(H.technologyRows({records:[{id:'prometheus'}]})[0].version,'—');
+a.equal(Object.keys(H.units).length,29);
+"""
+        result = subprocess.run(['node','-e',code,str(UI/'static/app.js')],capture_output=True,text=True,timeout=15)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 
     def test_product_version_projection(self):
         """Contrastamos una fuente común de versión y la conservación del contrato HTTP."""
