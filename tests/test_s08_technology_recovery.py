@@ -35,6 +35,59 @@ class TechnologyTests(unittest.TestCase):
         self.assertIsNone(T['parse_version']('Not available'))
 
 
+    def test_binary_receipt_requires_confirmed_hash(self):
+        """Comparamos bytes acreditados con el catálogo administrativo, no nombres de versión."""
+        from tempfile import TemporaryDirectory
+        from types import SimpleNamespace
+        scope=T['binary_receipt'].__globals__
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp); receipt=root/'maintenance-backups'/'test'/'transaction.json'
+            receipt.parent.mkdir(parents=True); receipt.touch()
+            binary=Path('/opt/tool'); digest='a'*64
+            tx={'status':'COMMITTED','installed_at_utc':'2026-12-15T12:00:00+00:00',
+                'installed_versions':{'prometheus':'3.17.0'},'binaries':{str(binary):{'candidate_sha256':digest}}}
+            real_lstat=Path.lstat
+            def metadata(p):
+                return SimpleNamespace(st_uid=0,st_mode=0o40700) if p==receipt.parent else real_lstat(p)
+            with patch.dict(scope,{'ADMIN':root}), patch.object(Path,'lstat',metadata), patch.dict(scope,{'private_json':lambda _:tx}):
+                self.assertEqual(T['binary_receipt']('prometheus',binary,digest),('3.17.0',('2026-12-15T12:00:00+00:00','Transacción local confirmada')))
+                self.assertEqual(T['binary_receipt']('prometheus',binary,'b'*64),(None,None))
+                tx['status']='ROLLED_BACK'
+                self.assertEqual(T['binary_receipt']('prometheus',binary,digest),(None,None))
+
+    def test_prometheus_private_group_exception(self):
+        """Acotamos la excepción al binario y los tres directorios acreditados."""
+        from types import SimpleNamespace
+        base=Path('/home/rc-aa-ec/netlab360-bootstrap')
+        binary=base/'prometheus/bin/prometheus'
+        account=SimpleNamespace(pw_uid=1000,pw_gid=1000)
+        info=SimpleNamespace(st_mode=0o40775,st_uid=1000,st_gid=1000)
+        allow=T['directory_attested']
+        with patch.object(T['pwd'],'getpwnam',return_value=account):
+            for parent in (base,base/'prometheus',base/'prometheus/bin'):
+                self.assertTrue(allow(binary,parent,info,(0,1000)))
+            self.assertFalse(allow(binary,base.parent,info,(0,1000)))
+            self.assertFalse(allow(binary.with_name('promtool'),base,info,(0,1000)))
+            self.assertFalse(allow(binary,base,info,(0,)))
+            info.st_gid=999
+            self.assertFalse(allow(binary,base,info,(0,1000)))
+            info.st_gid=1000;info.st_mode=0o40777
+            self.assertFalse(allow(binary,base,info,(0,1000)))
+            info.st_mode=0o40755
+            self.assertTrue(allow(binary,base,info,(0,1000)))
+
+    def test_binary_digest_rejects_unsafe_paths(self):
+        """Rechazamos enlaces y directorios de escritura ajena."""
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp); binary=root/'tool'; binary.write_bytes(b'local')
+            # /tmp es deliberadamente escribible; solo verificamos rechazos aquí.
+            self.assertIsNone(T['binary_sha256'](binary,(0,os.getuid())))
+            link=root/'link';link.symlink_to(binary)
+            self.assertIsNone(T['binary_sha256'](link,(0,os.getuid())))
+            self.assertEqual(T['binary_receipt']('prometheus',binary,None),(None,None))
+
+
 class RecoveryGateTests(unittest.TestCase):
     """Durante la recuperación solo habilitamos navegación delimitada y autenticación real."""
     def test_session_and_health(self):

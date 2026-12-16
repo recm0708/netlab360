@@ -8,6 +8,7 @@ import hashlib
 from importlib.metadata import distributions
 import json
 import os
+import pwd
 from pathlib import Path
 import re
 import stat
@@ -179,6 +180,95 @@ def parse_version(raw):
     return match.group(1) if match else None
 
 
+def directory_attested(path, parent, info, owners):
+    """Admitimos escritura de grupo solo en los tres directorios privados conocidos de Prometheus."""
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid not in owners:
+        return False
+    if not info.st_mode & 0o022:
+        return True
+    base = Path('/home/rc-aa-ec/netlab360-bootstrap')
+    if path != base/'prometheus/bin/prometheus' or parent not in (base, base/'prometheus', base/'prometheus/bin'):
+        return False
+    try:
+        operator = pwd.getpwnam('rc-aa-ec')
+    except KeyError:
+        return False
+    return (info.st_uid == operator.pw_uid and info.st_gid == operator.pw_gid
+            and stat.S_IMODE(info.st_mode) == 0o775)
+
+
+def binary_sha256(path, owners=(0,)):
+    """Leemos el ejecutable como datos, sin seguir enlaces ni ejecutar código de servicio."""
+    fd = None
+    try:
+        if not path.is_absolute() or '..' in path.parts:
+            return None
+        fd = os.open('/', os.O_RDONLY | os.O_DIRECTORY)
+        parent = Path('/')
+        for name in path.parts[1:-1]:
+            child = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            os.close(fd); fd = child
+            parent = parent/name
+            info = os.fstat(fd)
+            if not directory_attested(path, parent, info, owners):
+                return None
+        binary = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+        with os.fdopen(binary, 'rb') as stream:
+            before = os.fstat(stream.fileno())
+            if not stat.S_ISREG(before.st_mode) or before.st_uid not in owners or before.st_nlink != 1 or before.st_mode & 0o6022 or not 0 < before.st_size <= 512*1024*1024:
+                return None
+            digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+            after = os.fstat(stream.fileno())
+            if (before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+                return None
+            return digest
+    except OSError:
+        return None
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
+def binary_receipt(key, path, actual):
+    """Vinculamos la huella instalada con una transacción confirmada y su fecha real."""
+    if not isinstance(actual, str) or not re.fullmatch(r'[0-9a-f]{64}', actual):
+        return None, None
+    records = []
+    for receipt in (ADMIN/'maintenance-backups').glob('*/transaction.json'):
+        # Los directorios de custodia deben pertenecer a raíz y excluir escritura ajena.
+        try:
+            info = receipt.parent.lstat()
+            if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+                continue
+        except OSError:
+            continue
+        tx = private_json(receipt)
+        stamp = timestamp(tx.get('installed_at_utc'))
+        versions = tx.get('installed_versions', {})
+        if tx.get('status') != 'COMMITTED' or not stamp or not isinstance(versions, dict):
+            continue
+        version = versions.get(key)
+        if not isinstance(version, str) or not VERSION.fullmatch(version):
+            continue
+        binaries = tx.get('binaries', {})
+        entry = binaries.get(str(path), {}) if isinstance(binaries, dict) else {}
+        expected = entry.get('candidate_sha256') if isinstance(entry, dict) else None
+        if key == 'ollama' and not expected and tx.get('schema') == 'NETLAB360_COMPONENT_MAINTENANCE_V1':
+            # La actualización del motor conservó el artefacto extraído bajo custodia de raíz.
+            # Se contrasta su ejecutable, no el nombre de la carpeta ni la versión objetivo.
+            folder = receipt.parent/'ollama'
+            if folder.is_dir() and not folder.is_symlink():
+                candidates = [p for p in folder.rglob('bin/ollama') if p.is_file() and not p.is_symlink()]
+                if len(candidates) == 1:
+                    expected = binary_sha256(candidates[0])
+        if expected == actual:
+            records.append((stamp, version))
+    if not records:
+        return None, None
+    stamp, version = max(records)
+    return version, (stamp, 'Transacción local confirmada')
+
+
 def unit_state(unit):
     return read('/usr/bin/systemctl','show',unit,'-p','ActiveState','--value') or 'unknown'
 
@@ -317,17 +407,16 @@ def local():
         'alertmanager':Path('/usr/local/libexec/netlab360/s08-alertas/alertmanager'),
         'blackbox_exporter':Path('/usr/local/libexec/netlab360/s08-observacion/blackbox_exporter'),
         'ollama':Path('/opt/netlab360-s08-rag/motor/bin/ollama')}
-    # El proceso Prometheus pertenece al operador. No ejecutamos código de su HOME como root.
+    # Verificamos la identidad de los archivos sin ejecutar binarios ni cambiar UID dentro del servicio.
     for key,path in binary_paths.items():
-        account={'prometheus':'rc-aa-ec','alertmanager':'netlab360-s08-alerts','blackbox_exporter':'netlab360-s08-worker','ollama':'netlab360-s08-rag'}[key]
-        ver=parse_version(read('/usr/sbin/runuser','-u',account,'--',str(path),'--version'))
-        if key=='ollama' and not ver:
-            # El cliente puede anunciar la versión en stderr cuando el motor está bajo demanda.
-            try:
-                p=subprocess.run(['/usr/sbin/runuser','-u',account,'--',str(path),'--version'],capture_output=True,text=True,timeout=8)
-                ver=parse_version(p.stdout+' '+p.stderr)
-            except (OSError,subprocess.SubprocessError):pass
-        add(key,NAMES[key],ver,'Ejecutable local / artefacto oficial',candidate=compat.get(key),active=live_version(key,ver,path),unit=UNITS[key])
+        try:
+            owners = (0, pwd.getpwnam('rc-aa-ec').pw_uid) if key == 'prometheus' else (0,)
+            ver, evidence = binary_receipt(key, path, binary_sha256(path, owners))
+        except KeyError:
+            ver, evidence = None, None
+        if not ver:
+            print('TECHNOLOGY_BINARY_NOT_ATTESTED='+key, flush=True)
+        add(key,NAMES[key],ver,'SHA-256 de ejecutable / transacción confirmada',candidate=compat.get(key),active=live_version(key,ver,path),unit=UNITS[key],evidence=evidence)
     health=fetch('http://127.0.0.1:3000/api/health'); active=health.get('version')
     path=Path('/opt/netlab360-grafana'); dirs=[p for p in path.glob('grafana-*') if re.fullmatch(r'grafana-\d+\.\d+\.\d+',p.name)]
     # Seleccionamos la ruta efectiva de systemd, no el mayor directorio existente.
