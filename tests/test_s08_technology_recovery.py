@@ -14,6 +14,33 @@ G=runpy.run_path(str(ROOT/'servicios/consola-s08/api/recovery_gate.py'))
 
 class TechnologyTests(unittest.TestCase):
     """La fecha local pertenece a la versión instalada, no al instante de detección."""
+    def test_opentofu_package_alias(self):
+        """Preferimos tofu sin perder el identificador lógico histórico."""
+        actual = {'name': 'tofu', 'architecture': 'amd64',
+                  'version': '1.13.11'}
+        legacy = {'name': 'opentofu', 'architecture': 'amd64',
+                  'version': '1.13.9'}
+        resolve = T['apt_record']
+        self.assertEqual(resolve({'a': actual}, 'opentofu'), actual)
+        self.assertEqual(resolve({'b': legacy}, 'opentofu'), legacy)
+        self.assertEqual(resolve({'a': actual, 'b': legacy},
+                                 'opentofu'), actual)
+        self.assertIsNone(resolve({}, 'opentofu'))
+        self.assertEqual(T['GITHUB']['opentofu'],
+                         'opentofu/opentofu')
+
+    def test_apt_alias_rejects_ambiguity(self):
+        """No atribuimos una versión a registros ambiguos o de otra arquitectura."""
+        resolve = T['apt_record']
+        row = {'name': 'tofu', 'architecture': 'amd64',
+               'version': '1.13.11'}
+        self.assertIsNone(resolve({'a': row, 'b': dict(row)},
+                                         'opentofu'))
+        other = dict(row, architecture='arm64')
+        self.assertIsNone(resolve({'a': other}, 'opentofu'))
+        git = dict(row, name='git')
+        self.assertEqual(resolve({'a': git}, 'git'), git)
+
     def test_retains_previous_date(self):
         old={'version':'1.0','installed_at_utc':'2026-01-01T12:00:00+00:00','date_source':'dpkg'}
         self.assertEqual(T['retain_date'](old,'1.0',('2026-12-15T12:00:00+00:00','detection')),(old['installed_at_utc'],'dpkg'))

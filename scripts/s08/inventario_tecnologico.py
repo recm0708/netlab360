@@ -35,6 +35,8 @@ APT = {
     'linux-generic-hwe-26.04':'Kernel HWE (metapaquete)', 'linux-generic':'Kernel (metapaquete)',
     'snapd':'Snapd', 'curl':'curl', 'ca-certificates':'Certificados CA', 'zstd':'Zstandard',
 }
+# Conservamos el identificador lógico y preferimos el paquete oficial tofu.
+APT_ALIASES = {'opentofu': ('tofu', 'opentofu')}
 GITHUB = {'prometheus':'prometheus/prometheus','alertmanager':'prometheus/alertmanager',
           'blackbox_exporter':'prometheus/blackbox_exporter','grafana':'grafana/grafana',
           'ollama':'ollama/ollama','frr':'FRRouting/frr','opentofu':'opentofu/opentofu'}
@@ -358,6 +360,19 @@ def live_version(key, version, path):
     return version if unit and path and binary_active(unit,path) else None
 
 
+def apt_record(packages, key):
+    """Resolvemos nombres de paquetes sin duplicar la identidad del componente."""
+    for name in APT_ALIASES.get(key, (key,)):
+        matches = [
+            p for p in packages.values()
+            if p['name'] == name
+            and p['architecture'] in ('amd64', 'all')
+        ]
+        if matches:
+            return matches[0] if len(matches) == 1 else None
+    return None
+
+
 def local():
     """Publicamos catálogo de Inicio y ledger persistente; la adquisición no depende del navegador."""
     stamp=now(); old=private_json(STORE/'ledger.json'); oldrows=old.get('components',{}); oldpkgs=old.get('packages',{})
@@ -387,9 +402,9 @@ def local():
                    'official_source':ext.get('source') if fresh else None,'installed_at_utc':date,'date_source':date_source,
                    'source':source,'unit':unit,'process_state':unit_state(unit) if unit else None}
     for name,label in APT.items():
-        found=[p for p in packages.values() if p['name']==name and p['architecture'] in ('amd64','all')]
-        if len(found)!=1:continue
-        p=found[0];unit=UNITS.get(name)
+        p=apt_record(packages,name)
+        if p is None:continue
+        unit=UNITS.get(name)
         active=None
         if name in ('docker-ce','docker.io'):
             active=parse_version(read('/usr/bin/docker','version','--format','{{.Server.Version}}'))
@@ -397,7 +412,7 @@ def local():
             active=parse_version(read('/usr/bin/containerd','--version'))
         elif name=='openvswitch-switch':
             active=parse_version(read('/usr/bin/ovs-vsctl','--timeout=3','get','Open_vSwitch','.','ovs_version'))
-        add(name,label,p['version'],'APT/dpkg',candidate=apt_candidate(name),active=active,unit=unit,evidence=(p['installed_at_utc'],p['date_source']))
+        add(name,label,p['version'],'APT/dpkg',candidate=apt_candidate(p['name']),active=active,unit=unit,evidence=(p['installed_at_utc'],p['date_source']))
     kernel=os.uname().release; k=[p for p in packages.values() if p['name']=='linux-image-'+kernel]
     add('kernel','Kernel Linux',kernel,'uname / dpkg',active=kernel,evidence=(k[0]['installed_at_utc'],k[0]['date_source']) if len(k)==1 else None)
     osr={line.split('=',1)[0]:line.split('=',1)[1].strip('"') for line in Path('/etc/os-release').read_text().splitlines() if '=' in line}

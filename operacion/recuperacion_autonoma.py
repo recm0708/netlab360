@@ -306,6 +306,8 @@ def checkpoint_contract(record, current, current_boot):
     return following
 
 def verify_live_network(recovery):
+    # Verificamos primero la gestión y la identidad de la topología antes de
+    # aceptar la disponibilidad de los dominios y sus controles SDN.
     recovery.verify_management()
     recovery.verify_router_identity()
     recovery.verify_router_pin()
@@ -401,6 +403,8 @@ class AutonomousRecovery(GuidedRecovery):
 
 
 def run_recovery(args):
+    # Contrastamos la fuente protegida, el contrato y la referencia
+    # operacional antes de clasificar el estado o autorizar la recuperación.
     revision = verify_source()
     contract_path = ADMIN / "contract.json"
     secure_path(contract_path, False)
@@ -549,6 +553,8 @@ def run_recovery(args):
     print("RECOVERY_AUTONOMOUS_COMPLETE=OK")
 
 def main():
+    # Separamos la comprobación del arranque protegido y mantenemos el portal
+    # bloqueado cuando falla la recuperación.
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--check", action="store_true")

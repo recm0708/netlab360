@@ -1063,6 +1063,8 @@ def wait_frontend_alert(rid,guard,identity,start):
 
 
 def resource_identity(action):
+    # Resolvemos la identidad del recurso según la acción autorizada y sus
+    # comprobaciones específicas de propiedad.
     if action in SERVICE_ACTIONS:
         return frontend_identity()
     if action in GROUP_ACTIONS:

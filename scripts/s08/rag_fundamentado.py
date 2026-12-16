@@ -167,6 +167,8 @@ def result(status, reason=None, fragments=()):
 
 
 def query_policy(question):
+    # Validamos el contrato de entrada y aplicamos las restricciones de
+    # consulta antes de utilizar el corpus documental.
     if (
         type(question) is not str
         or not 0 < len(question.strip()) <= MAX_QUERY

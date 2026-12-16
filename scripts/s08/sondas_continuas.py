@@ -279,6 +279,8 @@ class GatewayHandler(BaseHTTPRequestHandler):
 
 
 def main():
+    # Seleccionamos el gateway o relay autorizado y preservamos el cierre
+    # ordenado de los recursos del proceso.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("HQ", "S2", "gateway"))
     args = parser.parse_args()

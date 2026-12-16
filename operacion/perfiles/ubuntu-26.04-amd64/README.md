@@ -5,7 +5,7 @@
 Utilizamos Ubuntu Desktop 26.04.1 LTS sobre arquitectura
 amd64 como plataforma de referencia de NETLAB360.
 
-Conservamos el perfil de reconstrucción de referencia y conciliamos las versiones observadas de las dependencias de red, virtualización, automatización, Python y SQLite utilizadas por NETLAB360. Las utilidades auxiliares mantienen su referencia histórica. El inventario no garantiza la disponibilidad futura de versiones idénticas ni acredita una instalación desde un sistema limpio.
+Conciliamos las versiones observadas de todos los paquetes del perfil de reconstrucción de NETLAB360, incluidas las dependencias de red, virtualización, automatización, Python, SQLite y las utilidades auxiliares. Conservamos las referencias anteriores en el historial versionado. El inventario no garantiza la disponibilidad futura de versiones idénticas ni acredita una instalación desde un sistema limpio.
 
 ## Dependencias
 
@@ -23,6 +23,8 @@ Conservamos las dependencias científicas en
 [requirements-cientifico.txt](../../../requirements-cientifico.txt)
 y las referencias de imágenes en
 [imagenes.tsv](../../imagenes.tsv).
+
+Distinguimos el inventario científico histórico del entorno aislado de inferencia y de las dependencias de consola y pruebas. No exigimos que cada entorno contenga todas las bibliotecas del inventario histórico ni modificamos los modelos congelados para igualar inventarios con finalidades diferentes.
 
 ## Compatibilidad
 
