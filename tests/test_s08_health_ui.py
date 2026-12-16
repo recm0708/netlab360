@@ -82,9 +82,11 @@ const start=s.indexOf('const NetlabHealthUI ='),end=s.indexOf('document.addEvent
 const H=vm.runInNewContext(s.slice(start,end)+'\nNetlabHealthUI;');
 const cut={records:[{id:'snap:gnome-46-2404',version:'1'},{id:'mesa',version:'2'},{id:'nftables',version:'1'},{id:'ubuntu',version:'26.04.1'},{id:'netlab360',version:'0.9.0-beta.2'},{id:'fastapi',version:'0.168.1',installed_at_utc:'2026-12-16T02:35:28+00:00'},{id:'docker-ce',version:'29'},{id:'docker.io',version:'28'},{id:'python3.14',version:'3.14.1'},{id:'python3',version:'3.14'},{id:'science:numpy',version:'2.0'}]};
 const before=JSON.stringify(cut),rows=H.technologyRows(cut);
-a.equal(JSON.stringify(rows.map(r=>r.id)),JSON.stringify(['netlab360','python3.14','fastapi','docker-ce','science:numpy']));
-a.equal(rows[2].installed_at_utc,'2026-12-16T02:35:28+00:00');
+a.equal(JSON.stringify(rows.map(r=>r.id)),JSON.stringify(['python3.14','fastapi','docker-ce','science:numpy']));
+a.equal(rows[1].installed_at_utc,'2026-12-16T02:35:28+00:00');
 a.equal(rows[0].installed_at_utc,null);a.equal(JSON.stringify(cut),before);
+a.equal(H.technologyRows({records:[{id:'netlab360',version:'0.9.0-beta.2'}]}).length,0);
+a.ok(cut.records.some(r=>r.id==='netlab360'));
 a.equal(H.technologyRows(null).length,0);a.equal(H.technologyRows({records:[]}).length,0);
 a.equal(H.technologyRows({records:[{id:'prometheus'}]})[0].version,'—');
 a.equal(Object.keys(H.units).length,29);

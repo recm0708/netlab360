@@ -321,7 +321,7 @@ const NetlabHealthUI = (() => {
   }
 
   const productComponents = Object.freeze([
-    ["netlab360","NETLAB360"], ["python3.14","Python"], ["python3","Python"],
+    ["python3.14","Python"], ["python3","Python"],
     ["fastapi","FastAPI"], ["uvicorn","Uvicorn"], ["starlette","Starlette"],
     ["pydantic","Pydantic"], ["pydantic-core","Pydantic Core"], ["plotly","Plotly"],
     ["httpx","HTTPX"], ["sqlite3","SQLite"], ["cryptography","cryptography"],
