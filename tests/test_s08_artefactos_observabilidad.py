@@ -33,6 +33,7 @@ class ArtefactosTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 HELPER["extract_one"](archive, "release", "bin", dest)
 
+    # Rechazamos enlaces simbolicos y miembros duplicados sin publicar archivos.
     def test_symlink_and_duplicate(self):
         for duplicate in (False, True):
             with tempfile.TemporaryDirectory() as tmp:
