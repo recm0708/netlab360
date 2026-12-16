@@ -20,6 +20,16 @@ Proyectamos las nuevas agregaciones exclusivamente en el detalle autenticado, de
 
 Esta ampliación no genera nuevas adquisiciones ni modifica los ejecutores de red. Las pruebas reales, la medición de sobrecarga, el despliegue protegido y la aceptación visual permanecen pendientes.
 
+## Evidencia funcional de servicios y diagnóstico asesor
+
+La revisión candidata separa los estados administrativos de 29 unidades y dos recursos lógicos, FRRouting y Faucet, de sus comprobaciones observadas. La evidencia distingue cobertura de adquisición y resultado funcional de recursos. Una falla de conectividad medida correctamente conserva la adquisición como disponible, sin atribuir la falla a Prometheus o Blackbox.
+
+Reutilizamos los cortes existentes de routers, WAN, SDN, HTTP y NOC. Los componentes sin comprobación funcional específica conservan estado desconocido, incluso cuando su proceso está activo. Los resultados compartidos no demuestran causalidad ni certifican la totalidad de funciones de un servicio.
+
+El resumen RCA e Intent conserva vigencias independientes, candidatos y brechas de cobertura. Diferenciamos abstención, histórico, ausencia, errores y resultados recientes. La ausencia de candidatos no acredita ausencia de incidentes reales.
+
+Conservamos la autorización, el contrato público, el inventario tecnológico y la frecuencia de adquisición. Las comprobaciones específicas restantes de productores, escenarios reales y aceptación del despliegue permanecen pendientes.
+
 ## Adquisición y contratos
 
 El piloto de adquisición verifica el registro protegido de identidades FRR y consulta exclusivamente destinos del inventario. El publicador combina estas observaciones con HA, LACP y las cinco sondas reales de Blackbox. La salud global es una evaluación del alcance medido, no una garantía de ausencia de incidentes. Conservamos separados el estado de proceso de systemd, la salud funcional y los indicadores históricos de disponibilidad. Una fuente ausente o caducada nunca se convierte en normalidad. Los procesos periódicos en espera no se interpretan como fallas.

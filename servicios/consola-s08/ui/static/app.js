@@ -354,6 +354,47 @@ const NetlabHealthUI = (() => {
     return rows;
   }
 
+
+  // Distinguimos vigencia, candidatos, abstención y ausencia de transporte.
+  function acceptAdvisory(data,httpStatus,started){
+    if(httpStatus!==200||data?.schema!=="NETLAB360_S08_AIOPS_RESPONSE_V1"||
+       data.network_mutations_authorized!==false||
+       data.authorization_evidence!==false||data.approval_granted!==false||
+       data.confirmed_incidents!==0)return null;
+    const ttl=(v,max)=>Number.isInteger(v)&&v>0&&v<=max?v:0;
+    const cut=data.cut;
+    const validCut=cut?.network_mutations_authorized===false&&
+      Array.isArray(cut.candidates)&&Array.isArray(cut.coverage_gaps);
+    const rcaTTL=data.transport==="OK"&&data.status==="RECENT_WINDOW"&&validCut?
+      ttl(data.valid_for_ms,60000):0;
+    const intentTTL=data.intent_transport==="OK"&&data.intent_status==="RECENT_WINDOW"&&
+      data.intent?.network_mutations_authorized===false&&rcaTTL?
+      Math.min(rcaTTL,ttl(data.intent_valid_for_ms,30000)):0;
+    return {
+      until:started+rcaTTL,intentUntil:started+intentTTL,
+      status:data.status,intentStatus:data.intent_status,
+      candidates:validCut?cut.candidates.length:null,
+      gaps:validCut?cut.coverage_gaps.length:null
+    };
+  }
+
+  // El resultado asesor describe la evidencia, nunca confirma salud global.
+  function advisoryView(cut,now){
+    if(!cut)return {state:"UNKNOWN",text:"Sin información asesora"};
+    const rca=now<cut.until,intent=now<cut.intentUntil;
+    if(!rca){
+      const labels={ABSTAIN_WINDOW:"Abstención en último corte",
+        HISTORICAL:"RCA histórico",FUTURE:"Fecha inválida",
+        NOT_STARTED:"Sin publicación",INVALID:"Fuente inválida",
+        UNAVAILABLE:"Fuente no disponible"};
+      return {state:"UNKNOWN",text:labels[cut.status]||"RCA sin vigencia"};
+    }
+    const text=`RCA vigente · ${cut.candidates} candidatos · ${cut.gaps} brechas · Intent ${intent?"vigente":"sin vigencia"}`;
+    return {state:intent&&cut.candidates===0&&cut.gaps===0?
+      "NORMAL":"DEGRADED",text};
+  }
+
+  // Priorizamos fallas observadas y conservamos estados desconocidos sin inferir normalidad.
   function aggregate(values){
     if(!values.length)return "UNKNOWN";
     const normalized=values.map(state);
@@ -406,7 +447,7 @@ const NetlabHealthUI = (() => {
     setInterval(()=>{if(performance.now()>=until)apply(target,"UNKNOWN");},500);
     setInterval(refresh,5000);void refresh();
   }
-  return Object.freeze({states,processes,sites,links,vlans,probes,units,status,remaining,accept,acceptTechnology,technologyRows,aggregate,count,model,apply,login,setupHelp});
+  return Object.freeze({states,processes,sites,links,vlans,probes,units,status,remaining,accept,acceptTechnology,technologyRows,acceptAdvisory,advisoryView,aggregate,count,model,apply,login,setupHelp});
 })();
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -2153,16 +2194,16 @@ function initializeConsole() {
     const H=NetlabHealthUI,now=performance.now(),snapshot=healthCut&&now<healthCut.until?healthCut.snapshot:null;
     const m=H.model(snapshot),selected=dashboardSite.value;
     const diag=dashboardRows(diagnosticCut?{diagnostics:diagnosticCut}:{},now).filter(r=>r.source==="IA_S06"&&r.quality==="VALID");
-    const rca=aiopsCut&&now<aiopsCut.until, intent=aiopsCut&&now<aiopsCut.intentUntil;
+    const advisory=H.advisoryView(aiopsCut,now);
     const tech=technologyCut&&now<technologyCut.until?technologyCut.snapshot:null;
     const portal=portalStatus&&now<portalStatus.until?portalStatus.state:null;
-    const signature=JSON.stringify([snapshot?.observed_at_utc,selected,diag.map(r=>r.stamp),!!rca,!!intent,tech?.observed_at_utc,portal]);
+    const signature=JSON.stringify([snapshot?.observed_at_utc,selected,diag.map(r=>r.stamp),advisory.state,advisory.text,tech?.observed_at_utc,portal]);
     if(!force&&signature===dashboardSignature)return;dashboardSignature=signature;
     H.apply(document.getElementById("network-health-state"),portal||m.global);
     for(const key of ["coverage","routers","wan","ospf","vlan","lacp","probe"]){const v=m[key];H.apply(document.getElementById("dash-"+key),v.state,v.text);}
     for(const key of ["ha","sdn"])H.apply(document.getElementById("dash-"+key),m[key]);
     H.apply(document.getElementById("dash-inference"),diag.length===2?"NORMAL":diag.length?"DEGRADED":"UNKNOWN",`${diag.length} / 2 vigentes`);
-    H.apply(document.getElementById("dash-advisory"),rca&&intent?"NORMAL":rca||intent?"DEGRADED":"UNKNOWN",rca||intent?`RCA ${rca?"vigente":"—"} · Intent ${intent?"vigente":"—"}`:"Sin información");
+    H.apply(document.getElementById("dash-advisory"),advisory.state,advisory.text);
     dashboardStatus.textContent=portal==="RECOVERY"?"En recuperación. Operaciones temporalmente bloqueadas.":portal==="MAINTENANCE"?"En mantenimiento. Operaciones temporalmente bloqueadas.":snapshot?"Último corte: "+formatPanama(new Date(snapshot.observed_at_utc)):"Sin corte vigente.";
     // El selector afecta únicamente el inventario por sede y las filas del dominio multisede.
     const visible=selected==="all"?H.sites:[selected],cards=document.createDocumentFragment();
@@ -2231,7 +2272,27 @@ function initializeConsole() {
     const rows=H.technologyRows(tech);
     const installedDate=value=>{if(typeof value!=="string"||!Number.isFinite(Date.parse(value)))return "Sin registro";const parts=Object.fromEntries(new Intl.DateTimeFormat("es-PA",{timeZone:"America/Panama",day:"2-digit",month:"2-digit",year:"numeric"}).formatToParts(new Date(value)).map(p=>[p.type,p.value]));return `${parts.day}/${parts.month}/${parts.year}`;};
     for(const r of rows)row(services,[r.label,r.version,installedDate(r.installed_at_utc)]);
-    for(const [unit,label] of Object.entries(H.units))row(processes,[label,H.processes[snapshot?.services?.[unit]]||H.processes.UNKNOWN]);
+    // Conservamos la naturaleza de la evidencia y el estado administrativo.
+    const serviceLabels={...H.units,"resource:frr":"FRRouting","resource:faucet":"Faucet"};
+    for(const [unit,label] of Object.entries(serviceLabels)){
+      const evidence=snapshot?.service_evidence?.[unit];
+      const process=unit.startsWith("resource:")?["No aplica","unknown"]:
+        H.processes[snapshot?.services?.[unit]]||H.processes.UNKNOWN;
+      const modes={TIMER:"Temporizador",SOCKET:"Socket",PERIODIC_ONESHOT:"Periódico",
+        RECOVERY_ONESHOT:"Recuperación",NETWORK_RESOURCE:"Recurso",SERVICE:"Servicio"};
+      const kind=evidence?.kind;
+      const valid=["COVERAGE","RESOURCE"].includes(kind)&&
+        Number.isInteger(evidence.expected)&&Number.isInteger(evidence.known)&&
+        evidence.expected>0&&evidence.known>=0&&evidence.known<=evidence.expected;
+      const state=valid?H.status(evidence.state):H.status("UNKNOWN");
+      const evidenceLabel=valid?[
+        (kind==="COVERAGE"?"Cobertura · ":"Resultado · ")+
+        `${evidence.known} / ${evidence.expected} · ${state[0]}`,state[1]
+      ]:state;
+      const scope=valid?evidence.scope:"Sin comprobación funcional específica";
+      row(processes,[label,process,evidenceLabel,
+        (modes[evidence?.mode]?modes[evidence.mode]+" · ":"")+scope]);
+    }
     reconcileConsole(document.getElementById("health-service-rows"),services);
     reconcileConsole(document.getElementById("health-process-rows"),processes);
     document.getElementById("technology-status").textContent=tech?`${rows.length} componentes del proyecto · Inventario local: ${date(tech.observed_at_utc)}`:"Sin inventario tecnológico vigente.";
@@ -2284,8 +2345,7 @@ function initializeConsole() {
         try{diagnosticCut=status===200?{rows:dashboardBatch(key,data,started)}:null;}catch{diagnosticCut=null;}
       }
       if(key==="aiops"){
-        const ttl=(v,max)=>Number.isInteger(v)&&v>0&&v<=max?v:0;
-        aiopsCut=status===200&&data?.schema==="NETLAB360_S08_AIOPS_RESPONSE_V1"&&data.network_mutations_authorized===false?{until:started+(data.status==="RECENT_WINDOW"&&data.cut?ttl(data.valid_for_ms,60000):0),intentUntil:started+(data.intent_status==="RECENT_WINDOW"&&data.intent?ttl(data.intent_valid_for_ms,30000):0)}:null;
+        aiopsCut=NetlabHealthUI.acceptAdvisory(data,status,started);
       }
     }
     try{

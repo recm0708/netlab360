@@ -94,6 +94,47 @@ a.equal(Object.keys(H.units).length,29);
         result = subprocess.run(['node','-e',code,str(UI/'static/app.js')],capture_output=True,text=True,timeout=15)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 
+
+    @unittest.skipUnless(shutil.which('node'), 'Node requerido')
+    def test_advisory_current_and_historical(self):
+        """No confundimos candidatos, cortes históricos ni vigencia asesora."""
+        code = r"""
+const fs=require('node:fs'),vm=require('node:vm'),a=require('node:assert/strict');
+const s=fs.readFileSync(process.argv[1],'utf8');
+const start=s.indexOf('const NetlabHealthUI =');
+const end=s.indexOf('document.addEventListener("DOMContentLoaded", () => {',start);
+const H=vm.runInNewContext(s.slice(start,end)+'\\nNetlabHealthUI;'.replace('\\n','\n'));
+const data={
+  schema:"NETLAB360_S08_AIOPS_RESPONSE_V1",
+  network_mutations_authorized:false,
+  authorization_evidence:false,
+  approval_granted:false,
+  confirmed_incidents:0,
+  transport:"OK",status:"RECENT_WINDOW",valid_for_ms:5000,
+  intent_transport:"OK",intent_status:"RECENT_WINDOW",intent_valid_for_ms:3000,
+  cut:{network_mutations_authorized:false,candidates:[],coverage_gaps:[]},
+  intent:{network_mutations_authorized:false}
+};
+const read=(value=data,status=200)=>H.acceptAdvisory(value,status,1000);
+a.equal(H.advisoryView(read(),2000).state,"NORMAL");
+a.equal(H.advisoryView(read(),4000).state,"DEGRADED");
+a.equal(H.advisoryView(read(),6000).state,"UNKNOWN");
+a.equal(H.advisoryView(read({...data,status:"HISTORICAL"}),2000).state,"UNKNOWN");
+a.equal(H.advisoryView(read({...data,status:"ABSTAIN_WINDOW"}),2000).state,"UNKNOWN");
+a.equal(H.advisoryView(read({...data,cut:{...data.cut,candidates:[{}]}}),2000).state,"DEGRADED");
+a.equal(H.advisoryView(read({...data,cut:{...data.cut,coverage_gaps:[{}]}}),2000).state,"DEGRADED");
+a.equal(read({...data,confirmed_incidents:1}),null);
+a.equal(read({...data,approval_granted:true}),null);
+a.equal(read(data,403),null);
+a.equal(H.advisoryView(null,2000).state,"UNKNOWN");
+"""
+        result = subprocess.run(
+            ['node', '-e', code, str(UI / 'static/app.js')],
+            capture_output=True, text=True, timeout=15
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
     def test_product_version_projection(self):
         """Contrastamos una fuente común de versión y la conservación del contrato HTTP."""
         import ast

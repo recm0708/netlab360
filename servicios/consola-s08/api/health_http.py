@@ -48,6 +48,7 @@ def collect():
     # Derivamos cobertura solo de un corte vigente y sin alterar su contenido.
     detail = dict(snapshot)
     detail['scopes'] = H.scope_summary(snapshot.get('checks'), status['state'])
+    detail['service_evidence'] = H.service_evidence(snapshot)
     return status, detail
 
 

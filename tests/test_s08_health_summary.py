@@ -94,6 +94,41 @@ class HealthSummaryTests(unittest.TestCase):
         self.assertEqual(H.scope_summary(checks, 'OFFLINE')['global']['state'], 'OFFLINE')
         self.assertNotEqual(H.scope_summary({}, 'OFFLINE')['global']['state'], 'OFFLINE')
 
+    def test_service_process_does_not_prove_function(self):
+        """Un proceso activo no se transforma en disponibilidad funcional."""
+        cut = self.build()
+        cut['services']['netlab360-s08-rag.service'] = 'ACTIVE'
+        row = H.service_evidence(cut)['netlab360-s08-rag.service']
+        self.assertEqual(row['process'], 'ACTIVE')
+        self.assertEqual(row['state'], 'UNKNOWN')
+        self.assertEqual(row['kind'], 'UNAVAILABLE')
+
+    def test_service_probe_failure_preserves_coverage(self):
+        """Una falla HTTP observada no implica una falla de Prometheus."""
+        cut = self.build()
+        cut['checks']['probe:s2-hq-http'] = 'FAULT'
+        rows = H.service_evidence(cut)
+        self.assertEqual(rows['netlab360-s04-prometheus.service']['state'], 'NORMAL')
+        self.assertEqual(rows['netlab360-s05-ha-frontal-hq.service']['state'], 'FAULT')
+
+    def test_service_missing_sources(self):
+        """La pérdida de una fuente degrada cobertura sin inventar resultados."""
+        cut = self.build()
+        cut['checks']['probe:hq-s1-icmp'] = 'UNKNOWN'
+        rows = H.service_evidence(cut)
+        self.assertEqual(rows['netlab360-s04-prometheus.service']['known'], 4)
+        self.assertEqual(rows['netlab360-s04-prometheus.service']['state'], 'DEGRADED')
+        self.assertEqual(rows['netlab360-s08-observe-bb-hq.service']['known'], 1)
+
+    def test_service_catalog_and_modes(self):
+        """Conservamos los 29 procesos y dos recursos lógicos independientes."""
+        rows = H.service_evidence(self.build())
+        self.assertEqual(len(rows), 31)
+        self.assertEqual(rows['resource:frr']['process'], 'NOT_APPLICABLE')
+        self.assertEqual(rows['resource:faucet']['state'], 'NORMAL')
+        self.assertEqual(rows['netlab360-s08-inference.timer']['mode'], 'TIMER')
+        self.assertEqual(rows['netlab360-s08-inference.service']['mode'], 'PERIODIC_ONESHOT')
+
     def test_public_minimum(self):
         self.assertEqual(set(H.public(self.build(),self.now,'boot')), {'schema','state','observed_at_utc','valid_for_ms'})
     def test_wrong_boot(self):
