@@ -128,5 +128,29 @@ class InstallationTests(unittest.TestCase):
             )
 
 
+    def test_inference_requirements_are_pinned(self):
+        """Conservamos las dependencias del ejecutor científico separado."""
+        path = ROOT / "requirements-inferencia-s08.txt"
+        rows = {}
+
+        for line in path.read_text().splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            self.assertRegex(line, r"^[a-z0-9-]+==[a-zA-Z0-9.+!_-]+$")
+            name, version = line.split("==", 1)
+            self.assertNotIn(name, rows)
+            rows[name] = version
+
+        self.assertEqual(
+            set(rows),
+            {
+                "cloudpickle", "joblib", "narwhals",
+                "numpy", "scikit-learn", "scipy",
+                "threadpoolctl",
+            },
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

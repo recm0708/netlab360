@@ -33,6 +33,7 @@ sin duplicar sus implementaciones.
 | [Perfil Ubuntu 26.04](perfiles/ubuntu-26.04-amd64/README.md) | Inventario de dependencias del sistema |
 | [Dependencias científicas](../requirements-cientifico.txt) | Versiones de bibliotecas Python del entorno científico de referencia |
 | [Dependencias API](../requirements-api-s08.txt) | Versiones fijadas de la consola operacional |
+| [Dependencias de inferencia](../requirements-inferencia-s08.txt) | Versiones observadas del entorno protegido de inferencia científica |
 | [Dependencias de identidad](../requirements-identidad.txt) | Artefactos y versiones verificadas de identidad |
 | [Dependencias de regresión](../requirements-pruebas-s08.txt) | Entorno de pruebas HTTP separado de producción y de los modelos congelados |
 

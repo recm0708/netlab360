@@ -28,6 +28,8 @@ Distinguimos el inventario científico histórico del entorno aislado de inferen
 
 Incluimos `python3-charset-normalizer` en el perfil base para satisfacer los metadatos de dependencias de `python-debian` y conservar la comprobación de integridad del Python del sistema. Utilizamos el paquete de Ubuntu, sin instalar distribuciones mediante pip global ni modificar los entornos científicos aislados.
 
+Registramos las versiones efectivas del entorno protegido de inferencia en [requirements-inferencia-s08.txt](../../../requirements-inferencia-s08.txt). Conservamos por separado las dependencias de la consola, identidad, regresión y experimentos científicos históricos.
+
 ## Compatibilidad
 
 La presencia de los paquetes no demuestra por sí sola
