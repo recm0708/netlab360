@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .models import ApiError, Capabilities, Health
+from . import recovery_gate as gate
 
 HOST = "127.0.0.1"
 PORT = 9140
@@ -49,7 +50,11 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
     @app.middleware("http")
     async def response_headers(request: Request, call_next):
         # Las respuestas no deben quedar en cachés ni interpretarse como HTML.
-        response = await call_next(request)
+        # La guarda es adicional a RBAC: durante recuperación no se ejecutan rutas operacionales.
+        if gate.enabled() and not gate.allowed(request.method, request.url.path, gate.state()):
+            response = JSONResponse({'error':'RECOVERY_NOT_READY'},status_code=503)
+        else:
+            response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -105,6 +110,8 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
                 return JSONResponse(ApiError(error="BAD_REQUEST").model_dump(mode="json"),status_code=400)
         from .health_http import register_health
         register_health(app, directory)
+        from .technology_http import register_technology
+        register_technology(app, directory)
         from .source_http import register_sources
         acquire = register_sources(app, directory)
         from .rca_http import register_rca

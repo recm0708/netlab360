@@ -1,0 +1,21 @@
+# Adquirimos metadatos mediante un catálogo fijo, sin instalaciones ni solicitudes del navegador.
+[Unit]
+Description=NETLAB360 - Inventario tecnológico local
+After=systemd-tmpfiles-setup.service
+ConditionPathIsDirectory=/var/lib/netlab360/s08-recovery/autonomous/source
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+ExecStart=/usr/bin/python3 -I -B /var/lib/netlab360/s08-recovery/autonomous/source/scripts/s08/inventario_tecnologico.py --local
+TimeoutStartSec=100
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/netlab360/s08-technology /run/netlab360-s08-health
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes

@@ -1,0 +1,13 @@
+# La frecuencia de adquisición es independiente de las sesiones de consola.
+[Unit]
+Description=NETLAB360 - Temporizador Inventario tecnológico local
+After=systemd-tmpfiles-setup.service
+
+[Timer]
+OnBootSec=15s
+OnUnitInactiveSec=1min
+AccuracySec=5s
+Unit=netlab360-s08-technology-local.service
+
+[Install]
+WantedBy=timers.target

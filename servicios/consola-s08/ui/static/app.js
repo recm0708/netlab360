@@ -2096,6 +2096,7 @@ function initializeConsole() {
     FUTURE:"Fecha futura",PENDING:"Sin consultar",ERROR:"No disponible",LIMITED:"Ocupada"};
   const stateLabels = {NORMAL:"Normal",DEGRADED:"Degradado",FAULT:"Falla",RECOVERY:"Recuperación",UNKNOWN:"Desconocido"};
   let dashboardEpoch=0,dashboardBusy=false,healthBusy=false,dashboardSignature="",healthCut=null,diagnosticCut=null,aiopsCut=null;
+  let technologyCut=null,technologyBusy=false,portalStatus=null;
   // La renovación del tablero no equivale a actividad humana ni prolonga la sesión.
   function dashboardAllowed(){return location.pathname==="/home"&&session!==null&&serverNow()<session.expiresAt;}
   function renderDashboard(force=false){return preserveConsoleScroll(()=>renderDashboardContent(force));}
@@ -2104,14 +2105,16 @@ function initializeConsole() {
     const m=H.model(snapshot),selected=dashboardSite.value;
     const diag=dashboardRows(diagnosticCut?{diagnostics:diagnosticCut}:{},now).filter(r=>r.source==="IA_S06"&&r.quality==="VALID");
     const rca=aiopsCut&&now<aiopsCut.until, intent=aiopsCut&&now<aiopsCut.intentUntil;
-    const signature=JSON.stringify([snapshot?.observed_at_utc,selected,diag.map(r=>r.stamp),!!rca,!!intent]);
+    const tech=technologyCut&&now<technologyCut.until?technologyCut.snapshot:null;
+    const portal=portalStatus&&now<portalStatus.until?portalStatus.state:null;
+    const signature=JSON.stringify([snapshot?.observed_at_utc,selected,diag.map(r=>r.stamp),!!rca,!!intent,tech?.observed_at_utc,portal]);
     if(!force&&signature===dashboardSignature)return;dashboardSignature=signature;
-    H.apply(document.getElementById("network-health-state"),m.global);
+    H.apply(document.getElementById("network-health-state"),portal||m.global);
     for(const key of ["coverage","routers","wan","ospf","vlan","lacp","probe"]){const v=m[key];H.apply(document.getElementById("dash-"+key),v.state,v.text);}
     for(const key of ["ha","sdn"])H.apply(document.getElementById("dash-"+key),m[key]);
     H.apply(document.getElementById("dash-inference"),diag.length===2?"NORMAL":diag.length?"DEGRADED":"UNKNOWN",`${diag.length} / 2 vigentes`);
     H.apply(document.getElementById("dash-advisory"),rca&&intent?"NORMAL":rca||intent?"DEGRADED":"UNKNOWN",rca||intent?`RCA ${rca?"vigente":"—"} · Intent ${intent?"vigente":"—"}`:"Sin información");
-    dashboardStatus.textContent=snapshot?"Último corte: "+formatPanama(new Date(snapshot.observed_at_utc)):"Sin corte vigente.";
+    dashboardStatus.textContent=portal==="RECOVERY"?"En recuperación. Operaciones temporalmente bloqueadas.":portal==="MAINTENANCE"?"En mantenimiento. Operaciones temporalmente bloqueadas.":snapshot?"Último corte: "+formatPanama(new Date(snapshot.observed_at_utc)):"Sin corte vigente.";
     // El selector afecta únicamente el inventario por sede y las filas del dominio multisede.
     const visible=selected==="all"?H.sites:[selected],cards=document.createDocumentFragment();
     // Reutilizamos indicadores compactos dentro de celdas, sin colorear toda la columna.
@@ -2153,11 +2156,21 @@ function initializeConsole() {
     }
     reconcileConsole(document.getElementById("health-probe-rows"),measurements);
     const services=document.createDocumentFragment();
-    for(const [unit,label] of Object.entries(H.units))row(services,[label,H.processes[snapshot?.services?.[unit]]||H.processes.UNKNOWN]);
+    // Proyectamos la adquisición tecnológica separada de la salud de procesos; nunca sustituimos una fecha ausente.
+    const records=Array.isArray(tech?.records)?tech.records:[],used=new Set();
+    const date=value=>typeof value==="string"&&Number.isFinite(Date.parse(value))?formatPanama(new Date(value)):"Sin registro";
+    const official=r=>r?.official_version?`${r.official_version} · Publicada: ${date(r.official_published_at_utc)} · Consultada: ${date(r.official_checked_at_utc)}`:"Sin registro";
+    const cells=r=>[r?.version||"—",r?.active_version||"—",r?.compatible_version||"Sin registro",official(r),date(r?.installed_at_utc),[r?.source||"Código NETLAB360",r?.date_source].filter(Boolean).join(" · ")];
+    for(const [unit,label] of Object.entries(H.units)){
+      const r=records.find(v=>v.unit===unit);if(r)used.add(r.id);
+      row(services,[label,H.processes[snapshot?.services?.[unit]]||H.processes.UNKNOWN,...cells(r)]);
+    }
+    for(const r of records.filter(v=>!used.has(v.id)))row(services,[r.label,r.process_state?H.processes[snapshot?.services?.[r.unit]]||H.processes[{active:"ACTIVE",inactive:"STOPPED",activating:"TRANSITION",failed:"FAILED"}[r.process_state]]||H.processes.UNKNOWN:"—",...cells(r)]);
     reconcileConsole(document.getElementById("health-service-rows"),services);
+    document.getElementById("technology-status").textContent=tech?"Inventario local: "+date(tech.observed_at_utc)+" · Publicación oficial no implica compatibilidad; las fechas corresponden a instalaciones locales acreditadas.":"Sin inventario tecnológico vigente.";
   }
   // Invalidamos inmediatamente datos de una sesión anterior y solicitudes pendientes.
-  function clearDashboard(){dashboardEpoch++;dashboardBusy=false;healthBusy=false;dashboardSignature="";healthCut=null;diagnosticCut=null;aiopsCut=null;renderDashboard(true);}
+  function clearDashboard(){dashboardEpoch++;dashboardBusy=false;healthBusy=false;technologyBusy=false;dashboardSignature="";healthCut=null;diagnosticCut=null;aiopsCut=null;technologyCut=null;portalStatus=null;renderDashboard(true);}
   // Renovamos salud aunque el ciclo de diagnósticos o AIOps esté ocupado.
   async function refreshDashboardHealth(){
     if(!dashboardAllowed()||healthBusy||document.hidden||serverNow()>=session.warningAt)return;
@@ -2166,10 +2179,28 @@ function initializeConsole() {
       const {status,data}=await debugRead("/api/v1/operational-health",524288);
       if(epoch!==dashboardEpoch||!dashboardAllowed())return;
       if(status===401||status===403){clearDashboard();void recover();return;}
-      if(status===200)healthCut=NetlabHealthUI.accept(data,started,performance.now());
+      if(status===200){
+        healthCut=NetlabHealthUI.accept(data,started,performance.now());
+        const state=data?.status?.state,ttl=NetlabHealthUI.remaining(data?.status);
+        portalStatus=!healthCut&&["RECOVERY","MAINTENANCE"].includes(state)&&ttl>0?{state,until:started+ttl}:null;
+      }
       renderDashboard();
     }catch{if(epoch===dashboardEpoch&&dashboardAllowed())renderDashboard();}
     finally{if(epoch===dashboardEpoch)healthBusy=false;}
+  }
+  // Actualizamos la tabla de versiones con una lectura autenticada y vigencia independiente.
+  async function refreshTechnology(){
+    if(!dashboardAllowed()||technologyBusy||document.hidden||serverNow()>=session.warningAt)return;
+    const epoch=dashboardEpoch,started=performance.now();technologyBusy=true;
+    try{
+      const {status,data}=await debugRead("/api/v1/technology",262144);
+      if(epoch!==dashboardEpoch||!dashboardAllowed())return;
+      if(status===401||status===403){clearDashboard();void recover();return;}
+      const cut=data?.snapshot,age=serverNow()-Date.parse(cut?.observed_at_utc);
+      technologyCut=status===200&&data?.schema==="NETLAB360_TECHNOLOGY_V1"&&data.network_mutations_authorized===false&&cut?.network_mutations_authorized===false&&Array.isArray(cut.records)&&Number.isFinite(age)&&age>=-5000&&age<180000?{snapshot:cut,until:started+Math.min(60000,180000-Math.max(0,age))}:null;
+      renderDashboard();
+    }catch{if(epoch===dashboardEpoch&&dashboardAllowed())renderDashboard();}
+    finally{if(epoch===dashboardEpoch)technologyBusy=false;}
   }
   async function updateDashboard(){
     if(!dashboardAllowed()||dashboardBusy||serverNow()>=session.warningAt)return;
@@ -2190,7 +2221,7 @@ function initializeConsole() {
       }
     }
     try{
-      const pending=[update(),refreshDashboardHealth(),get("diagnostics","/api/v1/diagnostics")];
+      const pending=[update(),refreshDashboardHealth(),refreshTechnology(),get("diagnostics","/api/v1/diagnostics")];
       if(canAiops)pending.push(get("aiops","/api/v1/aiops"));else aiopsCut=null;
       await Promise.allSettled(pending);
       if(epoch===dashboardEpoch&&dashboardAllowed())renderDashboard(true);
@@ -2199,6 +2230,7 @@ function initializeConsole() {
   dashboardSite.addEventListener("change",()=>{if(dashboardAllowed())renderDashboard(true);});
   setInterval(()=>{if(dashboardAllowed())renderDashboard();},1000);
   setInterval(()=>{void refreshDashboardHealth();},2000);
+  setInterval(()=>{void refreshTechnology();},30000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshDashboardHealth();});
 
   // Vistas de dominio: reutilizamos los contratos validados del panel inicial.

@@ -50,6 +50,7 @@ from recuperacion_red import MARKERS
 from recuperacion_runtime import ServiceRecovery, verify_quiescent, verify_unit_manifest
 from ciclo_vida import NETWORK_COMPONENTS, UNITS
 from reconstruir import wait_ready
+from recuperacion_portal import publish as publish_portal, start_early
 
 
 # La lista es cerrada y los nombres de tabla/columna no proceden del usuario.
@@ -362,6 +363,11 @@ def start_services(recovery):
 class AutonomousRecovery(GuidedRecovery):
     """Reutilizamos las acciones aceptadas y conciliamos los marcadores por etapa."""
 
+    def preserve_state(self):
+        """Iniciamos el portal únicamente después de la guarda fría y de custodiar los marcadores."""
+        super().preserve_state()
+        start_early()
+
     def publish_marker(self, name):
         path = BOOTSTRAP / MARKERS[name]
         secure_path(path, False)
@@ -554,7 +560,13 @@ def main():
         run_recovery(args)
     else:
         with boot_lock():
-            run_recovery(args)
+            try:
+                run_recovery(args)
+                publish_portal('READY')
+            except Exception:
+                # Conservamos el bloqueo aunque una etapa posterior no pueda recuperarse.
+                publish_portal('FAILED')
+                raise
 
 if __name__ == '__main__':
     main()

@@ -6,7 +6,7 @@ from pathlib import Path
 import stat
 from fastapi import HTTPException, Request
 from starlette.concurrency import run_in_threadpool
-from . import health_summary as H, identity_access, readers
+from . import health_summary as H, identity_access, readers, recovery_gate
 
 DIRECTORY = Path('/run/netlab360-s08-health')
 MAX = 262144
@@ -35,6 +35,11 @@ def read_snapshot():
 
 
 def collect():
+    # Publicamos la etapa administrativa sin atribuirle un corte de red ni reutilizar telemetría previa.
+    gate = recovery_gate.state()
+    if gate != 'READY':
+        return {'schema': H.SCHEMA, 'state': gate if gate in ('RECOVERY','MAINTENANCE') else 'UNKNOWN',
+                'observed_at_utc': datetime.now(timezone.utc).isoformat(), 'valid_for_ms': 5000}, None
     snapshot = read_snapshot()
     boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
     status = H.public(snapshot, datetime.now(timezone.utc), boot)
