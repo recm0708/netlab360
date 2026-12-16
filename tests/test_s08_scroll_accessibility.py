@@ -25,7 +25,7 @@ class ScrollAccessibilityTests(unittest.TestCase):
     def test_real_regions(self):
         parser = TableRegions()
         parser.feed((UI / 'index.html').read_text())
-        self.assertEqual(len(parser.regions), 16)
+        self.assertEqual(len(parser.regions), 17)
         names = []
         for region in parser.regions:
             self.assertEqual(region.get('tabindex'), '0')
@@ -33,6 +33,9 @@ class ScrollAccessibilityTests(unittest.TestCase):
             self.assertTrue(region.get('aria-label', '').strip())
             names.append(region['aria-label'])
         self.assertEqual(len(names), len(set(names)))
+        # Conservamos ambas regiones independientes y sus nombres accesibles.
+        self.assertIn("Componentes y dependencias", names)
+        self.assertIn("Estado de los servicios", names)
         # La gestión de alertas sigue accesible fuera del buzón de notificaciones.
         self.assertIn("Gestión de alertas vigentes", names)
 
