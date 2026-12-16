@@ -193,6 +193,8 @@ def relay_guard(path):
         raise RuntimeError("RELAY_DIRECTORY_UNSAFE")
     lock = parent / "relay.lock"
     fd = os.open(lock, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    # Verificamos la identidad y custodia del archivo de bloqueo antes de
+    # adquirir la exclusión mutua y retirar un socket obsoleto.
     try:
         info = os.fstat(fd)
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()

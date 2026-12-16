@@ -86,6 +86,8 @@ def api(p,section):
         print("ESTADO CONSULTADO: "+color("CANCELLED"))
         print("REPLAY HISTORICO NO EQUIVALE A ESTADO ACTUAL")
         end("S07-008A-C | IDEMPOTENCIA VALIDADA")
+    # Contrastamos los estados inicial, alterado y restaurado del cumplimiento
+    # de intención sin atribuir autorización automática.
     elif section=="INTENCION":
         title("API - DETECCION, INTENCION Y RECOMENDACION")
         for n in ("inicial","drift","final"):

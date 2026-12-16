@@ -173,6 +173,9 @@ class Store:
                     if row is None:
                         raise Denied("RFC_UNKNOWN")
                     body=json.loads(row["body"])
+                    # Distinguimos la consulta del RFC de las transiciones que
+                    # requieren verificar su contenido vinculado y
+                    # autorización.
                     if op=="show":
                         result={"request":body,"status":row["status"],"approver_uid":row["approver"]}
                     else:
@@ -195,6 +198,9 @@ class Store:
                             c.execute("INSERT INTO evidence(rfc_id,stage,body) VALUES(?,?,?)",(rid,"APPROVE",canonical(e)))
                             c.execute("UPDATE requests SET status='APPROVED_READ_ONLY',approver=?,approved_at=? WHERE id=?",(uid,now,rid))
                             result={"status":"APPROVED_READ_ONLY","evidence_observed_at_utc":e["observed_at_utc"]}
+                        # Permitimos cancelar únicamente solicitudes en
+                        # estados autorizados y conservamos las condiciones de
+                        # titularidad y vigencia para consumir una aprobación.
                         elif op=="cancel":
                             if row["status"] not in ("PENDING","APPROVED_READ_ONLY"):
                                 raise Denied("RFC_STATE_DENIED")
@@ -305,6 +311,8 @@ def main():
         if a.rfc_id: p.error("unexpected id")
         serve()
         return
+    # Construimos solicitudes de auditoría delimitadas y exigimos confirmación
+    # interactiva del administrador cuando corresponde aprobarlas.
     if a.op=="request":
         if a.rfc_id: p.error("unexpected id")
         result=call({"op":"request","action_id":RESTORE if a.restore else ACTION,"arguments":dict(RESTORE_ARGS if a.restore else ARGS)})

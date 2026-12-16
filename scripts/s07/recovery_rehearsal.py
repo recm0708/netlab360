@@ -226,6 +226,8 @@ def main():
         secure(STATE,0o700,stat.S_ISDIR)
         secure(EXEC,0o755,stat.S_ISREG)
         boot=Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+        # Separamos la planificación de los ensayos protegidos y sus
+        # operaciones de recuperación vinculadas a una identidad persistente.
         if a.op=="plan":
             if a.run_id: p.error("unexpected run_id")
             result=plan()

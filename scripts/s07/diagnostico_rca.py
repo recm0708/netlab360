@@ -66,6 +66,9 @@ def diagnose(acquisition):
             missing=unknown(rows)
             if missing:
                 gaps.append({"context_id":name,"event_ids":sorted(r["event_id"] for r in missing)})
+            # Distinguimos las desviaciones administrativas WAN de las
+            # adyacencias OSPF y conservamos evidencia contradictoria sin
+            # atribuir causas no demostradas.
             if g["kind"]=="WAN_LINK":
                 down=select(rows,{"ADMIN_DOWN"})
                 full=select(rows,{"OSPF_FULL"})
@@ -88,6 +91,8 @@ def diagnose(acquisition):
                     unknown(primary),
                     "El primer salto local utiliza la ruta de respaldo.",
                     "La selección no prueba pérdida de tráfico ni una causa raíz. FULL no excluye cambios de costo.")
+            # Evaluamos LACP, existencia del router y estado administrativo de
+            # cada VLAN dentro de su contexto correspondiente.
             elif g["kind"]=="SITE":
                 lacp=[r for r in rows if r["subject"]=="LACP"]
                 add("LACP_MEMBER_DEVIATION",name,select(lacp,{"LACP_REDUCED","LACP_DOWN"}),[],[],unknown(lacp),
@@ -104,6 +109,8 @@ def diagnose(acquisition):
                         select(v,{"ADMIN_UP"}),unknown(v),
                         "Estado administrativo VLAN distinto del diseño UP.",
                         "No confirma drift de configuración persistente ni conectividad de usuarios.")
+            # Delimitamos las hipótesis HTTP al alcance del monitor, sin
+            # atribuir automáticamente la desviación a WAN o a un backend.
             elif g["kind"]=="HTTP_SERVICE":
                 for label,rule in (("HTTP_BACKUP","HTTP_BACKUP_SELECTED"),("HTTP_OFFLINE","HTTP_SERVICE_OFFLINE")):
                     add(rule,name,select(rows,{label}),[],[],missing,

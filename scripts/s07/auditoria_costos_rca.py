@@ -68,6 +68,8 @@ def collect_profile(wanted, ids):
     parser=load_parser()
     started=now()
     rows=[]
+    # Recopilamos exclusivamente los costos autorizados y contrastamos la
+    # identidad del router antes y después de la adquisición.
     for site in frr.SITES:
         observed=None
         stamp=None

@@ -259,6 +259,9 @@ def blackbox(stage, evidence, prefix, binary):
     config.chmod(0o644)
     worker = pwd.getpwnam(ACCOUNT)
     rows = []
+    # Aislamos las sondas por origen y comprobamos la disponibilidad del
+    # puerto y los privilegios requeridos sin modificar los parámetros del
+    # kernel.
     for origin in ("HQ", "S2"):
         namespace = catalog.ENDPOINTS[origin].namespace
         if not free(namespace, 9115):

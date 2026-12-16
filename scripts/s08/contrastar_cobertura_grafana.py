@@ -39,6 +39,8 @@ def matrix_points(panel, results, end):
         points = G.frame_points(result)
         assert set(points) == {(probe, end) for probe in PROBES}
         assert len(result["frames"]) == len(PROBES)
+        # Contrastamos la identidad de cada serie, sus etiquetas y el contador
+        # observado antes de incorporarlo a la matriz de sondas.
         for frame in result["frames"]:
             schema = frame["schema"]
             assert schema.get("refId") == ref

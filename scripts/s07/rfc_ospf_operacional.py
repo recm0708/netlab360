@@ -219,6 +219,8 @@ def main():
     if a.op=="serve":
         if a.rfc_id: p.error("unexpected id")
         serve(); return
+    # Vinculamos las operaciones de aprobación y cancelación al RFC y a la
+    # etapa recuperada desde el estado actual.
     if a.op=="request":
         if a.rfc_id: p.error("unexpected id")
         action,args=ACTIONS["EXPERIMENT"]

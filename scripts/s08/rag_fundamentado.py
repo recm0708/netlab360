@@ -274,6 +274,8 @@ def prepare_fragments(sources):
 
     seen = set()
 
+    # Contrastamos cada referencia con el corpus autorizado y rechazamos
+    # fuentes duplicadas o cuyo contenido haya sido modificado.
     for row in sources:
 
         if type(row) is not dict:

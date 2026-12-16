@@ -93,6 +93,9 @@ class Store:
                     if row is None:
                         raise Denied("RFC_UNKNOWN")
                     body=json.loads(row["body"])
+                    # Separamos la consulta de las transiciones del preview y
+                    # comprobamos la vinculación exacta de la solicitud antes
+                    # de autorizar cambios.
                     if op=="show":
                         result={"request":body,"status":row["status"],"approver_uid":row["approver"]}
                     else:
@@ -212,6 +215,8 @@ def main():
         if a.rfc_id: p.error("unexpected id")
         serve()
         return
+    # Limitamos la creación al preview autorizado y solicitamos confirmación
+    # interactiva para su aprobación administrativa.
     if a.op=="request":
         if a.rfc_id: p.error("unexpected id")
         result=call({"op":"request","action_id":ACTION,"arguments":dict(ARGS)})
