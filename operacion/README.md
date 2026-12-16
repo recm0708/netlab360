@@ -94,6 +94,14 @@ El modo de instalación real aún requiere una validación
 independiente desde un sistema limpio. El modo de planificación
 no acredita por sí solo el éxito de la instalación.
 
+## Entornos tecnológicos de ejecución
+
+Diferenciamos las dependencias del Python del sistema, el entorno científico histórico, el entorno protegido de inferencia y las dependencias de la consola y sus pruebas. No instalamos bibliotecas globales mediante pip para resolver diferencias entre estos entornos.
+
+Prometheus opera como servicio nativo en la instalación de referencia, con su binario acreditado y escucha local en el puerto 9091. El inventario OCI conserva referencias inmutables para los procedimientos de reconstrucción; la ausencia de una imagen local no demuestra que el servicio nativo esté indisponible.
+
+La inferencia utiliza una identidad de servicio dedicada y un entorno aislado con acceso restringido. Comprobamos su intérprete efectivo, las importaciones científicas y las publicaciones vigentes, sin ampliar permisos ni confundir un servicio oneshot inactivo entre adquisiciones con una falla operacional.
+
 ## Preparación de configuraciones
 
 Generamos los archivos de configuración desde el inventario

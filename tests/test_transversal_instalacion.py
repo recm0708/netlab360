@@ -75,6 +75,7 @@ class InstallationTests(unittest.TestCase):
             "tofu",
             "ansible-core",
             "python3-venv",
+            "python3-charset-normalizer",
             "openvswitch-switch",
         }.issubset(names))
 

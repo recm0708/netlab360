@@ -26,6 +26,8 @@ y las referencias de imágenes en
 
 Distinguimos el inventario científico histórico del entorno aislado de inferencia y de las dependencias de consola y pruebas. No exigimos que cada entorno contenga todas las bibliotecas del inventario histórico ni modificamos los modelos congelados para igualar inventarios con finalidades diferentes.
 
+Incluimos `python3-charset-normalizer` en el perfil base para satisfacer los metadatos de dependencias de `python-debian` y conservar la comprobación de integridad del Python del sistema. Utilizamos el paquete de Ubuntu, sin instalar distribuciones mediante pip global ni modificar los entornos científicos aislados.
+
 ## Compatibilidad
 
 La presencia de los paquetes no demuestra por sí sola
