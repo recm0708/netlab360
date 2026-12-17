@@ -1,4 +1,4 @@
-/* Solicitudes supervisadas: ninguna llamada del navegador aprueba ni ejecuta una intervención. */
+/* Solicitamos y aprobamos intervenciones mediante contratos protegidos del servidor. */
 function createRfcView(identity, request) {
   const select = document.getElementById("rfc-action");
   const propose = document.getElementById("rfc-propose");
@@ -10,6 +10,8 @@ function createRfcView(identity, request) {
   const context = document.getElementById("rfc-context"), ordinary = document.getElementById("rfc-ordinary-tests"), extensions = document.getElementById("rfc-extension-list");
   const auditPanel=document.getElementById('rfc-audit-panel'),auditRows=document.getElementById('rfc-audit-rows'),auditHead=document.getElementById('rfc-audit-head'),auditStatus=document.getElementById('rfc-audit-status'),auditPrev=document.getElementById('rfc-audit-prev'),auditNext=document.getElementById('rfc-audit-next');
   let auditOffset=0,auditMore=null,auditBusy=false;
+  let approvalEnabled=false;
+  let approvalDialog=null;
   const labels = {PENDING:"Pendiente de autorización", CLAIMED:"Autorización consumida", LINKED:"Vinculada al ejecutor", VERIFIED:"Restauración verificada", CANCELLED:"Cancelada", EXPIRED:"Expirada", FAILED_NO_STIMULUS:"Fallida sin estímulo", FAILED_BASELINE_VERIFIED:"Fallida; línea base verificada", REVIEW_REQUIRED:"Revisión requerida"};
   const canRead = () => location.pathname === "/rfcs" && identity() !== null;
   const mayRequest = () => canRead() && ["OPERATOR", "MASTER"].includes(identity().role);
@@ -38,6 +40,11 @@ function createRfcView(identity, request) {
   }
   // Invalidamos respuestas en vuelo y eliminamos la información de la sesión anterior.
   function reset() {
+    approvalEnabled=false;
+    if(approvalDialog){
+      approvalDialog.close();
+      approvalDialog.replaceChildren();
+    }
     epoch++; busy=false; catalog=[]; current=[]; pending=null; enabled=false;lastRead=-Infinity;
     select.replaceChildren(); rows.replaceChildren(); detail.textContent=""; notice.textContent="Sin solicitudes cargadas.";
     resilience=null;catalogSignature=null;contextSignature=null;catalogCurrent=false;context.replaceChildren();ordinary.replaceChildren();extensions.replaceChildren();
@@ -60,6 +67,13 @@ function createRfcView(identity, request) {
       const action=cell(tr,"");
       if(r.state==="PENDING") {
         const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent="Cancelar";b.addEventListener("click",()=>void mutate("cancel",{id:r.id}));action.append(b);
+        if(approvalEnabled){
+          const approve=document.createElement("button");
+          approve.type="button";
+          approve.textContent="Autorizar";
+          approve.addEventListener("click",()=>openApproval(r));
+          action.append(approve);
+        }
       } else if(r.admin_id) { action.textContent="RFC: "+r.admin_id; }
       rows.append(tr);
     }
@@ -99,6 +113,7 @@ function createRfcView(identity, request) {
     const data=await res.json();if(!still())return;
     if(!Array.isArray(data.scenarios)||data.network_mutations_authorized!==false)throw Error("CATALOG_INVALID");
     enabled=data.supervised_requests_enabled===true;
+    approvalEnabled=data.web_approval_enabled===true && owner.role==='MASTER';
     const signature=JSON.stringify(data.scenarios), extra=data.resilience;
     const nextContext=JSON.stringify(extra??null);
     // Una lista nativa enfocada puede seguir abierta. No cambiamos sus nodos ni la selección durante el sondeo.
@@ -133,7 +148,7 @@ function createRfcView(identity, request) {
     const body=await rr.json();if(!still())return;
     if(body.ok!==true||!Array.isArray(body.requests)||body.network_mutations_authorized!==false)throw Error("REQUESTS_INVALID");
     current=body.requests; if(pending && current.some(r=>r.id===pending.id))pending=null; render();
-    notice.textContent=!catalogCurrent?"Catálogo actualizado en origen; termine de seleccionar para renovar las opciones.":"La preparación no ejecuta cambios. La autorización se realiza exclusivamente desde la CLI administrativa.";
+    notice.textContent=!catalogCurrent?"Catálogo actualizado en origen; termine de seleccionar para renovar las opciones.":(approvalEnabled?"Seleccione Autorizar para confirmar la intervención con MFA.":"La preparación no ejecuta cambios; requiere autorización protegida.");
   }
   // Acotamos el sondeo y evitamos consultas simultáneas; el fallo no implica actuación.
   async function sync(force=false) {
@@ -155,6 +170,126 @@ function createRfcView(identity, request) {
     }catch{if(token===epoch)notice.textContent="Resultado no confirmado. Consultaremos el historial automáticamente antes de reintentar.";}
     finally{if(token===epoch){busy=false;controls();}}
   }
+
+  // Solicitamos factores nuevos sin conservarlos en el estado de la vista.
+  function openApproval(row){
+    if(!approvalEnabled||!canWrite()||busy||row.state!=="PENDING")return;
+    const owner=identity(),token=epoch;
+
+    // Creamos el diálogo únicamente al solicitar una autorización.
+    if(!approvalDialog){
+      approvalDialog=document.createElement("dialog");
+      document.body.append(approvalDialog);
+    }
+
+    approvalDialog.replaceChildren();
+
+    const form=document.createElement("form");
+    const heading=document.createElement("h2");
+    heading.textContent="Autorizar intervención";
+
+    const description=document.createElement("p");
+    description.textContent=(catalog.find(s=>s.action===row.action)?.stimulus||row.action)
+      +" · El controlador comprobará la restauración.";
+
+    const password=document.createElement("input");
+    password.type="password";
+    password.required=true;
+    password.maxLength=128;
+    password.autocomplete="current-password";
+
+    const code=document.createElement("input");
+    code.type="text";
+    code.inputMode="numeric";
+    code.pattern="[0-9]{6}";
+    code.maxLength=6;
+    code.required=true;
+    code.autocomplete="one-time-code";
+
+    const passwordLabel=document.createElement("label");
+    passwordLabel.append("Contraseña actual",password);
+
+    const codeLabel=document.createElement("label");
+    codeLabel.append("Código MFA",code);
+
+    const confirm=document.createElement("button");
+    confirm.type="submit";
+    confirm.textContent="Autorizar y ejecutar";
+
+    const cancel=document.createElement("button");
+    cancel.type="button";
+    cancel.className="secondary";
+    cancel.textContent="Cancelar";
+    cancel.addEventListener("click",()=>approvalDialog.close());
+
+    form.append(heading,description,passwordLabel,codeLabel,cancel,confirm);
+    approvalDialog.append(form);
+
+    approvalDialog.onclose=()=>{
+      password.value="";
+      code.value="";
+      approvalDialog.replaceChildren();
+    };
+
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();
+      if(busy||!approvalEnabled||!canWrite()||token!==epoch
+        ||identity()?.csrf!==owner.csrf)return;
+
+      const payload=JSON.stringify({
+        digest:row.digest,password:password.value,code:code.value
+      });
+
+      password.value="";
+      code.value="";
+      busy=true;
+      approvalDialog.close();
+      controls();
+
+      notice.textContent="Intervención solicitada. Esperando verificación del controlador.";
+
+      try{
+        const response=await request(
+          "/api/v1/rfcs/requests/"+row.id+"/approve",
+          {method:"POST",headers:{
+            "Content-Type":"application/json",
+            "X-CSRF-Token":owner.csrf
+          },body:payload}
+        );
+
+        if(token!==epoch||!canRead()||identity()?.csrf!==owner.csrf)return;
+
+        if(!response.ok)throw Error("APPROVAL_UNCONFIRMED");
+
+        const result=await response.json();
+
+        if(result.id!==row.id||![
+          "VERIFIED","FAILED_NO_STIMULUS","REVIEW_REQUIRED"
+        ].includes(result.state))throw Error("INVALID_RESULT");
+
+        await read();
+
+        notice.textContent=result.state==="VERIFIED"
+          &&result.restoration_verified===true
+          ?"Restauración verificada por el controlador."
+          :"Intervención no confirmada como satisfactoria. Consulte su estado.";
+
+      }catch{
+        if(token===epoch)notice.textContent=
+          "Autorización rechazada o resultado no confirmado. Consulte el historial; no se repetirá automáticamente.";
+      }finally{
+        if(token===epoch){
+          busy=false;
+          controls();
+          lastRead=-Infinity;
+        }
+      }
+    });
+
+    approvalDialog.showModal();
+    password.focus();
+  }
+
   select.addEventListener("change",()=>{describe();controls();});
   select.addEventListener("blur",()=>{if(!catalogCurrent){lastRead=-Infinity;void sync(true);}});
   propose.addEventListener("click",()=>{
