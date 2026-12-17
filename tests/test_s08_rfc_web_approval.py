@@ -88,6 +88,48 @@ class WebApprovalTests(unittest.TestCase):
             self.assertNotIn('code', call.args[0])
         self.requester.assert_called_with('operator', 'a'*64)
 
+    def test_unsupported_action_preserves_pending(self):
+        """Rechazamos un escenario no implementado sin consumir la propuesta."""
+        # Liberamos la propuesta sintética inicial sin modificar el límite por sesión.
+        cancelled = self.store.dispatch(
+            997, dict(self.owner, op="supervised_cancel", id=self.rid)
+        )
+        self.assertTrue(cancelled["ok"], cancelled)
+        self.assertEqual(cancelled["request"]["state"], "CANCELLED")
+
+        rid = "9" * 32
+        created = self.store.dispatch(
+            997, dict(self.owner, op="supervised_request",
+                      id=rid, action="MULTISITE_ISOLATE")
+        )
+        self.assertTrue(created["ok"], created)
+        row = created["request"]
+
+        proof = dict(self.proof, id=rid, digest=row["digest"])
+
+        with self.assertRaisesRegex(ValueError, "ACTION_NOT_IMPLEMENTED"):
+            W.approve(
+                self.store, proof, verify_master=self.master,
+                verify_requester=self.requester,
+                controller=self.controller, exclusive=self.exclusive,
+            )
+
+        current = self.store.dispatch(
+            997, dict(self.owner, op="supervised_get", id=rid)
+        )["request"]
+
+        self.assertEqual(current["state"], "PENDING")
+        self.assertEqual(current["digest"], row["digest"])
+        self.controller.assert_not_called()
+        self.requester.assert_not_called()
+
+    def test_restricted_catalog(self):
+        """Conservamos únicamente los seis ejecutores administrativos existentes."""
+        self.assertEqual(W.EXECUTABLE_ACTIONS, {
+            "HTTP_HA", "LACP_MEMBER", "SDN_PORT",
+            "WAN_PRIMARY", "HQ_LATENCY", "WAN_BACKUP_S1",
+        })
+
     def test_master_denied(self):
         self.master.return_value = False
         with self.assertRaisesRegex(ValueError, 'APPROVAL_DENIED'):

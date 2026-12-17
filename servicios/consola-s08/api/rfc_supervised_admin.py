@@ -94,9 +94,10 @@ def admin(*args, coordination_fd=None):
     return json.loads(p.stdout)
 
 
-def execute(store,rid,digest,verify=session_valid,controller=admin):
+def execute(store,rid,digest,verify=session_valid,controller=admin,*,allowed_actions=None):
     """No reintentar una ejecución reclamada; cualquier incertidumbre queda bloqueada."""
-    row=store.claim(rid,digest,verify)
+    row=(store.claim(rid,digest,verify) if allowed_actions is None
+         else store.claim(rid,digest,verify,allowed_actions=allowed_actions))
     aid=None
     # Los reintentos de preparación se limitan a rechazos transitorios anteriores al estímulo y requieren una sesión todavía vigente.
     try:

@@ -171,13 +171,16 @@ class SupervisedStore:
             self.expire(db)
             return [self.view(r) for r in db.execute("SELECT * FROM requests ORDER BY CASE WHEN state IN ('CLAIMED','LINKED','REVIEW_REQUIRED') THEN 0 ELSE 1 END, created DESC LIMIT 50")]
 
-    def claim(self,rid,digest,verify):
+    def claim(self,rid,digest,verify,*,allowed_actions=None):
         """Consumo atómico previo a cualquier invocación del ejecutor; verify no actúa sobre red."""
         require(valid(rid,HEX_ID) and valid(digest,HEX_DIGEST),'INVALID_APPROVAL')
         with self.transaction() as db:
             row=self.get(db,rid)
             require(row is not None and row['state']=='PENDING','NOT_PENDING')
             require(row['digest']==digest and bound_digest(row)==digest,'DIGEST_MISMATCH')
+            # Validamos el ejecutor antes de consumir la solicitud.
+            require(allowed_actions is None or row['action'] in allowed_actions,
+                    'ACTION_NOT_IMPLEMENTED')
             require(self.fresh(row),'EXPIRED')
             require(not db.execute("SELECT 1 FROM requests WHERE state IN ('CLAIMED','LINKED','REVIEW_REQUIRED')").fetchone(),'UNRESOLVED_SUPERVISED')
             require(verify(row['actor'],row['session']),'SESSION_REVOKED')

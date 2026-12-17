@@ -53,9 +53,19 @@ def dedicated_app(directory, port=9145, *, identity_v4=False):
                 raise ValueError('INVALID_RFC_MODE')
             if flag=='1' and port==9140:
                 from .rfc_supervised_client import request as rfc
+        approval_transport=None
+        approval_flag=os.environ.get('NETLAB360_S08_WEB_APPROVAL','0')
+        if approval_flag not in ('0','1'):
+            raise ValueError('INVALID_WEB_APPROVAL_MODE')
+        if approval_flag=='1':
+            if not identity_v4 or port!=9140 or rfc is None:
+                raise ValueError('INVALID_WEB_APPROVAL_CONFIGURATION')
+            from .rfc_web_transport import request as approval_transport
+
         jobs.recover_interrupted(directory)
         yield create_app(directory, job_transport=broker_client.request,
                          job_stream=broker_client.request_stream, console_port=port,
-                         identity_key=key,rfc_transport=rfc,identity_rename_enabled=rename_flag=='1')
+                         identity_key=key,rfc_transport=rfc,identity_rename_enabled=rename_flag=='1',
+                         rfc_approval_transport=approval_transport)
     finally:
         os.close(fd)

@@ -8,6 +8,8 @@ from .auth_http import COOKIE, MAX_BODY, require_origin
 from .rfc_contract import catalog, preview, supervised_catalog, supervised_preview
 from . import resilience_catalog
 
+from .rfc_web_approval import EXECUTABLE_ACTIONS
+
 
 def unique_object(pairs):
     """Rechazar claves duplicadas en vez de aceptar el último valor."""
@@ -35,6 +37,7 @@ def register_rfc(app: FastAPI, directory, transport=None, approval_transport=Non
             raise HTTPException(400)
         return {"schema": "NETLAB360_S08_RFC_CATALOG_V1", "mode": "PREVIEW_ONLY",
                 "scenarios": supervised_catalog() if transport is not None else catalog(), "resilience": resilience_catalog.project(supervised=transport is not None), "supervised_requests_enabled": transport is not None and (not identity_access.v4_enabled(request) or actor["role"] in ("OPERATOR", "MASTER")), "approval_granted": False,
+                "web_executable_actions": sorted(EXECUTABLE_ACTIONS) if approval_transport is not None else [],
                 "web_approval_enabled": approval_transport is not None and identity_access.v4_enabled(request) and actor["role"] == "MASTER",
                 "network_mutations_authorized": False}
 

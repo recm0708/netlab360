@@ -74,7 +74,7 @@ def request(payload):
 
     result = exchange(
         EXECUTION, payload,
-        account.pw_gid, 0o660, 330,
+        account.pw_gid, 0o660, 2400,
     )
 
     if result not in (
@@ -103,10 +103,14 @@ def serve(conn, store, uid, execute=approval.approve,
                     store, payload, verify_master=verify
                 )
                 state = result.get("state")
-                if state in ("VERIFIED", "FAILED_NO_STIMULUS"):
+                if state in ("VERIFIED", "FAILED_NO_STIMULUS", "DENIED"):
                     answer = state.encode("ascii") + b"\n"
                 else:
                     answer = b"REVIEW_REQUIRED\n"
+            except ValueError as exc:
+                # Solo una denegación explícita previa al consumo es concluyente.
+                answer = (b"DENIED\n" if str(exc) == "APPROVAL_DENIED"
+                          else b"REVIEW_REQUIRED\n")
             except Exception:
                 # Una ejecución incierta nunca se presenta como restaurada.
                 answer = b"REVIEW_REQUIRED\n"

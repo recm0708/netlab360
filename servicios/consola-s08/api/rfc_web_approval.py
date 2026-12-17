@@ -8,6 +8,13 @@ from .rfc_supervised_store import HEX_ID, HEX_DIGEST, require, valid
 TOKEN = re.compile(r'[A-Za-z0-9_-]{43}\Z')
 TOTP = re.compile(r'[0-9]{6}\Z')
 
+# Compartimos la lista de ejecutores con el contrato HTTP.
+EXECUTABLE_ACTIONS = frozenset((
+    "HTTP_HA", "LACP_MEMBER", "SDN_PORT",
+    "WAN_PRIMARY", "HQ_LATENCY", "WAN_BACKUP_S1",
+))
+
+
 
 def validate(payload):
     """Admitir solo una propuesta vinculada y factores existentes, nunca una acción libre."""
@@ -44,5 +51,8 @@ def approve(store, payload, *, verify_master, verify_requester=admin.session_val
             return (verify_master(proof, False) is True
                     and verify_requester(actor, session) is True)
 
-        return admin.execute(store, rid, binding, verify=verify,
-                             controller=lambda *args: controller(*args, coordination_fd=fd))
+        return admin.execute(
+            store, rid, binding, verify=verify,
+            controller=lambda *args: controller(*args, coordination_fd=fd),
+            allowed_actions=EXECUTABLE_ACTIONS,
+        )
