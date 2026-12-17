@@ -41,14 +41,77 @@ def bound_digest(row):
     return hashlib.sha256(canonical(dict(binding(row), selection=preview({'action': row['action']})['selection'])).encode()).hexdigest()
 
 
+# Leemos exclusivamente el diario administrativo vinculado, bajo custodia root.
+ADMIN_JOURNAL = Path("/var/lib/netlab360/s08-rfc-admin")
+JOURNAL_LIMIT = 1048576
+
+
+def read_admin_journal(rid):
+    """Abrir un diario protegido de solo lectura sin aceptar rutas del cliente."""
+    require(valid(rid, HEX_ID), "INVALID_ADMIN_LINK")
+    directory = ADMIN_JOURNAL
+    require(directory.resolve(strict=True) == directory, "UNSAFE_JOURNAL")
+    for parent in (directory, *directory.parents):
+        info = parent.lstat()
+        require(stat.S_ISDIR(info.st_mode) and info.st_uid == 0
+                and not info.st_mode & 0o022, "UNSAFE_JOURNAL")
+    require(stat.S_IMODE(directory.stat().st_mode) == 0o700, "UNSAFE_JOURNAL")
+    fd = os.open(directory / (rid + ".json"), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == 0
+                and info.st_nlink == 1 and stat.S_IMODE(info.st_mode) == 0o600
+                and info.st_size <= JOURNAL_LIMIT, "UNSAFE_JOURNAL")
+        raw = stream.read(JOURNAL_LIMIT + 1)
+    require(len(raw) <= JOURNAL_LIMIT, "UNSAFE_JOURNAL")
+    return json.loads(raw)
+
+
+def execution_timing(row, journal, boot, now):
+    """Medir consumo administrativo hasta verificación; nunca inferir tiempo de caída."""
+    unknown = {"execution_ms": None, "execution_live": False}
+    try:
+        if row["state"] not in ("LINKED", "VERIFIED"):
+            return unknown
+        binding = journal["binding"]
+        if (journal["schema"] != "NETLAB360_ADMIN_RFC_V1"
+                or binding["id"] != row["admin_id"] or binding["action"] != row["action"]
+                or journal["digest"] != row["admin_digest"]
+                or hashlib.sha256(canonical(binding).encode()).hexdigest() != row["admin_digest"]):
+            return unknown
+        events = journal["events"]
+        states = [event["state"] for event in events]
+        live = journal["state"] == "EXECUTING" and states == ["PENDING", "EXECUTING"]
+        final = journal["state"] == "VERIFIED" and states == ["PENDING", "EXECUTING", "VERIFIED"]
+        if not (live or final) or (live and (row["state"] != "LINKED" or binding["boot"] != boot)):
+            return unknown
+        if final and (journal["outcome"]["restored"] is not True
+                      or journal["outcome"]["stimulus_observed"] is not True):
+            return unknown
+        ticks = [event["tick"] for event in events]
+        if (any(event["boot"] != binding["boot"] for event in events)
+                or any(type(tick) is not int or tick < 0 for tick in ticks)
+                or ticks != sorted(ticks)):
+            return unknown
+        start = ticks[1]
+        end = now if live else ticks[2]
+        elapsed = (end - start) // 1_000_000
+        if not 0 <= elapsed <= 2**53 - 1:
+            return unknown
+        return {"execution_ms": elapsed, "execution_live": live}
+    except (KeyError, TypeError, ValueError, OverflowError, AttributeError):
+        return unknown
+
+
 class SupervisedStore:
     """El broker solo propone/consulta/cancela; la CLI root reclama y ejecuta aparte."""
     # La persistencia supervisada verifica la identidad del solicitante y serializa la inicialización entre la CLI y el broker.
-    def __init__(self, directory, uid, *, clock=time.monotonic_ns, boot=None, audit_verify=None):
+    def __init__(self, directory, uid, *, clock=time.monotonic_ns, boot=None, audit_verify=None, journal_reader=read_admin_journal):
         require(type(uid) is int and uid > 0, 'INVALID_REQUESTER_UID')
         self.directory = Path(directory)
         self.uid, self.clock = uid, clock
         self.audit_verify = audit_verify
+        self.journal_reader = journal_reader
         self.boot = boot if boot is not None else Path('/proc/sys/kernel/random/boot_id').read_text().strip()
         self.path = self.directory/'rfcs-supervised.sqlite3'
         secure(self.directory, 0o700, stat.S_ISDIR)
@@ -106,10 +169,20 @@ class SupervisedStore:
             if not self.fresh(row):
                 self.transition(db,row['id'],'EXPIRED',0,'TTL_OR_BOOT')
 
+    def timing(self, row):
+        """No divulgar el diario ni deducir duración si falta evidencia protegida."""
+        if row['state'] not in ('LINKED', 'VERIFIED') or not valid(row['admin_id'], HEX_ID):
+            return {'execution_ms': None, 'execution_live': False}
+        try:
+            journal = self.journal_reader(row['admin_id'])
+            return execution_timing(row, journal, self.boot, self.clock())
+        except (OSError, ValueError, TypeError, RecursionError):
+            return {'execution_ms': None, 'execution_live': False}
+
     def view(self, row):
         # Nunca divulgar el comprobante de sesión, la línea base ni comandos del sistema.
         return {k:row[k] for k in ('id','actor','action','digest','state','admin_id','reason')} | {
-            'remaining_seconds': max(0, (row['expires']-self.clock())//1_000_000_000) if row['state']=='PENDING' and row['boot']==self.boot else 0}
+            'remaining_seconds': max(0, (row['expires']-self.clock())//1_000_000_000) if row['state']=='PENDING' and row['boot']==self.boot else 0} | self.timing(row)
 
     def dispatch(self, uid, msg):
         """Solo el UID de FastAPI puede solicitar; no hay operación de aprobación por socket."""

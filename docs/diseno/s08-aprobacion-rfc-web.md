@@ -73,3 +73,28 @@ y activar NETLAB360_S08_WEB_APPROVAL solamente tras la regresión y CI.
 No declaramos aceptación operacional hasta observar los ciclos desde el
 navegador. El efecto sobre tráfico, topología, avisos y sonido requiere
 evidencias independientes por alcance.
+
+## Flujo directo y medición de ejecución
+
+Incorporamos al candidato un flujo directo de autorización para MASTER.
+La selección abre el diálogo sin registrar una solicitud y conserva el
+plazo de vigencia de 120 segundos hasta la confirmación explícita.
+Al confirmar, vinculamos la aprobación a la solicitud devuelta por el
+servidor. No repetimos automáticamente una creación o ejecución incierta.
+OPERATOR conserva el flujo separado de solicitud.
+
+Diferenciamos la vigencia de la autorización del tiempo de ejecución.
+Obtenemos la duración del diario administrativo protegido, verificando
+la vinculación de la solicitud, la acción, el digest y los eventos del
+mismo arranque. La medición comprende el consumo administrativo, la
+ejecución, la restauración y la comprobación terminal; no representa
+necesariamente el tiempo de interrupción del tráfico.
+
+Durante una intervención consultamos la medición mediante rutas de
+lectura autorizadas. Si falta evidencia válida, mostramos un valor no
+disponible. Conservamos el acceso diferenciado de los perfiles y no
+exponemos el diario administrativo ni ampliamos permisos de ejecución.
+
+La regresión aislada no sustituye la aceptación operacional en
+navegador, las mediciones independientes de tráfico ni las pruebas
+individuales de los escenarios del catálogo.

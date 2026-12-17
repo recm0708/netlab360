@@ -32,10 +32,10 @@ def read(store, scope, offset):
             fields = ('id','actor','action','state','admin_id','reason','digest')
         else:
             # Ordenamos por inserción persistente, no por reloj monotónico de distintos arranques.
-            rows = db.execute('SELECT id,actor,action,state,admin_id,reason FROM requests ORDER BY rowid DESC LIMIT ? OFFSET ?', (PAGE+1,offset)).fetchall()
+            rows = db.execute('SELECT id,actor,action,state,admin_id,admin_digest,reason FROM requests ORDER BY rowid DESC LIMIT ? OFFSET ?', (PAGE+1,offset)).fetchall()
             fields = ('id','actor','action','state','admin_id','reason')
         return {'scope':scope,'offset':offset,'next_offset':offset+PAGE if len(rows)>PAGE and offset+PAGE<=MAX_OFFSET else None,
-                'records':[{key:row[key] for key in fields} for row in rows[:PAGE]]}
+                'records':[{key:row[key] for key in fields} | (store.timing(row) if scope == 'full' else {}) for row in rows[:PAGE]]}
 
 
 def projection(value, scope, offset):
@@ -50,7 +50,8 @@ def projection(value, scope, offset):
     if scope == 'approval':
         fields.add('digest')
     for row in value['records']:
-        if type(row) is not dict or set(row)!=fields or row['state'] not in STATES or not isinstance(row['action'],str) or not re.fullmatch(r'[A-Z_0-9]{1,64}',row['action']):
+        timing_fields = {'execution_ms', 'execution_live'} if scope == 'full' and type(row) is dict and ('execution_ms' in row or 'execution_live' in row) else set()
+        if type(row) is not dict or set(row)!=fields|timing_fields or row['state'] not in STATES or not isinstance(row['action'],str) or not re.fullmatch(r'[A-Z_0-9]{1,64}',row['action']):
             raise ValueError('INVALID_TRACE_ROW')
         if scope=='summary':
             if type(row['count']) is not int or not 1<=row['count']<=1000000:
@@ -64,7 +65,13 @@ def projection(value, scope, offset):
         if scope == 'approval' and (row['state'] != 'PENDING' or
                 type(row['digest']) is not str or not re.fullmatch(r'[0-9a-f]{64}', row['digest'])):
             raise ValueError('INVALID_APPROVAL_ROW')
-        result.append({k:row[k] for k in fields})
+        if timing_fields:
+            ms, live = row['execution_ms'], row['execution_live']
+            if (type(live) is not bool or (ms is not None and (type(ms) is not int or not 0 <= ms <= 2**53-1))
+                    or (live and (ms is None or row['state'] != 'LINKED'))
+                    or (ms is not None and row['state'] not in ('LINKED','VERIFIED'))):
+                raise ValueError('INVALID_EXECUTION_TIMING')
+        result.append({k:row[k] for k in fields|timing_fields})
     return {'scope':scope,'offset':offset,'next_offset':value.get('next_offset'),'records':result,
             'approval_granted':False,'execution_enabled':False,'network_mutations_authorized':False}
 

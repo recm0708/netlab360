@@ -24,8 +24,9 @@ function createRfcView(identity, request) {
     propose.hidden = !mayRequest();
     document.getElementById("rfc-own-panel").hidden = !mayRequest();
     document.getElementById("rfc-own-heading").textContent=approvalEnabled?"Solicitudes y autorizaciones pendientes":"Solicitudes de la sesión";
-    document.getElementById("rfc-catalog-heading").textContent = mayRequest() ? "Preparar intervención" : "Catálogo de intervenciones";
-    propose.disabled = busy || !canWrite() || !enabled || !catalogCurrent || !select.value || current.some(r=>r.state === "PENDING");
+    document.getElementById("rfc-catalog-heading").textContent = mayRequest() ? "Intervención supervisada" : "Catálogo de intervenciones";
+    propose.textContent=approvalEnabled?"Iniciar intervención":"Solicitar intervención";
+    propose.disabled = busy || !canWrite() || !enabled || !catalogCurrent || !select.value || current.some(r=>r.state === "PENDING") || (approvalEnabled&&!executableActions.has(select.value));
     rows.querySelectorAll("button").forEach(b=>b.disabled=busy||!canWrite()||!enabled);
   }
   // Mostramos el alcance fijo y la restauración definidos por el catálogo.
@@ -52,6 +53,11 @@ function createRfcView(identity, request) {
     auditOffset=0;auditMore=null;auditBusy=false;auditPanel.hidden=true;auditRows.replaceChildren();auditHead.replaceChildren();auditStatus.textContent='';auditPrev.disabled=true;auditNext.disabled=true;controls();
   }
   function cell(row, value) { const c=document.createElement("td"); c.textContent=value; row.append(c); return c; }
+  // El tiempo proviene del diario protegido; no extrapolamos cuando falta una medición.
+  function executionText(row){
+    return Number.isSafeInteger(row.execution_ms)&&row.execution_ms>=0&&typeof row.execution_live==='boolean'
+      ? `${(row.execution_ms/1000).toFixed(1)} s${row.execution_live?' · En ejecución':''}` : '—';
+  }
   // Proyectamos únicamente identificadores y estados reconocidos; usamos texto, no HTML recibido.
   function render() {
     rows.replaceChildren();
@@ -77,9 +83,10 @@ function createRfcView(identity, request) {
           actions.append(approve);
         }
       } else if(r.admin_id) { action.textContent="RFC: "+r.admin_id; }
+      cell(tr,executionText(r));
       rows.append(tr);
     }
-    if(!current.length&&!queue.length){const tr=document.createElement("tr");const td=cell(tr,"No hay solicitudes de esta sesión.");td.colSpan=5;rows.append(tr);}
+    if(!current.length&&!queue.length){const tr=document.createElement("tr");const td=cell(tr,"No hay solicitudes de esta sesión.");td.colSpan=6;rows.append(tr);}
     controls();
   }
   // La tabla de auditoría se vuelve a validar al recibir datos y nunca habilita acciones.
@@ -96,10 +103,10 @@ function createRfcView(identity, request) {
       if(token!==epoch||!canRead()||identity()?.csrf!==owner.csrf)return;
       const summary=owner.role==='SUPPORT';
       if(data.scope!==(summary?'summary':'full')||!Array.isArray(data.records)||data.network_mutations_authorized!==false)throw Error('TRACE_INVALID');
-      const columns=summary?[['action','Escenario'],['state','Estado'],['count','Cantidad']]:[['id','Identificador'],['actor','Usuario'],['action','Escenario'],['state','Estado'],['admin_id','Referencia'],['reason','Resultado']];
+      const columns=summary?[['action','Escenario'],['state','Estado'],['count','Cantidad']]:[['id','Identificador'],['actor','Usuario'],['action','Escenario'],['state','Estado'],['admin_id','Referencia'],['reason','Resultado'],['execution_ms','Tiempo de ejecución']];
       auditHead.replaceChildren();auditRows.replaceChildren();
       for(const [key,title] of columns){const th=document.createElement('th');th.textContent=title;auditHead.append(th);}
-      for(const record of data.records){const tr=document.createElement('tr');for(const [key] of columns)cell(tr,key==='state'?(labels[record[key]]||record[key]):String(record[key]??'—'));auditRows.append(tr);}
+      for(const record of data.records){const tr=document.createElement('tr');for(const [key] of columns)cell(tr,key==='state'?(labels[record[key]]||record[key]):key==='execution_ms'?executionText(record):String(record[key]??'—'));auditRows.append(tr);}
       auditOffset=data.offset;auditMore=data.next_offset;auditStatus.textContent=data.records.length?'Consulta de solo lectura · Página '+(auditOffset/20+1):'No hay registros disponibles.';
     }catch{if(token===epoch){auditRows.replaceChildren();auditHead.replaceChildren();auditMore=null;auditStatus.textContent='No se pudo confirmar la trazabilidad.';}}
     finally{if(token===epoch){auditBusy=false;auditPrev.disabled=auditOffset===0;auditNext.disabled=auditMore===null;}}
@@ -167,11 +174,11 @@ function createRfcView(identity, request) {
       }
     }
     current=body.requests; if(pending && current.some(r=>r.id===pending.id))pending=null; render();
-    notice.textContent=!catalogCurrent?"Catálogo actualizado en origen; termine de seleccionar para renovar las opciones.":(approvalEnabled?"Seleccione Autorizar para confirmar la intervención con MFA.":"La preparación no ejecuta cambios; requiere autorización protegida.");
+    notice.textContent=!catalogCurrent?"Catálogo actualizado en origen; termine de seleccionar para renovar las opciones.":(approvalEnabled?"Seleccione Iniciar intervención o autorice una solicitud pendiente con MFA.":"La preparación no ejecuta cambios; requiere autorización protegida.");
   }
   // Acotamos el sondeo y evitamos consultas simultáneas; el fallo no implica actuación.
   async function sync(force=false) {
-    if(!canRead()||busy||document.hidden||(!force&&performance.now()-lastRead<5000))return;lastRead=performance.now();busy=true;controls();const token=epoch;
+    if(!canRead()||busy||approvalDialog?.open||document.hidden||(!force&&performance.now()-lastRead<5000))return;lastRead=performance.now();busy=true;controls();const token=epoch;
     try {await read();}catch{if(token===epoch){catalogCurrent=false;approvalEnabled=false;queue=[];render();notice.textContent="No se pudo consultar el broker. Reintentaremos automáticamente; no se ha confirmado ninguna actuación.";}}
     finally{if(token===epoch){busy=false;controls();}}
   }
@@ -191,8 +198,8 @@ function createRfcView(identity, request) {
   }
 
   // Solicitamos factores nuevos sin conservarlos en el estado de la vista.
-  function openApproval(row){
-    if(!approvalEnabled||!executableActions.has(row.action)||!canWrite()||busy||row.state!=="PENDING")return;
+  function openApproval(row,direct=false){
+    if(!approvalEnabled||!executableActions.has(row.action)||!canWrite()||busy||approvalDialog?.open||row.state!=="PENDING")return;
     const owner=identity(),token=epoch;
 
     // Creamos el diálogo únicamente al solicitar una autorización.
@@ -220,7 +227,7 @@ function createRfcView(identity, request) {
     description.id="rfc-approval-description";
     description.className="rfc-approval-description";
     description.textContent=(catalog.find(s=>s.action===row.action)?.stimulus||row.action)
-      +" · Solicitante: "+row.actor+" · "+(catalog.find(s=>s.action===row.action)?.resource||row.action)+" · El controlador comprobará la restauración.";
+      +" · Solicitante: "+(direct?"sesión actual":row.actor)+" · "+(catalog.find(s=>s.action===row.action)?.resource||row.action)+" · El controlador comprobará la restauración."+(direct?" La solicitud se registrará al confirmar.":" La solicitud debe seguir vigente.");
 
     const password=document.createElement("input");
     password.type="password";
@@ -275,28 +282,82 @@ function createRfcView(identity, request) {
 
     form.addEventListener("submit",async event=>{
       event.preventDefault();
-      if(busy||!approvalEnabled||!canWrite()||token!==epoch
+      if(!approvalDialog.open||busy||!approvalEnabled||!canWrite()||token!==epoch
         ||identity()?.csrf!==owner.csrf)return;
 
-      const payload=JSON.stringify({
-        digest:row.digest,password:password.value,code:code.value
-      });
-
+      // Vinculamos los factores al escenario confirmado sin conservarlos en el estado de la vista.
+      const proof={password:password.value,code:code.value};
       password.value="";
       code.value="";
       busy=true;
       approvalDialog.close();
       controls();
 
-      notice.textContent="Intervención solicitada. Esperando verificación del controlador.";
+      const still=()=>token===epoch&&canWrite()&&approvalEnabled&&identity()?.role==="MASTER"&&identity()?.csrf===owner.csrf;
+      const headers={"Content-Type":"application/json","X-CSRF-Token":owner.csrf};
+      notice.textContent="Autorización en trámite. Esperando resultado del controlador.";
 
+      let monitoring=false, timer=null;
+      // Durante la aprobación consultamos la ejecución, sin volver a enviar ninguna mutación.
+      async function monitor(target, own){
+        if(!monitoring||!still())return;
+        try{
+          let item=null;
+          if(own){
+            const response=await request('/api/v1/rfcs/requests/'+target.id);
+            if(response.ok){
+              const data=await response.json();
+              if(data.network_mutations_authorized===false)item=data.request;
+            }
+          }else{
+            // La solicitud de OPERATOR puede aparecer en una página histórica distinta.
+            for(let offset=0,page=0;page<52&&monitoring&&still();page++){
+              const response=await request('/api/v1/rfcs/audit?offset='+offset);
+              if(!response.ok)break;
+              const data=await response.json();
+              if(data.scope!=='full'||data.network_mutations_authorized!==false||!Array.isArray(data.records))break;
+              item=data.records.find(r=>r.id===target.id);
+              if(item||data.next_offset!==offset+20)break;
+              offset=data.next_offset;
+            }
+          }
+          if(monitoring&&still())
+            notice.textContent=item?.id===target.id&&item.execution_live===true&&Number.isSafeInteger(item.execution_ms)&&item.execution_ms>=0
+              ? 'Intervención en ejecución · '+executionText(item)
+              : 'Autorización en trámite. Medición de ejecución no disponible.';
+        }catch{
+          // La falta de medición no demuestra un fallo ni una restauración.
+          if(monitoring&&still())notice.textContent='Autorización en trámite. Medición de ejecución no disponible.';
+        }
+        if(monitoring&&still())timer=window.setTimeout(()=>void monitor(target,own),2000);
+      }
       try{
+        let target=row;
+        if(direct){
+          // Iniciamos el TTL solo tras la confirmación explícita; nunca recreamos una petición incierta.
+          if(!still()||pending||current.some(r=>r.state==="PENDING"))throw Error("REQUEST_BUSY");
+          const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");
+          const proposal={id,action:row.action};
+          pending=proposal;
+          const created=await request("/api/v1/rfcs/requests",{method:"POST",headers,body:JSON.stringify(proposal)});
+          if(!still())return;
+          if(!created.ok)throw Error("REQUEST_UNCONFIRMED");
+          const data=await created.json();
+          if(!still())return;
+          target=data.request;
+          if(data.ok!==true||data.network_mutations_authorized!==false||target?.id!==id||target.action!==row.action||target.state!=="PENDING"||!/^[a-f0-9]{64}$/.test(target.digest))throw Error("REQUEST_UNCONFIRMED");
+          pending=null;
+        }
+        if(!still())return;
+        const payload=JSON.stringify({digest:target.digest,...proof});
+        proof.password="";proof.code="";
+        if(typeof window.setTimeout==='function'){
+          monitoring=true;
+          timer=window.setTimeout(()=>void monitor(target,direct||current.some(r=>r.id===target.id)),1000);
+        }
         const response=await request(
-          "/api/v1/rfcs/requests/"+row.id+"/approve",
-          {method:"POST",headers:{
-            "Content-Type":"application/json",
-            "X-CSRF-Token":owner.csrf
-          },body:payload}
+          "/api/v1/rfcs/requests/"+target.id+"/approve",
+          {method:"POST",headers,body:payload}
         );
 
         if(token!==epoch||!canRead()||identity()?.csrf!==owner.csrf)return;
@@ -305,10 +366,12 @@ function createRfcView(identity, request) {
 
         const result=await response.json();
 
-        if(result.id!==row.id||![
+        if(result.id!==target.id||![
           "VERIFIED","FAILED_NO_STIMULUS","REVIEW_REQUIRED"
         ].includes(result.state))throw Error("INVALID_RESULT");
 
+        monitoring=false;
+        if(timer!==null)window.clearTimeout(timer);
         await read();
 
         notice.textContent=result.state==="VERIFIED"
@@ -320,6 +383,9 @@ function createRfcView(identity, request) {
         if(token===epoch)notice.textContent=
           "Autorización rechazada o resultado no confirmado. Consulte el historial; no se repetirá automáticamente.";
       }finally{
+        monitoring=false;
+        if(timer!==null)window.clearTimeout(timer);
+        proof.password="";proof.code="";
         if(token===epoch){
           busy=false;
           controls();
@@ -336,6 +402,12 @@ function createRfcView(identity, request) {
   select.addEventListener("blur",()=>{if(!catalogCurrent){lastRead=-Infinity;void sync(true);}});
   propose.addEventListener("click",()=>{
     if(!canWrite()||busy||!enabled||!catalogCurrent||!catalog.some(s=>s.action===select.value))return;
+    // MASTER confirma el escenario antes de crear una solicitud; OPERATOR conserva la preparación separada.
+    if(approvalEnabled){
+      if(pending||current.some(r=>r.state==="PENDING")){notice.textContent="Consulte la solicitud pendiente antes de iniciar otra intervención.";return;}
+      if(executableActions.has(select.value))openApproval({action:select.value,state:"PENDING"},true);
+      return;
+    }
     // Mantener el ID si se perdió la respuesta; un nuevo ID no es un reintento.
     if(pending && pending.action!==select.value){notice.textContent="Seleccione la intervención no confirmada o espere la conciliación automática.";return;}
     if(!pending){const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");pending={id,action:select.value};}
