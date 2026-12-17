@@ -18,6 +18,7 @@ from netlab360_s08_execution_timing_test import rfc_trace
 
 
 class ExecutionTimingTests(unittest.TestCase):
+    """Contrastamos tiempos administrativos verificables sin ejecutar intervenciones sobre la red."""
     def setUp(self):
         self.binding = {"id": "a"*32, "action": "OSPF_COST", "boot": "boot-a", "created": 0, "expires": 120000000000, "baseline": {}}
         digest = hashlib.sha256(canonical(self.binding).encode()).hexdigest()
@@ -51,6 +52,7 @@ class ExecutionTimingTests(unittest.TestCase):
         self.assertIsNone(self.timing()["execution_ms"])
 
     def test_readonly_projection_and_scope(self):
+        """Verificamos la medición de solo lectura, su alcance y la exclusión de datos administrativos privados."""
         with tempfile.TemporaryDirectory() as tmp:
             store=SupervisedStore(Path(tmp), 997, clock=lambda:5500000000, boot="boot-a", journal_reader=lambda _:self.journal)
             rid="c"*32
