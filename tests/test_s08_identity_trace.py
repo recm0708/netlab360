@@ -39,6 +39,7 @@ class TraceTests(unittest.TestCase):
         return grant
 
     def test_auditor_and_master(self):
+        """Verificamos el alcance completo y la medición sin atribuir duración a solicitudes pendientes."""
         self.seed_requests()
         for role in ('AUDITOR','MASTER'):
             self.grant(role,name='trace-auditor')
@@ -47,7 +48,17 @@ class TraceTests(unittest.TestCase):
             body=response.json()
             self.assertEqual(body['scope'],'full')
             self.assertEqual(body['records'][0]['actor'],'trace-op')
-            self.assertEqual(set(body['records'][0]),{'id','actor','action','state','admin_id','reason'})
+            record = body['records'][0]
+            self.assertEqual(set(record), {
+                'id', 'actor', 'action', 'state',
+                'admin_id', 'reason', 'execution_ms',
+                'execution_live',
+            })
+            self.assertEqual(record['state'], 'PENDING')
+            self.assertIsNone(record['execution_ms'])
+            self.assertIs(record['execution_live'], False)
+            self.assertNotIn('admin_digest', record)
+            self.assertNotIn('digest', record)
             self.assertFalse(body['execution_enabled'])
 
     def test_support_summary(self):
