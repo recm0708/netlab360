@@ -236,15 +236,19 @@ function createRfcView(identity, request) {
     code.maxLength=6;
     code.required=true;
     code.autocomplete="one-time-code";
-    code.placeholder="000000";
+    code.placeholder="Ingrese los 6 dígitos";
 
     const passwordLabel=document.createElement("label");
     passwordLabel.className="rfc-approval-field";
-    passwordLabel.append("Contraseña actual *",password);
+    const passwordTitle=document.createElement("span");
+    passwordTitle.textContent="Contraseña actual";
+    passwordLabel.append(passwordTitle,password);
 
     const codeLabel=document.createElement("label");
     codeLabel.className="rfc-approval-field";
-    codeLabel.append("Código MFA *",code);
+    const codeTitle=document.createElement("span");
+    codeTitle.textContent="Código MFA";
+    codeLabel.append(codeTitle,code);
 
     const confirm=document.createElement("button");
     confirm.type="submit";
