@@ -44,8 +44,14 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Dependencias minimas para IPAM
-        run: python -m pip install --disable-pip-version-check PyYAML==6.0.2
+      - name: Instalar dependencias de regresion offline
+        run: |
+          # Reutilizamos la versión criptográfica declarada para S08.
+          CRYPTO=$(grep -E '^cryptography==' requirements-api-s08.txt)
+          test -n "$CRYPTO"
+          python -m pip install --disable-pip-version-check PyYAML==6.0.2 "$CRYPTO"
+          python -m pip check
+          python -c "import yaml, cryptography"
 
       - name: Compilar sintaxis Python
         run: python -m compileall -q scripts servicios operacion tests

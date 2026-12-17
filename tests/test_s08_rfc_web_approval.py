@@ -25,7 +25,9 @@ I = importlib.import_module(NAME+'.rfc_web_identity')
 
 
 class WebApprovalTests(unittest.TestCase):
+    """Validamos la autorización supervisada y la coordinación del controlador mediante recursos sintéticos."""
     def setUp(self):
+        """Preparamos una solicitud temporal y dobles de prueba sin intervenir recursos reales."""
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tick = 100
@@ -52,6 +54,7 @@ class WebApprovalTests(unittest.TestCase):
             self.locked = False
 
     def fake(self, op, *args, coordination_fd):
+        """Simulamos el controlador y comprobamos la exclusión y las transiciones de la solicitud."""
         self.assertTrue(self.locked)
         self.assertEqual(coordination_fd, 17)
         if op == 'prepare':
@@ -146,7 +149,9 @@ class WebApprovalTests(unittest.TestCase):
 
 
 class IdentityContractTests(unittest.TestCase):
+    """Comprobamos los requisitos de identidad, alcance, MFA y auditoría de la autorización."""
     def setUp(self):
+        """Construimos una identidad MASTER sintética y una prueba de autorización vinculada."""
         self.actor = dict(username='master-test', role='MASTER', scope='FULL', mfa_verified=True)
         self.proof = dict(id='1'*32, digest='a'*64, token='A'*43, csrf='B'*43,
                           password='fixture-password', code='123456')
@@ -162,6 +167,7 @@ class IdentityContractTests(unittest.TestCase):
                                       role == 'MASTER' and scope == 'FULL' and factor)
 
     def test_credential_check_and_bound_audit(self):
+        """Verificamos la reautenticación y la auditoría vinculada sin registrar credenciales ni factores."""
         db = Mock()
         with patch.object(I.mfa, 'transaction', return_value=contextlib.nullcontext(db)), \
              patch.object(I.sessions, 'authorized', return_value=self.actor) as auth, \
@@ -192,6 +198,7 @@ class IdentityContractTests(unittest.TestCase):
 class RealFactorTests(unittest.TestCase):
     """Comprobar la base sintética, contraseña real, MFA y revocación sin mocks de factores."""
     def setUp(self):
+        """Inicializamos una persistencia temporal con contraseña y TOTP sintéticos para verificar factores reales."""
         if os.geteuid() == 0:
             self.skipTest("La persistencia de identidad exige usuario sin privilegios")
         tmp = tempfile.TemporaryDirectory()
