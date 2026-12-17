@@ -48,3 +48,28 @@ línea base y retorno reales. El mensaje de restauración verificada solo se
 publicará por el resultado terminal confirmado; no basta un HTTP 200.
 
 Seguimiento: #295, #211, #242, #294 y #302.
+
+
+## Candidato G10-D: activación aislada y cola de aprobación
+
+Definimos dos sockets Unix de activación: el de identidad pertenece a root
+y el de ejecución es accesible solo al grupo de la API. El trabajador de
+identidad conserva el UID de la consola y verifica los factores sin
+privilegios. El ejecutor root vuelve a comprobar el controlador fijado,
+la identidad de su interlocutor y la exclusión administrativa. No se
+introduce un ejecutor de comandos arbitrarios.
+
+La lista fija de acciones web se contrasta con los 42 alcances del catálogo
+y del controlador administrativo. Este contraste prueba cobertura de código,
+no ejecución en el laboratorio. Incorporamos una cola de propuestas vigentes
+para MASTER, separada del alcance histórico de auditoría y del resumen de
+SUPPORT. OPERATOR conserva sus solicitudes propias. Una propuesta ajena se
+puede autorizar con MFA pero no cancelar desde la sesión de MASTER.
+
+La activación permanece explícita y deshabilitada por defecto. El despliegue
+requiere instalar las unidades y fuentes protegidas, incorporar su custodia
+al catálogo de recuperación, comprobar la disponibilidad de ambos sockets
+y activar NETLAB360_S08_WEB_APPROVAL solamente tras la regresión y CI.
+No declaramos aceptación operacional hasta observar los ciclos desde el
+navegador. El efecto sobre tráfico, topología, avisos y sonido requiere
+evidencias independientes por alcance.

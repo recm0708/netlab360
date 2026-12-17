@@ -5,12 +5,12 @@ function createRfcView(identity, request) {
   const notice = document.getElementById("rfc-notice");
   const detail = document.getElementById("rfc-selection");
   const rows = document.getElementById("rfc-rows");
-  let catalog = [], current = [], busy = false, epoch = 0, enabled = false, pending = null, lastRead = -Infinity;
+  let catalog = [], current = [], queue = [], busy = false, epoch = 0, enabled = false, pending = null, lastRead = -Infinity;
   let resilience = null, catalogSignature = null, contextSignature = null, catalogCurrent = false;
   const context = document.getElementById("rfc-context"), ordinary = document.getElementById("rfc-ordinary-tests"), extensions = document.getElementById("rfc-extension-list");
   const auditPanel=document.getElementById('rfc-audit-panel'),auditRows=document.getElementById('rfc-audit-rows'),auditHead=document.getElementById('rfc-audit-head'),auditStatus=document.getElementById('rfc-audit-status'),auditPrev=document.getElementById('rfc-audit-prev'),auditNext=document.getElementById('rfc-audit-next');
   let auditOffset=0,auditMore=null,auditBusy=false;
-  let approvalEnabled=false;
+  let approvalEnabled=false, executableActions=new Set();
   let approvalDialog=null;
   const labels = {PENDING:"Pendiente de autorización", CLAIMED:"Autorización consumida", LINKED:"Vinculada al ejecutor", VERIFIED:"Restauración verificada", CANCELLED:"Cancelada", EXPIRED:"Expirada", FAILED_NO_STIMULUS:"Fallida sin estímulo", FAILED_BASELINE_VERIFIED:"Fallida; línea base verificada", REVIEW_REQUIRED:"Revisión requerida"};
   const canRead = () => location.pathname === "/rfcs" && identity() !== null;
@@ -23,6 +23,7 @@ function createRfcView(identity, request) {
     if(select.disabled!==disabled)select.disabled=disabled;
     propose.hidden = !mayRequest();
     document.getElementById("rfc-own-panel").hidden = !mayRequest();
+    document.getElementById("rfc-own-heading").textContent=approvalEnabled?"Solicitudes y autorizaciones pendientes":"Solicitudes de la sesión";
     document.getElementById("rfc-catalog-heading").textContent = mayRequest() ? "Preparar intervención" : "Catálogo de intervenciones";
     propose.disabled = busy || !canWrite() || !enabled || !catalogCurrent || !select.value || current.some(r=>r.state === "PENDING");
     rows.querySelectorAll("button").forEach(b=>b.disabled=busy||!canWrite()||!enabled);
@@ -40,12 +41,12 @@ function createRfcView(identity, request) {
   }
   // Invalidamos respuestas en vuelo y eliminamos la información de la sesión anterior.
   function reset() {
-    approvalEnabled=false;
+    approvalEnabled=false;executableActions.clear();
     if(approvalDialog){
       approvalDialog.close();
       approvalDialog.replaceChildren();
     }
-    epoch++; busy=false; catalog=[]; current=[]; pending=null; enabled=false;lastRead=-Infinity;
+    epoch++; busy=false; catalog=[]; current=[]; queue=[]; pending=null; enabled=false;lastRead=-Infinity;
     select.replaceChildren(); rows.replaceChildren(); detail.textContent=""; notice.textContent="Sin solicitudes cargadas.";
     resilience=null;catalogSignature=null;contextSignature=null;catalogCurrent=false;context.replaceChildren();ordinary.replaceChildren();extensions.replaceChildren();
     auditOffset=0;auditMore=null;auditBusy=false;auditPanel.hidden=true;auditRows.replaceChildren();auditHead.replaceChildren();auditStatus.textContent='';auditPrev.disabled=true;auditNext.disabled=true;controls();
@@ -54,20 +55,20 @@ function createRfcView(identity, request) {
   // Proyectamos únicamente identificadores y estados reconocidos; usamos texto, no HTML recibido.
   function render() {
     rows.replaceChildren();
-    for (const r of current) {
+    for (const r of [...current,...queue.filter(q=>!current.some(r=>r.id===q.id))]) {
       if(!/^[a-f0-9]{32}$/.test(r.id)||! /^[a-f0-9]{64}$/.test(r.digest)||!Object.hasOwn(labels,r.state))continue;
       const tr=document.createElement("tr");
-      cell(tr,catalog.find(s=>s.action===r.action)?.stimulus||r.action);
+      cell(tr,(catalog.find(s=>s.action===r.action)?.stimulus||r.action)+(current.some(x=>x.id===r.id)?"":" · "+r.actor));
       // El color corresponde al ciclo de la solicitud, no a salud de red ni autorización.
       const statusCell=cell(tr,labels[r.state]);
       statusCell.dataset.state=({PENDING:"warn",CLAIMED:"unknown",LINKED:"unknown",VERIFIED:"ok",CANCELLED:"unknown",EXPIRED:"unknown",FAILED_NO_STIMULUS:"fault",FAILED_BASELINE_VERIFIED:"fault",REVIEW_REQUIRED:"warn"})[r.state];
       if(typeof presentStateCell==="function")presentStateCell(statusCell);
-      cell(tr,r.state==="PENDING"?`${r.remaining_seconds} s`:"—");
+      cell(tr,r.state==="PENDING"&&Number.isFinite(r.remaining_seconds)?`${r.remaining_seconds} s`:"—");
       const ref=cell(tr,"");const code=document.createElement("code");code.textContent=r.id;ref.append(code);
       const action=cell(tr,"");
       if(r.state==="PENDING") {
-        const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent="Cancelar";b.addEventListener("click",()=>void mutate("cancel",{id:r.id}));action.append(b);
-        if(approvalEnabled){
+        if(current.some(x=>x.id===r.id)){const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent="Cancelar";b.addEventListener("click",()=>void mutate("cancel",{id:r.id}));action.append(b);}
+        if(approvalEnabled&&executableActions.has(r.action)){
           const approve=document.createElement("button");
           approve.type="button";
           approve.textContent="Autorizar";
@@ -77,7 +78,7 @@ function createRfcView(identity, request) {
       } else if(r.admin_id) { action.textContent="RFC: "+r.admin_id; }
       rows.append(tr);
     }
-    if(!current.length){const tr=document.createElement("tr");const td=cell(tr,"No hay solicitudes de esta sesión.");td.colSpan=5;rows.append(tr);}
+    if(!current.length&&!queue.length){const tr=document.createElement("tr");const td=cell(tr,"No hay solicitudes de esta sesión.");td.colSpan=5;rows.append(tr);}
     controls();
   }
   // La tabla de auditoría se vuelve a validar al recibir datos y nunca habilita acciones.
@@ -114,6 +115,7 @@ function createRfcView(identity, request) {
     if(!Array.isArray(data.scenarios)||data.network_mutations_authorized!==false)throw Error("CATALOG_INVALID");
     enabled=data.supervised_requests_enabled===true;
     approvalEnabled=data.web_approval_enabled===true && owner.role==='MASTER';
+    executableActions=new Set(Array.isArray(data.web_executable_actions)?data.web_executable_actions:[]);
     const signature=JSON.stringify(data.scenarios), extra=data.resilience;
     const nextContext=JSON.stringify(extra??null);
     // Una lista nativa enfocada puede seguir abierta. No cambiamos sus nodos ni la selección durante el sondeo.
@@ -147,13 +149,29 @@ function createRfcView(identity, request) {
     const rr=await request("/api/v1/rfcs/requests");if(!rr.ok)throw Error("REQUESTS_UNAVAILABLE");
     const body=await rr.json();if(!still())return;
     if(body.ok!==true||!Array.isArray(body.requests)||body.network_mutations_authorized!==false)throw Error("REQUESTS_INVALID");
+    queue=[];
+    if(approvalEnabled){
+      let offset=0;
+      // Recorremos todas las páginas vigentes, sin convertir esta lectura en autorización.
+      for(let page=0;page<52;page++){
+        const response=await request("/api/v1/rfcs/audit?scope=approval&offset="+offset);
+        if(!response.ok)throw Error("APPROVAL_QUEUE_UNAVAILABLE");
+        const data=await response.json();
+        if(!still())return;
+        if(data.scope!=="approval"||!Array.isArray(data.records)||data.network_mutations_authorized!==false)throw Error("APPROVAL_QUEUE_INVALID");
+        queue.push(...data.records);
+        if(data.next_offset===null)break;
+        if(data.next_offset!==offset+20)throw Error("APPROVAL_QUEUE_INVALID");
+        offset=data.next_offset;
+      }
+    }
     current=body.requests; if(pending && current.some(r=>r.id===pending.id))pending=null; render();
     notice.textContent=!catalogCurrent?"Catálogo actualizado en origen; termine de seleccionar para renovar las opciones.":(approvalEnabled?"Seleccione Autorizar para confirmar la intervención con MFA.":"La preparación no ejecuta cambios; requiere autorización protegida.");
   }
   // Acotamos el sondeo y evitamos consultas simultáneas; el fallo no implica actuación.
   async function sync(force=false) {
     if(!canRead()||busy||document.hidden||(!force&&performance.now()-lastRead<5000))return;lastRead=performance.now();busy=true;controls();const token=epoch;
-    try {await read();}catch{if(token===epoch){catalogCurrent=false;notice.textContent="No se pudo consultar el broker. Reintentaremos automáticamente; no se ha confirmado ninguna actuación.";}}
+    try {await read();}catch{if(token===epoch){catalogCurrent=false;approvalEnabled=false;queue=[];render();notice.textContent="No se pudo consultar el broker. Reintentaremos automáticamente; no se ha confirmado ninguna actuación.";}}
     finally{if(token===epoch){busy=false;controls();}}
   }
   // Las escrituras se limitan a solicitar o cancelar; un resultado incierto no se interpreta como éxito.
@@ -173,7 +191,7 @@ function createRfcView(identity, request) {
 
   // Solicitamos factores nuevos sin conservarlos en el estado de la vista.
   function openApproval(row){
-    if(!approvalEnabled||!canWrite()||busy||row.state!=="PENDING")return;
+    if(!approvalEnabled||!executableActions.has(row.action)||!canWrite()||busy||row.state!=="PENDING")return;
     const owner=identity(),token=epoch;
 
     // Creamos el diálogo únicamente al solicitar una autorización.
@@ -190,7 +208,7 @@ function createRfcView(identity, request) {
 
     const description=document.createElement("p");
     description.textContent=(catalog.find(s=>s.action===row.action)?.stimulus||row.action)
-      +" · El controlador comprobará la restauración.";
+      +" · Solicitante: "+row.actor+" · "+(catalog.find(s=>s.action===row.action)?.resource||row.action)+" · El controlador comprobará la restauración.";
 
     const password=document.createElement("input");
     password.type="password";
@@ -302,3 +320,4 @@ function createRfcView(identity, request) {
   window.addEventListener("pagehide",reset);
   return {sync, reset, controls};
 }
+

@@ -76,12 +76,17 @@ def register_rfc(app: FastAPI, directory, transport=None, approval_transport=Non
         if role not in ('MASTER','AUDITOR','SUPPORT'):
             raise HTTPException(403)
         scope='summary' if role=='SUPPORT' else 'full'
+        params=list(request.query_params.multi_items())
+        if ('scope','approval') in params:
+            if role!='MASTER' or approval_transport is None:
+                raise HTTPException(403)
+            scope='approval'
+            params.remove(('scope','approval'))
         permission='rfcs:read:limited' if scope=='summary' else 'rfcs:audit'
         async def authorized():
             return await run_in_threadpool(identity_access.authorize,request,directory,permission)
         if await authorized()!=actor:
             raise HTTPException(403)
-        params=list(request.query_params.multi_items())
         if params and (len(params)!=1 or params[0][0]!='offset' or not re.fullmatch(r'[0-9]{1,5}',params[0][1])):
             raise HTTPException(400)
         offset=int(params[0][1]) if params else 0
@@ -242,3 +247,4 @@ def register_rfc(app: FastAPI, directory, transport=None, approval_transport=Non
             "restoration_verified": state == "VERIFIED",
             "network_mutations_authorized": False,
         }
+

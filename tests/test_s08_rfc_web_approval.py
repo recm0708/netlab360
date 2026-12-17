@@ -1,5 +1,8 @@
 """Pruebas aisladas de aprobación web; no se usa Docker, sudo ni red."""
 import contextlib
+import hashlib
+import json
+import subprocess
 import importlib
 import importlib.util
 import os
@@ -107,7 +110,8 @@ class WebApprovalTests(unittest.TestCase):
 
         proof = dict(self.proof, id=rid, digest=row["digest"])
 
-        with self.assertRaisesRegex(ValueError, "ACTION_NOT_IMPLEMENTED"):
+        with patch.object(W, "EXECUTABLE_ACTIONS", W.EXECUTABLE_ACTIONS - {"MULTISITE_ISOLATE"}), \
+                self.assertRaisesRegex(ValueError, "ACTION_NOT_IMPLEMENTED"):
             W.approve(
                 self.store, proof, verify_master=self.master,
                 verify_requester=self.requester,
@@ -124,11 +128,31 @@ class WebApprovalTests(unittest.TestCase):
         self.requester.assert_not_called()
 
     def test_restricted_catalog(self):
-        """Conservamos únicamente los seis ejecutores administrativos existentes."""
-        self.assertEqual(W.EXECUTABLE_ACTIONS, {
-            "HTTP_HA", "LACP_MEMBER", "SDN_PORT",
-            "WAN_PRIMARY", "HQ_LATENCY", "WAN_BACKUP_S1",
-        })
+        """Contrastamos el alcance de la web con el catálogo fijo y el controlador."""
+        from runpy import run_path
+        contract = importlib.import_module(NAME + '.rfc_contract')
+        installed = run_path(str(ROOT / 'scripts/s08/rfc_admin.py'))
+        self.assertEqual(len(W.EXECUTABLE_ACTIONS), 42)
+        self.assertEqual(W.EXECUTABLE_ACTIONS, set(installed['ACTIONS']))
+        self.assertEqual(W.EXECUTABLE_ACTIONS,
+                         {row['action'] for row in contract.supervised_catalog()})
+
+    def test_master_queue_read_only_and_expiry(self):
+        """La cola transversal no altera solicitudes ni expone comprobantes de sesión."""
+        trace = importlib.import_module(NAME+'.rfc_trace')
+        before = self.store.local_list()
+        self.store.audit_verify = Mock(return_value=False)
+        msg = dict(self.owner, op='supervised_audit', scope='approval', offset=0)
+        self.assertFalse(self.store.dispatch(997, msg)['ok'])
+        self.store.audit_verify.return_value = True
+        result = self.store.dispatch(997, msg)
+        view = trace.projection(result, 'approval', 0)
+        self.assertEqual(view['records'][0]['digest'], self.row['digest'])
+        self.assertNotIn('session', view['records'][0])
+        self.assertEqual(self.store.local_list(), before)
+        self.tick += S.TTL_NS
+        self.assertEqual(trace.read(self.store, 'approval', 0)['records'], [])
+        self.assertEqual(trace.read(self.store, 'full', 0)['records'][0]['state'], 'PENDING')
 
     def test_master_denied(self):
         self.master.return_value = False
@@ -277,6 +301,28 @@ class RealFactorTests(unittest.TestCase):
         self.assertTrue(I.sessions.logout(self.directory, self.proof['token'], self.proof['csrf']))
         self.assertFalse(I.verify(self.directory, live, False))
 
+    def test_approval_scope_only_master(self):
+        """Ejercitamos la política SQL del verificador con una sesión MFA real y revocación."""
+        protected = importlib.import_module(NAME+'.rfc_supervised_admin')
+        code = protected.CHECK_TRACE.replace(
+            "Path('/var/lib/netlab360-s08-console/estado/consola.sqlite3')",
+            'Path('+repr(str(self.directory/'consola.sqlite3'))+')'
+        ).replace('now=int(time.time())', 'now='+str(self.now.return_value))
+
+        def verify(actor, token, scope):
+            """Ejecutamos el verificador bajo el mismo usuario sin tocar la base operacional."""
+            digest = hashlib.sha256(token.encode()).hexdigest()
+            result = subprocess.run([sys.executable, '-I', '-B', '-c', code],
+                                    input=json.dumps([actor, digest, scope]), text=True,
+                                    capture_output=True, timeout=10)
+            return result.returncode == 0 and result.stdout.strip() == 'VALID'
+
+        self.assertTrue(verify('test-master', self.proof['token'], 'approval'))
+        self.assertFalse(verify('test-master', self.proof['token'], 'summary'))
+        self.assertFalse(verify('wrong-name', self.proof['token'], 'approval'))
+        self.assertTrue(I.sessions.logout(self.directory, self.proof['token'], self.proof['csrf']))
+        self.assertFalse(verify('test-master', self.proof['token'], 'approval'))
+
     def test_wrong_csrf_denied_before_factor_consumption(self):
         self.assertFalse(I.verify(self.directory, dict(self.proof, csrf='B'*43), True))
         self.assertTrue(I.verify(self.directory, self.proof, True))
@@ -284,3 +330,4 @@ class RealFactorTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+

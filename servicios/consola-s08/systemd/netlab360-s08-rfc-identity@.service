@@ -1,0 +1,33 @@
+# Verificamos y consumimos MFA bajo la identidad de aplicación, sin autoridad de red.
+[Unit]
+Description=NETLAB360 - Verificación MFA de aprobación RFC
+
+[Service]
+Type=exec
+User=netlab360-s08-api
+Group=netlab360-s08-api
+ExecStart=/usr/bin/python3 -I -B -c 'import sys;from pathlib import Path;sys.path.insert(0,"/opt/netlab360-s08-console/repo/servicios/consola-s08");from api.rfc_web_worker import main;main(Path("/var/lib/netlab360-s08-console/estado"))'
+StandardInput=socket
+StandardOutput=null
+StandardError=journal
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/netlab360-s08-console/estado
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+LimitCORE=0
+RuntimeMaxSec=30s
+TimeoutStopSec=5s
+MemoryMax=192M
+TasksMax=8

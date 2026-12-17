@@ -88,6 +88,31 @@ class TraceTests(unittest.TestCase):
         self.assertTrue(self.verify(auditor['username'],digest,'full'))
         self.assertFalse(self.verify(auditor['username'],digest,'summary'))
 
+    def test_approval_scope_only_master_and_explicit_activation(self):
+        """Un auditor no recibe el digest de aprobación; MASTER requiere activación expresa."""
+        from fastapi.testclient import TestClient
+        from netlab360_accounts_candidate import main
+        self.seed_requests()
+        for role in ('AUDITOR', 'SUPPORT', 'OPERATOR'):
+            grant = self.grant(role, name='queue-'+role.lower())
+            digest = hashlib.sha256(grant['token'].encode()).hexdigest()
+            self.assertFalse(self.verify(grant['username'], digest, 'approval'))
+        grant = self.grant('MASTER')
+        self.assertEqual(self.client.get('/api/v1/rfcs/audit?scope=approval').status_code, 403)
+        with TestClient(main.create_app(
+            self.directory, identity_key=self.key,
+            rfc_transport=lambda p: self.store.dispatch(997, p),
+            rfc_approval_transport=lambda p: 'DENIED',
+        ), base_url=fixture.ORIGIN) as client:
+            client.cookies.set('netlab360_session', grant['token'])
+            response = client.get('/api/v1/rfcs/audit?scope=approval')
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()['records'][0]['actor'], 'trace-op')
+            self.assertRegex(response.json()['records'][0]['digest'], '^[a-f0-9]{64}$')
+            auditor = self.grant('AUDITOR', name='queue-audit2')
+            client.cookies.set('netlab360_session', auditor['token'])
+            self.assertEqual(client.get('/api/v1/rfcs/audit?scope=approval').status_code, 403)
+
     def test_projection_and_readonly(self):
         self.seed_requests()
         # Consultar no expira ni modifica registros, incluso cuando el TTL haya pasado.
@@ -109,3 +134,4 @@ class TraceTests(unittest.TestCase):
             with service_runtime.dedicated_app(self.directory,identity_v4=True) as app:
                 self.assertTrue(app.state.identity_v4_enabled)
             recover.assert_called_once_with(self.directory)
+

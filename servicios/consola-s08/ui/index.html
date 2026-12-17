@@ -222,10 +222,10 @@
             <h3>Alcances y límites de las intervenciones</h3><ul id="rfc-extension-list"></ul>
             <p class="muted">Esta lista es informativa. Use el selector superior para preparar únicamente las intervenciones disponibles; la ejecución requiere autorización administrativa.</p>
           </section>
-          <!-- Presentamos exclusivamente las solicitudes correspondientes a la sesión. -->
+          <!-- Presentamos las solicitudes propias y, cuando corresponda, la cola de MASTER. -->
           <section id="rfc-own-panel" class="panel">
-            <h2>Solicitudes de la sesión</h2>
-            <div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Solicitudes de la sesión"><table class="dashboard-table"><thead><tr><th>Escenario</th><th>Estado</th><th>Vigencia</th><th>Identificador</th><th>Acción / referencia</th></tr></thead><tbody id="rfc-rows"></tbody></table></div>
+            <h2 id="rfc-own-heading">Solicitudes de la sesión</h2>
+            <div class="dashboard-table-wrap" tabindex="0" role="region" aria-labelledby="rfc-own-heading"><table class="dashboard-table"><thead><tr><th>Escenario</th><th>Estado</th><th>Vigencia</th><th>Identificador</th><th>Acción / referencia</th></tr></thead><tbody id="rfc-rows"></tbody></table></div>
           </section>
           <!-- La trazabilidad transversal no incluye acciones ni comprobantes de sesión. -->
           <section id="rfc-audit-panel" class="panel" hidden>
@@ -478,3 +478,4 @@
   </dialog>
 </body>
 </html>
+

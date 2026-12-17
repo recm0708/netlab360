@@ -1,0 +1,16 @@
+# Escuchamos únicamente en un socket Unix de activación administrado por root.
+[Unit]
+Description=NETLAB360 - Socket RFC de identidad
+After=local-fs.target
+
+[Socket]
+ListenStream=/run/netlab360-s08-rfc-identity.sock
+SocketUser=root
+SocketGroup=root
+SocketMode=0600
+Accept=yes
+MaxConnections=4
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

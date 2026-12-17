@@ -1,0 +1,17 @@
+# El controlador protegido conserva su acceso a Docker, systemd y namespaces de datos.
+[Unit]
+Description=NETLAB360 - Ejecución supervisada RFC
+Requires=netlab360-s08-rfc-identity.socket
+After=netlab360-s08-rfc-identity.socket
+
+[Service]
+Type=exec
+User=root
+Group=root
+ExecStart=/usr/bin/python3 -I -S -B -c 'import sys,runpy;sys.path.insert(0,"/opt/netlab360-s08-rfc");runpy.run_module("api.rfc_web_executor",run_name="__main__")'
+StandardInput=socket
+StandardOutput=null
+StandardError=journal
+UMask=0077
+LimitCORE=0
+TimeoutStopSec=30s
