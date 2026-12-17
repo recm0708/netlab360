@@ -38,6 +38,8 @@ STAGES = (
             "netlab360-s08-rag.service",
             "netlab360-s08-rfc-verify.socket",
             "netlab360-s08-rfc.service",
+            "netlab360-s08-rfc-identity.socket",
+            "netlab360-s08-rfc-execute.socket",
         ),
     ),
     (

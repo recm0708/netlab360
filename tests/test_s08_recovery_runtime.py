@@ -140,11 +140,11 @@ class ServiceRuntimeTests(unittest.TestCase):
     def test_complete_catalog(self):
 
         self.assertEqual(
-            len(runtime.UNITS_S08), 17
+            len(runtime.UNITS_S08), 19
         )
 
         self.assertEqual(
-            len(set(runtime.UNITS_ALL)), 25
+            len(set(runtime.UNITS_ALL)), 29
         )
 
     def test_missing_handlers_abort(self):
@@ -423,7 +423,7 @@ class DropInContractTests(unittest.TestCase):
                 manifest, {}
             )
 
-    # Contrastamos las 25 unidades y el complemento con sus hashes, sin acceder al systemd del anfitrión.
+    # Contrastamos las 29 unidades y el complemento con sus hashes, sin acceder al systemd del anfitrión.
     def test_complete_definition_manifest(self):
 
         manifest = {
@@ -462,7 +462,7 @@ class DropInContractTests(unittest.TestCase):
                 manifest, dropins
             )
 
-            self.assertEqual(verify.call_count, 26)
+            self.assertEqual(verify.call_count, 30)
 
             verify.assert_called_with(
                 Path(runtime.CONSOLE_DROPIN),

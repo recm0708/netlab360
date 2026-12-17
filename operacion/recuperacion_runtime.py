@@ -20,11 +20,17 @@ UNITS_S08 = tuple(
     unit for _, units in STAGES for unit in units
 )
 
+TEMPLATES = (
+    TEMPLATE,
+    'netlab360-s08-rfc-identity@.service',
+    'netlab360-s08-rfc-execute@.service',
+)
+
 UNITS_ALL = (
     *OBSERVABILITY,
     *HA_SERVICES,
     *UNITS_S08,
-    TEMPLATE,
+    *TEMPLATES,
 )
 
 PROBES = {
@@ -254,7 +260,7 @@ def effective_unit(unit, expected_dropins=()):
     path = Path("/etc/systemd/system") / unit
 
     # La plantilla debe proceder exclusivamente de su archivo autorizado; las demás unidades deben coincidir también con los drop-ins esperados.
-    if unit == TEMPLATE:
+    if unit in TEMPLATES:
 
         require(
             not expected_dropins,
@@ -364,7 +370,7 @@ def verify_definition(path, expected_hash):
     )
 
 
-# Exigimos las 25 unidades y el único complemento de consola autorizado; contrastamos rutas efectivas y contenido.
+# Exigimos las 29 unidades y el único complemento de consola autorizado; contrastamos rutas efectivas y contenido.
 def verify_unit_manifest(manifest, dropins=None):
 
     require(
@@ -400,7 +406,7 @@ def verify_quiescent():
 
     for unit in UNITS_ALL:
 
-        if unit == TEMPLATE:
+        if unit in TEMPLATES:
             continue
 
         state = read(

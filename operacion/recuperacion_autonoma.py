@@ -111,7 +111,7 @@ def verify_transactions():
             require(path.is_file() and not path.is_symlink(), 'JOURNAL_INVALID')
             require(json.loads(path.read_text())[field] in terminal, 'UNRESOLVED_JOURNAL:' + relative)
     units = subprocess.check_output(['/usr/bin/systemctl', 'list-units', '--state=active,activating,deactivating', '--type=service,timer', '--plain', '--no-legend', '--no-pager'], text=True, timeout=30)
-    pattern = r'^(netlab360-s06-hq-|netlab360-s07-(wan-rescue-|ospf-[0-9a-f]{32}|http-rescue-)|nl360-s05-(lacp-s1-rescate-|sdn-port-a-rescate-)|netlab360-s08-rfc-guard-)'
+    pattern = r'^(netlab360-s06-hq-|netlab360-s07-(wan-rescue-|ospf-[0-9a-f]{32}|http-rescue-)|nl360-s05-(lacp-s1-rescate-|sdn-port-a-rescate-)|netlab360-s08-rfc-guard-|netlab360-s08-rfc-(execute|identity)@)'
     require(not re.search(pattern, units, re.M), 'WATCHDOG_ACTIVE')
     # El estado netem es efímero; si queda presente, no lo resolvemos automáticamente.
     transient = Path('/run/netlab360-s06-hq/state.json')

@@ -180,8 +180,8 @@ class RecoveryServiceTests(unittest.TestCase):
             for unit in names
         ]
 
-        self.assertEqual(len(units), 17)
-        self.assertEqual(len(set(units)), 17)
+        self.assertEqual(len(units), 19)
+        self.assertEqual(len(set(units)), 19)
 
     def test_network_and_runtime_before_services(self):
 
@@ -222,6 +222,14 @@ class RecoveryServiceTests(unittest.TestCase):
             (
                 "netlab360-s08-rfc-verify.socket",
                 "netlab360-s08-rfc.service",
+            ),
+            (
+                "netlab360-s08-rfc-identity.socket",
+                "netlab360-s08-rfc-execute.socket",
+            ),
+            (
+                "netlab360-s08-rfc-execute.socket",
+                "netlab360-s08-console.service",
             ),
         ):
 

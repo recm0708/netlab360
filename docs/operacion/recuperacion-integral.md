@@ -144,3 +144,15 @@ La instalación desde cero, restauración independiente de respaldos y aceptaci�
 - [Instalación y operación de NETLAB360](../../operacion/README.md).
 - [Convenciones de contribución](../../.github/CONTRIBUTING.md).
 - [Reglas de aceptación de GitHub](../gestion/reglas-aceptacion-github.md).
+
+### Recuperación del canal de aprobación RFC
+
+El catálogo protegido incorpora los dos sockets de aprobación web y sus
+plantillas de servicio: verificamos las 29 unidades y el complemento de
+consola antes de iniciar las etapas. Los sockets se inician en proveedores,
+primero identidad y después ejecución; no se instancian trabajadores ni se
+aplican intervenciones durante el arranque. La presencia de un trabajador
+RFC activo o un diario no terminal impide asumir quiescencia. Conservamos la
+activación web explícita y actualizamos conjuntamente el contrato de
+recuperación, la copia de fuente y el complemento antes del siguiente
+arranque. La validación de la reconstrucción real sigue siendo independiente.
