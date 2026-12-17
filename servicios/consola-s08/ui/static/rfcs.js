@@ -67,13 +67,14 @@ function createRfcView(identity, request) {
       const ref=cell(tr,"");const code=document.createElement("code");code.textContent=r.id;ref.append(code);
       const action=cell(tr,"");
       if(r.state==="PENDING") {
-        if(current.some(x=>x.id===r.id)){const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent="Cancelar";b.addEventListener("click",()=>void mutate("cancel",{id:r.id}));action.append(b);}
+        const actions=document.createElement("div");actions.className="rfc-row-actions";action.append(actions);
+        if(current.some(x=>x.id===r.id)){const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent="Cancelar";b.addEventListener("click",()=>void mutate("cancel",{id:r.id}));actions.append(b);}
         if(approvalEnabled&&executableActions.has(r.action)){
           const approve=document.createElement("button");
           approve.type="button";
           approve.textContent="Autorizar";
           approve.addEventListener("click",()=>openApproval(r));
-          action.append(approve);
+          actions.append(approve);
         }
       } else if(r.admin_id) { action.textContent="RFC: "+r.admin_id; }
       rows.append(tr);
@@ -197,16 +198,27 @@ function createRfcView(identity, request) {
     // Creamos el diálogo únicamente al solicitar una autorización.
     if(!approvalDialog){
       approvalDialog=document.createElement("dialog");
+      approvalDialog.className="nl-rfc-approval-dialog";
+      approvalDialog.setAttribute("aria-labelledby","rfc-approval-title");
+      approvalDialog.setAttribute("aria-describedby","rfc-approval-description");
       document.body.append(approvalDialog);
     }
 
     approvalDialog.replaceChildren();
 
     const form=document.createElement("form");
+    const header=document.createElement("div");
+    header.className="nl-dialog-heading";
     const heading=document.createElement("h2");
+    heading.id="rfc-approval-title";
     heading.textContent="Autorizar intervención";
+    header.append(heading);
+    const content=document.createElement("div");
+    content.className="nl-dialog-content";
 
     const description=document.createElement("p");
+    description.id="rfc-approval-description";
+    description.className="rfc-approval-description";
     description.textContent=(catalog.find(s=>s.action===row.action)?.stimulus||row.action)
       +" · Solicitante: "+row.actor+" · "+(catalog.find(s=>s.action===row.action)?.resource||row.action)+" · El controlador comprobará la restauración.";
 
@@ -215,6 +227,7 @@ function createRfcView(identity, request) {
     password.required=true;
     password.maxLength=128;
     password.autocomplete="current-password";
+    password.placeholder="Ingrese su contraseña actual";
 
     const code=document.createElement("input");
     code.type="text";
@@ -223,12 +236,15 @@ function createRfcView(identity, request) {
     code.maxLength=6;
     code.required=true;
     code.autocomplete="one-time-code";
+    code.placeholder="000000";
 
     const passwordLabel=document.createElement("label");
-    passwordLabel.append("Contraseña actual",password);
+    passwordLabel.className="rfc-approval-field";
+    passwordLabel.append("Contraseña actual *",password);
 
     const codeLabel=document.createElement("label");
-    codeLabel.append("Código MFA",code);
+    codeLabel.className="rfc-approval-field";
+    codeLabel.append("Código MFA *",code);
 
     const confirm=document.createElement("button");
     confirm.type="submit";
@@ -240,7 +256,11 @@ function createRfcView(identity, request) {
     cancel.textContent="Cancelar";
     cancel.addEventListener("click",()=>approvalDialog.close());
 
-    form.append(heading,description,passwordLabel,codeLabel,cancel,confirm);
+    const actions=document.createElement("div");
+    actions.className="dialog-actions";
+    actions.append(cancel,confirm);
+    content.append(description,passwordLabel,codeLabel,actions);
+    form.append(header,content);
     approvalDialog.append(form);
 
     approvalDialog.onclose=()=>{

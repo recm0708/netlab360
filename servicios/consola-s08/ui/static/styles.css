@@ -1619,3 +1619,18 @@ button.header-icon,.header-icon { padding:0; width:36px; height:36px; min-width:
 /* Los errores de campos no dependen del mensaje genérico del navegador ni solo del color. */
 .nl-field-error { display:block; width:100%; box-sizing:border-box; margin-top:6px; font-size:.85rem; line-height:1.4; font-weight:500; color:var(--fault); }
 :is(input,select,textarea)[aria-invalid="true"] { border-color:var(--fault); }
+
+/* Homologamos la aprobación RFC con los diálogos del portal y sus controles de tema. */
+.nl-rfc-approval-dialog { width:min(480px,calc(100vw - 28px)); max-height:calc(100dvh - 28px); margin:auto; padding:0; overflow:auto; color:var(--text); background:var(--surface); border:1px solid var(--control-line); border-radius:16px; box-shadow:0 20px 70px #0006; }
+.nl-rfc-approval-dialog::backdrop { background:#07111bc0; backdrop-filter:blur(4px); }
+.nl-rfc-approval-dialog[open] { animation:nl-dialog-enter .18s ease-out; }
+.nl-rfc-approval-dialog .nl-dialog-content { text-align:left; display:grid; gap:14px; }
+.nl-rfc-approval-dialog .rfc-approval-description { margin:0; color:var(--muted); overflow-wrap:anywhere; }
+.rfc-approval-field { display:grid; gap:6px; min-width:0; }
+.rfc-approval-field input { box-sizing:border-box; width:100%; min-width:0; padding:9px 10px; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--control-line); border-radius:var(--button-radius); }
+.nl-rfc-approval-dialog .dialog-actions { display:flex; justify-content:flex-end; gap:12px; margin-top:4px; }
+.nl-rfc-approval-dialog .dialog-actions button { width:auto; min-height:40px; }
+.nl-rfc-approval-dialog :is(button,input):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.rfc-row-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+@media(max-width:420px) { .nl-rfc-approval-dialog .dialog-actions button { flex:1 1 100%; } }
+@media(prefers-reduced-motion:reduce) { .nl-rfc-approval-dialog[open] { animation:none; } }
