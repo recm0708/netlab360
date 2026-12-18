@@ -11,7 +11,7 @@ User=rc-aa-ec
 Group=rc-aa-ec
 WorkingDirectory=/home/rc-aa-ec/netlab360-bootstrap/prometheus/s04
 Environment=HOME=/home/rc-aa-ec
-ExecStart=/home/rc-aa-ec/netlab360-bootstrap/prometheus/bin/prometheus --config.file=/home/rc-aa-ec/netlab360-bootstrap/prometheus/s04/prometheus-runtime.yml --storage.tsdb.path=/home/rc-aa-ec/netlab360-bootstrap/prometheus/s04/data --storage.tsdb.retention.time=1d --web.listen-address=127.0.0.1:9091 --log.level=info
+ExecStart=/home/rc-aa-ec/netlab360-bootstrap/prometheus/bin/prometheus --config.file=/home/rc-aa-ec/netlab360-bootstrap/prometheus/s04/prometheus-runtime.yml --storage.tsdb.path=/home/rc-aa-ec/netlab360-bootstrap/prometheus/s04/data --storage.tsdb.retention.time=180d --web.listen-address=127.0.0.1:9091 --log.level=info
 Restart=on-failure
 RestartSec=5
 UMask=0027

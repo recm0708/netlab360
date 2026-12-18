@@ -24,7 +24,10 @@ ACCOUNT = PILOT["ACCOUNT"]
 INSTALL = Path("/usr/local/libexec/netlab360/s08-observacion")
 RUNTIME = Path("/run/netlab360-s08-observacion")
 HOME = Path.home()
-CONFIG = HOME / "netlab360-bootstrap/s06/recuperacion-prometheus-20261122_232957/prometheus-runtime.yml"
+config_for_profile = runpy.run_path(
+    str(REPO / "scripts/s08/perfil_prometheus.py")
+)["config_for_profile"]
+CONFIG = config_for_profile("historico", HOME)
 PROMTOOL = HOME / "netlab360-bootstrap/prometheus/bin/promtool"
 CACHE = HOME / "netlab360-bootstrap/s08/paquetes/s08-008"
 JOB = "netlab360-s08-blackbox"
@@ -179,14 +182,19 @@ def cleanup(created):
     # Conservar instalación y runtime para diagnóstico; nunca borrar datos del laboratorio.
 
 
-def main(evidence):
+def main(evidence, profile="historico"):
+    # Conservamos el perfil histórico y seleccionamos el limpio explícitamente.
+    config = (
+        CONFIG if profile == "historico"
+        else config_for_profile(profile, HOME)
+    )
     evidence.mkdir(mode=0o700)
-    original = CONFIG.read_bytes()
-    mode = CONFIG.stat().st_mode & 0o777
-    if CONFIG.is_symlink() or CONFIG.stat().st_uid != os.getuid():
+    original = config.read_bytes()
+    mode = config.stat().st_mode & 0o777
+    if config.is_symlink() or config.stat().st_uid != os.getuid():
         raise ValueError("CONFIG_OWNERSHIP")
     flags = query("/api/v1/status/flags")
-    if (flags["config.file"] != str(CONFIG)
+    if (flags["config.file"] != str(config)
             or flags["storage.tsdb.path"] != str(HOME / "netlab360-bootstrap/prometheus/s04/data")
             or flags["storage.tsdb.retention.time"] != "180d"):
         raise ValueError("PROMETHEUS_IDENTITY")
@@ -262,10 +270,10 @@ def main(evidence):
         candidate_path = evidence / "prometheus-candidate.yml"
         candidate_path.write_bytes(candidate)
         print(run([str(PROMTOOL), "check", "config", str(candidate_path)]).stdout, flush=True)
-        if CONFIG.read_bytes() != original:
+        if config.read_bytes() != original:
             raise RuntimeError("CONFIG_CHANGED_CONCURRENTLY")
         changed = True
-        write_atomic(CONFIG, candidate, mode)
+        write_atomic(config, candidate, mode)
         reload(pid, True)
         # Aceptar al menos dos scrapes reales y preservar series originales de S04.
         def sample_count():
@@ -305,7 +313,7 @@ def main(evidence):
             log = sudo("/usr/bin/journalctl", "-u", name, "--no-pager", "-n", "50", check=False)
             (evidence / (name + ".log")).write_text(log.stdout)
         if changed:
-            write_atomic(CONFIG, original, mode)
+            write_atomic(config, original, mode)
             reload(pid, False)
             print("PROMETHEUS_ROLLBACK=OK", flush=True)
         cleanup(created)
@@ -315,6 +323,13 @@ def main(evidence):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        raise SystemExit("Uso: desplegar_sondas_continuas.py EVIDENCIAS")
-    main(Path(sys.argv[1]))
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("evidencias", type=Path)
+    parser.add_argument(
+        "--perfil", choices=("historico", "limpio"),
+        default="historico"
+    )
+    args = parser.parse_args()
+    main(args.evidencias, profile=args.perfil)

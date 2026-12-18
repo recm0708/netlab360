@@ -425,3 +425,20 @@ de aceptación técnica.
 - [Preparación de Ubuntu](../docs/infraestructura/ubuntu-desktop-y-ssh.md).
 - [Arquitectura multisede](../docs/arquitectura/arquitectura-multisede-implementada.md).
 - [Cobertura académica](../docs/gestion/cobertura-academica-netlab360.md).
+
+## Perfil de configuración de observabilidad
+
+Distinguimos la configuración histórica de Prometheus de la
+preparada en una VM nueva. Los desplegadores de sondas continuas
+y alertas conservan el perfil histórico por defecto y permiten
+seleccionar explícitamente el perfil limpio mediante `--perfil limpio`.
+
+La plantilla de instalación utiliza 180 días de retención, en
+concordancia con las precondiciones de los desplegadores S08.
+Conservamos las verificaciones de identidad, ruta de configuración,
+directorio TSDB, privilegios y estado previo a cualquier despliegue.
+
+La selección del perfil no sustituye las precondiciones de
+aprovisionamiento ni acredita por sí sola una reconstrucción
+independiente completa. No ejecutamos los desplegadores sobre
+servicios operacionales existentes para validar este ajuste.
