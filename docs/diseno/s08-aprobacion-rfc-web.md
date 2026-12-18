@@ -98,3 +98,11 @@ exponemos el diario administrativo ni ampliamos permisos de ejecución.
 La regresión aislada no sustituye la aceptación operacional en
 navegador, las mediciones independientes de tráfico ni las pruebas
 individuales de los escenarios del catálogo.
+
+## Presentación persistente y fechas civiles
+
+Añadimos una tabla auxiliar `request_presentation` en la base supervisada, inicializada bajo la transacción y el bloqueo de custodia existentes. Asignamos una secuencia global persistente por solicitud, incluida la numeración retrospectiva en orden de inserción, sin reconstruir fechas que el registro histórico no conserva. La referencia visible combina la secuencia y el sufijo del identificador; el identificador completo sigue disponible y es la única clave utilizada por la autorización. La secuencia puede mostrar huecos correspondientes a otras solicitudes; no permite consultarlas ni concede permisos adicionales.
+
+Registramos la fecha civil UTC al consumir la autorización (`CLAIMED`) y al registrar un resultado administrativo terminal; en caso de conciliación tardía refleja el momento de registro, no el instante original de restauración. Las solicitudes pendientes, canceladas o expiradas antes de consumo no reciben fechas de ejecución inventadas. Proyectamos inicio únicamente en solicitudes propias y cola autorizada, finalización en trazabilidad completa y ningún identificador ni fecha en el resumen SUPPORT. La interfaz presenta las fechas en la zona America/Panama con hora de 12 horas. Conservamos el tiempo monotónico de ejecución, la vigencia y los digests sin cambios; ante una fecha ausente o un retroceso del reloj no inferimos valores.
+
+La ampliación conserva `application_id`, `user_version`, las tablas originales y sus registros. Antes de activarla exigimos quiescencia, respaldo SQLite coherente y verificación del contenido original; durante la reversión el código anterior puede ignorar la tabla auxiliar sin reemplazar los registros administrativos. No equiparamos una fecha civil registrada a medición de indisponibilidad.

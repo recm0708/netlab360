@@ -69,7 +69,7 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
   const hash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),x=>x.toString(16).padStart(2,"0")).join("");
   let generation=0, previous=new Set(), localSeen=new Set(), localTimes=[], region=null, panel=null, settingsButton=null, audio=null;
   const timers=new Set(), heldLocks=new Set();
-  let pref=false, memoryLedger=[];
+  let pref=false, memoryLedger=[], gesture=null;
   // Conservamos exclusión temporal entre pestañas sin persistir huellas de sesión ni eventos.
   function holdLock(name,ms,still,locks=navigator.locks){
     return new Promise((resolve,reject)=>{
@@ -89,13 +89,14 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
     });
   }
   // Recuperamos únicamente la preferencia enumerada de sonido y toleramos su indisponibilidad.
-  function loadPref(){try{return localStorage.getItem(SOUND_KEY)==="on";}catch{return false;}}
+  function loadPref(){try{return localStorage.getItem(SOUND_KEY)==="on";}catch{return pref;}}
   // Actualizamos el estado accesible del control de audio cuando existe.
   function status(message){const node=panel?.querySelector(".toast-audio-status");if(node)node.textContent=message;}
   // Liberamos temporizadores, bloqueos, referencias y recursos de audio al cambiar de contexto.
   function reset(){
     generation++;previous=new Set();localSeen.clear();localTimes=[];memoryLedger=[];for(const release of [...heldLocks])release();for(const id of timers)clearTimeout(id);timers.clear();
     if(region)region.remove();if(panel)panel.remove();if(settingsButton)settingsButton.remove();region=null;panel=null;settingsButton=null;
+    if(gesture){document.removeEventListener("pointerdown",gesture,true);document.removeEventListener("keydown",gesture,true);gesture=null;}
     if(audio){const old=audio;audio=null;void old.close().catch(()=>{});}
   }
   // A: resolución, C: aviso importante, D: crítico. Frecuencias y tiempos de las muestras aprobadas.
@@ -120,6 +121,20 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
     }
     const last=pulses.at(-1);audioEnd.set(ctx,start+last[0]+last[1]+.16);return true;
   }
+  // Activamos el contexto de audio desde gestos reales, sin emitir una alerta artificial.
+  async function armAudio(allowed,enabled=loadPref()){
+    if(!allowed()||!enabled)return false;
+    const g=generation;
+    try{
+      const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;
+      if(!Audio)throw Error("NO_AUDIO");
+      if(!audio||audio.state==="closed")audio=new Audio();
+      const ctx=audio;
+      if(ctx.state!=="running")await ctx.resume();
+      if(g!==generation||!allowed()||ctx.state!=="running")return false;
+      status("Audio disponible para avisos.");return true;
+    }catch{if(g===generation&&allowed())status("Audio no disponible; aviso visual conservado.");return false;}
+  }
   // Construimos las preferencias de avisos sin duplicar el diálogo existente.
   function setup(menu,allowed){
     if(panel&&panel.isConnected)return;
@@ -139,8 +154,11 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
     const sample=document.createElement("select");sample.setAttribute("aria-label","Señal de prueba");
     for(const [value,text] of [["C","Importante (C)"],["D","Crítica (D)"],["A","Resolución (A)"]]){const option=document.createElement("option");option.value=value;option.textContent=text;sample.append(option);}
     contents.append(label,sample,test,msg);panel.append(heading,contents,close);document.body.append(panel);menu.querySelector(".notification-controls")?.append(settingsButton);
-    status(pref?"Active el audio mediante la prueba si el navegador lo bloquea.":"Silencio activado.");
-    toggle.addEventListener("change",()=>{if(!allowed())return;pref=toggle.checked;try{localStorage.setItem(SOUND_KEY,pref?"on":"off");}catch{}status(pref?"Sonido habilitado; utilice Probar sonido.":"Silencio activado.");});
+    status(pref?"El audio se habilita con una interacción en esta página.":"Silencio activado.");
+    gesture=event=>{if(event.isTrusted&&loadPref()&&audio?.state!=="running")void armAudio(allowed);};
+    document.addEventListener("pointerdown",gesture,true);
+    document.addEventListener("keydown",gesture,true);
+    toggle.addEventListener("change",()=>{if(!allowed())return;pref=toggle.checked;try{localStorage.setItem(SOUND_KEY,pref?"on":"off");}catch{}status(pref?"Sonido habilitado.":"Silencio activado.");if(pref)void armAudio(allowed,true);});
     test.addEventListener("click",async()=>{
       if(!allowed())return;const g=generation;
       try{const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;if(!Audio)throw Error("NO_AUDIO");
@@ -204,7 +222,7 @@ globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
       }
     }
   }
-  globalThis.NetlabToast=Object.freeze({select,ledgerClaim,holdLock,ingest,reset,patternFor,tone});
+  globalThis.NetlabToast=Object.freeze({select,ledgerClaim,holdLock,ingest,reset,patternFor,tone,armAudio});
 })();
 
 /* Alerta visual de inactividad compartida por consola y administración. */
@@ -1148,7 +1166,7 @@ function initializeConsole() {
     }};
 
   const rfcView = typeof createRfcView === "function"
-    ? createRfcView(() => session ? {...session, active: serverNow() < session.warningAt} : null, authRequest)
+    ? createRfcView(() => session ? {...session, active: serverNow() < session.warningAt} : null, authRequest, () => void queryNotifications())
     : {controls(){}, reset(){}, sync(){}};
 
   // Los plazos proceden del servidor. El reloj monotónico evita que un
@@ -1413,7 +1431,7 @@ function initializeConsole() {
   });
   notificationFilter.addEventListener("change",()=>{drawNotifications();if(notificationFilter.value==="context")void queryNotificationContext();});
   document.getElementById("notification-refresh").addEventListener("click",()=>{void queryNotifications();if(notificationFilter.value==="context")void queryNotificationContext();});
-  setInterval(()=>{if(!notificationAllowed()){if(!notificationMenu.hidden)resetNotifications();}else if(!document.hidden){void queryNotifications();if(notificationMenu.open&&notificationFilter.value==="context")void queryNotificationContext();}},30000);
+  setInterval(()=>{if(!notificationAllowed()){if(!notificationMenu.hidden)resetNotifications();}else if(!document.hidden){void queryNotifications();if(notificationMenu.open&&notificationFilter.value==="context")void queryNotificationContext();}},5000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&notificationAllowed())void queryNotifications();});
   window.addEventListener("focus",()=>{if(!document.hidden&&notificationAllowed())void queryNotifications();});
   // Proyectamos únicamente el perfil autorizado, sin persistir nombre ni correo.

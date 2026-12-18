@@ -61,5 +61,23 @@ check(()=>{const d={dataset:{}};const paint=context.NetlabIdleWarning.paint;asse
   assert.equal(await holdLock('event',10000,()=>true,locks),true);n++;
   reset();await new Promise(resolve=>setImmediate(resolve));
   assert.equal(occupied.size,0);n++;
+  // Simulamos la activación de audio sin reproducir señales ni afirmar que el navegador real las permita.
+  const {armAudio}=context.NetlabToast;
+  let created=0,resumed=0;
+  context.AudioContext=class {
+    constructor(){created++;this.state="suspended";}
+    async resume(){resumed++;this.state="running";}
+    async close(){this.state="closed";}
+  };
+  assert.equal(await armAudio(()=>true,false),false);n++;
+  assert.equal(await armAudio(()=>false,true),false);n++;
+  assert.equal(created,0);n++;
+  assert.equal(await armAudio(()=>true,true),true);n++;
+  assert.equal(await armAudio(()=>true,true),true);n++;
+  assert.equal(created,1);assert.equal(resumed,1);n++;
+  reset();
+  context.AudioContext=class {constructor(){this.state="suspended";}async resume(){throw Error("BLOCKED");}async close(){}};
+  assert.equal(await armAudio(()=>true,true),false);n++;
+  reset();
   console.log('TOAST_UNIT='+n+'/'+n+' | DATOS_SINTETICOS=SOLO_TEST');
 })().catch(error=>{context.NetlabToast.reset();console.error(error);process.exitCode=1;});

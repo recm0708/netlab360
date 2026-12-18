@@ -52,11 +52,13 @@ class TraceTests(unittest.TestCase):
             self.assertEqual(set(record), {
                 'id', 'actor', 'action', 'state',
                 'admin_id', 'reason', 'execution_ms',
-                'execution_live',
+                'execution_live', 'display_seq', 'finished_utc',
             })
             self.assertEqual(record['state'], 'PENDING')
             self.assertIsNone(record['execution_ms'])
             self.assertIs(record['execution_live'], False)
+            self.assertEqual(record['display_seq'], 1)
+            self.assertIsNone(record['finished_utc'])
             self.assertNotIn('admin_digest', record)
             self.assertNotIn('digest', record)
             self.assertFalse(body['execution_enabled'])

@@ -1,5 +1,6 @@
 """Solicitudes operacionales: persistencia separada del ensayo NOOP y autoridad local."""
 from contextlib import closing, contextmanager
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -106,12 +107,13 @@ def execution_timing(row, journal, boot, now):
 class SupervisedStore:
     """El broker solo propone/consulta/cancela; la CLI root reclama y ejecuta aparte."""
     # La persistencia supervisada verifica la identidad del solicitante y serializa la inicialización entre la CLI y el broker.
-    def __init__(self, directory, uid, *, clock=time.monotonic_ns, boot=None, audit_verify=None, journal_reader=read_admin_journal):
+    def __init__(self, directory, uid, *, clock=time.monotonic_ns, boot=None, audit_verify=None, journal_reader=read_admin_journal, wall_clock=lambda: datetime.now(timezone.utc)):
         require(type(uid) is int and uid > 0, 'INVALID_REQUESTER_UID')
         self.directory = Path(directory)
         self.uid, self.clock = uid, clock
         self.audit_verify = audit_verify
         self.journal_reader = journal_reader
+        self.wall_clock = wall_clock
         self.boot = boot if boot is not None else Path('/proc/sys/kernel/random/boot_id').read_text().strip()
         self.path = self.directory/'rfcs-supervised.sqlite3'
         secure(self.directory, 0o700, stat.S_ISDIR)
@@ -134,6 +136,10 @@ class SupervisedStore:
                     db.execute('CREATE TABLE requests(id TEXT PRIMARY KEY, actor TEXT NOT NULL, session TEXT NOT NULL, action TEXT NOT NULL, boot TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, digest TEXT NOT NULL, state TEXT NOT NULL, admin_id TEXT, admin_digest TEXT, reason TEXT NOT NULL)')
                     db.execute('CREATE TABLE audit(seq INTEGER PRIMARY KEY, rid TEXT NOT NULL, event TEXT NOT NULL, uid INTEGER NOT NULL, boot TEXT NOT NULL, tick INTEGER NOT NULL)')
                 require(db.execute('PRAGMA application_id').fetchone()[0]==APP_ID and db.execute('PRAGMA user_version').fetchone()[0]==1, 'FOREIGN_SUPERVISED_DB')
+                # Una tabla aditiva conserva la compatibilidad de recuperación con la versión anterior.
+                # Retroasignamos secuencias, nunca fechas: el diario previo solo acredita ticks monotónicos.
+                db.execute('CREATE TABLE IF NOT EXISTS request_presentation(seq INTEGER PRIMARY KEY AUTOINCREMENT, rid TEXT NOT NULL UNIQUE REFERENCES requests(id), started_utc TEXT, finished_utc TEXT)')
+                db.execute('INSERT INTO request_presentation(rid) SELECT id FROM requests WHERE NOT EXISTS (SELECT 1 FROM request_presentation WHERE rid=requests.id) ORDER BY rowid')
                 db.commit()
         finally:
             os.close(fd)
@@ -159,7 +165,26 @@ class SupervisedStore:
     def transition(self, db, rid, state, uid, reason):
         db.execute('UPDATE requests SET state=?,reason=? WHERE id=?',(state,reason,rid))
         db.execute('INSERT INTO audit(rid,event,uid,boot,tick) VALUES(?,?,?,?,?)',(rid,state,uid,self.boot,self.clock()))
+        # La fecha civil es informativa: no interviene en la vigencia, el digest ni el tiempo de ejecución.
+        db.execute('INSERT INTO request_presentation(rid) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM request_presentation WHERE rid=?)',(rid,rid))
+        if state == 'CLAIMED' or state in ('VERIFIED','FAILED_NO_STIMULUS','FAILED_BASELINE_VERIFIED'):
+            # Una hora no disponible no impide registrar el resultado protegido.
+            try:
+                stamp = self.wall_clock()
+                stamp = stamp.astimezone(timezone.utc).isoformat(timespec='seconds').replace('+00:00','Z') if isinstance(stamp,datetime) and stamp.utcoffset() is not None else None
+            except (ValueError, OSError, OverflowError):
+                stamp = None
+            if state == 'CLAIMED':
+                db.execute('UPDATE request_presentation SET started_utc=? WHERE rid=? AND started_utc IS NULL',(stamp,rid))
+            else:
+                db.execute('UPDATE request_presentation SET finished_utc=CASE WHEN started_utc IS NULL OR started_utc<=? THEN ? ELSE NULL END WHERE rid=? AND finished_utc IS NULL',(stamp,stamp,rid))
         return self.get(db,rid)
+
+    def presentation(self, db, row, *, finished=False):
+        """Proyectamos la referencia persistente y solo la fecha pertinente al alcance solicitado."""
+        entry=db.execute('SELECT seq,started_utc,finished_utc FROM request_presentation WHERE rid=?',(row['id'],)).fetchone()
+        key='finished_utc' if finished else 'started_utc'
+        return {'display_seq':entry['seq'] if entry else None, key:entry[key] if entry else None}
 
     def fresh(self, row):
         return row['boot']==self.boot and row['created']<=self.clock()<row['expires']
@@ -179,10 +204,10 @@ class SupervisedStore:
         except (OSError, ValueError, TypeError, RecursionError):
             return {'execution_ms': None, 'execution_live': False}
 
-    def view(self, row):
+    def view(self, db, row):
         # Nunca divulgar el comprobante de sesión, la línea base ni comandos del sistema.
         return {k:row[k] for k in ('id','actor','action','digest','state','admin_id','reason')} | {
-            'remaining_seconds': max(0, (row['expires']-self.clock())//1_000_000_000) if row['state']=='PENDING' and row['boot']==self.boot else 0} | self.timing(row)
+            'remaining_seconds': max(0, (row['expires']-self.clock())//1_000_000_000) if row['state']=='PENDING' and row['boot']==self.boot else 0} | self.timing(row) | self.presentation(db,row)
 
     def dispatch(self, uid, msg):
         """Solo el UID de FastAPI puede solicitar; no hay operación de aprobación por socket."""
@@ -211,8 +236,8 @@ class SupervisedStore:
                 self.expire(db)
                 owner=(msg['actor'],msg['session'])
                 if op=='supervised_list':
-                    rows=db.execute('SELECT * FROM requests WHERE actor=? AND session=? ORDER BY created DESC LIMIT 20',owner).fetchall()
-                    return reply(requests=[self.view(r) for r in rows])
+                    rows=db.execute('SELECT * FROM requests WHERE actor=? AND session=? ORDER BY rowid DESC LIMIT 20',owner).fetchall()
+                    return reply(requests=[self.view(db,r) for r in rows])
                 rid=msg['id']; row=self.get(db,rid)
                 if row is not None:
                     require((row['actor'],row['session'])==owner,'NOT_FOUND')
@@ -234,7 +259,7 @@ class SupervisedStore:
                     if op=='supervised_cancel':
                         require(row['state']=='PENDING','NOT_PENDING')
                         row=self.transition(db,rid,'CANCELLED',uid,'OWNER_CANCELLED')
-                return reply(request=self.view(row))
+                return reply(request=self.view(db,row))
         except (ValueError,TypeError,KeyError,RecursionError) as exc:
             reason=str(exc)
             return reply(False,reason=reason if re.fullmatch(r'[A-Z_]{1,64}',reason) else 'INVALID_REQUEST')
@@ -242,7 +267,7 @@ class SupervisedStore:
     def local_list(self):
         with self.transaction() as db:
             self.expire(db)
-            return [self.view(r) for r in db.execute("SELECT * FROM requests ORDER BY CASE WHEN state IN ('CLAIMED','LINKED','REVIEW_REQUIRED') THEN 0 ELSE 1 END, created DESC LIMIT 50")]
+            return [self.view(db,r) for r in db.execute("SELECT * FROM requests ORDER BY CASE WHEN state IN ('CLAIMED','LINKED','REVIEW_REQUIRED') THEN 0 ELSE 1 END, created DESC LIMIT 50")]
 
     def claim(self,rid,digest,verify,*,allowed_actions=None):
         """Consumo atómico previo a cualquier invocación del ejecutor; verify no actúa sobre red."""
@@ -273,7 +298,7 @@ class SupervisedStore:
         with self.transaction() as db:
             row=self.get(db,rid); require(row is not None and row['state'] in ('CLAIMED','LINKED'),'NOT_CLAIMED')
             require(state!='VERIFIED' or row['state']=='LINKED','ADMIN_LINK_REQUIRED')
-            return self.view(self.transition(db,rid,state,0,reason))
+            return self.view(db,self.transition(db,rid,state,0,reason))
 
 
     def reconcile_linked(self,rid,digest,read_admin):
@@ -298,7 +323,7 @@ class SupervisedStore:
                 final='FAILED_BASELINE_VERIFIED'
             else:
                 raise ValueError('ADMIN_UNRESOLVED')
-            return self.view(self.transition(db,rid,final,0,'ADMIN_TERMINAL_RECONCILED'))
+            return self.view(db,self.transition(db,rid,final,0,'ADMIN_TERMINAL_RECONCILED'))
 
 
 class Multiplex:

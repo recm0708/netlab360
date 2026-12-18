@@ -1,5 +1,6 @@
 """Proyectamos trazabilidad RFC sin divulgar comprobantes ni conceder ejecución."""
 from contextlib import closing
+from datetime import datetime
 import re
 
 SCOPES = ('full', 'summary', 'approval')
@@ -35,7 +36,7 @@ def read(store, scope, offset):
             rows = db.execute('SELECT id,actor,action,state,admin_id,admin_digest,reason FROM requests ORDER BY rowid DESC LIMIT ? OFFSET ?', (PAGE+1,offset)).fetchall()
             fields = ('id','actor','action','state','admin_id','reason')
         return {'scope':scope,'offset':offset,'next_offset':offset+PAGE if len(rows)>PAGE and offset+PAGE<=MAX_OFFSET else None,
-                'records':[{key:row[key] for key in fields} | (store.timing(row) if scope == 'full' else {}) for row in rows[:PAGE]]}
+                'records':[{key:row[key] for key in fields} | (store.timing(row) if scope == 'full' else {}) | (store.presentation(db,row,finished=scope=='full') if scope!='summary' else {}) for row in rows[:PAGE]]}
 
 
 def projection(value, scope, offset):
@@ -51,7 +52,10 @@ def projection(value, scope, offset):
         fields.add('digest')
     for row in value['records']:
         timing_fields = {'execution_ms', 'execution_live'} if scope == 'full' and type(row) is dict and ('execution_ms' in row or 'execution_live' in row) else set()
-        if type(row) is not dict or set(row)!=fields|timing_fields or row['state'] not in STATES or not isinstance(row['action'],str) or not re.fullmatch(r'[A-Z_0-9]{1,64}',row['action']):
+        # Aceptamos ambos cortes durante despliegue/reversión, pero rechazamos campos parciales o privados.
+        date_key='finished_utc' if scope=='full' else 'started_utc'
+        display_fields={'display_seq',date_key} if scope!='summary' and type(row) is dict and ('display_seq' in row or date_key in row) else set()
+        if type(row) is not dict or set(row)!=fields|timing_fields|display_fields or row['state'] not in STATES or not isinstance(row['action'],str) or not re.fullmatch(r'[A-Z_0-9]{1,64}',row['action']):
             raise ValueError('INVALID_TRACE_ROW')
         if scope=='summary':
             if type(row['count']) is not int or not 1<=row['count']<=1000000:
@@ -71,7 +75,17 @@ def projection(value, scope, offset):
                     or (live and (ms is None or row['state'] != 'LINKED'))
                     or (ms is not None and row['state'] not in ('LINKED','VERIFIED'))):
                 raise ValueError('INVALID_EXECUTION_TIMING')
-        result.append({k:row[k] for k in fields|timing_fields})
+        if display_fields:
+            seq,stamp=row['display_seq'],row[date_key]
+            if seq is not None and (type(seq) is not int or not 1<=seq<=2**53-1):
+                raise ValueError('INVALID_TRACE_SEQUENCE')
+            if stamp is not None:
+                if type(stamp) is not str or not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z',stamp):
+                    raise ValueError('INVALID_TRACE_DATE')
+                datetime.fromisoformat(stamp)
+                if scope=='approval' or row['state'] not in ('VERIFIED','FAILED_NO_STIMULUS','FAILED_BASELINE_VERIFIED'):
+                    raise ValueError('INVALID_TRACE_DATE_STATE')
+        result.append({k:row[k] for k in fields|timing_fields|display_fields})
     return {'scope':scope,'offset':offset,'next_offset':value.get('next_offset'),'records':result,
             'approval_granted':False,'execution_enabled':False,'network_mutations_authorized':False}
 

@@ -1634,3 +1634,9 @@ button.header-icon,.header-icon { padding:0; width:36px; height:36px; min-width:
 .rfc-row-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 @media(max-width:420px) { .nl-rfc-approval-dialog .dialog-actions button { flex:1 1 100%; } }
 @media(prefers-reduced-motion:reduce) { .nl-rfc-approval-dialog[open] { animation:none; } }
+
+/* Limitamos las tablas RFC sin afectar los demás paneles ni desplazar el formulario. */
+#main :is(#rfc-own-panel,#rfc-audit-panel) .dashboard-table-wrap { max-height:min(16rem,45vh); overflow:auto; }
+#main :is(#rfc-own-panel,#rfc-audit-panel) thead th { position:sticky; top:0; z-index:1; background:var(--surface); }
+.rfc-reference { cursor:pointer; white-space:nowrap; }
+.rfc-reference:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
