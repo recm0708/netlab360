@@ -1,0 +1,6 @@
+componente	version_objetivo	arquitectura	url	sha256
+prometheus	3.17.0	amd64	https://github.com/prometheus/prometheus/releases/download/v3.17.0/prometheus-3.17.0.linux-amd64.tar.gz	9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427
+alertmanager	0.35.1	amd64	https://github.com/prometheus/alertmanager/releases/download/v0.35.1/alertmanager-0.35.1.linux-amd64.tar.gz	626bb9ae4486e14044705a6d6a0394f2ad8e3bf40df918f18f15b3d3775aa069
+blackbox_exporter	0.30.0	amd64	https://github.com/prometheus/blackbox_exporter/releases/download/v0.30.0/blackbox_exporter-0.30.0.linux-amd64.tar.gz	91a606bba48670aa51ec451180758c9ceaf64beacfc4fc7b717b74a25338845c
+grafana	13.4.0	amd64	https://dl.grafana.com/grafana/release/13.4.0/grafana_13.4.0_47910217634_linux_amd64.tar.gz	536489fe267a1679697abd4b389223e0ed3a58a94837590ca4cf422ffe8c8d23
+ollama	0.40.22	amd64	https://github.com/ollama/ollama/releases/download/v0.40.22/ollama-linux-amd64.tar.zst	6145ff43ff5238ad5ff4ddec271f45ab87e6f068dd6be8c288b95417e78c4bc2

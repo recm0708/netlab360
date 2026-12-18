@@ -73,6 +73,7 @@ def register_debug(app: FastAPI, directory, acquire, health, capabilities):
              "role": actor["role"] if identity_access.v4_enabled(request) else "OPERATOR"} for key, path, description, schema in CATALOG
         ], "network_mutations_authorized": False}
 
+    # La sonda requiere identidad autorizada y clave de catálogo; la exclusión mutua y la ventana de enfriamiento limitan ejecuciones concurrentes.
     @app.get("/api/v1/debug/probe/{key}")
     async def probe(request: Request, key: str):
         nonlocal last
@@ -81,10 +82,13 @@ def register_debug(app: FastAPI, directory, acquire, health, capabilities):
             raise HTTPException(404)
         if gate.locked() or time.monotonic() - last < COOLDOWN:
             raise HTTPException(429, headers={"Retry-After": str(COOLDOWN)})
+        # Serializamos la consulta y volvemos a comprobar al actor antes de devolver datos adquiridos durante la espera.
         async with gate:
             last = time.monotonic()
             started = last
             records, summary = [], {}
+            # Limitamos la adquisición al diagnóstico seleccionado y
+            # devolvemos una proyección sin detalles internos de excepciones.
             try:
                 if key == "health":
                     data = await health()

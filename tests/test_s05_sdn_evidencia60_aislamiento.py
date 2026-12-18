@@ -108,6 +108,7 @@ class TestS05SDNEvidencia60(unittest.TestCase):
                 module.main()
         ping.assert_not_called()
 
+    # Exigimos tres comprobaciones ICMP de conectividad y aislamiento antes de emitir la marca de evidencia SDN satisfactoria.
     def test_main_marca_ok_solo_con_tres_pings_verificados(self):
         with mock.patch.object(module.lab, "state_read",
                                return_value={"status": "active"}), \

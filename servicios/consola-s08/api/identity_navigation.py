@@ -5,7 +5,7 @@ from starlette.concurrency import run_in_threadpool
 
 from . import identity_policy as policy, identity_sessions as sessions
 from .identity_http import COOKIE
-from .ui_http import UI, PAGES, HTML_CSP, DEBUG_CSP, PLOT_CSP, plotly_asset
+from .ui_http import UI, PAGES, HTML_CSP, DEBUG_CSP, PLOT_CSP, plotly_asset, render_product_version
 
 # Vinculamos cada página con los permisos del dominio. La sección personal usa su propia ruta.
 PAGE_PERMISSIONS = {
@@ -54,6 +54,7 @@ def register_navigation(app, directory):
             raise HTTPException(403)
         # Solo insertamos enumeraciones del servidor; no nombres, tokens ni datos de perfil.
         source = (UI / 'index.html').read_text(encoding='utf-8')
+        source = render_product_version(source)
         anchor = '<html lang="es">'
         if source.count(anchor) != 1:
             raise ValueError('NAVIGATION_HTML_CONTRACT')

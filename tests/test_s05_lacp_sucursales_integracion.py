@@ -34,6 +34,8 @@ def load(site):
 class TestS05SucursalesLACP(unittest.TestCase):
     def test_identidad_de_sede_y_no_colision_con_hq(self):
         for site, (sw, client, ip, gw, vlan, protected) in SITES.items():
+            # Contrastamos el direccionamiento, VLAN, recursos protegidos y
+            # propiedad de cada agregado de sucursal.
             with self.subTest(site=site):
                 m = load(site)
                 self.assertEqual(m.SW, sw)
@@ -82,6 +84,7 @@ class TestS05SucursalesLACP(unittest.TestCase):
                                  (sys.executable, str(m.VALIDATOR), "precheck", "--sites"))
                 self.assertEqual(cmd.call_args.args[4], site)
 
+    # Verificamos para cada sede que un despliegue LACP existente o ajeno no se repite ni provoca escrituras inesperadas.
     def test_no_repetir_despliegue_y_no_aceptar_recursos_ajenos(self):
         for site in SITES:
             with self.subTest(site=site):

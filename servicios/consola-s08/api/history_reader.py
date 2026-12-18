@@ -52,6 +52,7 @@ def _parse(payload, allowed, start, end):
             or len(series) > len(allowed)):
         raise ValueError("INVALID_HISTORY_MATRIX")
     result = {}
+    # Validamos las etiquetas de cada serie antes de aceptar sus muestras históricas.
     for row in series:
         row = readers.obj(row)
         metric = readers.obj(row.get("metric"))

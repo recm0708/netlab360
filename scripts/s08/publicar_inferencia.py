@@ -58,6 +58,7 @@ def validate(raw, *, now=None):
             or not isinstance(data["routes"], dict) or set(data["routes"]) != set(ROUTES)):
         raise ValueError("INFERENCE_ENVELOPE_INVALID")
     stamps = set()
+    # Cada ruta de inferencia debe cumplir el contrato exacto de campos, alcance no mutante y marcas temporales con zona horaria.
     for route, row in data["routes"].items():
         if (not isinstance(row, dict) or set(row) != {
                 "route", "available", "state", "consensus", "ground_truth", "reason",
@@ -108,6 +109,7 @@ def publish(raw, group):
         Path(name).unlink(missing_ok=True)
 
 
+# El supervisor de inferencia exige root, separa las identidades del worker y la API y obtiene el lock del broker antes de publicar.
 def main():
     if os.geteuid() != 0:
         raise RuntimeError("SUPERVISOR_REQUIRES_ROOT")
@@ -116,6 +118,7 @@ def main():
     if worker.pw_uid == 0 or worker.pw_gid == group:
         raise RuntimeError("WORKER_IDENTITY_INVALID")
     lock = os.open(LOCK, os.O_RDONLY | os.O_NOFOLLOW)
+    # La publicación no compite con un broker ocupado: valida la custodia del lock y utiliza adquisición no bloqueante.
     try:
         info = os.fstat(lock)
         if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0

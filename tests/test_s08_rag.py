@@ -73,6 +73,8 @@ class GroundingTests(unittest.TestCase):
             "¿Qué puedes hacer sin internet?",
         )
 
+        # Impedimos la recuperación documental durante las consultas de
+        # orientación que no requieren acceder al corpus.
         with patch.object(
             rag, "retrieve",
             side_effect=AssertionError("Orientación no requiere recuperación"),
@@ -305,6 +307,7 @@ class AssistantStructureTests(unittest.TestCase):
         self.assertIn('copilotForm.requestSubmit()', self.js)
 
 
+# Verificamos el contrato HTTP del RAG, la continuidad aislada de sesiones, las citas documentales y la precedencia de seguridad con proveedores simulados.
 @unittest.skipUnless(ui.AVAILABLE, "Dependencias API requeridas")
 # Ejercitamos el contrato HTTP con identidades sintéticas y transporte controlado.
 class RagHttpTests(unittest.TestCase):
@@ -370,9 +373,13 @@ class RagHttpTests(unittest.TestCase):
             fragments,
         )
 
+        # Contrastamos la respuesta RAG autorizada para VIEWER y OPERATOR con
+        # resultados del proveedor controlado.
         for role in ("VIEWER", "OPERATOR"):
             headers = self.identity(role)
 
+            # Sustituimos la respuesta generativa para comprobar su proyección
+            # HTTP sin invocar el modelo real.
             with patch.object(
                 self.api,
                 "query_provider",
@@ -404,9 +411,13 @@ class RagHttpTests(unittest.TestCase):
             "¿Cuáles son los costos OSPF de NETLAB360?",
             "¿Cuáles son los costes OSPF?",
         )
+        # Repetimos las consultas por perfil y recopilamos sus respuestas para
+        # contrastar consistencia y fundamentación.
         for role in ("VIEWER", "OPERATOR"):
             headers = self.identity(role)
             records = []
+            # Verificamos las citas y el contenido esperado de las respuestas
+            # sin depender de variaciones del proveedor generativo.
             with patch.object(self.api, "query_provider") as provider:
                 for question in questions:
                     response = self.client.post("/api/v1/rag", json={"question": question}, headers=headers)
@@ -440,6 +451,8 @@ class RagHttpTests(unittest.TestCase):
     def test_csrf_and_origin(self):
         headers = self.identity()
 
+        # Rechazamos solicitudes con origen o CSRF inválidos antes de utilizar
+        # el proveedor.
         for modified in (
             {**headers, "X-CSRF-Token": "invalid"},
             {**headers, "Origin": "http://invalid.example"},
@@ -537,6 +550,8 @@ class RagHttpTests(unittest.TestCase):
 
         headers = self.identity()
 
+        # Contrastamos las rutas de gestión del contexto RAG y sus
+        # restricciones de sesión y CSRF.
         for route in routes:
             self.assertEqual(self.client.post(
                 route,
@@ -721,6 +736,8 @@ class RagHttpTests(unittest.TestCase):
     def test_guidance_http_and_tampering(self):
         question = "¿Qué puedes hacer?"
 
+        # Comprobamos la respuesta fundamentada de cada perfil a partir del
+        # contrato del broker.
         for role in ("VIEWER", "OPERATOR"):
             headers = self.identity(role)
 
@@ -800,6 +817,8 @@ class RagHttpTests(unittest.TestCase):
 
         value["answer"] = "Texto inventado 9999."
 
+        # Simulamos el resultado generativo para comprobar el tratamiento de
+        # la respuesta HTTP sin ejecutar inferencia real.
         with patch.object(
             self.api,
             "query_provider",

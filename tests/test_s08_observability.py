@@ -199,14 +199,31 @@ const fmt=x=>x.toISOString();
 for(const metric of ["scrape_up","probe_success","duration_seconds"]){
   const f=M.figure(d,metric,fmt,colors,5);
   assert(f.layout.xaxis.ticktext.every(s=>
-    /^(?:\d{2}\/\d{2}\/\d{4} · )?(0[1-9]|1[0-2]):\d{2}:\d{2}/.test(s)&&/(AM|PM)$/.test(s)));
+    /^\d{2}\/\d{2}\/\d{4}<br>(0[1-9]|1[0-2]):\d{2}:\d{2} (AM|PM)$/.test(s)));
   assert.equal(f.traces.length,5);
+  assert.equal(f.layout.xaxis.tickangle,0);
+  assert.equal(f.layout.xaxis.automargin,true);
+  for(const span of [5,15,60]){
+    const wide=M.figure(d,metric,fmt,colors,span,1100);
+    const narrow=M.figure(d,metric,fmt,colors,span,420);
+    assert.equal(wide.layout.xaxis.tickvals.length,5);
+    assert(narrow.layout.xaxis.tickvals.length<wide.layout.xaxis.tickvals.length);
+    assert.equal(narrow.layout.xaxis.tickvals.length,narrow.layout.xaxis.ticktext.length);
+    assert.deepEqual(wide.traces,narrow.traces);
+    assert.deepEqual(wide.layout.xaxis.range,narrow.layout.xaxis.range);
+    assert(wide.layout.xaxis.ticktext.every(s=>s.includes("<br>")));
+  }
+  if(metric!=="duration_seconds"){
+    assert.equal(f.layout.height,250);
+    assert(f.layout.margin.b>=75);
+  }
+
   assert.equal(
     f.layout.xaxis.ticklabelstandoff,
-    metric==="duration_seconds"?12:0
+    metric==="duration_seconds"?12:4
   );
   if(metric==="duration_seconds"){
-    assert.equal(f.layout.height,400);
+    assert.equal(f.layout.height,420);
     assert.equal(f.layout.yaxis.rangemode,"tozero");
     assert.equal(f.layout.legend.x,0.5);
     assert.equal(f.layout.legend.xanchor,"center");
@@ -308,6 +325,8 @@ assert.equal(M.httpHistory(d,60).rows.length,360);
 assert.equal(M.httpHistory(d,60).counts.reduce((n,r)=>n+r[1],0),360);
 """, result)
 
+    # Verificamos los ámbitos individuales y conjuntos, el rechazo de ámbitos
+    # ajenos, los registros duplicados y la ausencia de totales no confirmados.
     def test_notification_scope(self):
         self.run_node("""
 const assert=require("node:assert/strict");
@@ -315,10 +334,52 @@ require(process.argv[1]);
 const M=globalThis.NetlabObservation;
 const empty={source:"ALERTMANAGER_WEBHOOK",scope:"operational",transport:"OK",total:0,records:[],truncated:false};
 assert.equal(M.validateNotifications(empty,"operational").total,0);
+const combined={...empty,scope:"all"};
+assert.equal(M.validateNotifications(combined,"all").total,0);
+assert.throws(()=>M.validateNotifications(combined,"validation"));
+const record={id:1,scope:"validation",status:"firing",alertname:"TEST",
+ starts_at_utc:"2026-12-18T12:00:00Z",received_at_utc:"2026-12-18T12:00:01Z",ends_at_utc:null};
+const mixed={...combined,total:2,records:[{...record,id:2,scope:"operational"},record]};
+assert.equal(M.validateNotifications(mixed,"all").records.length,2);
+assert.throws(()=>M.validateNotifications({...mixed,records:[{...record,scope:"foreign"},record]},"all"));
+assert.throws(()=>M.validateNotifications({...mixed,records:[record,record]},"all"));
 assert.throws(()=>M.validateNotifications(empty,"validation"));
 assert.throws(()=>M.validateNotifications({...empty,transport:"UNAVAILABLE"},"operational"));
 assert.equal(M.validateNotifications({...empty,transport:"UNAVAILABLE",total:null},"operational").total,null);
 """, None)
+
+    # Contrastamos la unión de ámbitos, el límite de registros y los fallos parciales.
+    def test_combined_notification_reader(self):
+        from netlab360_s08_observation import notification_reader as N
+
+        def batch(scope):
+            return {"transport": "OK", "total": 150,
+                    "records": [{"id": i, "scope": scope}
+                                for i in range(1 if scope == "operational" else 151,
+                                               151 if scope == "operational" else 301)]}
+
+        with patch.object(N, "collect", side_effect=batch):
+            result = N.collect_all()
+
+        self.assertEqual(result["transport"], "OK")
+        self.assertEqual(result["scope"], "all")
+        self.assertEqual(result["total"], 300)
+        self.assertEqual(len(result["records"]), 200)
+        self.assertTrue(result["truncated"])
+        self.assertEqual(result["records"][0]["id"], 300)
+        self.assertEqual({r["scope"] for r in result["records"]},
+                         {"operational", "validation"})
+
+        with patch.object(N, "collect", side_effect=[
+                batch("operational"), {"transport": "UNAVAILABLE"}]):
+            result = N.collect_all()
+
+        self.assertEqual(result["transport"], "UNAVAILABLE")
+        self.assertIsNone(result["total"])
+        self.assertEqual(result["records"], [])
+
+        with patch.object(N, "collect", return_value=batch("operational")):
+            self.assertEqual(N.collect_all()["transport"], "INVALID")
 
     def test_http_samples_compact_panel(self):
         ui = ROOT / "servicios/consola-s08/ui"
@@ -334,6 +395,8 @@ assert.equal(M.validateNotifications({...empty,transport:"UNAVAILABLE",total:nul
         self.assertIn("grid-column:span 14", css)
         self.assertIn("grid-column:span 6", css)
 
+    # Comprobamos restricciones estáticas del frontend, límites de adquisición
+    # y visibilidad de las notificaciones de validación.
     def test_static_safety(self):
         ui = ROOT / "servicios/consola-s08/ui"
         js = (ui / "static/observation.js").read_text()
@@ -342,8 +405,13 @@ assert.equal(M.validateNotifications({...empty,transport:"UNAVAILABLE",total:nul
         self.assertIn('read("/api/v1/observability/probes",1048576)', js)
         self.assertIn('read("/api/v1/alerts/notifications/"+selected,2097152)', js)
         # Conservamos la restricción de notificaciones de validación a los dos roles autorizados.
-        self.assertIn('option.hidden=!["OPERATOR","MASTER"].includes(context()?.role);', js)
-        self.assertIn('selected==="validation"&&!["OPERATOR","MASTER"].includes(context().role)', js)
+        # Conservamos la restricción y evitamos mutaciones redundantes del selector durante el sondeo.
+        self.assertIn('const hidden=!["OPERATOR","MASTER"].includes(context()?.role);', js)
+        self.assertIn('if(option.hidden!==hidden)option.hidden=hidden;', js)
+        self.assertIn('if(option.disabled!==hidden)option.disabled=hidden;', js)
+        self.assertIn('if(hidden&&["validation","all"].includes(scope.value)){scope.value="operational";', js)
+        self.assertIn('if(scope.disabled===active)scope.disabled=!active;', js)
+        self.assertIn('selected!=="operational"&&!["OPERATOR","MASTER"].includes(context().role)', js)
         self.assertIn("observationView.clear();", (ui / "static/app.js").read_text())
         self.assertIn('rel="noopener noreferrer">Abrir Grafana', (ui / "index.html").read_text())
 
@@ -356,6 +424,8 @@ class HttpTests(unittest.TestCase):
         from fastapi.testclient import TestClient
         from netlab360_s08_observation import security, sessions, storage
         from netlab360_s08_observation.main import create_app
+        # Verificamos las rutas de observabilidad con una sesión de lectura y
+        # un almacenamiento temporal independiente.
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / "estado"
             storage.initialize(directory)

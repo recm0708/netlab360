@@ -10,6 +10,7 @@ from .debug_http import CATALOG
 from . import sessions, swagger_assets
 from . import identity_access
 from .auth_http import COOKIE
+from .ui_http import PRODUCT_VERSION
 
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
        "connect-src 'self'; img-src data:; font-src 'self' data:; "
@@ -62,6 +63,89 @@ SwaggerUIBundle({
 """
 
 
+# Catálogo cerrado: cada operación publicada tiene un resumen revisado en español.
+OPERATION_SUMMARIES = {
+    ('get', '/healthz'): 'Consultar disponibilidad de la API',
+    ('get', '/api/v1/capabilities'): 'Consultar capacidades de la plataforma',
+    ('post', '/api/v1/auth/login'): 'Iniciar sesión',
+    ('get', '/api/v1/auth/me'): 'Consultar identidad actual',
+    ('post', '/api/v1/auth/resume'): 'Reanudar sesión',
+    ('post', '/api/v1/auth/activity'): 'Registrar actividad',
+    ('post', '/api/v1/auth/continue'): 'Continuar sesión',
+    ('get', '/api/v1/auth/operator-check'): 'Verificar rol de operador',
+    ('post', '/api/v1/auth/logout'): 'Cerrar sesión',
+    ('post', '/api/v1/identity/login/start'): 'Verificar credenciales',
+    ('post', '/api/v1/identity/login/verify'): 'Verificar segundo factor',
+    ('post', '/api/v1/identity/login/cancel'): 'Cancelar autenticación',
+    ('post', '/api/v1/identity/login'): 'Iniciar sesión',
+    ('get', '/api/v1/identity/me'): 'Consultar identidad actual',
+    ('post', '/api/v1/identity/resume'): 'Reanudar sesión',
+    ('post', '/api/v1/identity/activity'): 'Registrar actividad',
+    ('post', '/api/v1/identity/continue'): 'Continuar sesión',
+    ('post', '/api/v1/identity/logout'): 'Cerrar sesión',
+    ('post', '/api/v1/identity/password'): 'Cambiar contraseña',
+    ('get', '/api/v1/identity/username-change'): 'Consultar disponibilidad de cambio de usuario',
+    ('post', '/api/v1/identity/username-change'): 'Modificar nombre de usuario propio',
+    ('get', '/api/v1/identity/profile'): 'Consultar perfil',
+    ('put', '/api/v1/identity/profile'): 'Actualizar perfil',
+    ('get', '/api/v1/identity/photo'): 'Consultar fotografía',
+    ('put', '/api/v1/identity/photo'): 'Actualizar fotografía',
+    ('delete', '/api/v1/identity/photo'): 'Eliminar fotografía',
+    ('get', '/api/v1/identity/sessions'): 'Consultar sesiones propias',
+    ('get', '/api/v1/identity/audit'): 'Consultar auditoría autorizada',
+    ('post', '/api/v1/identity/mfa/rotation/start'): 'Iniciar renovación MFA',
+    ('post', '/api/v1/identity/mfa/rotation/confirm'): 'Confirmar renovación MFA',
+    ('post', '/api/v1/identity/mfa/rotation/cancel'): 'Cancelar renovación MFA',
+    ('post', '/api/v1/identity/mfa/enrollment/start'): 'Iniciar enrolamiento MFA',
+    ('post', '/api/v1/identity/mfa/enrollment/confirm'): 'Confirmar enrolamiento MFA',
+    ('get', '/api/v1/identity/accounts'): 'Consultar cuentas',
+    ('post', '/api/v1/identity/accounts'): 'Crear cuenta',
+    ('post', '/api/v1/identity/accounts/{target}/password'): 'Restablecer contraseña',
+    ('post', '/api/v1/identity/accounts/{target}/enabled'): 'Cambiar estado de cuenta',
+    ('post', '/api/v1/identity/accounts/{target}/archive'): 'Archivar cuenta',
+    ('post', '/api/v1/identity/accounts/{target}/role'): 'Asignar rol',
+    ('post', '/api/v1/identity/accounts/{target}/sessions/revoke'): 'Revocar sesiones de cuenta',
+    ('post', '/api/v1/identity/accounts/{target}/idle-policy'): 'Modificar política de inactividad',
+    ('get', '/api/v1/operational-health'): 'Consultar salud operacional',
+    ('get', '/api/v1/technology'): 'Consultar inventario tecnológico',
+    ('get', '/api/v1/sources'): 'Consultar fuentes',
+    ('get', '/api/v1/metrics'): 'Consultar métricas',
+    ('get', '/api/v1/diagnostics'): 'Consultar diagnóstico de red',
+    ('get', '/api/v1/advisory'): 'Consultar diagnóstico asesor',
+    ('get', '/api/v1/rca'): 'Consultar diagnóstico operacional',
+    ('get', '/api/v1/aiops'): 'Consultar incidentes, recomendaciones e intención',
+    ('post', '/api/v1/rag/last'): 'Recuperar historial temporal de consultas autorizadas',
+    ('post', '/api/v1/rag/clear'): 'Eliminar historial temporal de consultas',
+    ('post', '/api/v1/rag'): 'Consultar copiloto documental',
+    ('get', '/api/v1/rfcs/catalog'): 'Consultar catálogo de intervenciones supervisadas',
+    ('post', '/api/v1/rfcs/preview'): 'Previsualizar una intervención sin autorizarla',
+    ('get', '/api/v1/rfcs/audit'): 'Consultar trazabilidad autorizada de intervenciones',
+    ('get', '/api/v1/rfcs/requests'): 'Consultar solicitudes de la sesión actual',
+    ('post', '/api/v1/rfcs/requests'): 'Registrar solicitud sin autorizar actuación',
+    ('get', '/api/v1/rfcs/requests/{rid}'): 'Consultar una solicitud propia',
+    ('post', '/api/v1/rfcs/requests/{rid}/cancel'): 'Cancelar una solicitud propia pendiente',
+    ('get', '/api/v1/debug/catalog'): 'Consultar catálogo de diagnóstico',
+    ('get', '/api/v1/debug/probe/{key}'): 'Consultar recurso de diagnóstico',
+    ('get', '/api/v1/history/{group}/{window}'): 'Consultar históricos de supervisión',
+    ('get', '/api/v1/observability/probes'): 'Consultar sondas y objetivos de servicio',
+    ('get', '/api/v1/topology'): 'Consultar topología de red',
+    ('get', '/api/v1/alerts'): 'Consultar alertas vigentes',
+    ('get', '/api/v1/alerts/notifications/{scope}'): 'Consultar recepciones de Alertmanager',
+    ('get', '/api/v1/notification-center'): 'Consultar notificaciones',
+    ('get', '/api/v1/notification-security'): 'Consultar notificaciones de seguridad',
+    ('post', '/api/v1/notification-center/{key}/{action}'): 'Actualizar estado de una notificación',
+    ('post', '/api/v1/notification-security/{key}/read'): 'Marcar aviso de seguridad como leído',
+    ('get', '/api/v1/notification-center/context'): 'Consultar contexto operacional',
+    ('get', '/api/v1/notification-read-log'): 'Consultar registro de lecturas de notificaciones',
+    ('post', '/api/v1/notification-center/read-all'): 'Leer todos los avisos autorizados',
+    ('post', '/api/v1/notification-security/read-all'): 'Leer todos los avisos de seguridad autorizados',
+    ('get', '/api/v1/jobs/catalog'): 'Consultar catálogo de pruebas',
+    ('get', '/api/v1/jobs'): 'Consultar historial de pruebas',
+    ('post', '/api/v1/jobs'): 'Solicitar prueba autorizada',
+    ('get', '/api/v1/jobs/{job_id}'): 'Consultar prueba',
+    ('post', '/api/v1/jobs/{job_id}/cancel'): 'Cancelar prueba',
+}
+
 def register_docs(app: FastAPI, directory):
     """Mantenemos la documentación deshabilitada en modo de arranque."""
     def authorize(request):
@@ -77,6 +161,7 @@ def register_docs(app: FastAPI, directory):
         if identity_access.v4_enabled(request):
             from .identity_http import COOKIE as identity_cookie
         data = deepcopy(app.openapi())
+        data["info"]["x-netlab360-product-version"] = PRODUCT_VERSION
         data["servers"] = [{"url": "/"}]
         data.setdefault("components", {}).setdefault("securitySchemes", {})["SessionCookie"] = {
             "type": "apiKey", "in": "cookie", "name": (identity_cookie if identity_access.v4_enabled(request) else COOKIE),
@@ -99,40 +184,16 @@ def register_docs(app: FastAPI, directory):
             for path in list(data["paths"]):
                 if path.startswith("/api/v1/notification-security"):
                     del data["paths"][path]
-        identity_summaries = {
-            "login/start": "Verificar credenciales",
-            "login/verify": "Verificar segundo factor",
-            "login/cancel": "Cancelar autenticación",
-            "login": "Iniciar sesión",
-            "me": "Identidad actual",
-            "resume": "Reanudar sesión",
-            "continue": "Continuar sesión",
-            "activity": "Registrar actividad",
-            "logout": "Cerrar sesión",
-            "password": "Cambiar contraseña",
-            "profile": "Consultar perfil",
-            "photo": "Consultar fotografía",
-            "sessions": "Consultar sesiones propias",
-            "audit": "Consultar auditoría autorizada",
-            "mfa/rotation/start": "Iniciar renovación MFA",
-            "mfa/rotation/confirm": "Confirmar renovación MFA",
-            "mfa/rotation/cancel": "Cancelar renovación MFA",
-            "mfa/enrollment/start": "Iniciar enrolamiento MFA",
-            "mfa/enrollment/confirm": "Confirmar enrolamiento MFA",
-            "accounts": "Consultar cuentas",
-            "accounts/{target}/password": "Restablecer contraseña",
-            "accounts/{target}/enabled": "Cambiar estado de cuenta",
-            "accounts/{target}/archive": "Archivar cuenta",
-            "accounts/{target}/role": "Asignar rol",
-            "accounts/{target}/sessions/revoke": "Revocar sesiones de cuenta",
-        }
+        # Recorremos operaciones HTTP del esquema para asignar etiquetas y resúmenes sin tratar metadatos de ruta como operaciones.
         for path, operations in data["paths"].items():
             for method, operation in operations.items():
                 if method not in ("get", "post", "put", "patch", "delete", "head", "options"):
                     continue
+                # Agrupamos las operaciones OpenAPI por dominio funcional sin
+                # modificar las autorizaciones aplicadas por el servidor.
                 if path.startswith(("/api/v1/auth/", "/api/v1/identity/")):
                     tag = "Identidad y sesión"
-                elif path.startswith("/api/v1/history/") or path in ("/api/v1/metrics", "/api/v1/alerts"):
+                elif path.startswith(("/api/v1/history/", "/api/v1/observability/", "/api/v1/alerts/")) or path in ("/api/v1/metrics", "/api/v1/alerts"):
                     tag = "Observabilidad"
                 elif path.startswith("/api/v1/notification-"):
                     tag = "Notificaciones"
@@ -147,14 +208,16 @@ def register_docs(app: FastAPI, directory):
                 else:
                     tag = "Sistema"
                 operation["tags"] = [tag]
-                if path.startswith("/api/v1/identity/"):
-                    suffix = path.removeprefix("/api/v1/identity/")
-                    summary = {("profile", "put"): "Actualizar perfil",
-                               ("photo", "put"): "Actualizar fotografía",
-                               ("photo", "delete"): "Eliminar fotografía",
-                               ("accounts", "post"): "Crear cuenta"}.get((suffix, method), identity_summaries.get(suffix))
-                    if summary:
-                        operation["summary"] = summary
+                # El catálogo define la presentación, nunca la autorización de la operación.
+                summary = OPERATION_SUMMARIES.get((method, path))
+                if summary is not None:
+                    operation["summary"] = summary
+                for response in operation.get("responses", {}).values():
+                    description = response.get("description")
+                    translations = {"Successful Response": "Respuesta exitosa",
+                                    "Validation Error": "Error de validación"}
+                    if isinstance(description, str) and description in translations:
+                        response["description"] = translations[description]
                 allowed = {}
                 if path == "/api/v1/history/{group}/{window}":
                     allowed = {"group": list(GROUPS), "window": list(WINDOWS)}

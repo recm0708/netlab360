@@ -22,6 +22,7 @@ MAX_BYTES = 2_000_000
 class UnixHTTP(http.client.HTTPConnection):
     """Comprobar el servidor conectado, no solo los permisos del nombre."""
 
+    # Verificamos propietario y permisos del socket y su directorio; SO_PEERCRED confirma que el servidor conectado es root antes de conservar el descriptor.
     def connect(self):
         info = SOCKET.lstat()
         parent = SOCKET.parent.lstat()
@@ -49,6 +50,7 @@ def fetch(section):
     if section not in SECTIONS:
         raise ValueError("INVALID_ADVISORY_SECTION")
     conn = UnixHTTP("localhost", timeout=3)
+    # Limitamos la lectura del proveedor a JSON sin compresión y distinguimos respuestas no disponibles de formatos inválidos.
     try:
         conn.request("GET", "/api/v1/" + section, headers={
             "Accept": "application/json", "Accept-Encoding": "identity", "Connection": "close"})
@@ -88,6 +90,7 @@ def summary(section, data):
             and row.get("root_cause") is None and row.get("ground_truth") == "UNKNOWN"
             and row.get("network_mutations_authorized") is False)}
     root = readers.obj(data)
+    # Las hipótesis RCA deben conservar el contrato de causa no confirmada y no pueden autorizar mutaciones de red.
     if section == "hypotheses":
         diagnosis = readers.obj(root.get("diagnosis"))
         recommendations = readers.obj(root.get("recommendations"))

@@ -71,6 +71,7 @@ class APITests(unittest.TestCase):
             worker.join(3)
             self.assertEqual(status,200)
             self.assertEqual(d["result"]["authorization"],"SO_PEERCRED")
+    # Contrastamos una deriva OSPF acotada con su línea base y el estado del timer; sin guarda vigente el Intent se abstiene.
     def test_intent_scoped_drift(self):
         self.b.desired={"S1/s1b":100}
         base={"costs":{"S1/s1b":100},"neighbors":[{"state":"Full"}],"routes":[{"selection":"PRIMARY"}],

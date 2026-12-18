@@ -23,6 +23,7 @@ def audit(prs):
     defects = []
     without_milestone = []
     review_milestone = []
+    # Clasificamos cada PR por título, etiquetas e hito; un hito ambiguo se deriva a revisión humana en vez de modificarlo automáticamente.
     for pr in prs:
         number = pr["number"]
         if number in seen:
@@ -79,6 +80,7 @@ def fetch():
     return [pr for page in pages for pr in page]
 
 
+# Auditamos los PR sin modificarlos; distinguimos carencias de metadatos de hitos que requieren una revisión de pertinencia.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", required=True)

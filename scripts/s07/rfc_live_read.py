@@ -80,7 +80,9 @@ def observe_state():
             "source":"ROOT_OWNED_PREFLIGHT","end_to_end_availability":"NOT_MEASURED"}
 
 
+# Mantenemos solicitudes, auditoría y evidencias RFC en SQLite bajo identidad del solicitante y transacciones explícitas.
 class Store:
+    # Inicializamos tablas de solicitudes, auditoría y evidencias con UID solicitante válido y reloj inyectable para comprobar vigencia.
     def __init__(self,path,requester_uid,clock=time.time,observer=observe_state):
         if type(requester_uid) is not int or requester_uid<=0:
             raise ValueError("INVALID_REQUESTER_UID")
@@ -105,6 +107,7 @@ class Store:
         c.execute("PRAGMA synchronous=FULL")
         return c
 
+    # Contrastamos fecha, frescura e identidad de la evidencia de preflight; una fuente inválida se traduce en denegación y no en autorización.
     def evidence(self,expected=None):
         try:
             e=self.observer()
@@ -121,17 +124,21 @@ class Store:
         except (ValueError,TypeError,KeyError,OSError,subprocess.TimeoutExpired):
             raise Denied("PREFLIGHT_UNAVAILABLE") from None
 
+    # Procesamos solicitudes RFC de lectura dentro de una transacción inmediata, aplicando sus estados y registrando el resultado antes de cerrar SQLite.
     def handle(self,uid,msg):
         c=self.connect()
         rid=None
         op="INVALID"
+        # La transacción inmediata serializa cambios de estado y auditoría; los errores inesperados revierten la transacción.
         try:
             c.execute("BEGIN IMMEDIATE")
             now=int(self.clock())
+            # La identidad del par y el contrato del mensaje se validan antes de interpretar cualquier operación de auditoría.
             try:
                 if type(msg) is not dict or uid not in (self.uid,0):
                     raise Denied("PEER_DENIED")
                 op=msg.get("op")
+                # La solicitud solo admite acciones y argumentos catalogados, vinculados a la evidencia del estado esperado.
                 if op=="request":
                     if uid!=self.uid:
                         raise Denied("ROLE_DENIED")
@@ -154,6 +161,7 @@ class Store:
                     c.execute("INSERT INTO requests VALUES(?,?,?,NULL,NULL)",(rid,canonical(body),"PENDING"))
                     c.execute("INSERT INTO evidence(rfc_id,stage,body) VALUES(?,?,?)",(rid,"REQUEST",canonical(e)))
                     result={"request":body,"status":"PENDING"}
+                # Las operaciones sobre RFC existentes exigen campos exactos; la aprobación añade confirmación y las mutaciones verifican el cuerpo vinculado.
                 elif op in ("show","approve","cancel","consume"):
                     expected={"op","rfc_id"} if op=="show" else {"op","rfc_id","body"}
                     if op=="approve":
@@ -165,11 +173,15 @@ class Store:
                     if row is None:
                         raise Denied("RFC_UNKNOWN")
                     body=json.loads(row["body"])
+                    # Distinguimos la consulta del RFC de las transiciones que
+                    # requieren verificar su contenido vinculado y
+                    # autorización.
                     if op=="show":
                         result={"request":body,"status":row["status"],"approver_uid":row["approver"]}
                     else:
                         if canonical(msg["body"])!=row["body"]:
                             raise Denied("RFC_BINDING_MISMATCH")
+                        # La aprobación de auditoría requiere un administrador distinto del solicitante y una solicitud pendiente vigente.
                         if op=="approve":
                             if uid!=0 or uid==body["requester_uid"]:
                                 raise Denied("ROLE_DENIED")
@@ -186,6 +198,9 @@ class Store:
                             c.execute("INSERT INTO evidence(rfc_id,stage,body) VALUES(?,?,?)",(rid,"APPROVE",canonical(e)))
                             c.execute("UPDATE requests SET status='APPROVED_READ_ONLY',approver=?,approved_at=? WHERE id=?",(uid,now,rid))
                             result={"status":"APPROVED_READ_ONLY","evidence_observed_at_utc":e["observed_at_utc"]}
+                        # Permitimos cancelar únicamente solicitudes en
+                        # estados autorizados y conservamos las condiciones de
+                        # titularidad y vigencia para consumir una aprobación.
                         elif op=="cancel":
                             if row["status"] not in ("PENDING","APPROVED_READ_ONLY"):
                                 raise Denied("RFC_STATE_DENIED")
@@ -249,6 +264,7 @@ def secure_path(p,mode,kind):
         raise RuntimeError("UNSAFE_PATH "+str(p))
 
 
+# Servimos el broker de lectura en un socket Unix protegido y obtenemos la identidad del peer antes de procesar sus mensajes.
 def serve():
     if os.geteuid()!=0:
         raise RuntimeError("ROOT_REQUIRED")
@@ -264,6 +280,7 @@ def serve():
     if SOCKET.exists() or SOCKET.is_symlink():
         secure_path(SOCKET,0o660,stat.S_ISSOCK)
         SOCKET.unlink()
+    # El socket local restringe el acceso por grupo y obtiene el UID del par directamente del kernel, no del mensaje.
     with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as server:
         server.bind(str(SOCKET))
         os.chown(SOCKET,0,user.pw_gid)
@@ -282,6 +299,7 @@ def serve():
                     continue
 
 
+# Construimos mensajes del catálogo RFC de lectura a partir de las operaciones CLI y distinguimos resultado aceptado de denegación.
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("op",choices=["serve","request","show","approve","cancel","consume"])
@@ -293,6 +311,8 @@ def main():
         if a.rfc_id: p.error("unexpected id")
         serve()
         return
+    # Construimos solicitudes de auditoría delimitadas y exigimos confirmación
+    # interactiva del administrador cuando corresponde aprobarlas.
     if a.op=="request":
         if a.rfc_id: p.error("unexpected id")
         result=call({"op":"request","action_id":RESTORE if a.restore else ACTION,"arguments":dict(RESTORE_ARGS if a.restore else ARGS)})

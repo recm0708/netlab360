@@ -75,6 +75,7 @@ def verify_output(adapter, stdout):
     """Verificar observaciones positivas, no solo el código de salida."""
     if type(stdout) is not str or len(stdout) > 1_048_576:
         raise ValueError('INVALID_OBSERVATION')
+    # Los adaptadores WAN y OSPF validan observaciones estructuradas; los demás requieren los marcadores exactos de línea base.
     if adapter.action in ('WAN_PRIMARY', 'OSPF_COST'):
         value = json.loads(stdout, object_pairs_hook=unique)
         if type(value) is not dict:
@@ -130,6 +131,7 @@ def validate_trace(action, events):
     prior = -1
     identity = None
     armed = None
+    # La traza del ensayo debe respetar el orden temporal, la identidad de recurso y el plazo cubierto por el watchdog.
     for event, stage in zip(events, expected):
         if (type(event) is not dict or set(event) != {'stage', 'tick_ms', 'identity', 'watchdog_active'}
                 or event['stage'] != stage or type(event['tick_ms']) is not int

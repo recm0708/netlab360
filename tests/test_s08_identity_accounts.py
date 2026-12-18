@@ -24,6 +24,7 @@ class AccountTests(unittest.TestCase):
     Q = 'synthetic changed password only'
     M = 'test-master'
 
+    # Preparamos una base de identidad temporal con MASTER y MFA sintéticos, reloj controlado y limpieza automática para probar cuentas.
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

@@ -167,6 +167,7 @@ def run() -> dict:
     return findings(verified_report(), count_originals())
 
 
+# Conservamos la auditoría en un directorio privado nuevo y un archivo exclusivo, sin sobrescribir resultados anteriores.
 def save(result: dict) -> Path:
     if ROOT.is_symlink():
         raise ValueError("root_symlink_forbidden")

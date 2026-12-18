@@ -17,9 +17,11 @@ interface {{ iface }}
  ip ospf cost {{ link.ospf_cost }}
 !
 {% endfor %}
+{# Anunciamos la identidad lógica del router mediante su interfaz loopback. #}
 interface lo
  ip ospf area 0
 !
+{# Incorporamos la LAN aislada al área OSPF sin convertirla en un enlace de tránsito. #}
 interface lan0
  description LAN {{ item.key }} {{ item.value.vlans[0].subnet }} (dummy aislada)
  ip ospf area 0

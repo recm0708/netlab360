@@ -17,6 +17,7 @@ RULES = {
     "NETLAB360S04CollectorUnknown": "Colector sin observación",
     "NETLAB360S04WANAdminDown": "WAN administrativamente inactiva",
     "NETLAB360S04VLANAdminDown": "VLAN administrativamente inactiva",
+    "NETLAB360S04RouterStopped": "Router detenido",
 }
 SITES = ("HQ", "S1", "S2", "GLOBAL")
 SNAPSHOT = "alertas-historicas.json"
@@ -41,6 +42,16 @@ def label(value, length=64):
     if not isinstance(value, str) or not value or len(value) > length or any(ord(c) < 32 for c in value):
         raise ValueError("INVALID_LABEL")
     return value
+
+
+def router_site(labels):
+    """Validamos la identidad del router y su sede sin aceptar destinos arbitrarios."""
+    router=labels.get("router")
+    if router not in ("R-HQ", "R-S1", "R-S2") or labels.get("site") != router[2:]:
+        raise ValueError("INVALID_ROUTER_IDENTITY")
+    if labels.get("laboratory") != "netlab360-lab" or labels.get("phase") != "s04" or "synthetic" in labels:
+        raise ValueError("INVALID_ROUTER_SCOPE")
+    return router[2:]
 
 
 def transition(row):
@@ -124,11 +135,14 @@ def active_alerts(payload, received, transport):
     result = {"transport": transport, "queried_at_utc": received, "records": [], "truncated": False}
     if transport != "OK":
         return result
+    # El listado de alertas debe cumplir el contrato del proveedor y el catálogo local antes de incorporarse a observabilidad.
     try:
         incoming = payload["data"]["alerts"]
         if payload["status"] != "success" or not isinstance(incoming, list) or len(incoming) > 1000:
             raise ValueError("INVALID_ALERTS")
         rows = []
+        # Proyectamos exclusivamente reglas conocidas, validamos sede y estado
+        # y acotamos el resultado del proveedor.
         for item in incoming:
             labels = item["labels"]
             name = labels["alertname"]
@@ -137,8 +151,12 @@ def active_alerts(payload, received, transport):
             site, state = labels.get("site", "GLOBAL"), item["state"]
             if site not in SITES or state not in ("pending", "firing"):
                 raise ValueError("INVALID_ALERT")
+            resource = labels.get("interface", labels.get("vlan", "-"))
+            if name == "NETLAB360S04RouterStopped":
+                site = router_site(labels)
+                resource = labels["router"]
             rows.append({"alertname": name, "site": site, "state": state,
-                         "resource": label(labels.get("interface", labels.get("vlan", "-"))),
+                         "resource": label(resource),
                          "severity": label(labels.get("severity", "unknown"), 32),
                          "active_at_utc": timestamp(item["activeAt"])})
         result.update(records=rows[:50], truncated=len(rows) > 50)

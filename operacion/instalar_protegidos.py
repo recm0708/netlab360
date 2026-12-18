@@ -115,6 +115,7 @@ def read_manifest(repo):
 
     seen = set()
 
+    # Cada fuente debe pertenecer al catálogo y coincidir con su destino, propietario y modo autorizados.
     for row in rows:
         source = row["fuente"]
 
@@ -325,6 +326,7 @@ def install_new(rows):
     for name in STATE_NAMES:
         (STATE_BASE / name).mkdir(mode=0o700)
 
+    # Comprobamos bytes, propietario y modo del ejecutor recién escrito antes de declarar su instalación.
     for row in rows:
         path = Path(row["destino"])
         mode = int(row["modo"], 8)
@@ -397,6 +399,7 @@ def main(argv=None):
     else:
         show_plan(rows)
 
+# La entrada CLI informa de instalaciones parciales y exige inspeccionar los destinos antes de reintentar.
 if __name__ == "__main__":
     try:
         main()

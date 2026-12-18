@@ -97,6 +97,7 @@ def cleanup_http_processes(servers) -> list[str]:
     for site, vlan, ipaddr, port in SERVICES:
         source_ns = f"nl360-s02-h-{site.lower()}-{vlan}"
         marker = str(BASE / f"s02-http-{site.lower()}-{port}").encode()
+        # Limitamos los intentos de retirada a procesos HTTP cuyo namespace y marcador coinciden con los del ensayo.
         for _ in range(3):
             pids = sudo("ip", "netns", "pids", source_ns, allow=True).split()
             targets = []
@@ -143,8 +144,10 @@ def main() -> None:
     servers = []
     fw_installed = False
     acl_attempted = False
+    # Probamos el servicio antes y después de aplicar la ACL temporal, y retiramos únicamente su tabla y los procesos propios al finalizar.
     try:
         print("========== HTTP S02 SERVICIOS ==========", flush=True)
+        # Cada servidor temporal debe responder antes de utilizarlo como destino de las pruebas de conectividad y ACL.
         for site, vlan, ipaddr, port in SERVICES:
             directory = BASE / f"s02-http-{site.lower()}-{port}"
             directory.mkdir(parents=True, exist_ok=True)

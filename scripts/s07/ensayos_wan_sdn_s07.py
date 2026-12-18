@@ -32,6 +32,7 @@ def assess(case,stage,a,r,rec,after=None):
         return e
     fault=stage=="FAULT"
     hs=r["hypotheses"]
+    # La aceptación WAN exige el cambio administrativo previsto y rutas FIB coherentes, incluidas las de enlaces no intervenidos.
     if case=="WAN":
         wan=get("NOC_S05","WAN-PRIMARIA-HQ-S1")
         if not wan or wan["details"]["admin_state"]!=("admin-down" if fault else "admin-up"):
@@ -74,6 +75,7 @@ def assess(case,stage,a,r,rec,after=None):
 def capture(directory,case,stage,after=None,timeout=45,extra=None):
     end=time.monotonic()+timeout
     attempt=0
+    # Se conserva cada adquisición junto con su evidencia directa y sus hipótesis, sin autorizar mutaciones desde el diagnóstico.
     while True:
         attempt+=1
         a=collect(); r=diagnose(a); rec=recommend(a)
@@ -112,6 +114,7 @@ def guard(op,rid=None,*,directory=None):
         raise RuntimeError("WAN_GUARD_DENIED: "+str(reason))
     return d
 
+# El ensayo WAN conserva la identidad de los routers y comprueba la conectividad de ambas sucursales y el servicio HTTP.
 def wan_case(directory):
     base=preflight()
     s02=load_s05("s02_failover_wan.py")

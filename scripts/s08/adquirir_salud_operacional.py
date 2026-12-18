@@ -80,6 +80,7 @@ def measure(namespace, target):
     return H.ping_result(p.returncode, p.stdout)
 
 
+# La adquisición contrasta routers, adyacencias, enlaces, VLAN y SDN mediante observaciones del laboratorio; no infiere un estado global sin datos suficientes.
 def collect():
     started = now()
     routers = identities()

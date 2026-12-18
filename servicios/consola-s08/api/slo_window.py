@@ -9,6 +9,7 @@ def samples(rows, start, end):
     if not isinstance(rows, list) or len(rows) > 400:
         raise ValueError("INVALID_WINDOW_SERIES")
     result = {}
+    # Cada muestra debe pertenecer a la ventana temporal declarada y representar un valor binario admisible para el SLO.
     for item in rows:
         if not isinstance(item, (tuple, list)) or len(item) != 2:
             raise ValueError("INVALID_WINDOW_SAMPLE")

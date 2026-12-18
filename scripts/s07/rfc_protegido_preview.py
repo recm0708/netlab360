@@ -55,10 +55,12 @@ class Store:
         c.execute("PRAGMA synchronous=FULL")
         return c
 
+    # Evaluamos cada mensaje de preview en una transacción inmediata y conservamos la decisión de autorización y auditoría sin ejecución de red.
     def handle(self,uid,msg):
         c=self.connect()
         rid=None
         op="INVALID"
+        # La vista previa serializa su estado y su auditoría en SQLite, sin conceder ejecución ni mutaciones de red.
         try:
             c.execute("BEGIN IMMEDIATE")
             now=int(self.clock())
@@ -66,6 +68,7 @@ class Store:
                 if type(msg) is not dict or uid not in (self.uid,0):
                     raise Denied("PEER_DENIED")
                 op=msg.get("op")
+                # El preview acepta exclusivamente la acción y los argumentos predefinidos y crea una autorización de alcance sintético.
                 if op=="request":
                     if uid!=self.uid:
                         raise Denied("ROLE_DENIED")
@@ -78,6 +81,7 @@ class Store:
                           "requester_uid":uid,"created_at":now,"expires_at":now+TTL}
                     c.execute("INSERT INTO requests VALUES(?,?,?,NULL,NULL)",(rid,canonical(body),"PENDING"))
                     result={"request":body,"status":"PENDING"}
+                # Las operaciones sobre un preview existente requieren coincidencia del mensaje y su cuerpo vinculado, no parámetros libres.
                 elif op in ("show","approve","cancel","consume"):
                     expected={"op","rfc_id"} if op=="show" else {"op","rfc_id","body"}
                     if op=="approve":
@@ -89,11 +93,15 @@ class Store:
                     if row is None:
                         raise Denied("RFC_UNKNOWN")
                     body=json.loads(row["body"])
+                    # Separamos la consulta de las transiciones del preview y
+                    # comprobamos la vinculación exacta de la solicitud antes
+                    # de autorizar cambios.
                     if op=="show":
                         result={"request":body,"status":row["status"],"approver_uid":row["approver"]}
                     else:
                         if canonical(msg["body"])!=row["body"]:
                             raise Denied("RFC_BINDING_MISMATCH")
+                        # La aprobación del preview separa los roles solicitante y administrador y exige confirmación específica del RFC.
                         if op=="approve":
                             if uid!=0 or uid==body["requester_uid"]:
                                 raise Denied("ROLE_DENIED")
@@ -178,6 +186,7 @@ def serve():
     if SOCKET.exists() or SOCKET.is_symlink():
         secure_path(SOCKET,0o660,stat.S_ISSOCK)
         SOCKET.unlink()
+    # El socket del preview verifica el UID efectivo del par mediante credenciales Unix y limita el acceso mediante permisos de grupo.
     with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as server:
         server.bind(str(SOCKET))
         os.chown(SOCKET,0,user.pw_gid)
@@ -196,6 +205,7 @@ def serve():
                     continue
 
 
+# Traducimos las operaciones del preview protegido a mensajes del broker y propagamos el estado aceptado o denegado al código de salida.
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("op",choices=["serve","request","show","approve","cancel","consume"])
@@ -205,6 +215,8 @@ def main():
         if a.rfc_id: p.error("unexpected id")
         serve()
         return
+    # Limitamos la creación al preview autorizado y solicitamos confirmación
+    # interactiva para su aprobación administrativa.
     if a.op=="request":
         if a.rfc_id: p.error("unexpected id")
         result=call({"op":"request","action_id":ACTION,"arguments":dict(ARGS)})

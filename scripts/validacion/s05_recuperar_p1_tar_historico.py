@@ -27,6 +27,7 @@ def verified_members(tar_path: Path, expected: dict[str, str]) -> dict[str, byte
     if not tar_path.is_file() or tar_path.is_symlink():
         raise RuntimeError("TAR no es archivo regular o está ausente")
     found: dict[str, bytes] = {}
+    # Leemos únicamente los miembros esperados del tar histórico, rechazando duplicados, enlaces y tamaños fuera de límite.
     with tarfile.open(tar_path, "r:gz") as archive:
         for member in archive:
             name = Path(member.name).name
@@ -73,6 +74,7 @@ def recover(data: dict[str, bytes], dest: Path) -> None:
     print("S05_P1_RECUPERACION=OK_4_ORIGINALES")
 
 
+# Separamos la búsqueda de evidencia histórica de su recuperación explícita, comprobando el destino antes de escribir el archivo recuperado.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)

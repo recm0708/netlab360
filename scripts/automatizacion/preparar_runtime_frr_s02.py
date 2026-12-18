@@ -52,6 +52,7 @@ def validate_file(path: Path, uid: int, gid: int, mode: int) -> None:
         raise RuntimeError(f"Permisos o propietario invalidos: {path}")
 
 
+# Preparamos configuraciones FRR en staging con integridad y permisos validados, preservando el runtime anterior.
 def main() -> None:
     if os.geteuid() == 0:
         raise RuntimeError("Ejecutar como usuario de Ubuntu, NO como root")
@@ -83,6 +84,7 @@ def main() -> None:
     print(f"STAGING={stage}")
     previous = None
     try:
+        # Cada router recibe una copia de su configuración validada y archivos auxiliares con propietarios y modos específicos.
         for r in ROUTERS:
             dest = stage / r
             dest.mkdir(mode=0o755)

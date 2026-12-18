@@ -16,6 +16,19 @@ HTML_CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; "
             "frame-ancestors 'none'; object-src 'none'")
 
 
+# Identificamos el producto de forma independiente del contrato HTTP.
+PRODUCT_VERSION = "0.9.0-beta.2"
+PRODUCT_VERSION_MARKER = '<span class="nl-product-version">Versión no disponible</span>'
+
+
+def render_product_version(source: str) -> str:
+    """Insertamos únicamente la versión declarada del producto en plantillas propias."""
+    if source.count(PRODUCT_VERSION_MARKER) != 1:
+        raise ValueError("PRODUCT_VERSION_HTML_CONTRACT")
+    return source.replace(PRODUCT_VERSION_MARKER,
+                          '<span class="nl-product-version">Versión ' + PRODUCT_VERSION + '</span>', 1)
+
+
 # Plotly genera estilos SVG/CSS dinámicos. Limitamos esta excepción a observabilidad.
 DEBUG_CSP = HTML_CSP.replace("frame-ancestors", "frame-src 'self'; frame-ancestors")
 PLOT_CSP = HTML_CSP.replace("style-src 'self';", "style-src 'self' 'unsafe-inline';").replace("img-src data:;", "img-src data: blob:;")
@@ -36,7 +49,7 @@ def register_ui(app: FastAPI, directory) -> None:
         return sessions.resolve(directory, request.cookies.get(COOKIE)) is not None
 
     def page(filename: str, csp=HTML_CSP) -> Response:
-        return Response((UI / filename).read_text(encoding="utf-8"),
+        return Response(render_product_version((UI / filename).read_text(encoding="utf-8")),
                         media_type="text/html",
                         headers={"Content-Security-Policy": csp})
 

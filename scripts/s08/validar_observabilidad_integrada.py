@@ -40,6 +40,7 @@ def main(destination):
         raise ValueError("SOURCE_UNAVAILABLE")
     end = snapshot["window_end_unix"]
     checks = []
+    # Se contrastan agregaciones independientes de Prometheus en las mismas ventanas para verificar los indicadores de observabilidad.
     for minutes in S.WINDOWS_MIN:
         direct = {field: aggregate(fn, metric, minutes, end) for field, fn, metric in (
             ("scrape_count", "count_over_time", "up"),

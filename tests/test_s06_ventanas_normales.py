@@ -30,6 +30,7 @@ def measurements(*, valid=True, avg=0.2):
     ]
 
 
+# Acreditamos el contrato de captura normal con sustitutos, diferenciando evidencia observacional de aptitud para entrenamiento.
 class WindowNormalTests(unittest.TestCase):
     def test_probes_intersede_fijos(self):
         self.assertEqual(m.PROBES,(
@@ -146,6 +147,8 @@ class WindowNormalTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 m.capture(2,3,0)
 
+    # Reproducimos dos ventanas normales con mediciones sintéticas y
+    # directorio privado, sin intervenir la infraestructura real.
     def test_end_to_end_dos_ventanas_privadas(self):
         target={
             "qdisc":{"state":"CANDIDATE_NOQUEUE"},

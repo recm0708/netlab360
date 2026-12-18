@@ -46,6 +46,7 @@ def request(payload):
     selection = select(payload)
     check_identity()
     deadline = time.monotonic() + min(710, selection.deadline_s + 45)
+    # Verificamos la identidad root del extremo Unix antes de enviar la selección al broker y limitamos su respuesta.
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
         conn.settimeout(3)
         conn.connect(str(SOCKET))
@@ -76,6 +77,7 @@ def request_stream(payload, on_sample, cancelled):
         raise ValueError("STREAM_NOT_ENABLED")
     check_identity()
     deadline = time.monotonic() + min(710, selection.deadline_s + 45)
+    # La sesión de streaming también exige un servidor root acreditado antes de intercambiar parámetros o tramas.
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
         conn.settimeout(3)
         conn.connect(str(SOCKET))
@@ -88,6 +90,7 @@ def request_stream(payload, on_sample, cancelled):
         count = 0
         cancel_sent = False
         accepted = False
+        # La cancelación se transmite una sola vez tras la aceptación y la lectura queda acotada por el plazo de ejecución.
         while time.monotonic() < deadline:
             if accepted and not cancel_sent and cancelled():
                 conn.settimeout(3)
@@ -101,6 +104,7 @@ def request_stream(payload, on_sample, cancelled):
             if not chunk:
                 raise ValueError("STREAM_DISCONNECTED")
             buffer.extend(chunk)
+            # Cada trama completa se valida de forma independiente, incluidos su tamaño, sus claves y su orden de recepción.
             while b"\n" in buffer:
                 raw, _, tail = buffer.partition(b"\n")
                 buffer = bytearray(tail)

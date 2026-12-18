@@ -146,6 +146,7 @@ def write_report(folder: Path, result: dict) -> None:
     )
 
 
+# Separamos la inspección de solo lectura del ensayo explícito del temporizador independiente.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)

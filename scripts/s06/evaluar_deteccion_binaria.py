@@ -90,6 +90,7 @@ def read_controlled(sid: str, expected: str) -> tuple[dict, dict[str, list[tuple
     indexes = set()
     status = "APPLIED" if expected == "DEGRADED" else "RESTORED"
     qstate = "OWN_NETEM" if expected == "DEGRADED" else "BASELINE"
+    # La etiqueta observacional debe corresponder a la sesión y al alcance declarados; no se aceptan índices repetidos.
     for row in records:
         i = row.get("window_index")
         if (type(i) is not int or i in indexes
@@ -101,6 +102,7 @@ def read_controlled(sid: str, expected: str) -> tuple[dict, dict[str, list[tuple
                 or row.get("network_changes_by_collector") is not False):
             raise ValueError("unverified_labeled_row")
         indexes.add(i)
+        # Exigimos que el estado de guarda, qdisc y token coincidan antes y después de cada ventana etiquetada.
         for boundary in ("before", "after"):
             state = row.get(boundary, {}).get("guard", {})
             if (row.get(boundary, {}).get("routes_verified") is not True
@@ -150,6 +152,7 @@ def read_event_batches(manifest_path: Path) -> list[dict]:
         raise ValueError("events_count_not_three")
     seen_tokens = set()
     result = []
+    # Vinculamos cada ciclo completo a un token único y a su evidencia independiente de recuperación.
     for number, cycle in enumerate(cycles, 1):
         token = cycle.get("token")
         if (cycle.get("number") != number or cycle.get("status") != "complete"
@@ -225,6 +228,7 @@ def p95(data: list[tuple[float, ...]]) -> float:
     return values[lo] + (values[hi] - values[lo]) * (k - lo)
 
 
+# Separamos sesiones completas de entrenamiento y evaluación antes de calcular métricas; recuperación constituye un conjunto diferenciado.
 def evaluate() -> tuple[dict, dict]:
     cycles = read_event_batches(SOURCE_MANIFEST)
     train_n = (NORMAL_A, NORMAL_B)
@@ -257,6 +261,7 @@ def evaluate() -> tuple[dict, dict]:
         raise RuntimeError("sklearn_missing_use_s06_python_env") from exc
 
     metrics, models = {}, {}
+    # Entrenamiento y prueba se ensamblan por ruta con cantidades fijadas para impedir comparaciones entre muestras incompatibles.
     for probe in PROBES:
         n_train = [item for session in train_n for item in normal[session][probe]]
         d_train = [item for session in train_d for item in degraded[session][probe]]

@@ -6,7 +6,7 @@ from pathlib import Path
 import stat
 from fastapi import HTTPException, Request
 from starlette.concurrency import run_in_threadpool
-from . import health_summary as H, identity_access, readers
+from . import health_summary as H, identity_access, readers, recovery_gate
 
 DIRECTORY = Path('/run/netlab360-s08-health')
 MAX = 262144
@@ -14,6 +14,7 @@ MAX = 262144
 
 def read_snapshot():
     """Abrimos por descriptor y comprobamos propiedad, permisos, tipo y tamaño."""
+    # Abrimos el directorio sin seguir enlaces y comprobamos su propietario y modo antes de leer el corte de salud.
     try:
         directory = os.open(DIRECTORY, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
@@ -34,10 +35,21 @@ def read_snapshot():
 
 
 def collect():
+    # Publicamos la etapa administrativa sin atribuirle un corte de red ni reutilizar telemetría previa.
+    gate = recovery_gate.state()
+    if gate != 'READY':
+        return {'schema': H.SCHEMA, 'state': gate if gate in ('RECOVERY','MAINTENANCE') else 'UNKNOWN',
+                'observed_at_utc': datetime.now(timezone.utc).isoformat(), 'valid_for_ms': 5000}, None
     snapshot = read_snapshot()
     boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
     status = H.public(snapshot, datetime.now(timezone.utc), boot)
-    return status, snapshot if status['observed_at_utc'] is not None else None
+    if status['observed_at_utc'] is None:
+        return status, None
+    # Derivamos cobertura solo de un corte vigente y sin alterar su contenido.
+    detail = dict(snapshot)
+    detail['scopes'] = H.scope_summary(snapshot.get('checks'), status['state'])
+    detail['service_evidence'] = H.service_evidence(snapshot)
+    return status, detail
 
 
 def register_health(app, directory):
@@ -49,7 +61,7 @@ def register_health(app, directory):
         status, _ = await run_in_threadpool(collect)
         return status
 
-    @app.get('/api/v1/operational-health')
+    @app.get('/api/v1/operational-health', summary='Consultar salud operacional')
     async def detail(request: Request):
         actor = await run_in_threadpool(identity_access.authorize, request, directory, 'network:read')
         if request.query_params:

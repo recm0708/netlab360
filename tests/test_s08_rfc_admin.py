@@ -50,11 +50,13 @@ class AdminTests(unittest.TestCase):
     def prepare(self,action='WAN_PRIMARY'):
         return self.j.prepare(action)['binding']['id']
 
-    def test_six_available(self):
+    def test_historical_and_lan_available(self):
+        self.assertEqual(len(M.HISTORICAL_ACTIONS),6)
+        self.assertEqual(len(M.LAN_ACTIONS),6)
         for action in M.AVAILABLE:
             rid = self.prepare(action)
             self.assertEqual(self.j.execute(rid,lambda p:True)['state'],'VERIFIED')
-        self.assertEqual(self.backend.calls,6)
+        self.assertEqual(self.backend.calls,len(M.AVAILABLE))
 
     def test_arbitrary_actions_denied(self):
         for action in ('ens33','shell','WAN_PRIMARY;id','UNKNOWN'):
@@ -246,6 +248,19 @@ class ResourceGuardTests(unittest.TestCase):
         self.patch('wait_observed',side_effect=self.wait)
         self.patch('set_resource',side_effect=self.change)
         self.patch('output',side_effect=self.command)
+        self.patch('lan_alert_rows',return_value=[])
+        self.patch('wait_lan_alert',return_value=None)
+        self.patch('router_alert_rows',return_value=[])
+        self.patch('wait_router_alert',return_value=None)
+        self.patch('group_alert_rows',return_value={})
+        self.patch('wait_group_alert',return_value=None)
+        self.patch('frontend_baseline',return_value=None)
+        self.patch('frontend_alert_rows',return_value={})
+        self.patch('wait_frontend_alert',return_value={})
+        self.patch('group_apply',side_effect=lambda a,i,r,g,row:self.change(a,i,False))
+        self.patch('group_restore',side_effect=lambda a,i,row,owned:self.change(a,i,True) if not self.up else None)
+        self.patch('restore_target_state',side_effect=self.restore_state)
+        self.patch('restore_fixed_target',side_effect=lambda action,identity:self.change(action,identity,True))
         self.arm=patch.object(self.guard,'arm',side_effect=self.arm_timer).start()
         self.addCleanup(patch.stopall)
         patch.object(self.guard,'active',side_effect=lambda rid:self.armed).start()
@@ -259,6 +274,10 @@ class ResourceGuardTests(unittest.TestCase):
 
     def wait(self,action,up,identity):
         M.require(self.observe(action,up)==identity,'MOCK_IDENTITY_MISMATCH')
+
+    def restore_state(self,action,identity):
+        M.require(identity==self.identity,'RESTORE_TARGET_IDENTITY_CHANGED')
+        return self.up
 
     def change(self,action,identity,up):
         M.require(self.identity==identity,'MOCK_IDENTITY_MISMATCH')
@@ -711,3 +730,273 @@ class SdnReconciliationTests(unittest.TestCase):
         rid=self.failed(); self.backend.identity='changed'
         with self.assertRaisesRegex(ValueError,'RECONCILIATION_BASELINE_CHANGED'): self.j.reconcile_sdn(rid,'a'*32,lambda _:True)
         self.assertEqual(self.j.load(rid)['state'],'REVIEW_REQUIRED')
+
+# Contrastamos el catálogo LAN, identidades, comandos fijos y alertas de fuente mediante dobles de prueba sin intervenir la red.
+class ExpandedLanTests(unittest.TestCase):
+    def test_fixed_scope_and_catalog(self):
+        self.assertEqual(set(M.LAN_ACTIONS),{'LAN_PORT_HQ','LAN_PORT_S1','LAN_PORT_S2','LAN_SWITCH_HQ','LAN_SWITCH_S1','LAN_SWITCH_S2'})
+        for action in M.LAN_ACTIONS:
+            site,vid,net,kind,probe,ns,target=M.lan_targets(action)
+            self.assertTrue(ns.startswith('nl360-s02-sw-'))
+            self.assertIn(target,('br0','a120','a220','a320'))
+            self.assertNotIn('ens33',(ns,target))
+        for action in ('ens33','LAN_SWITCH_HOST','LAN_PORT_HQ;id'):
+            with self.assertRaisesRegex(ValueError,'LAN_ACTION_DENIED'): M.lan_targets(action)
+
+    def test_exact_commands_and_identity_denial(self):
+        for action in M.LAN_ACTIONS:
+            *_,ns,target=M.lan_targets(action)
+            with patch.object(M,'resource_identity',side_effect=[({'fixed':True},True),({'fixed':True},False)]),patch.object(M,'output') as cmd:
+                M.set_resource(action,{'fixed':True},False)
+                cmd.assert_called_once_with('/usr/sbin/ip','-n',ns,'link','set','dev',target,'down')
+            with patch.object(M,'resource_identity',return_value=({'other':True},False)),patch.object(M,'output') as cmd:
+                with self.assertRaisesRegex(ValueError,'RESOURCE_IDENTITY_CHANGED'):M.set_resource(action,{'fixed':True},True)
+                cmd.assert_not_called()
+
+    def test_detection_not_acquisition_failure(self):
+        with patch.object(M,'fixed_run',return_value=subprocess.CompletedProcess([],1,'2 packets transmitted, 0 received, 100% packet loss','')):
+            M.lan_probe('fixed','10.70.20.20',False)
+        for stdout in ('', '2 packets transmitted, 1 received, 50% packet loss'):
+            with patch.object(M,'fixed_run',return_value=subprocess.CompletedProcess([],1,stdout,'')):
+                with self.assertRaises(ValueError):M.lan_probe('fixed','10.70.20.20',False)
+
+    def test_alert_gate(self):
+        from unittest.mock import Mock
+        guard=Mock();guard.active.return_value=True
+        with patch.object(M,'lan_identity',return_value=({'fixed':True},False)),patch.object(M,'lan_alert_rows',return_value=[{'state':'firing'}]):
+            M.wait_lan_alert('LAN_PORT_HQ','a'*32,guard,{'fixed':True})
+        guard.active.return_value=False
+        with patch.object(M,'lan_identity') as identity,patch.object(M,'lan_alert_rows') as alert:
+            with self.assertRaisesRegex(ValueError,'LAN_FAULT_WINDOW_ENDED'):M.wait_lan_alert('LAN_PORT_HQ','a'*32,guard,{})
+            identity.assert_not_called();alert.assert_not_called()
+
+    def test_alert_source_rejects_synthetic(self):
+        import json
+        from unittest.mock import MagicMock
+        row={'labels':{'alertname':'NETLAB360S08ProbeFailed','phase':'s08','laboratory':'netlab360-lab','probe_id':'hq-s1-icmp'},'state':'firing'}
+        reply=MagicMock();reply.__enter__.return_value=reply
+        opener=MagicMock();opener.open.return_value=reply
+        with patch('urllib.request.build_opener',return_value=opener):
+            reply.read.return_value=json.dumps({'status':'success','data':{'alerts':[row]}}).encode()
+            self.assertEqual(M.lan_alert_rows('LAN_PORT_HQ'),[row])
+            row['labels']['synthetic']='true'
+            reply.read.return_value=json.dumps({'status':'success','data':{'alerts':[row]}}).encode()
+            self.assertEqual(M.lan_alert_rows('LAN_PORT_HQ'),[])
+            reply.read.return_value=b'{"status":"error"}'
+            with self.assertRaises(ValueError):M.lan_alert_rows('LAN_PORT_HQ')
+
+class ExpandedRouterTests(unittest.TestCase):
+    """Contrastamos el catálogo, la selección de fuentes y el despacho sin intervención real."""
+    def test_fixed_router_catalog(self):
+        self.assertEqual(set(M.WAN_BACKUPS),{'WAN_BACKUP_S1','WAN_BACKUP_S2'})
+        self.assertEqual({x[1] for x in M.VLAN_GATEWAYS.values()},{110,120,130,210,220,230,310,320,330})
+        self.assertEqual(len(M.AVAILABLE),42)
+        for action in M.ROUTER_ACTIONS:
+            plan=M.router_plan(action)
+            self.assertIn(plan['site'],('HQ','S1','S2'))
+            self.assertNotIn('ens33',str(plan))
+        for action in ('ens33','WAN_BACKUP_HOST','VLAN_GATEWAY_999','VLAN_GATEWAY_120;id'):
+            with self.assertRaisesRegex(ValueError,'ROUTER_ACTION_DENIED'): M.router_plan(action)
+
+    def test_exact_source_labels(self):
+        self.assertEqual(M.router_alert_selector('WAN_BACKUP_S2'),{'alertname':'NETLAB360S04WANAdminDown','phase':'s04','site':'HQ','interface':'s2b'})
+        self.assertEqual(M.router_alert_selector('VLAN_GATEWAY_230'),{'alertname':'NETLAB360S04VLANAdminDown','phase':'s04','site':'S1','vlan':'230'})
+
+    def test_alert_source_no_synthetic_or_wrong_resource(self):
+        import json
+        from datetime import datetime,timezone
+        from unittest.mock import MagicMock
+        key='VLAN_GATEWAY_230'; labels=M.router_alert_selector(key)
+        row={'labels':labels,'state':'firing','activeAt':datetime.now(timezone.utc).isoformat()}
+        wrong={**row,'labels':{**labels,'vlan':'220'}}; synthetic={**row,'labels':{**labels,'synthetic':'true'}}
+        reply=MagicMock();reply.__enter__.return_value=reply; opener=MagicMock();opener.open.return_value=reply
+        reply.read.return_value=json.dumps({'status':'success','data':{'alerts':[row,wrong,synthetic]}}).encode()
+        with patch('urllib.request.build_opener',return_value=opener):
+            self.assertEqual(M.router_alert_rows(key),[row])
+            reply.read.return_value=b'{"status":"error"}'
+            with self.assertRaisesRegex(ValueError,'ROUTER_ALERT_SOURCE_INVALID'): M.router_alert_rows(key)
+
+    def test_no_write_if_resource_changed(self):
+        for action in M.ROUTER_ACTIONS:
+            with patch.object(M,'resource_identity',return_value=({'other':True},False)),patch.object(M,'set_router_resource') as setter:
+                with self.assertRaisesRegex(ValueError,'RESOURCE_IDENTITY_CHANGED'):M.set_resource(action,{'fixed':True},True)
+                setter.assert_not_called()
+
+    def test_dispatch_fixed_router_actions(self):
+        for action in M.ROUTER_ACTIONS:
+            with patch.object(M,'resource_identity',side_effect=[({'fixed':True},True),({'fixed':True},False)]),patch.object(M,'set_router_resource') as setter:
+                M.set_resource(action,{'fixed':True},False)
+                setter.assert_called_once_with(action,{'fixed':True},False)
+
+    def test_restore_does_not_require_global_identity(self):
+        # El estado del objetivo se comprueba sin consultar vecinos, FIB ni otros puertos.
+        plan=M.router_plan('VLAN_GATEWAY_120'); router={'fixed':True}; target={'device':plan['dev']}
+        with patch.object(M,'protected_router_context',return_value=(None,{})),patch.object(M,'pinned_router',return_value=router),patch.object(M,'router_link',return_value=(target,False)),patch.object(M,'router_resource_identity',side_effect=ValueError('OTHER_RESOURCE_DOWN')):
+            self.assertFalse(M.restore_target_state('VLAN_GATEWAY_120',{'router':router,'target':target}))
+            with self.assertRaisesRegex(ValueError,'RESTORE_TARGET_IDENTITY_CHANGED'):
+                M.restore_target_state('VLAN_GATEWAY_120',{'router':router,'target':{'device':'other'}})
+
+    def test_watchdog_before_router_alert(self):
+        from unittest.mock import Mock
+        guard=Mock();guard.active.return_value=False
+        with patch.object(M,'router_resource_identity') as identity,patch.object(M,'router_alert_rows') as alert:
+            with self.assertRaisesRegex(ValueError,'ROUTER_FAULT_WINDOW_ENDED'):M.wait_router_alert('WAN_BACKUP_S1','a'*32,guard,{})
+            identity.assert_not_called();alert.assert_not_called()
+
+class GroupIsolationTests(unittest.TestCase):
+    """Contrastamos alcance fijo, persistencia previa, restauración parcial y alertas sin intervenir la red."""
+    def test_group_catalog(self):
+        self.assertEqual(len(M.GROUP_ACTIONS),18)
+        self.assertEqual(len(M.AVAILABLE),42)
+        self.assertEqual(M.group_plan('WAN_PRIMARY_S2'),('HQ/s2p',))
+        self.assertEqual(M.group_plan('SITE_ISOLATE_S1'),('S1/s1p','S1/s1b','S1/br0'))
+        self.assertEqual(M.group_plan('ROUTER_ISOLATE_S2'),('S2/s2p','S2/s2b','S2/trunk0'))
+        self.assertEqual(len(M.group_plan('MULTISITE_ISOLATE')),7)
+        for action in M.GROUP_ACTIONS:
+            members=M.group_plan(action)
+            self.assertEqual(len(set(members)),len(members))
+            self.assertNotIn('ens33',str(members))
+        with self.assertRaisesRegex(ValueError,'GROUP_ACTION_DENIED'):
+            M.group_plan('SITE_ISOLATE_HOST')
+
+    def test_member_intent_before_write(self):
+        from unittest.mock import Mock
+        action='SITE_ISOLATE_S1';keys=M.group_plan(action);identity={k:{'id':k} for k in keys}
+        guard=Mock();guard.active.return_value=True;row={};saved=[];written=[]
+        guard.journal.return_value.save.side_effect=lambda r:saved.append(tuple(r['group_attempted']))
+        def write(k,i,up):
+            self.assertEqual(saved[-1][-1],k);self.assertFalse(up);written.append(k)
+        with patch.object(M,'group_identity',side_effect=[(identity,True),(identity,False)]),patch.object(M,'protected_router_context',return_value=(None,{})),patch.object(M,'group_target',return_value=True),patch.object(M,'group_write',side_effect=write):
+            M.group_apply(action,identity,'a'*32,guard,row)
+        self.assertEqual(written,list(keys));self.assertEqual(saved,[(),keys[:1],keys[:2],keys])
+
+    def test_unarmed_group_no_write(self):
+        from unittest.mock import Mock
+        action='WAN_PRIMARY_S2';identity={k:{} for k in M.group_plan(action)};guard=Mock();guard.active.return_value=False
+        with patch.object(M,'group_identity',return_value=(identity,True)),patch.object(M,'group_write') as write:
+            with self.assertRaisesRegex(ValueError,'GROUP_WATCHDOG_NOT_READY'):
+                M.group_apply(action,identity,'a'*32,guard,{})
+            write.assert_not_called()
+
+    def test_partial_restore_attempts_remaining(self):
+        action='SITE_ISOLATE_S1';keys=M.group_plan(action);identity={k:{} for k in keys};states={k:False for k in keys};written=[]
+        def target(pf,ids,k,i):
+            if k==keys[1]:raise ValueError('REPLACED')
+            return states[k]
+        def write(k,i,up):
+            written.append(k);states[k]=up
+        with patch.object(M,'protected_router_context',return_value=(None,{})),patch.object(M,'group_target',side_effect=target),patch.object(M,'group_write',side_effect=write):
+            with self.assertRaisesRegex(ValueError,'GROUP_RETURN_INCOMPLETE'):
+                M.group_restore(action,identity,{'group_attempted':list(keys)},True)
+        self.assertEqual(written,[keys[2],keys[0]])
+
+    def test_unowned_member_never_raised(self):
+        action='SITE_ISOLATE_S1';keys=M.group_plan(action);identity={k:{} for k in keys};states={k:False for k in keys};written=[]
+        def write(k,i,up):
+            written.append(k);states[k]=up
+        with patch.object(M,'protected_router_context',return_value=(None,{})),patch.object(M,'group_target',side_effect=lambda p,d,k,i:states[k]),patch.object(M,'group_write',side_effect=write):
+            with self.assertRaisesRegex(ValueError,'GROUP_RETURN_INCOMPLETE'):
+                M.group_restore(action,identity,{'group_attempted':[keys[0]]},True)
+        self.assertEqual(written,[keys[0]])
+
+    def test_invalid_journal_never_writes(self):
+        action='SITE_ISOLATE_S1';keys=M.group_plan(action);identity={k:{} for k in keys}
+        with patch.object(M,'group_write') as write:
+            with self.assertRaisesRegex(ValueError,'GROUP_JOURNAL_INVALID'):
+                M.group_restore(action,identity,{'group_attempted':[keys[1]]},True)
+            write.assert_not_called()
+
+    def test_alert_selection_exact(self):
+        from unittest.mock import MagicMock
+        from datetime import datetime,timezone
+        import json
+        labels={'alertname':'NETLAB360S04WANAdminDown','phase':'s04','site':'HQ','interface':'s2p'}
+        row={'labels':labels,'state':'firing','activeAt':datetime.now(timezone.utc).isoformat()}
+        other={**row,'labels':{**labels,'interface':'s1p'}}
+        synthetic={**row,'labels':{**labels,'synthetic':'true'}}
+        reply=MagicMock();reply.__enter__.return_value=reply;opener=MagicMock();opener.open.return_value=reply
+        reply.read.return_value=json.dumps({'status':'success','data':{'alerts':[row,other,synthetic]}}).encode()
+        with patch('urllib.request.build_opener',return_value=opener):
+            self.assertEqual(set(M.group_alert_rows('WAN_PRIMARY_S2')),{'HQ/s2p'})
+
+    def test_group_alert_requires_watchdog(self):
+        from unittest.mock import Mock
+        guard=Mock();guard.active.return_value=False
+        with patch.object(M,'group_identity') as identity,patch.object(M,'group_alert_rows') as alerts:
+            with self.assertRaisesRegex(ValueError,'GROUP_FAULT_WINDOW_ENDED'):
+                M.wait_group_alert('WAN_PRIMARY_S2','a'*32,guard,{}, {'group_started':0})
+            identity.assert_not_called();alerts.assert_not_called()
+
+class SegmentIsolationTests(unittest.TestCase):
+    """Comprobamos los nueve segmentos, su alcance exacto y la independencia de la recuperación."""
+    def test_segment_fixed_members(self):
+        self.assertEqual(len(M.SEGMENT_ACTIONS),9)
+        self.assertEqual(M.group_plan('VLAN_SEGMENT_120'),('HQ/trunk0.120','HQ/a120','HQ/ha-hq21','HQ/ha-hq23','HQ/s5bond0'))
+        self.assertEqual(M.group_plan('VLAN_SEGMENT_220'),('S1/trunk0.220','S1/a220','S1/ha-s121','S1/s5bond0'))
+        for a in M.SEGMENT_ACTIONS:
+            self.assertTrue(all(not x.endswith('/trunk0') and not x.endswith('/tr-sw') and 'ens33' not in x for x in M.group_plan(a)))
+
+    def fixture(self,site):
+        rows=[{'ifname':'br0','vlans':[{'vlan':1,'flags':['PVID','Egress Untagged']}]}]
+        tagged=[]
+        for vid,(s,ports) in M.SEGMENT_PORTS.items():
+            if s==site:
+                tagged.append({'vlan':vid})
+                rows.extend({'ifname':p,'vlans':[{'vlan':vid,'flags':['PVID','Egress Untagged']}]} for p in ports)
+        rows.append({'ifname':'tr-sw','vlans':tagged});return rows
+
+    def test_segment_rejects_shared_or_unknown_port(self):
+        for site in ('HQ','S1','S2'):
+            rows=self.fixture(site);self.assertTrue(M.segment_inventory(site,rows))
+            rows.append({'ifname':'foreign','vlans':[{'vlan':1}]})
+            with self.assertRaises(ValueError):M.segment_inventory(site,rows)
+        rows=self.fixture('HQ');next(r for r in rows if r['ifname']=='a120')['vlans'].append({'vlan':110})
+        with self.assertRaises(ValueError):M.segment_inventory('HQ',rows)
+
+    def test_segment_alert_selector(self):
+        self.assertEqual(M.group_alert_selectors('VLAN_SEGMENT_220'),{'S1/trunk0.220':{'alertname':'NETLAB360S04VLANAdminDown','phase':'s04','site':'S1','vlan':'220'}})
+
+    def test_segment_restore_independent_of_inventory(self):
+        key='HQ/a120';expected={'switch':{'namespace':[1,2],'master':'br0'}}
+        with patch.object(M,'link_identity',return_value=(expected['switch'],False)),patch.object(M,'segment_inventory',side_effect=AssertionError('must not check full inventory')):
+            self.assertFalse(M.group_target(None,{},key,expected))
+        with patch.object(M,'link_identity',return_value=({'namespace':[2,3]},False)):
+            with self.assertRaisesRegex(ValueError,'SEGMENT_RESTORE_PORT_CHANGED'):M.group_target(None,{},key,expected)
+
+    def test_segment_probe_uses_external_source_and_other_vlans(self):
+        with patch.object(M,'ns_identity',return_value=[1,2]),patch.object(M,'lan_address'),patch.object(M,'lan_probe') as probe,patch.object(M,'group_identity',return_value=({},False)):
+            M.segment_probes('VLAN_SEGMENT_120',False,{})
+        self.assertEqual([c.args for c in probe.call_args_list],[('nl360-s02-h-s2-320','10.70.20.20',False),('nl360-s02-h-hq-110','10.70.10.1',True),('nl360-s02-h-hq-130','10.70.30.1',True)])
+
+
+class FrontendServiceTests(unittest.TestCase):
+    """Contrastamos el destino fijo, evidencia de las dos sondas y rechazo de fuentes ajenas."""
+    def test_fixed_frontend_target(self):
+        self.assertEqual(M.SERVICE_ACTIONS,('HTTP_FRONTEND_DOWN',))
+        identity={'unit':M.HTTP_FRONT_UNIT};action=M.SERVICE_ACTIONS[0]
+        with patch.object(M,'resource_identity',side_effect=[(identity,True),(identity,False)]),patch.object(M,'output') as run:
+            M.set_resource(action,identity,False)
+        run.assert_called_once_with('/usr/bin/systemctl','stop',M.HTTP_FRONT_UNIT,timeout=20)
+
+    def test_alert_filter(self):
+        from datetime import datetime,timezone
+        stamp=datetime.now(timezone.utc).isoformat()
+        base={'alertname':'NETLAB360S08ProbeFailed','phase':'s08','laboratory':'netlab360-lab','job':'netlab360-s08-blackbox','observation':'service'}
+        rows=[{'labels':dict(base,probe_id=p),'activeAt':stamp,'state':'firing'} for p in M.FRONT_PROBES]
+        rows.extend([{'labels':dict(base,probe_id='s2-hq-http',synthetic='yes'),'activeAt':stamp,'state':'firing'},
+                     {'labels':dict(base,probe_id='s2-hq-http',alertname='NETLAB360S08ProbeAcquisitionFailed'),'activeAt':stamp,'state':'firing'}])
+        with patch.object(M,'frontend_prometheus',return_value={'alerts':rows}):
+            self.assertEqual(set(M.frontend_alert_rows()),M.FRONT_PROBES)
+
+    def test_guard_required(self):
+        from unittest.mock import Mock
+        guard=Mock();guard.active.return_value=False
+        with self.assertRaisesRegex(ValueError,'FRONT_FAULT_WINDOW_ENDED'):
+            M.wait_frontend_alert('a'*32,guard,{},0)
+
+    def test_both_fresh_alerts(self):
+        from unittest.mock import Mock
+        import time
+        guard=Mock();guard.active.return_value=True;start=time.time()
+        with patch.object(M,'frontend_identity',return_value=({},False)),patch.object(M,'frontend_alert_rows',return_value={p:('firing',start) for p in M.FRONT_PROBES}):
+            self.assertEqual(set(M.wait_frontend_alert('a'*32,guard,{},start)),M.FRONT_PROBES)

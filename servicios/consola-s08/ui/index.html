@@ -51,6 +51,7 @@
       <header class="topbar">
         <div class="header-brand"><button id="menu-toggle" class="secondary" type="button" aria-controls="navigation" aria-expanded="true" aria-label="Contraer menú"><svg class="menu-symbol" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="menu-line" d="M4 6h16"/><path class="menu-line middle" d="M4 12h16"/><path class="menu-line" d="M4 18h16"/></svg></button><strong class="header-title">CENTRO DE OPERACIONES DE RED</strong></div>
         <div class="header-account">
+          <span id="console-active-user" class="nl-active-user" hidden></span>
           <details id="refresh-menu" class="header-popover" hidden>
             <summary class="header-icon" aria-label="Actualización de datos" title="Actualización de datos"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5M4 13a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg></summary>
             <div class="header-popover-panel panel"><strong>Actualización de datos</strong><div id="refresh-slot" class="refresh-slot"><div id="refresh-controls" class="refresh-controls">
@@ -65,24 +66,27 @@
           </details>
           <details id="notification-menu" class="header-popover" hidden>
             <summary id="notification-bell" class="header-icon" aria-label="Notificaciones operacionales" title="Notificaciones operacionales"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="notification-badge" hidden></span></summary>
+            <!-- Separamos avisos, cobertura y controles autorizados dentro de la campana. -->
             <section class="header-popover-panel panel notification-panel" aria-labelledby="notification-heading">
               <h2 id="notification-heading">Notificaciones</h2>
               <p id="notification-counts" class="muted" role="status">Sin consulta.</p>
-              <div class="notification-controls"><label for="notification-filter">Mostrar <select id="notification-filter"><option value="current">Alertas actuales</option><option value="history">Recepciones históricas</option><option id="notification-security-option" value="security" hidden disabled>Seguridad</option><option value="context">Estado y diagnóstico</option></select></label><button id="notification-refresh" class="secondary" type="button">Actualizar</button></div>
+              <div class="notification-controls"><label for="notification-filter">Mostrar <select id="notification-filter"><option value="all">Todas</option><option value="current">Alertas actuales</option><option value="history">Recepciones históricas</option><option id="notification-security-option" value="security" hidden disabled>Seguridad</option><option value="context">Estado y diagnóstico</option></select></label><button id="notification-refresh" class="secondary notification-icon" type="button" aria-label="Actualizar" title="Actualizar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5M4 13a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/></svg></button><button id="notification-read-all" class="secondary notification-icon" type="button" disabled aria-label="Leer todas" title="Leer todas"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 6 2 2 3-4m-5 9 2 2 3-4m-5 9 2 2 3-4M11 6h10m-10 7h10m-10 7h10"/></svg></button></div>
               <p id="notification-status" role="status" class="muted"></p>
               <div id="notification-list" role="region" aria-label="Eventos operacionales" tabindex="0"></div>
+              <p><a href="/observability">Gestionar alertas vigentes en Observabilidad</a></p>
             </section>
           </details>
           <details id="session-panel" class="header-popover">
             <summary id="identity-label" class="header-icon" aria-label="Mi perfil" title="Mi perfil"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="3"/><path d="M5.5 18a7 7 0 0 1 13 0"/></svg></summary>
             <div class="account-details panel">
               <div class="own-profile-heading"><div class="own-avatar"><img id="session-photo" alt="Fotografía de perfil" hidden><span id="session-initial" aria-hidden="true">N</span></div><div class="own-profile-copy"><strong id="session-name"></strong><p id="session-email" class="muted" hidden></p></div></div>
-              <dl class="own-profile-meta"><dt>Identificador</dt><dd id="session-user"></dd><dt>Rol</dt><dd id="session-role"></dd><dt>Modo de operación</dt><dd><span class="mode" id="console-mode">Modo no confirmado</span></dd></dl>
+              <dl class="own-profile-meta"><dt>Usuario</dt><dd id="session-user"></dd><dt>Rol</dt><dd id="session-role"></dd><dt>Modo de operación</dt><dd><span class="mode" id="console-mode">Modo no confirmado</span></dd></dl>
               <div class="own-profile-expiry"><span class="muted">Vencimiento de sesión</span><strong id="session-expiry" aria-describedby="session-expiry-note"></strong><p id="session-expiry-note" class="muted">Por inactividad o límite máximo.</p></div>
               <a id="own-profile-link" class="own-profile-action" href="/identity-access" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg>Mi perfil</a>
-              <button id="logout" class="secondary own-profile-action" type="button" disabled><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>Cerrar sesión</button>
             </div>
           </details>
+          <button id="console-switch-user" class="header-icon" type="button" title="Cambiar usuario" aria-label="Cambiar usuario" hidden disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h15m-5-5 5 5-5 5M20 17H5m5-5-5 5 5 5"/></svg></button>
+          <button id="logout" class="header-icon" type="button" title="Cerrar sesión" aria-label="Cerrar sesión" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg></button>
         </div>
       </header>
       <!-- Contenedor principal con vistas independientes según la ruta activa. -->
@@ -135,8 +139,8 @@
         <section class="panel"><div class="nl-metric-heading"><h2>Recursos operacionales</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Resultado funcional y alcance medido de los recursos de la topología.</div></details></div><div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Recursos operacionales"><table class="dashboard-table nl-resource-table"><thead><tr><th scope="col">Recurso</th><th scope="col">Estado</th><th scope="col">Comprobación</th></tr></thead><tbody id="dashboard-rows"></tbody></table></div></section>
         <!-- Distinguimos duración actual y disponibilidad observada en ventana móvil. -->
         <section class="panel"><div class="nl-metric-heading"><h2>Sondas y disponibilidad observada</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Duración de la última sonda y ventana móvil real de cinco minutos. Las ventanas parciales se identifican y no acreditan el objetivo SLO.</div></details></div><div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Sondas y disponibilidad observada"><table class="dashboard-table nl-probe-table"><thead><tr><th scope="col">Sonda</th><th scope="col">Estado</th><th scope="col">Duración (ms)</th><th scope="col">Disponibilidad 5 min</th><th scope="col">Cobertura</th></tr></thead><tbody id="health-probe-rows"></tbody></table></div></section>
-        <!-- La tabla presenta estados de proceso, no certifica por sí sola salud funcional. -->
-        <section class="panel"><div class="nl-metric-heading"><h2>Servicios y dependencias</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Estado de procesos obtenido de systemd. En espera es normal para servicios bajo demanda o periódicos; activo no certifica la funcionalidad completa del servicio.</div></details></div><div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Servicios y dependencias"><table class="dashboard-table nl-service-table"><thead><tr><th scope="col">Componente</th><th scope="col">Estado del proceso</th></tr></thead><tbody id="health-service-rows"></tbody></table></div></section>
+        <!-- Separamos las versiones del proyecto de los estados de proceso. -->
+        <section class="panel"><div class="nl-metric-heading"><h2>Componentes y dependencias</h2><details class="nl-context-help"><summary aria-label="Información del indicador">?</summary><div>Versiones instaladas de las tecnologías directamente utilizadas por NETLAB360. Las fechas proceden de instalaciones locales acreditadas. El inventario integral de la VM y la información técnica se conservan en sus fuentes originales.</div></details></div><div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Componentes y dependencias"><table class="dashboard-table nl-service-table"><thead><tr><th scope="col">Componente</th><th scope="col">Versión</th><th scope="col">Última actualización</th></tr></thead><tbody id="health-service-rows"></tbody></table></div><p id="technology-status" class="muted" role="status">Sin inventario tecnológico vigente.</p><details class="summary"><summary>Estado de los servicios</summary><div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Estado de los servicios"><table class="dashboard-table"><thead><tr><th scope="col">Servicio</th><th scope="col">Estado del proceso</th><th scope="col">Evidencia</th><th scope="col">Alcance observado</th></tr></thead><tbody id="health-process-rows"></tbody></table></div><p class="muted">Separamos procesos, cobertura de adquisición y resultados de recursos. Un proceso activo no acredita por sí solo disponibilidad funcional. Los recursos compartidos no establecen causalidad.</p></details></section>
         <details class="panel summary">
           <summary>Información técnica de la aplicación</summary>
 
@@ -199,24 +203,29 @@
         <section id="rfc-view" hidden>
           <h1>Intervenciones supervisadas</h1>
           <section class="panel">
-            <h2 id="rfc-catalog-heading">Nueva solicitud</h2>
+            <h2 id="rfc-catalog-heading">Preparar intervención</h2>
             <p class="muted">La solicitud no modifica la red. Su autorización y ejecución se realizan por separado desde la administración local.</p>
             <label for="rfc-action">Escenario del catálogo</label>
-            <div class="action-row"><select id="rfc-action" disabled></select><button id="rfc-propose" type="button" disabled>Registrar solicitud</button><button id="rfc-reload" class="secondary" type="button" disabled>Actualizar</button></div>
-            <p id="rfc-selection" class="muted">Seleccione un escenario del catálogo.</p>
-            <dl id="rfc-context" class="own-profile-meta" aria-label="Contexto del escenario"></dl>
+            <div class="action-row"><select id="rfc-action" disabled></select><button id="rfc-propose" type="button" disabled>Preparar intervención</button></div>
+            <section class="rfc-description" aria-labelledby="rfc-description-heading">
+              <h3 id="rfc-description-heading">Detalles de la intervención</h3>
+              <p id="rfc-selection" class="muted">Seleccione un escenario del catálogo.</p>
+              <dl id="rfc-context" class="own-profile-meta" aria-label="Contexto del escenario"></dl>
+            </section>
             <p id="rfc-notice" role="status" aria-live="polite">Esperando la sesión.</p>
           </section>
+          <!-- Distinguimos pruebas ordinarias e intervenciones sujetas a autorización administrativa. -->
           <section class="panel" aria-labelledby="rfc-resilience-heading">
             <h2 id="rfc-resilience-heading">Alcances de resiliencia</h2>
             <p class="muted">Las pruebas ordinarias no modifican la configuración de red. Las intervenciones requieren autorización administrativa independiente.</p>
             <h3>Pruebas ordinarias del catálogo</h3><ul id="rfc-ordinary-tests"></ul>
-            <h3>Escenarios en evaluación</h3><ul id="rfc-extension-list"></ul>
-            <p class="muted">Los escenarios en evaluación no se pueden solicitar ni ejecutar desde este catálogo.</p>
+            <h3>Alcances y límites de las intervenciones</h3><ul id="rfc-extension-list"></ul>
+            <p class="muted">Esta lista es informativa. Use el selector superior para preparar únicamente las intervenciones disponibles; la ejecución requiere autorización administrativa.</p>
           </section>
+          <!-- Presentamos las solicitudes propias y, cuando corresponda, la cola de MASTER. -->
           <section id="rfc-own-panel" class="panel">
-            <h2>Solicitudes de la sesión</h2>
-            <div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Solicitudes de la sesión"><table class="dashboard-table"><thead><tr><th>Escenario</th><th>Estado</th><th>Vigencia</th><th>Identificador</th><th>Acción / referencia</th></tr></thead><tbody id="rfc-rows"></tbody></table></div>
+            <h2 id="rfc-own-heading">Solicitudes de la sesión</h2>
+            <div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Solicitudes y autorizaciones supervisadas" aria-labelledby="rfc-own-heading"><table class="dashboard-table"><thead><tr><th>Escenario</th><th>Estado</th><th>Vigencia</th><th>Identificador</th><th>Acción / referencia</th><th title="Desde consumo administrativo hasta verificación; no mide interrupción del tráfico">Tiempo de ejecución</th><th title="Inicio registrado del ciclo administrativo al consumir autorización">Fecha y hora de inicio</th></tr></thead><tbody id="rfc-rows"></tbody></table></div>
           </section>
           <!-- La trazabilidad transversal no incluye acciones ni comprobantes de sesión. -->
           <section id="rfc-audit-panel" class="panel" hidden>
@@ -370,10 +379,17 @@
             <div id="obs-cards" class="obs-window-grid"></div>
             <details class="obs-disclosure"><summary>Detalle de cobertura, presupuesto de error y burn rate</summary><div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Cobertura y presupuesto de error"><table class="dashboard-table obs-detail"><thead><tr><th>Ventana</th><th>Sonda</th><th>SLI</th><th>Adquiridas / nominal</th><th>Adq. correctas</th><th>Medidas</th><th>Éxitos</th><th>Presupuesto restante</th><th>Burn rate</th><th>Calidad / evaluación</th></tr></thead><tbody id="obs-windows"></tbody></table></div></details>
           </section>
+          <!-- Conservamos la atención de alertas vigentes independientemente de su lectura. -->
+          <section id="active-notification-panel" class="panel" aria-labelledby="active-notification-heading">
+            <h2 id="active-notification-heading">Gestión de alertas vigentes</h2>
+            <p class="muted">Las alertas se mantienen mientras la fuente las declare vigentes, aunque el aviso ya esté leído. Reconocer o coordinar atención no modifica la red.</p>
+            <p id="active-notification-status" role="status" class="muted">Sin consulta.</p>
+            <div class="dashboard-table-wrap" role="region" aria-label="Gestión de alertas vigentes" tabindex="0"><table class="dashboard-table"><thead><tr><th>Alerta</th><th>Recurso</th><th>Estado</th><th>Inicio</th><th>Atención</th><th>Acciones permitidas</th></tr></thead><tbody id="active-notification-rows"></tbody></table></div>
+          </section>
           <!-- Notificaciones recibidas de Alertmanager, independientes de los indicadores de sondas. -->
           <section class="panel" aria-label="Notificaciones de Alertmanager">
             <h2>Notificaciones de Alertmanager</h2><p class="muted">Historial de eventos recibidos; las activaciones anteriores no implican alertas vigentes. El ámbito determina la consulta.</p>
-            <div class="action-row"><label for="obs-scope">Ámbito <select id="obs-scope"><option value="operational">Operacional</option><option value="validation" hidden disabled>Validación sintética (operador)</option></select></label></div>
+            <div class="action-row"><label for="obs-scope">Ámbito <select id="obs-scope"><option value="operational">Operacional</option><option value="validation" hidden disabled>Validación sintética (operador)</option><option value="all" hidden disabled>Todas</option></select></label></div>
             <p id="obs-notify-status" role="status" aria-live="polite">Sin consulta de notificaciones.</p>
             <div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Notificaciones de observabilidad"><table class="dashboard-table"><thead><tr><th>Alerta</th><th>Sonda</th><th>Evento notificado</th><th>Inicio</th><th>Resolución</th><th>Recepción</th></tr></thead><tbody id="obs-notifications"></tbody></table></div>
           </section>
@@ -434,7 +450,7 @@
           </div>
         </section>
       </main>
-      <footer class="nl-copyright">© 2026 Ruben Enrique Cañizares Miranda · NETLAB360</footer>
+      <footer class="nl-copyright">© 2026 Ruben Enrique Cañizares Miranda · NETLAB360<span class="nl-product-version">Versión no disponible</span></footer>
     </div>
   </div>
   <!-- Vista temporal de recuperación de sesión antes de mostrar la consola. -->
@@ -443,7 +459,7 @@
     <h2 id="idle-title">¿Desea mantener su sesión?</h2>
     <p id="idle-description">Por seguridad, confirme que desea continuar.</p>
     <p class="muted">Tiempo restante</p>
-    <p id="idle-countdown" class="metric" data-state="unknown">01:00</p>
+    <p id="idle-countdown" class="metric" data-state="unknown" role="timer">01:00</p>
     <p id="idle-notice" role="status" aria-live="polite"></p>
     <div class="dialog-actions">
       <button id="idle-logout" type="button" class="secondary">Cerrar sesión</button>

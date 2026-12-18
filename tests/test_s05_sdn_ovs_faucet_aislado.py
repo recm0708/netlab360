@@ -51,6 +51,8 @@ class TestS05SDNIsolated(unittest.TestCase):
     def test_precheck_sin_recursos_ajenos(self):
         before = {"management": {"ens33": "UP", "route": "via"},
                   "docker": sorted(module.FRR), "namespaces": []}
+        # Sustituimos las operaciones privilegiadas y los archivos de estado
+        # para contrastar el aislamiento del despliegue SDN.
         with mock.patch.object(module, "STATE",
                                mock.Mock(exists=lambda: False, is_symlink=lambda: False)), \
              mock.patch.object(module, "CONFIG",

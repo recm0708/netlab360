@@ -74,9 +74,11 @@ def save(path,data):
         if tmp.exists(): tmp.unlink()
 
 
+# Esperamos hasta cinco segundos por el lock del ensayo de recuperación, sin admitir permisos inseguros ni concurrencia indefinida.
 @contextmanager
 def exclusive(path):
     fd=os.open(path,os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+    # El descriptor del bloqueo debe ser regular y privado; la espera acotada evita bloquear indefinidamente otro ensayo.
     try:
         s=os.fstat(fd)
         if not stat.S_ISREG(s.st_mode) or stat.S_IMODE(s.st_mode)!=0o600:
@@ -170,6 +172,7 @@ class Trial:
         self.event(d,"DRIFT_APPLIED",observed=DRIFT)
         return d
 
+    # Recuperamos solo estados admisibles y comprobamos que el costo observado vuelve a BASE; una restauración ya registrada debe seguir siendo verificable.
     def recover(self):
         d=self.load()
         if d["status"]=="RECOVERED":
@@ -210,6 +213,7 @@ def active(unit):
                           timeout=4,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0
 
 
+# Despachamos plan, ensayo, estado y recuperación desde fuentes protegidas, conservando el identificador de arranque y una salida negativa explícita.
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("op",choices=("plan","rehearse","status","recover"))
@@ -217,10 +221,13 @@ def main():
     a=p.parse_args()
     if os.geteuid()!=0: p.error("root required")
     os.umask(0o077)
+    # El ensayo de recuperación se vincula al boot ID y valida las rutas protegidas antes de crear o recuperar una transacción.
     try:
         secure(STATE,0o700,stat.S_ISDIR)
         secure(EXEC,0o755,stat.S_ISREG)
         boot=Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+        # Separamos la planificación de los ensayos protegidos y sus
+        # operaciones de recuperación vinculadas a una identidad persistente.
         if a.op=="plan":
             if a.run_id: p.error("unexpected run_id")
             result=plan()
@@ -231,6 +238,7 @@ def main():
             else:
                 rid=a.run_id
             t=Trial(STATE,rid,boot,protected=True)
+            # La exclusión mutua cubre preparación, armado del temporizador y recuperación para que no se intercalen transacciones del ensayo.
             with exclusive(STATE/"recovery.lock"):
                 if a.op=="rehearse":
                     d=t.prepare()

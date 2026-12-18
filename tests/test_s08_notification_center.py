@@ -51,6 +51,36 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual(result['records'][0]['route'], '/observability')
         self.assertNotIn('labels', result['records'][0])
 
+    def test_severity_comes_from_source(self):
+        for severity in ('critical', 'warning', 'info', 'unexpected'):
+            expected=severity if severity!='unexpected' else 'unknown'
+            result=C.project_current(active(item(severity=severity)),NOW,'OK')
+            self.assertEqual(result['records'][0]['severity'],expected)
+            h=historical();h['records'][0]['labels']['severity']=severity
+            self.assertEqual(C.project_history(h)['records'][0]['severity'],expected)
+        self.assertEqual(C.project_current(active(item()),NOW,'OK')['records'][0]['severity'],'unknown')
+
+    def test_router_detection_and_scope(self):
+        """Aceptamos detención de router de sede conocida y rechazamos etiquetas inconsistentes."""
+        labels={'alertname':'NETLAB360S04RouterStopped','phase':'s04','laboratory':'netlab360-lab','router':'R-S1','site':'S1','severity':'critical'}
+        row={'labels':labels,'state':'firing','activeAt':START}
+        result=C.project_current(active(row),NOW,'OK')
+        self.assertEqual(result['firing_count'],1)
+        self.assertEqual(result['records'][0]['resource'],'R-S1')
+        self.assertEqual(result['records'][0]['severity'],'critical')
+        for bad in ({'site':'HQ'},{'router':'R-OTHER'},{'laboratory':'foreign'},{'synthetic':'true'}):
+            self.assertEqual(C.project_current(active(dict(row,labels={**labels,**bad})),NOW,'OK')['transport'],'INVALID')
+
+    def test_backend_direct_detection(self):
+        """Acreditamos la sede y el recurso fijo de cada sonda y denegamos etiquetas cruzadas."""
+        labels={'alertname':'NETLAB360S08BackendUnreachable','phase':'s08','laboratory':'netlab360-lab','job':'netlab360-s08-backends','origin':'S2','module':'backend_s1','probe_id':'s2-backend-s1','backend':'BACKEND_S1','site':'S1','severity':'warning'}
+        row={'labels':labels,'state':'firing','activeAt':START}
+        result=C.project_current(active(row),NOW,'OK')
+        self.assertEqual(result['records'][0]['resource'],'BACKEND_S1')
+        self.assertEqual(result['records'][0]['route'],'/services')
+        for bad in ({'site':'HQ'},{'backend':'BACKEND_HQ'},{'job':'foreign'},{'synthetic':'true'}):
+            self.assertEqual(C.project_current(active(dict(row,labels={**labels,**bad})),NOW,'OK')['transport'],'INVALID')
+
     def test_source_unavailable(self):
         self.assertIsNone(C.project_current(None, NOW, 'UNAVAILABLE')['firing_count'])
         self.assertIsNone(C.project_history({'transport':'UNAVAILABLE'})['total'])

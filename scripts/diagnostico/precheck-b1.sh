@@ -69,6 +69,7 @@ names = subprocess.check_output(
     ["sudo", "docker", "network", "ls", "--format", "{{.Name}}"], text=True
 ).splitlines()
 for name in names:
+    # Consultamos el inventario IPAM real de cada red Docker antes de comparar subredes.
     data = json.loads(subprocess.check_output(["sudo", "docker", "network", "inspect", name], text=True))
     for item in data:
         for subnet in item.get("IPAM", {}).get("Config", []) or []:

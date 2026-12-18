@@ -40,6 +40,7 @@ for path in paths:
             db.execute("PRAGMA query_only=ON")
             assert db.execute("PRAGMA quick_check").fetchall() == [("ok",)]
     else:
+        # Contrastamos la cardinalidad del registro JSON sin modificar su contenido.
         data = json.loads(path.read_text())
         assert data["total"] == len(data["records"])
     assert hashlib.sha256(path.read_bytes()).hexdigest() == digest

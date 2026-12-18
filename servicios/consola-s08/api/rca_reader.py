@@ -23,6 +23,7 @@ FILENAME = "diagnostics.json"
 def load_contract():
     """Importar los módulos propios en un espacio de nombres aislado."""
 
+    # Creamos un paquete de carga local que comparte las fuentes RCA S07 y S08 sin depender de módulos externos homónimos.
     if PACKAGE not in sys.modules:
 
         s07 = ROOT / "scripts/s07"
@@ -105,6 +106,7 @@ def read_snapshot():
         os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     )
 
+    # Comprobamos el directorio y abrimos la publicación RCA mediante un descriptor relativo sin seguir enlaces.
     try:
 
         check_directory(os.fstat(directory), group)
@@ -137,6 +139,7 @@ def read_snapshot():
 def fetch_snapshot():
     """Distinguir indisponibilidad, ausencia e integridad inválida."""
 
+    # Una publicación todavía inexistente se distingue de una fuente inválida o temporalmente inaccesible.
     try:
 
         return read_snapshot(), "OK"

@@ -109,12 +109,15 @@ def interrupt(signum: int, _frame: object) -> None:
     raise InterruptedError(f"Señal recibida: {signum}; iniciar restauración")
 
 
+# Ensayamos la transición LACP 2-1-2 de HQ con rescate independiente y comprobaciones de disponibilidad antes de cancelarlo.
 def exercise() -> None:
     data = precheck()
     rescue = None
     changed = False
     saved_handlers: dict[int, object] = {}
     error = None
+    # Armamos la restauración de HQ y verificamos la identidad del miembro
+    # antes de reproducir la pérdida de redundancia.
     try:
         rescue = failsafe_arm()
         for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):

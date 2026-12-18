@@ -14,6 +14,7 @@ SPEC.loader.exec_module(MODULE)
 from netlab360_s08_slo_test import slo_contract as S
 
 
+# Contrastamos catálogo de sondas, políticas de ejecución y contratos de disponibilidad y presentación con fixtures de prueba.
 class SLOTests(unittest.TestCase):
     def test_catalog(self):
         rows = [S.probe(key) for key in S.PROBES]

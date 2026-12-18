@@ -112,6 +112,7 @@ class CustodyBootstrapTests(unittest.TestCase):
         storage.migrate_v3(self.directory)
         fixture.migration.migrate_v4(self.directory)
 
+    # Verificamos que la clave de custodia no se sobrescribe y que permisos abiertos o enlaces simbólicos impiden cargarla.
     def test_key_permissions_and_no_overwrite(self):
         key = custody.initialize_key(self.directory)
         self.assertEqual(len(key), 32)

@@ -1,3 +1,4 @@
+# Definimos el punto de acceso local del ejecutor de diagnóstico.
 [Unit]
 Description=NETLAB360 S08 - Socket local de diagnostico
 

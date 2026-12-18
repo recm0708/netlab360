@@ -77,6 +77,7 @@ def serve_connection(connection, allowed_uid):
     if uid != allowed_uid:
         return
 
+    # El broker limita el tamaño y formato de cada mensaje antes de procesar la consulta; las excepciones devuelven un resultado no válido.
     try:
         with connection.makefile("rb") as stream:
             raw = stream.readline(MAX_REQUEST + 1)
@@ -133,6 +134,7 @@ def main():
         close_fds=True,
     )
 
+    # El motor local debe estar listo dentro del plazo y el proceso hijo se recoge incluso si falla la consulta.
     try:
         deadline = time.monotonic() + 45
 
@@ -150,7 +152,7 @@ def main():
         else:
             raise RuntimeError("ENGINE_NOT_READY")
 
-        if version["version"] != "0.40.21":
+        if version["version"] != "0.40.22":
             raise RuntimeError("ENGINE_VERSION")
 
         if (

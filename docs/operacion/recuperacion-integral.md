@@ -134,9 +134,9 @@ El contrato del siguiente arranque se actualiza después de recuperar
 la infraestructura. La recuperación exige un contrato vigente; no cubre
 recursos incompatibles ni intervenciones inconclusas.
 
-La instalación desde cero, restauración independiente de respaldos,
-regresión con versiones actualizadas y aceptación funcional integral
-requieren comprobaciones separadas.
+Tras actualizar las tecnologías del proyecto verificamos un reinicio del invitado con consola disponible aproximadamente a los 32 segundos y recuperación autónoma completa a los 215 segundos. Comprobamos cinco etapas, cuatro contenedores, 21 espacios de nombres, ocho objetivos Prometheus, cinco sondas y dos backends vigentes. La salud final fue NORMAL. El reinicio del invitado no equivale al apagado físico del anfitrión.
+
+La instalación desde cero, restauración independiente de respaldos y aceptación funcional integral requieren comprobaciones separadas.
 
 
 ## Documentación relacionada
@@ -144,3 +144,15 @@ requieren comprobaciones separadas.
 - [Instalación y operación de NETLAB360](../../operacion/README.md).
 - [Convenciones de contribución](../../.github/CONTRIBUTING.md).
 - [Reglas de aceptación de GitHub](../gestion/reglas-aceptacion-github.md).
+
+### Recuperación del canal de aprobación RFC
+
+El catálogo protegido incorpora los dos sockets de aprobación web y sus
+plantillas de servicio: verificamos las 29 unidades y el complemento de
+consola antes de iniciar las etapas. Los sockets se inician en proveedores,
+primero identidad y después ejecución; no se instancian trabajadores ni se
+aplican intervenciones durante el arranque. La presencia de un trabajador
+RFC activo o un diario no terminal impide asumir quiescencia. Conservamos la
+activación web explícita y actualizamos conjuntamente el contrato de
+recuperación, la copia de fuente y el complemento antes del siguiente
+arranque. La validación de la reconstrucción real sigue siendo independiente.

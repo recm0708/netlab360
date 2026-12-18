@@ -68,6 +68,7 @@ class OperationalJobsTests(unittest.TestCase):
         self.assertTrue(all(r['execution_enabled'] for r in rows))
         self.assertEqual(self.client.get('/api/v1/debug/catalog').status_code,200)
 
+    # Comprobamos que SUPPORT solo recibe las cuatro combinaciones autorizadas de sondas breves y HTTP; una solicitud extensa no crea trabajos ni llama al transporte.
     def test_support_catalog_and_rejection(self):
         grant=self.grant('SUPPORT')
         response=self.client.get('/api/v1/jobs/catalog')
@@ -118,6 +119,15 @@ class OperationalJobsTests(unittest.TestCase):
         jobs_http.dispatch(self.directory,job['job_id'],self.transport,auth=self.auth(grant))
         self.assertEqual(self.transport_calls,[])
         self.assertEqual(self.rows('SELECT status FROM jobs'),[('CANCELLED',)])
+
+    def test_v6_job_permissions_and_revoked_queue(self):
+        """V6 admite trabajos autorizados y cancela reservas revocadas sin invocar el broker."""
+        from netlab360_accounts_candidate import identity_archive as archive, identity_idle as idle
+        archive.migrate_v5(self.directory)
+        idle.migrate_v6(self.directory)
+        self.test_revoked_queue_does_not_dispatch()
+        self.test_master_role_not_projected_to_operator()
+        self.assertEqual(self.transport_calls,[])
 
     def test_master_role_not_projected_to_operator(self):
         grant=self.grant('MASTER')

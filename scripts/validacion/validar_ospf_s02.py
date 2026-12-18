@@ -78,6 +78,7 @@ def wait_and_validate(pids: dict[str, str]) -> None:
     status = {}
     fib = False
     routes = []
+    # La convergencia exige tanto vecindades FULL como una FIB válida, dentro de una cantidad acotada de intentos.
     for attempt in range(1, 61):
         status = {name: full_count(name)[0] for name in C}
         if status == EXPECTED_FULL:

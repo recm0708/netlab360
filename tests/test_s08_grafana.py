@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "servicios/observabilidad/grafana"
 
 
+# Verificamos el contrato de Grafana de solo lectura, los diez paneles y el origen Prometheus, sin consultar un servicio real.
 class GrafanaTests(unittest.TestCase):
     def test_dashboard_contract(self):
         dashboard = json.loads((CONFIG / "dashboards/sondas.json").read_text())
@@ -58,11 +59,12 @@ class GrafanaTests(unittest.TestCase):
                         "User=netlab360-s08-grafana", "CapabilityBoundingSet="):
             self.assertIn(setting, unit)
 
+    # Contrastamos la unidad Grafana y su instalador con el prefijo privado, configuración y permisos esperados del servicio.
     def test_private_installation_prefix(self):
         prefix = "/opt/netlab360-grafana"
         unit = (ROOT / "operacion/plantillas/netlab360-s08-grafana.service").read_text()
-        self.assertIn(f"WorkingDirectory={prefix}/grafana-13.3.2", unit)
-        self.assertIn(f"--homepath={prefix}/grafana-13.3.2", unit)
+        self.assertIn(f"WorkingDirectory={prefix}/grafana-13.4.0", unit)
+        self.assertIn(f"--homepath={prefix}/grafana-13.4.0", unit)
         self.assertIn(f"--config={prefix}/grafana-config/grafana.ini", unit)
         config = configparser.ConfigParser(interpolation=None)
         config.read(CONFIG / "grafana.ini")
@@ -83,6 +85,8 @@ class GrafanaTests(unittest.TestCase):
             self.assertEqual(panels[i]["type"], "state-timeline")
             self.assertFalse(panels[i]["fieldConfig"]["defaults"]["custom"]["spanNulls"])
         self.assertEqual(panels[3]["fieldConfig"]["defaults"]["unit"], "ms")
+        # Verificamos las tablas de cobertura y sus transformaciones para
+        # conservar los denominadores y las muestras ausentes.
         for i, nominal in ((6, 30), (8, 90), (10, 360)):
             p = panels[i]
             self.assertEqual(p["type"], "table")
@@ -106,6 +110,8 @@ class GrafanaTests(unittest.TestCase):
     def test_sli_cards(self):
         dashboard = json.loads((CONFIG / "dashboards/sondas.json").read_text())
         panels = {p["id"]: p for p in dashboard["panels"]}
+        # Contrastamos dimensiones, ubicación y presentación de los
+        # indicadores y tablas de cobertura complementarias.
         for panel_id in (5, 7, 9):
             panel = panels[panel_id]
             self.assertEqual(panel["type"], "stat")

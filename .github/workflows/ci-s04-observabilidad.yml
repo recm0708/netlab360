@@ -54,17 +54,17 @@ jobs:
           docker run --rm --network none \
             --entrypoint=/bin/promtool \
             -v "$PWD:/repo:ro" -w /repo \
-            quay.io/prometheus/prometheus:v3.7.0 \
+            quay.io/prometheus/prometheus@sha256:d186bac2228c7c13e8e5f882c19239eaea083061282dc8e9586450fcea049bc9 \
             check config servicios/observabilidad/prometheus/s04-prometheus.yml
           docker run --rm --network none \
             --entrypoint=/bin/promtool \
             -v "$PWD:/repo:ro" -w /repo \
-            quay.io/prometheus/prometheus:v3.7.0 \
+            quay.io/prometheus/prometheus@sha256:d186bac2228c7c13e8e5f882c19239eaea083061282dc8e9586450fcea049bc9 \
             check rules servicios/observabilidad/prometheus/rules/s04-alerts.yml
           docker run --rm --network none \
             --entrypoint=/bin/promtool \
             -v "$PWD:/repo:ro" -w /repo \
-            quay.io/prometheus/prometheus:v3.7.0 \
+            quay.io/prometheus/prometheus@sha256:d186bac2228c7c13e8e5f882c19239eaea083061282dc8e9586450fcea049bc9 \
             test rules servicios/observabilidad/prometheus/tests/s04-alertas.test.yml
 
       - name: Garantizar limites de CI

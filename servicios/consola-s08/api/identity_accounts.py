@@ -109,11 +109,15 @@ def provision_account(directory, actor, password, code, key, username, role, *,
         passwords.validate_input(initial_password)
         if role in policy.PRIVILEGED:
             passwords.require_permanent(username, initial_password)
+    # Vinculamos la creación de cuenta a la sesión autorizada y a la reautenticación del actor dentro de la escritura.
     with mfa.transaction(directory) as db:
         if not _session_bound(db, actor, 'accounts:create', _binding):
             return None
         actor_role = _reauth(db, actor, password, code, key, 'accounts:create')
-        if not _allowed_target(actor_role, role) or db.execute('SELECT 1 FROM users WHERE username=?', (username,)).fetchone():
+        from . import identity_names
+        # Reservamos los alias previos para que una nueva generación no herede historia ni marcas.
+        if (not _allowed_target(actor_role, role) or identity_names.reserved(db, username) or
+                db.execute('SELECT 1 FROM users WHERE username=?', (username,)).fetchone()):
             return None
         # Generamos solo tras autorizar. Una excepción manual débil siempre caduca al primer acceso.
         generated = passwords.generate() if mode == 'random' else None
@@ -151,6 +155,7 @@ def set_account_enabled(directory, actor, password, code, key, target, enabled, 
     """No eliminar identidades ni bloquear MASTER; exigir MFA confirmado al habilitar ADMIN."""
     if type(enabled) is not bool:
         raise ValueError('INVALID_ENABLED')
+    # La habilitación o deshabilitación requiere permiso vigente y reautenticación antes de modificar la cuenta objetivo.
     with mfa.transaction(directory) as db:
         if not _session_bound(db, actor, 'accounts:enable', _binding):
             return False
@@ -183,6 +188,7 @@ def assign_role(directory, actor, password, code, key, target, new_role, *, _bin
     """Revisar origen y destino; rechazar promoción a ADMIN sin MFA confirmado."""
     if type(new_role) is not str or new_role not in policy.ROLES:
         raise ValueError('INVALID_ROLE')
+    # La asignación de rol se revalida dentro de la transacción para impedir que un permiso anterior autorice el cambio.
     with mfa.transaction(directory) as db:
         if not _session_bound(db, actor, 'accounts:assign', _binding):
             return False
@@ -252,6 +258,7 @@ def reset_with_mode(directory, actor, password, code, key, target, *, mode,
             raise ValueError('INVALID_PASSWORD_MODE')
     else:
         passwords.validate_input(initial_password)
+    # La recuperación administrativa exige autorización de la sesión y del actor antes de preparar el factor de la cuenta objetivo.
     with mfa.transaction(directory) as db:
         if not _session_bound(db, actor, 'accounts:recover', _binding):
             return None
@@ -303,6 +310,7 @@ def _can_enroll(db, username, row):
 
 def start_enrollment(directory, username, password, key):
     """Entregar una semilla al titular; no reemplazar MFA confirmado ni reabrir MASTER por esta vía."""
+    # La preparación de MFA comprueba la cuenta, su estado y la autorización de enrolamiento antes de entregar el candidato.
     with mfa.transaction(directory) as db:
         row = _account(db, username)
         now = mfa._now()
@@ -323,6 +331,7 @@ def start_enrollment(directory, username, password, key):
 
 def confirm_enrollment(directory, username, password, code, key):
     """Confirmar un enrolamiento no maestro con TOTP y entregar recuperación una vez."""
+    # La confirmación de enrolamiento rechaza cuentas no elegibles antes de validar y activar el factor pendiente.
     with mfa.transaction(directory) as db:
         row = _account(db, username)
         now = mfa._now()

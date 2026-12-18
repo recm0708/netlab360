@@ -59,6 +59,7 @@ def read_sdn(connected=True, stamp=None):
             "flow_count": 25 if connected else None}
 
 
+# Contrastamos la extensión de telemetría LACP/SDN con la compatibilidad del observador FIB anterior, mediante sustitutos.
 class TestNocExtendedSources(unittest.TestCase):
     def test_root_observed_bond_real_8023ad(self):
         alias = "S05_HQ_0000000000000000"

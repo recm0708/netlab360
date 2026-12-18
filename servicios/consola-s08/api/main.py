@@ -11,12 +11,13 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .models import ApiError, Capabilities, Health
+from . import recovery_gate as gate
 
 HOST = "127.0.0.1"
 PORT = 9140
 
 
-def create_app(directory: Path | None = None, *, job_transport=None, job_stream=None, console_port=9140, rfc_transport=None, identity_key=None) -> FastAPI:
+def create_app(directory: Path | None = None, *, job_transport=None, job_stream=None, console_port=9140, rfc_transport=None, identity_key=None, identity_rename_enabled=False, rfc_approval_transport=None) -> FastAPI:
     """Crear la API de arranque o habilitar identidades sobre una base v2 explícita."""
     if os.geteuid() == 0:
         raise RuntimeError("S08_ROOT_FORBIDDEN")
@@ -29,6 +30,9 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
     # La clave explícita selecciona v4: nunca activar autenticación nueva por detección implícita.
     if identity_key is not None and directory is None:
         raise ValueError("IDENTITY_STORAGE_REQUIRED")
+    # El esquema v7 no habilita cambios de cuenta por sí solo; exigimos una decisión del despliegue dedicado.
+    if type(identity_rename_enabled) is not bool or (identity_rename_enabled and (identity_key is None or console_port != 9140)):
+        raise ValueError("INVALID_IDENTITY_RENAME_MODE")
     # Solo el despliegue dedicado habilita el transporte de propuestas.
     rfc_flag=os.environ.get("NETLAB360_S08_SUPERVISED_RFC", "0")
     if rfc_flag not in ("0", "1"):
@@ -38,6 +42,12 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
     if rfc_transport is not None and directory is None:
         raise ValueError("RFC_STORAGE_REQUIRED")
 
+    if rfc_approval_transport is not None and (
+        directory is None or identity_key is None
+        or rfc_transport is None or console_port != 9140
+    ):
+        raise ValueError("INVALID_RFC_APPROVAL_CONFIGURATION")
+
     app = FastAPI(title="NETLAB360 API", version="0.1.0",
                   docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -46,7 +56,11 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
     @app.middleware("http")
     async def response_headers(request: Request, call_next):
         # Las respuestas no deben quedar en cachés ni interpretarse como HTML.
-        response = await call_next(request)
+        # La guarda es adicional a RBAC: durante recuperación no se ejecutan rutas operacionales.
+        if gate.enabled() and not gate.allowed(request.method, request.url.path, gate.state()):
+            response = JSONResponse({'error':'RECOVERY_NOT_READY'},status_code=503)
+        else:
+            response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -84,6 +98,7 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
                             advisory_enabled=directory is not None,
                             frontend_enabled=directory is not None)
 
+    # El registro de rutas de autenticación selecciona un único esquema según el material de identidad disponible; no mezcla login legado y V4.
     if directory is not None:
         if identity_key is None:
             from .auth_http import register
@@ -93,7 +108,7 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
             from fastapi.exceptions import RequestValidationError
             from .identity_http import register_identity
             app.state.identity_v4_enabled = True
-            register_identity(app, directory, identity_key)
+            register_identity(app, directory, identity_key, rename_enabled=identity_rename_enabled)
 
             @app.exception_handler(RequestValidationError)
             async def invalid_identity_request(request, exc):
@@ -101,6 +116,8 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
                 return JSONResponse(ApiError(error="BAD_REQUEST").model_dump(mode="json"),status_code=400)
         from .health_http import register_health
         register_health(app, directory)
+        from .technology_http import register_technology
+        register_technology(app, directory)
         from .source_http import register_sources
         acquire = register_sources(app, directory)
         from .rca_http import register_rca
@@ -110,7 +127,7 @@ def create_app(directory: Path | None = None, *, job_transport=None, job_stream=
         from .rag_http import register_rag
         register_rag(app, directory)
         from .rfc_http import register_rfc
-        register_rfc(app, directory, rfc_transport)
+        register_rfc(app, directory, rfc_transport, rfc_approval_transport)
         from .debug_http import register_debug
         register_debug(app, directory, acquire, health, capabilities)
         from .history_http import register_history

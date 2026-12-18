@@ -102,6 +102,7 @@ def install(source, destination, mode="0644", group="root"):
         raise ValueError("INSTALL_DIGEST")
 
 
+# Creamos o verificamos una cuenta de servicio sin login ni directorio personal y exigimos que su contraseña permanezca bloqueada.
 def account():
     try:
         user = pwd.getpwnam(ACCOUNT)
@@ -174,6 +175,7 @@ def check_windows(evidence):
     from api import slo_window as W, slo_contract as S
     end = round(time.time(), 3)
     rows = []
+    # Las ventanas contrastan series de disponibilidad de scrape y éxito de sonda por identificador, sin confundir ausencia de datos con fallo.
     for minutes in S.WINDOWS_MIN:
         selector = '{job="netlab360-s08-blackbox"}[' + str(minutes) + 'm]'
         sources = []
@@ -218,7 +220,7 @@ def resume_installation(stage):
     secure(PROM_SECRET, os.getuid(), None, 0o600, "regular file")
     for name in ("webhook.secret", "web.yml", "alertmanager.yml"):
         secure(INSTALL / name, 0, user.pw_gid, 0o640, "regular file")
-    binary = P["package"](stage, "prometheus-alertmanager", "0.28.1+ds-3",
+    binary = P["release_binary"](stage, "prometheus-alertmanager", "0.35.1",
                           ("prometheus-alertmanager", "alertmanager"), CACHE)
     share = P["alertmanager_share"](binary)
     mapping = {INSTALL / "alertmanager": (binary, 0o755),
@@ -279,17 +281,23 @@ def delivery_diagnostics(password, run_id=None):
     return result
 
 
-def main(evidence, resume=False):
+# La instalación de alertas comprueba identidad de configuración y adquisición previa antes de preparar cambios y evidencias privadas.
+def main(evidence, resume=False, profile="historico"):
+    # Compartimos las rutas autorizadas del desplegador de sondas.
+    config = (
+        CONFIG if profile == "historico"
+        else D["config_for_profile"](profile, Path.home())
+    )
     os.umask(0o077)
     evidence.mkdir(mode=0o700)
-    original = CONFIG.read_bytes()
-    mode = CONFIG.stat().st_mode & 0o777
-    if CONFIG.is_symlink() or CONFIG.stat().st_uid != os.getuid():
+    original = config.read_bytes()
+    mode = config.stat().st_mode & 0o777
+    if config.is_symlink() or config.stat().st_uid != os.getuid():
         raise ValueError("CONFIG_OWNERSHIP")
     if "netlab360-s08-blackbox" not in original.decode() or not D["target_check"](True):
         raise ValueError("BASELINE_TARGETS")
     flags = query("/api/v1/status/flags")
-    if (flags["config.file"] != str(CONFIG)
+    if (flags["config.file"] != str(config)
             or flags["storage.tsdb.path"] != str(Path.home() / "netlab360-bootstrap/prometheus/s04/data")
             or flags["storage.tsdb.retention.time"] != "180d"):
         raise ValueError("PROMETHEUS_IDENTITY")
@@ -312,6 +320,7 @@ def main(evidence, resume=False):
     stage.chmod(0o755)
     created = []
     applied = None
+    # La instalación prepara o reanuda recursos controlados y conserva la posibilidad de recuperar la configuración anterior ante errores.
     try:
         if resume:
             user, password = resume_installation(stage)
@@ -319,7 +328,7 @@ def main(evidence, resume=False):
             password = secrets.token_urlsafe(32)
             webhook = secrets.token_urlsafe(32)
             digest = bcrypt_hash(password)
-            binary = P["package"](stage, "prometheus-alertmanager", "0.28.1+ds-3",
+            binary = P["release_binary"](stage, "prometheus-alertmanager", "0.35.1",
                               ("prometheus-alertmanager", "alertmanager"), CACHE)
             share = P["alertmanager_share"](binary)
             user = account()
@@ -378,9 +387,9 @@ def main(evidence, resume=False):
         final_path = evidence / "prometheus-final.yml"
         final_path.write_bytes(final)
         print(run([str(PROMTOOL), "check", "config", str(final_path)]).stdout, flush=True)
-        if CONFIG.read_bytes() != original:
+        if config.read_bytes() != original:
             raise RuntimeError("CONFIG_CHANGED_CONCURRENTLY")
-        D["write_atomic"](CONFIG, final, mode)
+        D["write_atomic"](config, final, mode)
         applied = final
         reload(pid, True)
         wait(destination_ready, timeout=45)
@@ -394,9 +403,9 @@ def main(evidence, resume=False):
         candidate_path = evidence / "prometheus-candidate.yml"
         candidate_path.write_bytes(candidate)
         print(run([str(PROMTOOL), "check", "config", str(candidate_path)]).stdout, flush=True)
-        if CONFIG.read_bytes() != final:
+        if config.read_bytes() != final:
             raise RuntimeError("CONFIG_CHANGED_CONCURRENTLY")
-        D["write_atomic"](CONFIG, candidate, mode)
+        D["write_atomic"](config, candidate, mode)
         applied = candidate
         reload(pid, True)
         wait(destination_ready, timeout=45)
@@ -419,15 +428,16 @@ def main(evidence, resume=False):
         P["write"](evidence / "entrega-validacion.json", {"source": "PROMETHEUS_ALERTMANAGER_REAL",
                                                           "synthetic": True, "records": records})
         print("PROMETHEUS_ALERTMANAGER_WEBHOOK_RESOLVED=OK", flush=True)
-        if CONFIG.read_bytes() != candidate:
+        if config.read_bytes() != candidate:
             raise RuntimeError("CONFIG_CHANGED_CONCURRENTLY")
-        D["write_atomic"](CONFIG, final, mode)
+        D["write_atomic"](config, final, mode)
         applied = final
         reload(pid, True)
         wait(destination_ready, timeout=45)
         rules = query("/api/v1/rules")["groups"]
         if {g["name"]: len(g["rules"]) for g in rules} != {
-                "netlab360-s04-seguridad-de-observacion": 4, "netlab360-s08-sondas": 3}:
+                "netlab360-s04-seguridad-de-observacion": 5, "netlab360-s08-sondas": 3,
+                "netlab360-s08-backends": 2}:
             raise ValueError("RULES_NOT_PRESERVED")
         P["write"](evidence / "historial-operacional.json", inspect("operational"))
         check_windows(evidence)
@@ -436,7 +446,7 @@ def main(evidence, resume=False):
             raise RuntimeError("PROMETHEUS_RESTARTED")
         if not all(P["active"](name) for name in (RECEIVER, AM, *D["UNITS"])):
             raise RuntimeError("SERVICE_EXITED")
-        print("ALERTMANAGER_OPERACIONAL=OK REGLAS=7/7 TARGETS=6/6", flush=True)
+        print("ALERTMANAGER_OPERACIONAL=OK REGLAS=10/10 TARGETS=8/8", flush=True)
     except BaseException:
         if password is not None and P["active"](AM):
             try:
@@ -447,9 +457,9 @@ def main(evidence, resume=False):
             log = sudo("/usr/bin/journalctl", "-u", name, "--no-pager", "-n", "40", check=False)
             (evidence / (name + ".log")).write_text(log.stdout)
         if applied is not None:
-            if CONFIG.read_bytes() != applied:
+            if config.read_bytes() != applied:
                 raise RuntimeError("ROLLBACK_CONFIG_CHANGED_CONCURRENTLY")
-            D["write_atomic"](CONFIG, original, mode)
+            D["write_atomic"](config, original, mode)
             reload(pid, True)
             print("PROMETHEUS_ROLLBACK=OK", flush=True)
         for name in reversed(created):
@@ -460,6 +470,14 @@ def main(evidence, resume=False):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != "--resume"):
-        raise SystemExit("Uso: desplegar_alertas.py EVIDENCIAS [--resume]")
-    main(Path(sys.argv[1]), resume=len(sys.argv) == 3)
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("evidencias", type=Path)
+    parser.add_argument("--resume", action="store_true")
+    parser.add_argument(
+        "--perfil", choices=("historico", "limpio"),
+        default="historico"
+    )
+    args = parser.parse_args()
+    main(args.evidencias, resume=args.resume, profile=args.perfil)

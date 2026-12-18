@@ -54,6 +54,7 @@ def confirm(directory, pending, password, code, key):
     if type(pending) is not Recovery or pending.used:
         return None
     username = pending.username
+    # La recuperación supervisada contrasta la vinculación vigente, el plazo y los factores sin cambiar rol ni contraseña.
     with mfa.transaction(directory) as db:
         now = mfa._now()
         binding = _binding(db, username)

@@ -314,6 +314,8 @@ print("CLEAN_ISOLATED_CASES=3/3")
             "NOT_STARTED", "UNAVAILABLE", "INVALID"
         ):
 
+            # Contrastamos las respuestas del lector ante estados no
+            # disponibles sin convertirlos en observaciones válidas.
             with self.subTest(status=status):
 
                 result = reader.response(
@@ -346,6 +348,8 @@ print("CLEAN_ISOLATED_CASES=3/3")
             SimpleNamespace(**info), 42
         )
 
+        # Rechazamos directorios con propietario, grupo o tipo incompatibles
+        # con la custodia protegida.
         for key, value in (
             ("st_uid", 1000),
             ("st_gid", 43),
@@ -377,6 +381,8 @@ print("CLEAN_ISOLATED_CASES=3/3")
             SimpleNamespace(**info), 42
         )
 
+        # Contrastamos archivos con enlaces, tamaños, propietarios y modos
+        # incompatibles con el contrato del lector.
         for key, value in (
             ("st_uid", 1000),
             ("st_gid", 43),
@@ -401,12 +407,16 @@ print("CLEAN_ISOLATED_CASES=3/3")
 
         value = snapshot()
 
+        # Preparamos un directorio temporal para comprobar la adquisición del
+        # corte RCA fuera de las rutas operacionales.
         with tempfile.TemporaryDirectory() as tmp:
 
             directory = Path(tmp)
 
             file = directory / reader.FILENAME
 
+            # Aislamos las comprobaciones de custodia para evaluar el
+            # comportamiento del lector ante archivos controlados.
             with patch.object(
                 reader, "DIRECTORY", directory
             ), patch.object(
@@ -450,6 +460,8 @@ print("CLEAN_ISOLATED_CASES=3/3")
 
         value["network_mutations_authorized"] = True
 
+        # Serializamos un corte RCA canónico para contrastar su lectura
+        # mediante un archivo temporal.
         with tempfile.TemporaryDirectory() as tmp:
 
             directory = Path(tmp)
@@ -508,6 +520,7 @@ print("CLEAN_ISOLATED_CASES=3/3")
             )
 
 
+# Verificamos el acceso HTTP al RCA y sus resultados de solo lectura con credenciales sintéticas y fuentes sustituidas.
 @unittest.skipUnless(
     AVAILABLE and os.geteuid() != 0,
     "API S08 con dependencias y usuario sin root"
@@ -625,6 +638,8 @@ class RcaHttpTests(unittest.TestCase):
 
         self.login("viewer")
 
+        # Rechazamos parámetros de consulta arbitrarios antes de acceder al
+        # proveedor RCA.
         with patch.object(reader, "collect") as collect:
 
             for query in (
@@ -649,6 +664,8 @@ class RcaHttpTests(unittest.TestCase):
 
         self.login("operator")
 
+        # Comprobamos que los métodos HTTP mutadores no puedan activar la
+        # adquisición de diagnóstico.
         with patch.object(reader, "collect") as collect:
 
             for method in (

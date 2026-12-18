@@ -19,6 +19,7 @@ validator = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(validator)
 
 
+# Validamos el inventario aislado S02, incluidos solapamientos y entradas Docker sin configuración, sin depender de una red real.
 class S02IpamValidationTests(unittest.TestCase):
     def quiet_static(self):
         with contextlib.redirect_stdout(io.StringIO()):

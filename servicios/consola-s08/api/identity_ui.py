@@ -7,6 +7,7 @@ from starlette.concurrency import run_in_threadpool
 
 from . import identity_sessions as sessions
 from .identity_http import COOKIE
+from .ui_http import render_product_version
 
 UI = Path(__file__).resolve().parents[1] / 'ui'
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; "
@@ -23,6 +24,7 @@ def register_identity_ui(app, directory):
         # Las imágenes QR se reciben por JSON y se muestran como PNG local; no hay scripts en línea.
         from .identity_navigation import allowed_pages
         source = (UI / 'identity-access.html').read_text(encoding='utf-8')
+        source = render_product_version(source)
         anchor = '<html lang="es">'
         if source.count(anchor) != 1:
             raise ValueError('IDENTITY_HTML_CONTRACT')

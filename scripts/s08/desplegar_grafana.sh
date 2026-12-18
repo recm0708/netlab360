@@ -10,9 +10,9 @@ test -d "$EVIDENCE"
 cd "$(dirname "$0")/../.."
 ROOT="$PWD"
 CACHE="$HOME/netlab360-bootstrap/s08/paquetes/s08-008"
-VERSION=13.3.2
-FILE=grafana_13.3.2_44555861735_linux_amd64.tar.gz
-DIGEST=e6f06cf4ad96a4809294c2e78d3ebe6bc42a79bff36ffe35eefbe502fc19aa87
+VERSION=13.4.0
+FILE=grafana_13.4.0_47910217634_linux_amd64.tar.gz
+DIGEST=536489fe267a1679697abd4b389223e0ed3a58a94837590ca4cf422ffe8c8d23
 URL="https://dl.grafana.com/grafana/release/$VERSION/$FILE"
 ACCOUNT=netlab360-s08-grafana
 UNIT=netlab360-s08-grafana.service

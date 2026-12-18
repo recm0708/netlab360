@@ -24,7 +24,10 @@ ACCOUNT = PILOT["ACCOUNT"]
 INSTALL = Path("/usr/local/libexec/netlab360/s08-observacion")
 RUNTIME = Path("/run/netlab360-s08-observacion")
 HOME = Path.home()
-CONFIG = HOME / "netlab360-bootstrap/s06/recuperacion-prometheus-20261122_232957/prometheus-runtime.yml"
+config_for_profile = runpy.run_path(
+    str(REPO / "scripts/s08/perfil_prometheus.py")
+)["config_for_profile"]
+CONFIG = config_for_profile("historico", HOME)
 PROMTOOL = HOME / "netlab360-bootstrap/prometheus/bin/promtool"
 CACHE = HOME / "netlab360-bootstrap/s08/paquetes/s08-008"
 JOB = "netlab360-s08-blackbox"
@@ -56,6 +59,34 @@ def promql(expression, end=None):
     return query("/api/v1/query", params)
 
 
+def render_backends(original):
+    """Insertamos el job al final de scrape_configs, preservando otras secciones YAML."""
+    if original.count("scrape_configs:\n") != 1 or S.BACKEND_JOB in original:
+        raise ValueError("BACKEND_CONFIG")
+    head, tail = original.split("scrape_configs:\n", 1)
+    import re
+    boundary = re.search(r"(?m)^[A-Za-z_][A-Za-z_0-9]*:\s*(?:#.*)?$", tail)
+    block, remainder = (tail[:boundary.start()],tail[boundary.start():]) if boundary else (tail,"")
+    job="\n  - job_name: "+S.BACKEND_JOB+"\n    scrape_interval: 10s\n    scrape_timeout: 8s\n    static_configs:\n"
+    for identifier in S.BACKEND_PROBES:
+        row=S.backend_probe(identifier)
+        job += ('      - targets: ["127.0.0.1:9116"]\n'
+                '        labels:\n'
+                f'          probe_id: "{identifier}"\n'
+                '          origin: "S2"\n'
+                f'          module: "{row["module"]}"\n'
+                f'          backend: "{row["backend"]}"\n'
+                f'          site: "{row["site"]}"\n'
+                '          laboratory: netlab360-lab\n'
+                f'          probe_path: "/probe/{identifier}"\n')
+    job += ('    relabel_configs:\n'
+            '      - source_labels: [probe_path]\n'
+            '        target_label: __metrics_path__\n'
+            '      - action: labeldrop\n'
+            '        regex: probe_path\n')
+    return head+"scrape_configs:\n"+block.rstrip()+"\n"+job+("\n"+remainder if remainder else "")
+
+
 def render(original):
     """Preservar íntegramente el YAML S04; añadir solo un archivo y un job."""
     if original.count("rule_files:\n") != 1 or original.count("scrape_configs:\n") != 1:
@@ -74,13 +105,13 @@ def render(original):
                    f'          module: "{row["module"]}"\n'
                    '          laboratory: netlab360-lab\n'
                    f'          probe_path: "/probe/{identifier}"\n')
-    return result + (
+    return render_backends(result + (
         '    relabel_configs:\n'
         '      - source_labels: [probe_path]\n'
         '        target_label: __metrics_path__\n'
         '      - action: labeldrop\n'
         '        regex: probe_path\n'
-    )
+    ))
 
 
 def write_atomic(path, data, mode):
@@ -111,9 +142,11 @@ def target_check(new):
     if len(base) != 1 or base[0]["health"] != "up":
         return False
     probes = [x for x in rows if x["labels"].get("job") == JOB]
-    return (not probes if not new else
+    backends = [x for x in rows if x["labels"].get("job") == S.BACKEND_JOB]
+    return (not probes and not backends if not new else
             len(probes) == 5 and {x["labels"].get("probe_id") for x in probes} == set(S.PROBES)
-            and all(x["health"] == "up" for x in probes))
+            and len(backends) == 2 and {x["labels"].get("probe_id") for x in backends} == set(S.BACKEND_PROBES)
+            and all(x["health"] == "up" for x in probes + backends))
 
 
 def wait(predicate, timeout=35):
@@ -149,14 +182,19 @@ def cleanup(created):
     # Conservar instalación y runtime para diagnóstico; nunca borrar datos del laboratorio.
 
 
-def main(evidence):
+def main(evidence, profile="historico"):
+    # Conservamos el perfil histórico y seleccionamos el limpio explícitamente.
+    config = (
+        CONFIG if profile == "historico"
+        else config_for_profile(profile, HOME)
+    )
     evidence.mkdir(mode=0o700)
-    original = CONFIG.read_bytes()
-    mode = CONFIG.stat().st_mode & 0o777
-    if CONFIG.is_symlink() or CONFIG.stat().st_uid != os.getuid():
+    original = config.read_bytes()
+    mode = config.stat().st_mode & 0o777
+    if config.is_symlink() or config.stat().st_uid != os.getuid():
         raise ValueError("CONFIG_OWNERSHIP")
     flags = query("/api/v1/status/flags")
-    if (flags["config.file"] != str(CONFIG)
+    if (flags["config.file"] != str(config)
             or flags["storage.tsdb.path"] != str(HOME / "netlab360-bootstrap/prometheus/s04/data")
             or flags["storage.tsdb.retention.time"] != "180d"):
         raise ValueError("PROMETHEUS_IDENTITY")
@@ -178,8 +216,9 @@ def main(evidence):
     stage.chmod(0o755)
     created = []
     changed = False
+    # El despliegue de sondas prepara binarios y archivos con permisos explícitos antes de activar las unidades y verificar su adquisición.
     try:
-        binary = PILOT["package"](stage, "prometheus-blackbox-exporter", "0.26.0-2",
+        binary = PILOT["release_binary"](stage, "prometheus-blackbox-exporter", "0.30.0",
                                   ("prometheus-blackbox-exporter", "blackbox_exporter"), CACHE)
         for directory in (INSTALL, INSTALL / "consola", INSTALL / "consola/api"):
             sudo("/usr/bin/install", "-d", "-o", "root", "-g", "root", "-m", "0755", str(directory))
@@ -197,6 +236,7 @@ def main(evidence):
             if hashlib.sha256(source.read_bytes()).digest() != hashlib.sha256(dest.read_bytes()).digest():
                 raise ValueError("INSTALL_DIGEST")
         sudo("/usr/bin/install", "-d", "-o", "root", "-g", ACCOUNT, "-m", "0750", str(RUNTIME))
+        # Cada origen usa su namespace y su rango ICMP real para decidir los privilegios necesarios sin alterar el sysctl observado.
         for origin in ("HQ", "S2"):
             ns = C.ENDPOINTS[origin].namespace
             sudo("/usr/bin/install", "-d", "-o", ACCOUNT, "-g", ACCOUNT, "-m", "0700", str(RUNTIME / origin.lower()))
@@ -219,21 +259,21 @@ def main(evidence):
         created.append(name)
         unit(name, ["/usr/bin/python3", "-I", "-B", str(INSTALL / "sondas_continuas.py"), "gateway"])
         wait(lambda: PILOT["active"](name) and not free(None, 9116))
-        for identifier in S.PROBES:
+        for identifier in (*S.PROBES, *S.BACKEND_PROBES):
             with OPEN.open("http://127.0.0.1:9116/probe/" + identifier, timeout=8) as response:
                 body = response.read(65537)
             if b"probe_success 1\n" not in body:
                 raise ValueError("INITIAL_PROBE_FAILED:" + identifier)
             (evidence / (identifier + ".prom")).write_bytes(body)
-        print("ADQUISICION_CONTINUA_ENDPOINTS=5/5", flush=True)
+        print("ADQUISICION_CONTINUA_ENDPOINTS=7/7 | SLO=5 | BACKENDS=2", flush=True)
         candidate = render(original.decode()).encode()
         candidate_path = evidence / "prometheus-candidate.yml"
         candidate_path.write_bytes(candidate)
         print(run([str(PROMTOOL), "check", "config", str(candidate_path)]).stdout, flush=True)
-        if CONFIG.read_bytes() != original:
+        if config.read_bytes() != original:
             raise RuntimeError("CONFIG_CHANGED_CONCURRENTLY")
         changed = True
-        write_atomic(CONFIG, candidate, mode)
+        write_atomic(config, candidate, mode)
         reload(pid, True)
         # Aceptar al menos dos scrapes reales y preservar series originales de S04.
         def sample_count():
@@ -259,21 +299,21 @@ def main(evidence):
         PILOT["write"](evidence / "ventanas-reales.json", {"source": "PROMETHEUS_REAL", "windows": observations})
         rules = query("/api/v1/rules")["groups"]
         if {g["name"]: len(g["rules"]) for g in rules} != {
-                "netlab360-s04-seguridad-de-observacion": 4, "netlab360-s08-sondas": 3}:
+                "netlab360-s04-seguridad-de-observacion": 5, "netlab360-s08-sondas": 3, "netlab360-s08-backends": 2}:
             raise ValueError("RULES_NOT_PRESERVED")
         if not all(PILOT["active"](name) for name in UNITS):
             raise RuntimeError("OBSERVATION_SERVICE_EXITED")
         if int(run(["/usr/bin/systemctl", "show", "netlab360-s04-prometheus.service",
                     "--property=MainPID", "--value"]).stdout) != pid:
             raise RuntimeError("PROMETHEUS_RESTARTED")
-        print("PROMETHEUS_RELOAD=OK TARGETS=6/6 REGLAS=7/7 VENTANAS_REALES=5/5", flush=True)
+        print("PROMETHEUS_RELOAD=OK TARGETS=8/8 REGLAS=10/10 VENTANAS_REALES=5/5", flush=True)
         print("SERVICIOS_ADQUISICION=5/5", flush=True)
     except BaseException:
         for name in created:
             log = sudo("/usr/bin/journalctl", "-u", name, "--no-pager", "-n", "50", check=False)
             (evidence / (name + ".log")).write_text(log.stdout)
         if changed:
-            write_atomic(CONFIG, original, mode)
+            write_atomic(config, original, mode)
             reload(pid, False)
             print("PROMETHEUS_ROLLBACK=OK", flush=True)
         cleanup(created)
@@ -283,6 +323,13 @@ def main(evidence):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        raise SystemExit("Uso: desplegar_sondas_continuas.py EVIDENCIAS")
-    main(Path(sys.argv[1]))
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("evidencias", type=Path)
+    parser.add_argument(
+        "--perfil", choices=("historico", "limpio"),
+        default="historico"
+    )
+    args = parser.parse_args()
+    main(args.evidencias, profile=args.perfil)

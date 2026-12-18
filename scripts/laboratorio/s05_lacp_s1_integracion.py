@@ -125,6 +125,7 @@ def links(ns: str) -> dict[str, dict]:
     return {item["ifname"]: item for item in items}
 
 
+# Conservamos identidad y VLAN de los puertos preexistentes de S1 para detectar alteraciones ajenas al agregado nuevo.
 def protected_snapshot() -> dict:
     devices = links(SW)
     if not set(PROTECTED).issubset(devices):
@@ -317,6 +318,7 @@ def ping_verified(ns: str, target: str, *,
     if attempts < 1 or attempts > 3:
         raise ValueError("Número de intentos fuera del contrato 1..3")
     last: Exception | None = None
+    # Registramos cada intento ICMP de S1 y acotamos la espera ante errores transitorios sin declarar conectividad prematuramente.
     for attempt in range(1, attempts + 1):
         try:
             ns_exec(ns, "ping", "-n", "-c", "2", "-W", "2",
@@ -370,6 +372,7 @@ def status(data: dict, ping: bool = True) -> None:
     print("S05_LACP_S1_STATUS=OK")
 
 
+# Antes de retirar LACP S1, validamos el estado, la gestión y todas las identidades, además de descartar procesos en el cliente.
 def cleanup(data: dict) -> None:
     if data.get("status") not in ("creating", "active", "cleanup_pending"):
         raise RuntimeError("Estado de LACP S1 no autoriza limpieza")
@@ -405,6 +408,7 @@ def cleanup(data: dict) -> None:
     print("S05_LACP_S1_S02_CONSERVADO=SI")
 
 
+# El agregado S1 se crea bajo un marcador de propiedad y se verifica antes de completar el despliegue; el fallo limita la retirada a sus recursos.
 def up() -> None:
     before = precheck()
     data = {
@@ -414,6 +418,8 @@ def up() -> None:
         "before": before,
     }
     write_state(data)
+    # Integramos los agregados LACP de S1 y conservamos la propiedad de los
+    # dispositivos virtuales creados.
     try:
         cmd("ip", "netns", "add", CLIENT, root=True)
         ip_ns(CLIENT, "link", "set", "lo", "up")

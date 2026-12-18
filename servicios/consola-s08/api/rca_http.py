@@ -97,6 +97,7 @@ def register_rca(app: FastAPI, directory):
                 headers={"Retry-After": "3"}
             )
 
+        # Acotamos las consultas RCA concurrentes y validamos su respuesta estructurada antes de devolverla por HTTP.
         async with gate:
 
             try:

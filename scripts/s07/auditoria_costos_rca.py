@@ -22,6 +22,7 @@ def load_parser():
     return module.parse_frr_costs
 
 
+# Validamos el SoT candidato y el catálogo de routers e interfaces antes de extraer el perfil deseado de costos.
 def desired(sot):
     if sot.get("source_status")!="candidate" or set(sot.get("devices",{}))!={"R-"+s for s in frr.SITES}:
         raise ValueError("SOT_IDENTITY_INVALID")
@@ -67,6 +68,8 @@ def collect_profile(wanted, ids):
     parser=load_parser()
     started=now()
     rows=[]
+    # Recopilamos exclusivamente los costos autorizados y contrastamos la
+    # identidad del router antes y después de la adquisición.
     for site in frr.SITES:
         observed=None
         stamp=None

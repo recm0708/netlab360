@@ -83,8 +83,10 @@ def main():
              "--json", "number,title,body,state,mergedAt,baseRefName,headRefOid,changedFiles")
     assert len(prs) < 1000, "Inventario posiblemente truncado"
     stats = Counter()
+    # Solo completamos descripciones históricas de PR fusionados que carecen de casillas; las tareas existentes y los PR abiertos se preservan.
     for pr in sorted(prs, key=lambda p: p["number"]):
         number = pr["number"]
+        # Antes de escribir, contrastamos cuerpo, estado, fecha de fusión y revisión del PR; cualquier cambio concurrente queda para revisión.
         try:
             if TASK.search(pr.get("body") or ""):
                 stats["existing"] += 1

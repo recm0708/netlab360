@@ -66,6 +66,7 @@ def is_phase(value: dict, backend: str) -> bool:
             value["path"] == ("PRINCIPAL" if backend == "BACKEND_HQ" else "RESPALDO"))
 
 
+# Esperamos una fase HTTP observada por el NOC con plazo monotónico y conservamos la última discrepancia si no se acredita la selección.
 def wait_phase(backend: str, timeout: float = 12, sink=None) -> dict:
     end = time.monotonic() + timeout
     last = None
@@ -98,6 +99,7 @@ def precheck() -> None:
     print("S05_HA_NOC_PRECHECK=OK_PRINCIPAL_HQ", flush=True)
 
 
+# Abrimos una evidencia nueva para el ciclo HA y NOC; no reutilizamos registros de ensayos previos.
 def run_trial(hold: int) -> None:
     precheck()
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -109,6 +111,7 @@ def run_trial(hold: int) -> None:
     last_phase = None
     observations: list[str] = []
     stopped = False
+    # El registro exclusivo y privado conserva cada muestra al escribirla, incluso si el ensayo termina anticipadamente.
     with path.open("x", encoding="utf-8") as fp:
         os.chmod(path, 0o600)
         def record(row: dict) -> None:

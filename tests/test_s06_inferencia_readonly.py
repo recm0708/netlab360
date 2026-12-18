@@ -52,6 +52,7 @@ def report():
     }
 
 
+# Verificamos la inferencia de solo lectura con estimadores sustitutos y la ausencia de rutas de escritura y mutadores de red.
 class S06045Tests(unittest.TestCase):
     def setUp(self):
         self.models = {

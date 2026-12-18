@@ -27,6 +27,7 @@ class NavigationTests(unittest.TestCase):
             self.assertEqual(self.client.get(path, follow_redirects=False).headers['location'], '/identity-access')
         self.assertEqual(self.client.get('/ui/static/plotly.js').status_code, 403)
 
+    # Contrastamos las páginas permitidas a VIEWER y las denegaciones de diagnóstico; verificamos también que blob solo se admite donde se requieren gráficas.
     def test_viewer_operational_pages(self):
         self.grant()
         page = self.client.get('/home')

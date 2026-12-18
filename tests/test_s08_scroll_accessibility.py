@@ -25,7 +25,7 @@ class ScrollAccessibilityTests(unittest.TestCase):
     def test_real_regions(self):
         parser = TableRegions()
         parser.feed((UI / 'index.html').read_text())
-        self.assertEqual(len(parser.regions), 15)
+        self.assertEqual(len(parser.regions), 17)
         names = []
         for region in parser.regions:
             self.assertEqual(region.get('tabindex'), '0')
@@ -33,6 +33,31 @@ class ScrollAccessibilityTests(unittest.TestCase):
             self.assertTrue(region.get('aria-label', '').strip())
             names.append(region['aria-label'])
         self.assertEqual(len(names), len(set(names)))
+        # Conservamos ambas regiones independientes y sus nombres accesibles.
+        self.assertIn("Componentes y dependencias", names)
+        self.assertIn("Estado de los servicios", names)
+        # La gestión de alertas sigue accesible fuera del buzón de notificaciones.
+        self.assertIn("Gestión de alertas vigentes", names)
+
+        # El registro de lecturas conserva navegación por teclado y nombre accesible.
+        class IdentityRegions(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.matches = []
+
+            def handle_starttag(self, tag, attrs):
+                values = dict(attrs)
+                if (tag == "div" and values.get("aria-label")
+                        == "Registro de lecturas de notificaciones"):
+                    self.matches.append(values)
+
+        identity = IdentityRegions()
+        identity.feed((UI / "identity-access.html").read_text())
+        self.assertEqual(len(identity.matches), 1)
+        region = identity.matches[0]
+        self.assertEqual(region.get("role"), "region")
+        self.assertEqual(region.get("tabindex"), "0")
+        self.assertIn("identity-table-scroll", region.get("class", "").split())
 
     def test_dynamic_region_and_focus(self):
         app = (UI / 'static/app.js').read_text()

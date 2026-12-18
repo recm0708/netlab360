@@ -34,6 +34,7 @@ def file_digest(path: Path) -> str:
 def archive_matches(path: Path, expected: dict[str, str]) -> dict[str, list[str]]:
     """Retorna hashes de miembros regulares por nombre base, sin extraerlos."""
     hashes = {name: [] for name in expected}
+    # Inspeccionamos únicamente miembros regulares y acotados del archivo histórico cuyos nombres figuran en el catálogo esperado.
     with tarfile.open(path, "r:*") as archive:
         for member in archive:
             name = Path(member.name).name
@@ -88,6 +89,7 @@ def run() -> int:
     candidates = archives()
     print("TAR_CANDIDATOS=", len(candidates))
     correct_archive = False
+    # Cada archivo candidato se audita por separado; un comprimido ilegible no se confunde con una coincidencia de evidencias.
     for archive_path in candidates:
         print("========== ARCHIVO_COMPRIMIDO=", archive_path, "==========")
         print("TAR_BYTES=", archive_path.stat().st_size)

@@ -10,6 +10,7 @@ import time
 
 from . import identity_mfa as mfa, identity_policy as policy, identity_totp as totp
 from . import identity_accounts as accounts, identity_storage as persistence, security, storage
+from . import identity_idle as idle
 
 TTL, IDLE, GRACE = 8 * 3600, 240, 60
 RESTRICTED_TTL = 600
@@ -86,10 +87,12 @@ def _issue(db, username, row, factor, now):
     if scope is None:
         return None
     token = secrets.token_urlsafe(32)
-    expiry = now + (IDLE+GRACE if scope == 'FULL' else RESTRICTED_TTL)
+    expiry = now + (idle.seconds(db,username)+GRACE if scope == 'FULL' else RESTRICTED_TTL)
     db.execute('DELETE FROM sessions WHERE expires_at<=? OR username=?', (now, username))
     db.execute('INSERT INTO sessions VALUES (?,?,?,?,?)', (digest(token), username, digest(csrf_for(token)), now, expiry))
     db.execute('INSERT INTO identity_session_context VALUES (?,?)', (digest(token), factor))
+    if persistence.current_version(db) in (idle.VERSION, 7):
+        db.execute('INSERT INTO identity_last_activity VALUES (?,?)',(digest(token),now))
     db.execute('DELETE FROM identity_attempts WHERE username=?', (username,))
     mfa.event(db, 'LOGIN_RECOVERY_RESTRICTED' if factor == 'recovery' else 'LOGIN_ACCEPTED', username)
     found = _lookup(db, token, now)
@@ -135,6 +138,7 @@ class LoginChallenges:
 
     def begin(self, directory, username, password, previous=None):
         """Verificar el primer factor; una cuenta con MFA todavía no recibe sesión."""
+        # Serializamos los desafíos de primer factor y eliminamos los anteriores antes de emitir uno nuevo para la cuenta.
         with self._lock:
             now, mono = mfa._now(), time.monotonic()
             self._prune(now, mono)
@@ -172,6 +176,7 @@ class LoginChallenges:
         """Consumir el desafío antes de verificar; un rechazo exige un nuevo acceso."""
         if type(recovery) is not bool:
             return None
+        # Consumimos el desafío una sola vez y revalidamos su vigencia y la identidad dentro de la escritura antes de emitir sesión.
         with self._lock:
             now, mono = mfa._now(), time.monotonic()
             self._prune(now, mono)
@@ -293,7 +298,9 @@ def touch(directory, token, csrf, *, confirmed=False):
             return None
         row, scope = found
         if scope == 'FULL' and (confirmed is True or now < row[6]-GRACE):
-            expiry = min(row[5]+TTL, max(row[6], now+IDLE+GRACE))
+            expiry = min(row[5]+TTL, max(row[6], now+idle.seconds(db,row[0])+GRACE))
+            if persistence.current_version(db) in (idle.VERSION, 7):
+                db.execute('UPDATE identity_last_activity SET last_at=? WHERE token_digest=?',(now,digest(token)))
             db.execute('UPDATE sessions SET expires_at=? WHERE token_digest=?', (expiry, digest(token)))
         return _snapshot(_lookup(db, token, now), token, now)
 

@@ -143,6 +143,7 @@ def audit(root):
     docs = {p:s for p,s in texts.items() if p.endswith(".md")}
     add("\n========== DOCUMENTOS Y CONTENIDO A REVISAR ==========")
     duplicates = collections.defaultdict(set)
+    # Inventariamos encabezados Markdown para detectar títulos principales ausentes o repetidos sin reescribir los documentos.
     for p, s in docs.items():
         lines = list(markdown_lines(s))
         headings = [(i,l) for i,l in lines if re.match(r"^#{1,6}\s",l)]
@@ -185,6 +186,7 @@ def audit(root):
     if len(final)!=len(set(final)):
         add("COLISION_PROPUESTAS=REVISAR")
     split={p:s.splitlines() for p,s in texts.items()}
+    # Buscamos referencias a las rutas, nombres y módulos candidatos a renombrar antes de proponer su modificación.
     for old,new in candidates.items():
         add(f"\nRENOMBRE {old} -> {new}")
         name=PurePosixPath(old).name

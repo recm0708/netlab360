@@ -33,6 +33,7 @@ def inspeccionar_png(archivo: Path) -> tuple[int, int]:
 def validar_catalogo() -> dict[int, int]:
     """Comprueba las ocho carpetas y enumera los resultados por fase."""
     conteos: dict[int, int] = {}
+    # La estructura documental de cada fase se valida por separado antes de revisar los nombres de las capturas.
     for fase in range(1, 9):
         directorio = CAPTURAS / f"fase{fase}"
         if not directorio.is_dir():

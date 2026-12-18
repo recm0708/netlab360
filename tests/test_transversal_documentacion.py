@@ -42,6 +42,7 @@ def documentos_tecnicos():
 class DocumentacionProyectoTests(unittest.TestCase):
     """Preserva las convenciones editoriales sin intervenir los servicios."""
 
+    # Validamos título principal único, referencias administrativas y destinos de enlaces locales en la documentación técnica.
     def test_titulos_y_referencias(self):
         fallos = []
         for doc in documentos_tecnicos():

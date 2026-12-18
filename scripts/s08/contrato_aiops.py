@@ -236,6 +236,8 @@ def compose(snapshot, transport, intent_value,
         snapshot, checked_at
     )
 
+    # Aceptamos la información de intención únicamente cuando su contrato y
+    # contenido corresponden al corte RCA evaluado.
     if intent_transport == "OK" and intent_value is not None:
 
         intent_value = intent.validate(

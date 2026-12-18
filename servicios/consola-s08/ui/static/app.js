@@ -1,6 +1,238 @@
 /* Preferencia visual compartida entre acceso y consola. No contiene datos de sesión. */
 "use strict";
 
+
+// Presentamos solo el titular autenticado; la abreviatura no participa en la autorización.
+function paintHeaderIdentity(element, owner, displayName = "") {
+  if (!element) return;
+  if (!owner || !owner.username || !owner.role) {
+    element.textContent=""; element.removeAttribute("title");
+    element.removeAttribute("aria-label"); element.hidden=true; return;
+  }
+  const full=typeof displayName==="string"?displayName.trim().replace(/\s+/g," "):"";
+  const words=full.split(" ");
+  // Dos componentes son suficientes; no adivinamos apellidos compuestos ambiguos.
+  let shown=owner.username;
+  if(words.length===2&&words.every(word=>/^\p{L}[\p{L}\p{M}'’\-]*$/u.test(word))) {
+    shown=words[1]+", "+Array.from(words[0])[0].toLocaleUpperCase("es")+".";
+  }
+  element.textContent=shown+" — "+owner.role;
+  element.title=(full||owner.username)+" · "+owner.username+" · "+owner.role;
+  element.setAttribute("aria-label",element.title); element.hidden=false;
+}
+globalThis.NetlabHeaderIdentity=Object.freeze({paint:paintHeaderIdentity});
+
+
+/* Avisos de transiciones autorizadas. No modificamos lectura, atención ni estado de red. */
+(() => {
+  "use strict";
+  const SOUND_KEY="netlab360.toast.sound.v1";
+  const routes=new Set(["/wan","/lan","/observability","/administration","/topology","/services"]);
+  const important=new Set(["warning","critical"]);
+  const recent=(value,now,limit)=>{const age=now-Date.parse(value);return Number.isFinite(age)&&age>=-5000&&age<=limit;};
+  const transition=(row,kind)=>JSON.stringify([row.rule,row.resource,row.started_at_utc,kind,kind==="security"?row.id??row.key??null:null]);
+  function select(data,now,previous=new Set()){
+    const rows=new Map(),observed=new Set();
+    const valid=(row)=>row&&typeof row.rule==="string"&&typeof row.resource==="string"&&
+      typeof row.title==="string"&&Number.isFinite(Date.parse(row.started_at_utc))&&important.has(row.severity);
+    const put=(row,kind,stamp)=>{const key=transition(row,kind);if(!rows.has(key))rows.set(key,{key,row,kind,stamp});};
+    const current=data?.current,history=data?.history,security=data?.security;
+    const fresh=current?.transport==="OK"&&recent(current.queried_at_utc,now,45000)&&Array.isArray(current.records);
+    if(fresh){
+      for(const row of current.records){
+        if(!valid(row))continue;
+        if(row.state==="pending")observed.add(transition(row,"pending"));
+        if(row.state==="firing"&&(recent(row.started_at_utc,now,120000)||previous.has(transition(row,"pending"))))put(row,"firing",row.started_at_utc);
+      }
+    }
+    if(history?.transport==="OK"&&Array.isArray(history.records)){
+      for(const row of history.records){
+        if(!valid(row)||!recent(row.received_at_utc,now,120000))continue;
+        if(row.event==="firing")put(row,"firing",row.received_at_utc);
+        // La resolución recibida no equivale a retorno funcional. Exigimos un corte vigente completo sin alerta del mismo recurso.
+        if(row.event==="resolved"&&Number.isFinite(Date.parse(row.ended_at_utc))&&Date.parse(row.ended_at_utc)>=Date.parse(row.started_at_utc)&&fresh&&!current.truncated&&
+          !current.records.some(a=>a.rule===row.rule&&a.resource===row.resource))put(row,"resolved",row.received_at_utc);
+      }
+    }
+    if(security?.transport==="OK"&&Array.isArray(security.records)){
+      for(const row of security.records)if(valid(row)&&row.event==="security"&&recent(row.started_at_utc,now,120000))put(row,"security",row.started_at_utc);
+    }
+    // Conservamos activación y resolución en el orden cronológico sin duplicar Prometheus y Alertmanager.
+    return {events:[...rows.values()].sort((a,b)=>Date.parse(a.stamp)-Date.parse(b.stamp)),observed:fresh&&!current.truncated?observed:previous};
+  }
+  function ledgerClaim(raw,scope,key,now){
+    const entries=Array.isArray(raw)?raw.filter(x=>x&&/^[a-f0-9]{64}$/.test(x.key)&&/^[a-f0-9]{64}$/.test(x.scope)&&Number.isFinite(x.at)&&x.at<=now&&now-x.at<=300000).slice(-511):[];
+    if(entries.some(x=>x.key===key&&x.scope===scope))return {entries,show:false};
+    const allowed=entries.filter(x=>x.scope===scope&&x.shown===true&&now-x.at<30000).length<3;
+    entries.push({key,scope,at:now,shown:allowed});return {entries,show:allowed};
+  }
+  const hash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),x=>x.toString(16).padStart(2,"0")).join("");
+  let generation=0, previous=new Set(), localSeen=new Set(), localTimes=[], region=null, panel=null, settingsButton=null, audio=null;
+  const timers=new Set(), heldLocks=new Set();
+  let pref=false, memoryLedger=[], gesture=null;
+  // Conservamos exclusión temporal entre pestañas sin persistir huellas de sesión ni eventos.
+  function holdLock(name,ms,still,locks=navigator.locks){
+    return new Promise((resolve,reject)=>{
+      let settled=false;
+      const done=value=>{if(!settled){settled=true;resolve(value);}};
+      const failed=error=>{if(!settled){settled=true;reject(error);}};
+      try{
+        Promise.resolve(locks.request(name,{ifAvailable:true},lock=>{
+          if(!lock||!still()){done(false);return;}
+          return new Promise(release=>{
+            let id;
+            const finish=()=>{clearTimeout(id);heldLocks.delete(finish);release();};
+            heldLocks.add(finish);id=setTimeout(finish,ms);done(true);
+          });
+        })).then(()=>done(false),failed);
+      }catch(error){failed(error);}
+    });
+  }
+  // Recuperamos únicamente la preferencia enumerada de sonido y toleramos su indisponibilidad.
+  function loadPref(){try{return localStorage.getItem(SOUND_KEY)==="on";}catch{return pref;}}
+  // Actualizamos el estado accesible del control de audio cuando existe.
+  function status(message){const node=panel?.querySelector(".toast-audio-status");if(node)node.textContent=message;}
+  // Liberamos temporizadores, bloqueos, referencias y recursos de audio al cambiar de contexto.
+  function reset(){
+    generation++;previous=new Set();localSeen.clear();localTimes=[];memoryLedger=[];for(const release of [...heldLocks])release();for(const id of timers)clearTimeout(id);timers.clear();
+    if(region)region.remove();if(panel)panel.remove();if(settingsButton)settingsButton.remove();region=null;panel=null;settingsButton=null;
+    if(gesture){document.removeEventListener("pointerdown",gesture,true);document.removeEventListener("keydown",gesture,true);gesture=null;}
+    if(audio){const old=audio;audio=null;void old.close().catch(()=>{});}
+  }
+  // A: resolución, C: aviso importante, D: crítico. Frecuencias y tiempos de las muestras aprobadas.
+  const soundPatterns=Object.freeze({A:[[0,.24,880,880],[.34,.28,1100,1100]],C:[[0,.20,950,950],[.26,.20,660,660],[.52,.20,950,950],[.78,.20,660,660]],D:[[0,.36,600,1250],[.46,.36,600,1250]]});
+  const audioEnd=new WeakMap();
+  function patternFor(event){return event.kind==="resolved"?"A":event.row.severity==="critical"?"D":"C";}
+  function tone(ctx,pattern="C"){
+    if(!Object.hasOwn(soundPatterns,pattern))return false;
+    const start=Math.max(ctx.currentTime,audioEnd.get(ctx)||0),pulses=soundPatterns[pattern];
+    // No superponemos señales ni acumulamos una cola larga de audio.
+    if(start-ctx.currentTime>1.4)return false;
+    for(const [offset,length,from,to] of pulses){
+      const t=start+offset,oscillator=ctx.createOscillator(),gain=ctx.createGain();
+      oscillator.frequency.setValueAtTime(from,t);
+      if(from!==to)oscillator.frequency.linearRampToValueAtTime(to,t+length);
+      gain.gain.setValueAtTime(.001,t);
+      gain.gain.linearRampToValueAtTime(.35,t+.018);
+      gain.gain.setValueAtTime(.35,t+length-.045);
+      gain.gain.exponentialRampToValueAtTime(.001,t+length);
+      oscillator.connect(gain);gain.connect(ctx.destination);oscillator.start(t);oscillator.stop(t+length);
+      oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
+    }
+    const last=pulses.at(-1);audioEnd.set(ctx,start+last[0]+last[1]+.16);return true;
+  }
+  // Activamos el contexto de audio desde gestos reales, sin emitir una alerta artificial.
+  async function armAudio(allowed,enabled=loadPref()){
+    if(!allowed()||!enabled)return false;
+    const g=generation;
+    try{
+      const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;
+      if(!Audio)throw Error("NO_AUDIO");
+      if(!audio||audio.state==="closed")audio=new Audio();
+      const ctx=audio;
+      if(ctx.state!=="running")await ctx.resume();
+      if(g!==generation||!allowed()||ctx.state!=="running")return false;
+      status("Audio disponible para avisos.");return true;
+    }catch{if(g===generation&&allowed())status("Audio no disponible; aviso visual conservado.");return false;}
+  }
+  // Construimos las preferencias de avisos sin duplicar el diálogo existente.
+  function setup(menu,allowed){
+    if(panel&&panel.isConnected)return;
+    pref=loadPref();panel=document.createElement("dialog");panel.className="toast-settings";
+    panel.setAttribute("aria-label","Preferencias de avisos");
+    const heading=document.createElement("h2"),contents=document.createElement("div"),close=document.createElement("button");
+    heading.textContent="Preferencias de avisos";contents.className="toast-preferences";
+    settingsButton=document.createElement("button");settingsButton.type="button";settingsButton.className="secondary notification-icon";
+    settingsButton.textContent="⚙";settingsButton.setAttribute("aria-label","Preferencias de avisos");settingsButton.title="Preferencias de avisos";
+    close.type="button";close.className="secondary";close.textContent="Cerrar";
+    settingsButton.addEventListener("click",()=>{if(allowed()&&!panel.open&&!document.querySelector("dialog[open]"))panel.showModal();});
+    close.addEventListener("click",()=>{if(panel.open)panel.close();});
+    panel.addEventListener("close",()=>{if(allowed()&&settingsButton?.isConnected)settingsButton.focus();});
+    const label=document.createElement("label"),toggle=document.createElement("input"),test=document.createElement("button"),msg=document.createElement("span");
+    toggle.type="checkbox";toggle.checked=pref;label.append(toggle,document.createTextNode(" Sonido de avisos"));
+    test.type="button";test.className="secondary";test.textContent="Probar sonido";msg.className="toast-audio-status muted";msg.setAttribute("role","status");
+    const sample=document.createElement("select");sample.setAttribute("aria-label","Señal de prueba");
+    for(const [value,text] of [["C","Importante (C)"],["D","Crítica (D)"],["A","Resolución (A)"]]){const option=document.createElement("option");option.value=value;option.textContent=text;sample.append(option);}
+    contents.append(label,sample,test,msg);panel.append(heading,contents,close);document.body.append(panel);menu.querySelector(".notification-controls")?.append(settingsButton);
+    status(pref?"El audio se habilita con una interacción en esta página.":"Silencio activado.");
+    gesture=event=>{if(event.isTrusted&&loadPref()&&audio?.state!=="running")void armAudio(allowed);};
+    document.addEventListener("pointerdown",gesture,true);
+    document.addEventListener("keydown",gesture,true);
+    toggle.addEventListener("change",()=>{if(!allowed())return;pref=toggle.checked;try{localStorage.setItem(SOUND_KEY,pref?"on":"off");}catch{}status(pref?"Sonido habilitado.":"Silencio activado.");if(pref)void armAudio(allowed,true);});
+    test.addEventListener("click",async()=>{
+      if(!allowed())return;const g=generation;
+      try{const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;if(!Audio)throw Error("NO_AUDIO");
+        if(!audio||audio.state==="closed")audio=new Audio();const ctx=audio;
+        await ctx.resume();if(g!==generation||!allowed()||ctx.state!=="running")return;
+        if(tone(ctx,sample.value))status("Prueba de audio reproducida; confirme que la escucha.");else status("Hay otra señal en reproducción.");
+      }catch{if(g===generation&&allowed())status("Audio no disponible; se conservan los avisos visuales.");}
+    });
+  }
+  // Presentamos avisos autorizados y distinguimos criticidad de resolución recibida.
+  function display(event,menu,allowed,audioAllowed){
+    if(!allowed())return;
+    if(!region){region=document.createElement("section");region.className="netlab-toast-region";region.setAttribute("aria-label","Avisos recientes");document.body.append(region);}
+    const article=document.createElement("article"),message=document.createElement("div"),title=document.createElement("strong"),detail=document.createElement("p"),actions=document.createElement("div"),close=document.createElement("button");
+    article.className="netlab-toast";article.dataset.kind=event.kind==="resolved"?"recovery":event.row.severity;
+    message.setAttribute("role",event.row.severity==="critical"&&event.kind!=="resolved"?"alert":"status");message.setAttribute("aria-atomic","true");
+    title.textContent=event.kind==="resolved"?"Resolución recibida":event.row.severity==="critical"?"Alerta crítica":"Aviso importante";
+    detail.textContent=event.row.title+" · "+event.row.resource+(event.kind==="resolved"?" · Sin alerta vigente en el corte; retorno funcional no confirmado.":event.kind==="firing"?" · Activación observada.":" · Evento de seguridad.");
+    message.append(title,detail);actions.className="notification-actions";
+    const allowedRoutes=new Set((document.documentElement.dataset.allowedPages||"").split(" "));
+    if(routes.has(event.row.route)&&allowedRoutes.has(event.row.route)){const link=document.createElement("a");link.href=event.row.route;link.textContent="Ver recurso";actions.append(link);}
+    const bell=document.createElement("button");bell.type="button";bell.className="secondary";bell.textContent="Ver campana";
+    bell.addEventListener("click",()=>{if(allowed()){menu.open=true;menu.querySelector("summary")?.focus();}});actions.append(bell);
+    close.type="button";close.className="secondary";close.textContent="Cerrar aviso";
+    let timer;const dismiss=()=>{if(timer){clearTimeout(timer);timers.delete(timer);}article.remove();};
+    close.addEventListener("click",dismiss);actions.append(close);article.append(message,actions);region.append(article);
+    while(region.children.length>3)region.firstElementChild.remove();
+    // El cierre solo afecta la presentación; la campana y el historial siguen siendo las fuentes persistentes.
+    timer=setTimeout(()=>{timers.delete(timer);if(!article.matches(":focus-within")&&!article.matches(":hover"))article.remove();},15000);timers.add(timer);
+    if(audioAllowed&&loadPref()){
+      if(audio?.state==="running"){try{tone(audio,patternFor(event));}catch{status("Audio no disponible; aviso visual conservado.");}}
+      else status("Audio bloqueado o no activado en esta página; utilice Probar sonido.");
+    }
+  }
+  async function ingest(data,token,now,menu,allowed){
+    if(!allowed()||typeof token!=="string"||!token||!Number.isFinite(now))return;
+    const g=generation,still=()=>g===generation&&allowed();setup(menu,()=>g===generation&&allowed());
+    const result=select(data,now,previous);previous=result.observed;
+    if(document.hidden)return;
+    for(const event of result.events){
+      if(!still()||document.hidden)return;
+      // Las huellas solo viven en memoria y en nombres de locks efímeros; localStorage conserva exclusivamente preferencias enumeradas.
+      try{
+        if(!navigator.locks||!crypto.subtle)throw Error("LOCAL_ONLY");
+        const scope=await hash("NETLAB360-TOAST-SCOPE|"+token),key=await hash(scope+"|"+event.key);
+        const visible=()=>still()&&!document.hidden;
+        if(!visible())return;
+        const claim=ledgerClaim(memoryLedger,scope,key,Date.now());memoryLedger=claim.entries;
+        if(!claim.show)continue;
+        if(!await holdLock("netlab360-toast-event-v2-"+key,300000,visible))continue;
+        // Tres plazas compartidas por sesión durante treinta segundos; el lock de evento evita duplicados aunque no haya plaza.
+        let slot=false;
+        for(let i=0;i<3&&visible()&&!slot;i++)slot=await holdLock("netlab360-toast-rate-v2-"+scope+"-"+i,30000,visible);
+        if(slot&&visible())display(event,menu,still,true);
+      }catch{
+        if(!still()||document.hidden||localSeen.has(event.key))continue;
+        localSeen.add(event.key);if(localSeen.size>512)localSeen.delete(localSeen.values().next().value);
+        const stamp=Date.now();localTimes=localTimes.filter(t=>stamp-t<30000);
+        if(localTimes.length<3){localTimes.push(stamp);display(event,menu,still,document.hasFocus());}
+        status("Coordinación entre pestañas no disponible; audio limitado a la pestaña enfocada y activada.");
+      }
+    }
+  }
+  globalThis.NetlabToast=Object.freeze({select,ledgerClaim,holdLock,ingest,reset,patternFor,tone,armAudio});
+})();
+
+/* Alerta visual de inactividad compartida por consola y administración. */
+globalThis.NetlabIdleWarning=Object.freeze({paint(dialog,remaining,warning){
+  const urgent=warning===true&&Number.isFinite(remaining)&&remaining>=0&&remaining<=10;
+  const next=urgent?"urgent":"normal";
+  if(dialog.dataset.countdown!==next)dialog.dataset.countdown=next;
+  return urgent;
+}});
+
 const themeKey = "netlab360.theme.v1";
 const themes = ["auto", "light", "dark"];
 const systemTheme = matchMedia("(prefers-color-scheme: dark)");
@@ -10,6 +242,7 @@ function validTheme(value) {
 }
 
 let explicitThemePreference = false;
+// Validamos la preferencia persistente de apariencia antes de aplicarla.
 function readTheme() {
   try {
     const stored = localStorage.getItem(themeKey);
@@ -103,6 +336,83 @@ const NetlabHealthUI = (() => {
     const until=started+remaining(value);
     return now<until?{snapshot,until}:null;
   }
+  // Contrastamos la vigencia del inventario con el reloj del servidor en segundos.
+  function acceptTechnology(data,status,serverSeconds,started,now){
+    const cut=data?.snapshot,age=serverSeconds*1000-Date.parse(cut?.observed_at_utc);
+    if(status!==200||data?.schema!=="NETLAB360_TECHNOLOGY_V1"||data.network_mutations_authorized!==false||cut?.network_mutations_authorized!==false||!Array.isArray(cut.records)||!Number.isFinite(age)||age< -5000||age>=180000)return null;
+    const until=started+Math.min(60000,180000-Math.max(0,age));
+    return now<until?{snapshot:cut,until}:null;
+  }
+
+  const productComponents = Object.freeze([
+    ["python3.14","Python"], ["python3","Python"],
+    ["fastapi","FastAPI"], ["uvicorn","Uvicorn"], ["starlette","Starlette"],
+    ["pydantic","Pydantic"], ["pydantic-core","Pydantic Core"], ["plotly","Plotly"],
+    ["httpx","HTTPX"], ["sqlite3","SQLite"], ["cryptography","cryptography"],
+    ["pillow","Pillow"], ["qrcode","qrcode"],
+    ["docker-ce","Docker"], ["docker.io","Docker"], ["containerd.io","containerd"],
+    ["docker-compose-plugin","Docker Compose"], ["frr","FRRouting"],
+    ["openvswitch-switch","Open vSwitch"], ["faucet","Faucet"],
+    ["opentofu","OpenTofu"], ["ansible-core","Ansible Core"], ["ansible","Ansible"],
+    ["iperf3","iPerf3"], ["prometheus","Prometheus"], ["blackbox_exporter","Blackbox Exporter"],
+    ["alertmanager","Alertmanager"], ["grafana","Grafana"], ["ollama","Ollama"],
+    ["model:qwen3","Qwen3 4B Instruct Q4_K_M"], ["science:scikit-learn","scikit-learn"],
+    ["science:numpy","NumPy"], ["science:pandas","Pandas"], ["science:scipy","SciPy"],
+    ["science:joblib","joblib"]
+  ]);
+  // Proyectamos solo tecnologías propias del proyecto; no modificamos el inventario original.
+  function technologyRows(cut){
+    if(!Array.isArray(cut?.records))return [];
+    const records=new Map(cut.records.map(r=>[r.id,r])), seen=new Set(), rows=[];
+    for(const [id,label] of productComponents){
+      const r=records.get(id);if(!r||seen.has(label))continue;
+      seen.add(label);
+      rows.push({id,label,version:r.version||"—",installed_at_utc:r.installed_at_utc||null});
+    }
+    return rows;
+  }
+
+
+  // Distinguimos vigencia, candidatos, abstención y ausencia de transporte.
+  function acceptAdvisory(data,httpStatus,started){
+    if(httpStatus!==200||data?.schema!=="NETLAB360_S08_AIOPS_RESPONSE_V1"||
+       data.network_mutations_authorized!==false||
+       data.authorization_evidence!==false||data.approval_granted!==false||
+       data.confirmed_incidents!==0)return null;
+    const ttl=(v,max)=>Number.isInteger(v)&&v>0&&v<=max?v:0;
+    const cut=data.cut;
+    const validCut=cut?.network_mutations_authorized===false&&
+      Array.isArray(cut.candidates)&&Array.isArray(cut.coverage_gaps);
+    const rcaTTL=data.transport==="OK"&&data.status==="RECENT_WINDOW"&&validCut?
+      ttl(data.valid_for_ms,60000):0;
+    const intentTTL=data.intent_transport==="OK"&&data.intent_status==="RECENT_WINDOW"&&
+      data.intent?.network_mutations_authorized===false&&rcaTTL?
+      Math.min(rcaTTL,ttl(data.intent_valid_for_ms,30000)):0;
+    return {
+      until:started+rcaTTL,intentUntil:started+intentTTL,
+      status:data.status,intentStatus:data.intent_status,
+      candidates:validCut?cut.candidates.length:null,
+      gaps:validCut?cut.coverage_gaps.length:null
+    };
+  }
+
+  // El resultado asesor describe la evidencia, nunca confirma salud global.
+  function advisoryView(cut,now){
+    if(!cut)return {state:"UNKNOWN",text:"Sin información asesora"};
+    const rca=now<cut.until,intent=now<cut.intentUntil;
+    if(!rca){
+      const labels={ABSTAIN_WINDOW:"Abstención en último corte",
+        HISTORICAL:"RCA histórico",FUTURE:"Fecha inválida",
+        NOT_STARTED:"Sin publicación",INVALID:"Fuente inválida",
+        UNAVAILABLE:"Fuente no disponible"};
+      return {state:"UNKNOWN",text:labels[cut.status]||"RCA sin vigencia"};
+    }
+    const text=`RCA vigente · ${cut.candidates} candidatos · ${cut.gaps} brechas · Intent ${intent?"vigente":"sin vigencia"}`;
+    return {state:intent&&cut.candidates===0&&cut.gaps===0?
+      "NORMAL":"DEGRADED",text};
+  }
+
+  // Priorizamos fallas observadas y conservamos estados desconocidos sin inferir normalidad.
   function aggregate(values){
     if(!values.length)return "UNKNOWN";
     const normalized=values.map(state);
@@ -155,7 +465,7 @@ const NetlabHealthUI = (() => {
     setInterval(()=>{if(performance.now()>=until)apply(target,"UNKNOWN");},500);
     setInterval(refresh,5000);void refresh();
   }
-  return Object.freeze({states,processes,sites,links,vlans,probes,units,status,remaining,accept,aggregate,count,model,apply,login,setupHelp});
+  return Object.freeze({states,processes,sites,links,vlans,probes,units,status,remaining,accept,acceptTechnology,technologyRows,acceptAdvisory,advisoryView,aggregate,count,model,apply,login,setupHelp});
 })();
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -832,6 +1142,7 @@ function initializeConsole() {
   const recoveryPanel = document.getElementById("session-recovery");
   const recoveryNotice = document.getElementById("recovery-notice");
   const logout = document.getElementById("logout");
+  const consoleSwitch = document.getElementById("console-switch-user");
   const authNotice = document.getElementById("auth-notice");
   const accessState = document.getElementById("access-state");
   const identityLabel = document.getElementById("identity-label");
@@ -855,7 +1166,7 @@ function initializeConsole() {
     }};
 
   const rfcView = typeof createRfcView === "function"
-    ? createRfcView(() => session ? {...session, active: serverNow() < session.warningAt} : null, authRequest)
+    ? createRfcView(() => session ? {...session, active: serverNow() < session.warningAt} : null, authRequest, () => void queryNotifications())
     : {controls(){}, reset(){}, sync(){}};
 
   // Los plazos proceden del servidor. El reloj monotónico evita que un
@@ -872,6 +1183,8 @@ function initializeConsole() {
     copilotControls();
     observationView.controls();
     logout.disabled = busy || session === null;
+    consoleSwitch.hidden = !identityV4 || session === null;
+    consoleSwitch.disabled = logout.disabled;
     idleLogout.disabled = busy || session === null;
     idleContinue.disabled = busy || session === null ||
       session.expiresAt >= session.absoluteExpiresAt;
@@ -939,9 +1252,12 @@ function initializeConsole() {
   const notificationList = document.getElementById("notification-list");
   let notificationEpoch=0, notificationBusy=false, notificationData=null, notificationLast=-Infinity;
   let notificationContext=null, contextBusy=false;
+  const activeNotificationRows=document.getElementById("active-notification-rows");
+  const activeNotificationStatus=document.getElementById("active-notification-status");
   const securityOption=document.getElementById("notification-security-option");
   const contextLabels=Object.freeze({services:"Servicios",advisory:"Diagnóstico asesor",rfc:"Trazabilidad RFC"});
   const contextStates=Object.freeze({FAILED:"Fallo del proceso",STOPPED:"Proceso detenido",TRANSITION:"En transición",UNKNOWN:"Sin información",RECENT_WINDOW:"Ventana reciente",HISTORICAL:"Histórico",ABSTAIN_WINDOW:"Abstención",FUTURE:"Fecha futura no válida",NOT_STARTED:"Sin datos",INVALID:"Datos inválidos",UNAVAILABLE:"No disponible",CUT_MISMATCH:"Cortes no coincidentes",NO_RCA:"Sin RCA",PENDING:"Pendiente",CLAIMED:"Reclamada",LINKED:"Vinculada",VERIFIED:"Verificada",CANCELLED:"Cancelada",EXPIRED:"Vencida",FAILED_NO_STIMULUS:"Sin estímulo",FAILED_BASELINE_VERIFIED:"Fallo con retorno verificado",REVIEW_REQUIRED:"Revisión requerida"});
+  // Presentamos el contexto asesor separado de los incidentes y avisos pendientes.
   function drawNotificationContext(){
     notificationList.replaceChildren();
     notificationStatus.textContent="Contexto de consulta, no incidentes confirmados ni avisos pendientes de lectura.";
@@ -961,6 +1277,7 @@ function initializeConsole() {
       const article=document.createElement("article"),link=document.createElement("a");link.href="/rfcs";link.textContent="Consultar solicitudes propias";article.append(link);notificationList.append(article);
     }
   }
+  // Vinculamos la consulta contextual a la sesión y al ciclo activo de la campana.
   async function queryNotificationContext(){
     if(!notificationAllowed()||!notificationMenu.open||notificationFilter.value!=="context"||contextBusy)return;
     const epoch=notificationEpoch,csrf=session.csrf;
@@ -977,30 +1294,79 @@ function initializeConsole() {
     }catch{if(current()&&notificationFilter.value==="context")drawNotificationContext();}
     finally{if(epoch===notificationEpoch)contextBusy=false;}
   }
+  // Restringimos la campana operacional al alcance y vigencia de la sesión.
   function notificationAllowed(){return session!==null && session.role!=="ADMIN" && serverNow()<session.warningAt;}
+  // Invalidamos consultas anteriores y retiramos datos de notificaciones al finalizar la sesión.
   function resetNotifications(){
+    globalThis.NetlabToast.reset();
     notificationEpoch++;notificationBusy=false;notificationData=null;notificationLast=-Infinity;
-    notificationContext=null;contextBusy=false;notificationFilter.value="current";securityOption.hidden=true;securityOption.disabled=true;
+    notificationContext=null;contextBusy=false;notificationFilter.value="all";securityOption.hidden=true;securityOption.disabled=true;
     notificationMenu.open=false;notificationMenu.hidden=true;notificationBadge.hidden=true;
+    document.getElementById("notification-read-all").disabled=true;
     notificationCounts.textContent="Sin consulta.";notificationStatus.textContent="";notificationList.replaceChildren();
+    activeNotificationRows.replaceChildren();activeNotificationStatus.textContent="Sin consulta.";
   }
+  // La gestión operacional no depende del estado de lectura ni del filtro de la campana.
+  // La consulta de Prometheus tiene vigencia propia; no conservamos un cero si el corte ha caducado.
+  function activeNotificationFresh(section){
+    const age=serverNow()*1000-Date.parse(section?.queried_at_utc);
+    return section?.transport==="OK"&&Number.isFinite(age)&&age>=-5000&&age<=45000;
+  }
+  function drawActiveNotifications(){
+    activeNotificationRows.replaceChildren();
+    if(location.pathname!=="/observability"||!notificationAllowed())return;
+    if(!notificationData){activeNotificationStatus.textContent="Consultando fuente de alertas vigentes…";return;}
+    const section=notificationData.current;
+    if(!activeNotificationFresh(section)){activeNotificationStatus.textContent="Fuente no disponible o caducada; no equivale a cero alertas.";return;}
+    const rows=section.records;
+    activeNotificationStatus.textContent=section.truncated?"Cobertura parcial · "+rows.length+" registros visibles.":Number.isSafeInteger(section.firing_count)&&Number.isSafeInteger(section.pending_count)?"Activas: "+section.firing_count+" · Pendientes: "+section.pending_count+".":"Recuento no confirmado.";
+    if(!section.truncated&&section.firing_count===0&&section.pending_count===0&&rows.length===0){const row=activeNotificationRows.insertRow(),cell=row.insertCell();cell.colSpan=6;cell.textContent="No hay alertas vigentes en la fuente consultada.";}
+    const labels={NONE:"Sin asignación",QUEUED:"Atención solicitada",OWNED:"A mi cargo",ASSIGNED:"Asignada"};
+    for(const row of rows){
+      if(!/^[a-f0-9]{64}$/.test(row.key)||!["firing","pending"].includes(row.state))continue;
+      const tr=document.createElement("tr");
+      for(const value of [row.title,row.resource,row.state==="firing"?"Activa":"Pendiente",formatPanama(new Date(row.started_at_utc)),labels[row.attention_state]||"—"]){const td=document.createElement("td");td.textContent=value;tr.append(td);}
+      const cell=document.createElement("td"),actions=document.createElement("div");actions.className="notification-actions";
+      for(const [action,label,enabled] of [["acknowledge","Reconocer",row.can_acknowledge===true&&!row.acknowledged],["request-attention","Solicitar atención",row.can_request_attention===true],["claim-attention","Tomar atención",row.can_claim_attention===true],["release-attention","Liberar atención",row.can_release_attention===true]]){
+        if(!enabled)continue;
+        const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=label;
+        button.addEventListener("click",async()=>{if(button.disabled)return;button.disabled=true;try{await queryNotifications(row.key,action);}finally{button.disabled=false;}});actions.append(button);
+      }
+      if(!actions.childElementCount)actions.textContent=row.acknowledged?"Reconocida personalmente":"Solo consulta";
+      cell.append(actions);tr.append(cell);activeNotificationRows.append(tr);
+    }
+  }
+  // Proyectamos avisos autorizados con cobertura explícita y acciones delimitadas.
   function drawNotifications(){
     if(!notificationAllowed()||!notificationData)return;
     const data=notificationData;
     securityOption.hidden=!data.security;securityOption.disabled=!data.security;
-    if(notificationFilter.value==="security"&&!data.security)notificationFilter.value="current";
-    const section=data[notificationFilter.value];
+    if(notificationFilter.value==="security"&&!data.security)notificationFilter.value="all";
+    // Todas combina solo secciones ya autorizadas por el servidor.
+    const sections=[data.current,data.history,...(data.security?[data.security]:[])];
+    const section=notificationFilter.value==="all"?{
+      transport:sections.some(s=>s.transport==="OK")?"OK":"UNAVAILABLE",
+      truncated:sections.some(s=>s.transport!=="OK"||s.truncated),
+      display_truncated:sections.some(s=>s.display_truncated),
+      records:sections.filter(s=>s.transport==="OK").flatMap(s=>s.records)
+        .sort((a,b)=>Date.parse(b.received_at_utc||b.started_at_utc)-Date.parse(a.received_at_utc||a.started_at_utc))
+    }:data[notificationFilter.value];
     const count=n=>Number.isSafeInteger(n)&&n>=0?String(n):"Sin información";
-    notificationCounts.textContent="Activas: "+count(data.current.firing_count)+" · No leídas: "+count(data.unread_count);
-    notificationBadge.hidden=!Number.isSafeInteger(data.unread_count)||data.unread_count<=0;
-    notificationBadge.textContent=notificationBadge.hidden?"":String(data.unread_count);
-    notificationBell.setAttribute("aria-label","Notificaciones operacionales · No leídas: "+count(data.unread_count));
+    const known=Number.isSafeInteger(data.unread_visible_count)&&data.unread_visible_count>=0?data.unread_visible_count:0;
+    const exact=Number.isSafeInteger(data.unread_count)&&data.unread_count>=0;
+    const label=exact?count(data.unread_count):known?"Al menos "+known:"Sin información";
+    notificationCounts.textContent="Activas: "+count(data.current.firing_count)+" · No leídas: "+label;
+    notificationBadge.hidden=exact&&data.unread_count===0;
+    notificationBadge.textContent=exact?count(data.unread_count):known?known+"+":"?";
+    document.getElementById("notification-read-all").disabled=known===0;
+    notificationBell.setAttribute("aria-label","Notificaciones operacionales · No leídas: "+label);
     if(notificationFilter.value==="context"){drawNotificationContext();return;}
     if(!section)return;
     notificationList.replaceChildren();
-    notificationStatus.textContent=section.transport!=="OK"?"Fuente no disponible.":section.truncated?"Cobertura parcial; se muestran hasta 200 eventos.":section.records.length?"":"No hay eventos en esta consulta.";
-    for(const row of section.records){
-      if(!/^[a-f0-9]{64}$/.test(row.key)||!["/wan","/lan","/observability","/administration"].includes(row.route)||(identityV4&&!allowedIdentityPages.has(row.route)))continue;
+    const unread=section.transport==="OK"?section.records.filter(row=>row.read===false):[];
+    notificationStatus.textContent=section.transport!=="OK"?"Fuente no disponible.":section.truncated?"Cobertura parcial; se muestran los avisos conocidos.":section.display_truncated?"Página de avisos pendientes; el contador cubre el catálogo adquirido.":unread.length?"":"No hay avisos sin leer en esta consulta.";
+    for(const row of unread){
+      if(!/^[a-f0-9]{64}$/.test(row.key)||!["/wan","/lan","/observability","/administration","/topology","/services"].includes(row.route)||(identityV4&&!allowedIdentityPages.has(row.route)))continue;
       const article=document.createElement("article"), title=document.createElement("strong"), detail=document.createElement("p"), actions=document.createElement("div");
       title.textContent=row.title+" · "+row.resource;
       const states={firing:row.state?"Activa":"Activación recibida",pending:"Pendiente",resolved:"Resolución recibida",security:"Evento de seguridad"};
@@ -1009,43 +1375,81 @@ function initializeConsole() {
       if(Object.hasOwn(attentionLabels,row.attention_state))detail.textContent+=" · "+attentionLabels[row.attention_state];
       detail.className="muted";actions.className="notification-actions";
       const link=document.createElement("a");link.href=row.route;link.textContent="Ver recurso";actions.append(link);
-      for(const [action,label,enabled] of [["read","Marcar leída",!row.read],["acknowledge","Reconocer",row.can_acknowledge&&!row.acknowledged],["request-attention","Solicitar atención",row.can_request_attention===true],["claim-attention","Tomar atención",row.can_claim_attention===true],["release-attention","Liberar atención",row.can_release_attention===true]]){
+      for(const [action,label,enabled] of [["read","Leer",!row.read],["acknowledge","Reconocer",row.can_acknowledge&&!row.acknowledged],["request-attention","Solicitar atención",row.can_request_attention===true],["claim-attention","Tomar atención",row.can_claim_attention===true],["release-attention","Liberar atención",row.can_release_attention===true]]){
         if(!enabled)continue;
         const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=label;
-        button.addEventListener("click",()=>void queryNotifications(row.key,action));actions.append(button);
+        button.addEventListener("click",async()=>{if(button.disabled)return;button.disabled=true;try{await queryNotifications(row.key,action);}finally{button.disabled=false;}});actions.append(button);
       }
       article.append(title,detail,actions);notificationList.append(article);
     }
   }
+  // Revalidamos la identidad de sesión durante las consultas y escrituras de avisos.
   async function queryNotifications(key=null,action=null){
-    if(!notificationAllowed()||notificationBusy)return;
-    if(!key&&performance.now()-notificationLast<2200)return;
+    if(!notificationAllowed())return;
     const epoch=notificationEpoch, csrf=session.csrf;
-    notificationBusy=true;notificationLast=performance.now();
     const current=()=>epoch===notificationEpoch&&notificationAllowed()&&session.csrf===csrf;
+    // Una pulsación de escritura espera la consulta previa, pero nunca sobrevive a un cambio de sesión.
+    if(key){while(notificationBusy){await new Promise(resolve=>setTimeout(resolve,50));if(!current())return;}}
+    if(!current()||notificationBusy||(!key&&performance.now()-notificationLast<2200))return;
+    const bulk=key==="read-all"&&action==="read";
+    notificationBusy=true;notificationLast=performance.now();
     try{
-      const url="/api/v1/notification-center"+(key?"/"+key+"/"+action:"");
-      const response=await authRequest(url,key?{method:"POST",headers:{"X-CSRF-Token":csrf},signal:AbortSignal.timeout(20000)}:{signal:AbortSignal.timeout(20000)});
+      const url="/api/v1/notification-center"+(bulk?"/read-all":key?"/"+key+"/"+action:"");
+      const headers=key?{"X-CSRF-Token":csrf,...(bulk?{"X-Netlab360-Read-All":"confirmed"}:{})}:{};
+      const response=await authRequest(url,key?{method:"POST",headers,signal:AbortSignal.timeout(60000)}:{signal:AbortSignal.timeout(20000)});
       if(!current())return;
       if(response.status===401||response.status===403){resetNotifications();return;}
-      if(response.status===429){notificationStatus.textContent="Consulta reciente. Intente nuevamente.";return;}
-      if(response.status===409){notificationStatus.textContent="La atención cambió o la alerta ya no está activa. Actualice la consulta.";return;}
+      if(response.status===429){if(key)notificationStatus.textContent="No se confirmó la escritura; vuelva a consultar.";else if(!notificationData)notificationStatus.textContent="Consulta en curso; se actualizará automáticamente.";return;}
+      if(response.status===409){notificationStatus.textContent="La atención cambió o la alerta ya no está activa. Actualice la consulta.";activeNotificationStatus.textContent=notificationStatus.textContent;return;}
       if(!response.ok)throw new Error("NOTIFICATIONS_UNAVAILABLE");
       const data=await response.json();if(!current())return;
       if(data.schema!=="NETLAB360_NOTIFICATION_CENTER_V1"||data.network_mutations_authorized!==false||![data.current,data.history,...(data.security?[data.security]:[])].every(x=>x&&Array.isArray(x.records)&&x.records.length<=200))throw new Error("NOTIFICATIONS_CONTRACT");
-      notificationData=data;drawNotifications();
-    }catch(error){if(current()){notificationData=null;notificationBadge.hidden=true;notificationCounts.textContent="Sin información.";notificationList.replaceChildren();notificationStatus.textContent="Consulta no disponible.";}}
+      notificationData=data;drawNotifications();drawActiveNotifications();
+      void globalThis.NetlabToast.ingest(data,csrf,serverNow()*1000,notificationMenu,current).catch(()=>{});
+      if(bulk){
+        const b=data.bulk_read;
+        if(!b||!Number.isSafeInteger(b.marked_count)||b.marked_count<0||b.scope!=="all-authorized"||typeof b.coverage_complete!=="boolean")throw Error("BULK_READ_CONTRACT");
+        notificationStatus.textContent=b.marked_count+" lecturas nuevas confirmadas. "+(b.coverage_complete?"Catálogo autorizado consultado completo.":"Cobertura parcial: solo se leyeron los avisos conocidos; pueden existir otros.");
+      }
+    }catch(error){if(current()){notificationData=null;notificationBadge.hidden=true;notificationCounts.textContent="Sin información.";notificationList.replaceChildren();notificationStatus.textContent="Consulta no disponible.";activeNotificationRows.replaceChildren();activeNotificationStatus.textContent="Consulta no disponible.";}}
     finally{if(epoch===notificationEpoch)notificationBusy=false;}
   }
+  // Confirmamos todos los ámbitos autorizados, no solamente el filtro o la página visible.
+  document.getElementById("notification-read-all").addEventListener("click",async event=>{
+    const button=event.currentTarget;
+    if(!notificationAllowed()||button.disabled||!notificationData)return;
+    if(!window.confirm("¿Leer todos los avisos autorizados, incluidos los no visibles? Si hay fuentes parciales, solo se leerán los conocidos. Las alertas activas y su atención no cambiarán."))return;
+    button.disabled=true;
+    try{await queryNotifications("read-all","read");}
+    finally{button.disabled=!notificationAllowed()||!notificationData||notificationData.unread_visible_count===0;}
+  });
+  // Invalidamos el corte antiguo aunque las consultas automáticas fallen o estén pendientes.
+  setInterval(()=>{if(location.pathname==="/observability"&&notificationData&&!activeNotificationFresh(notificationData.current))drawActiveNotifications();},5000);
   notificationMenu.addEventListener("toggle",()=>{
     if(notificationMenu.open){void queryNotifications();if(notificationFilter.value==="context")void queryNotificationContext();}
     else notificationContext=null;
   });
   notificationFilter.addEventListener("change",()=>{drawNotifications();if(notificationFilter.value==="context")void queryNotificationContext();});
   document.getElementById("notification-refresh").addEventListener("click",()=>{void queryNotifications();if(notificationFilter.value==="context")void queryNotificationContext();});
-  setInterval(()=>{if(!notificationAllowed()){if(!notificationMenu.hidden)resetNotifications();}else if(!document.hidden){void queryNotifications();if(notificationMenu.open&&notificationFilter.value==="context")void queryNotificationContext();}},30000);
+  setInterval(()=>{if(!notificationAllowed()){if(!notificationMenu.hidden)resetNotifications();}else if(!document.hidden){void queryNotifications();if(notificationMenu.open&&notificationFilter.value==="context")void queryNotificationContext();}},5000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&notificationAllowed())void queryNotifications();});
+  window.addEventListener("focus",()=>{if(!document.hidden&&notificationAllowed())void queryNotifications();});
   // Proyectamos únicamente el perfil autorizado, sin persistir nombre ni correo.
+    // El encabezado solo conserva nombre visible y rol de la sesión actual, no correo ni foto.
+  const activeHeader=document.getElementById("console-active-user");
+  let activeHeaderEpoch=0;
+  async function loadHeaderIdentity(){
+    const owner=session,epoch=++activeHeaderEpoch;
+    if(!owner||!identityV4||serverNow()>=owner.expiresAt)return;
+    try{
+      const response=await authRequest("/api/v1/identity/profile");if(!response.ok)return;
+      const data=await response.json();
+      if(epoch!==activeHeaderEpoch||!session||session.username!==owner.username||session.role!==owner.role||session.csrf!==owner.csrf||serverNow()>=session.expiresAt||data.username!==owner.username||data.role!==owner.role)return;
+      globalThis.NetlabHeaderIdentity.paint(activeHeader,owner,data.display_name);
+    }catch{/* Conservamos el usuario confirmado si el perfil no está disponible. */}
+  }
+  window.addEventListener("focus",()=>{if(!document.hidden)void loadHeaderIdentity();});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)void loadHeaderIdentity();});
   const sessionPanel = document.getElementById("session-panel");
   const ownName = document.getElementById("session-name");
   const ownEmail = document.getElementById("session-email");
@@ -1053,6 +1457,7 @@ function initializeConsole() {
   const ownPhoto = document.getElementById("session-photo");
   const ownInitial = document.getElementById("session-initial");
 
+  // Retiramos la imagen anterior y conservamos una representación local mediante iniciales.
   function resetOwnPhoto(name = "") {
     ownPhoto.removeAttribute("src");
     ownPhoto.hidden = true;
@@ -1089,6 +1494,7 @@ function initializeConsole() {
   function clearOwnProfile() {
     profileEpoch++;
     ownName.textContent = "";
+    activeHeaderEpoch++;globalThis.NetlabHeaderIdentity.paint(activeHeader,null);
     resetOwnPhoto();
     document.getElementById("console-mode").textContent = "Modo no confirmado";
     ownEmail.textContent = "";
@@ -1116,6 +1522,7 @@ function initializeConsole() {
           data.role !== owner.role) return;
       if (typeof data.display_name === "string" && data.display_name.trim())
         ownName.textContent = data.display_name;
+      globalThis.NetlabHeaderIdentity.paint(activeHeader,owner,data.display_name);
       resetOwnPhoto(ownName.textContent);
       if (data.has_photo === true) void loadOwnPhoto(owner, epoch);
       if (typeof data.email === "string" && data.email.trim()) {
@@ -1155,7 +1562,7 @@ function initializeConsole() {
         data.server_now >= data.expires_at || data.warning_at > data.expires_at ||
         data.expires_at > data.absolute_expires_at ||
         data.expires_at - data.warning_at > 60 ||
-        data.expires_at - data.server_now > 360) {
+        data.expires_at - data.server_now > (identityV4 ? 1860 : 360)) {
       throw new Error("INVALID_IDENTITY");
     }
     const first = session === null;
@@ -1180,7 +1587,7 @@ function initializeConsole() {
       formatPanama(new Date(session.expiresAt * 1000));
     identityLabel.setAttribute("aria-label", "Mi perfil: " + session.username + " · " + session.role);
     identityLabel.title = "Mi perfil";
-    if (first || identityChanged) { ownName.textContent = session.username; resetOwnPhoto(session.username); }
+    if (first || identityChanged) { ownName.textContent = session.username; resetOwnPhoto(session.username); globalThis.NetlabHeaderIdentity.paint(activeHeader,session); void loadHeaderIdentity(); }
     ownLink.hidden = !identityV4;
     // La navegación procede del servidor; los endpoints vuelven a comprobar cada permiso.
     if (identityV4) {
@@ -1241,12 +1648,32 @@ function initializeConsole() {
     }
   }
 
+  // Reconsultamos el plazo sin registrar actividad; la escritura administrativa puede acortarlo.
+  async function syncSessionDeadline(){
+    if(!identityV4||!session||busy||document.hidden)return;
+    const owner=session;
+    busy=true;
+    try{
+      const response=await authRequest("/api/v1/auth/resume",{method:"POST",headers:{"X-Netlab360-Resume":"1"}});
+      if(session!==owner)return;
+      if(response.status===401){clearIdentity("La sesión ha vencido.");return;}
+      if(!response.ok)return;
+      const data=await response.json();
+      if(session!==owner)return;
+      if(data.username!==owner.username||data.role!==owner.role||data.csrf_token!==owner.csrf||data.expires_at!==owner.expiresAt||data.warning_at!==owner.warningAt||data.absolute_expires_at!==owner.absoluteExpiresAt)showIdentity(data);
+    }catch{ /* La indisponibilidad no extiende el plazo local. */ }
+    finally{busy=false;controls();}
+  }
+  setInterval(()=>void syncSessionDeadline(),15000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)void syncSessionDeadline();});
+
   // Calculamos el tiempo restante y actualizamos controles sin extender por sí mismo la sesión.
   function tick() {
     syncRefreshControls();
     copilotControls();
     if (!session) return;
     const remaining = Math.ceil(session.expiresAt - serverNow());
+    globalThis.NetlabIdleWarning.paint(idleDialog,Math.max(0,remaining),serverNow()>=session.warningAt);
     if (remaining <= 0) {
       clearOwnProfile();
       clearCopilot();
@@ -1335,7 +1762,7 @@ function initializeConsole() {
   }
 
   // Cerramos la sesión a través del servidor y retiramos la información asociada del navegador.
-  async function closeSession() {
+  async function closeSession(switchAccount=false) {
     if (busy || session === null) return;
     busy = true;
     controls();
@@ -1346,7 +1773,10 @@ function initializeConsole() {
       if (response.status === 401) {
         clearIdentity("Sesión no vigente. Inicie sesión nuevamente.");
       } else if (response.ok && (await response.json()).logged_out === true) {
-        clearIdentity("Sesión cerrada correctamente.");
+        if(switchAccount===true&&identityV4){
+          clearIdentity("Sesión cerrada correctamente.",false);
+          location.replace("/login?switch=1");
+        }else clearIdentity("Sesión cerrada correctamente.");
       } else {
         throw new Error("LOGOUT_NOT_CONFIRMED");
       }
@@ -1363,6 +1793,10 @@ function initializeConsole() {
   logout.addEventListener("click", () => {
     if (busy || !session) return;
     window.NETLAB360Forms.confirmLogout(closeSession);
+  });
+  consoleSwitch.addEventListener("click",()=>{
+    if(!identityV4||busy||!session)return;
+    if(window.confirm("¿Cambiar usuario? Se cerrará la sesión actual y deberá autenticarse nuevamente."))void closeSession(true);
   });
   idleLogout.addEventListener("click", closeSession);
   idleContinue.addEventListener("click", () => renew(true));
@@ -1470,7 +1904,10 @@ function initializeConsole() {
     "Response content type":"Tipo de contenido de respuesta","Request content type":"Tipo de contenido de solicitud",
     "Undocumented":"Sin documentar","Copy":"Copiar","Copy to clipboard":"Copiar al portapapeles",
     "Diagnostics":"Diagnóstico","Topology":"Topología","Sources":"Fuentes","Metrics":"Métricas",
-    "Alerts":"Alertas","Advisory":"Consulta asesora","Login":"Iniciar sesión","Logout":"Cerrar sesión"
+    "Alerts":"Alertas","Advisory":"Consulta asesora","Login":"Iniciar sesión","Logout":"Cerrar sesión",
+    "Default":"Predeterminado","Available values":"Valores disponibles",
+    "No response body":"Sin cuerpo de respuesta","Response":"Respuesta",
+    "Request":"Solicitud","Deprecated":"En desuso","Example":"Ejemplo"
   });
   // Adaptamos la presentación local de Swagger sin habilitar operaciones de escritura.
   function decorateSwagger(doc){
@@ -1503,6 +1940,14 @@ function initializeConsole() {
       }
     }
     // Los controles de expansión de esquemas son rótulos, no identificadores de datos.
+    const schemaTypes={object:"Objeto",array:"Arreglo",string:"Cadena",integer:"Entero",number:"Número",boolean:"Booleano",null:"Nulo"};
+    for(const element of root.querySelectorAll(".json-schema-2020-12__type,.json-schema-2020-12__attribute--type,.prop-type")){
+      for(const node of element.childNodes){
+        if(node.nodeType!==3)continue;
+        const label=node.nodeValue.trim();
+        if(Object.hasOwn(schemaTypes,label))node.nodeValue=node.nodeValue.replace(label,schemaTypes[label]);
+      }
+    }
     const schemaActions={"Expand all":"Expandir todo","Collapse all":"Contraer todo"};
     for(const button of root.querySelectorAll("section.models button")){
       for(const node of button.childNodes){
@@ -1758,7 +2203,8 @@ function initializeConsole() {
   const qualityLabels = {VALID:"Vigente",STALE:"Vencida",MISSING:"Ausente",INVALID:"Inválida",
     FUTURE:"Fecha futura",PENDING:"Sin consultar",ERROR:"No disponible",LIMITED:"Ocupada"};
   const stateLabels = {NORMAL:"Normal",DEGRADED:"Degradado",FAULT:"Falla",RECOVERY:"Recuperación",UNKNOWN:"Desconocido"};
-  let dashboardEpoch=0,dashboardBusy=false,dashboardSignature="",healthCut=null,diagnosticCut=null,aiopsCut=null;
+  let dashboardEpoch=0,dashboardBusy=false,healthBusy=false,dashboardSignature="",healthCut=null,diagnosticCut=null,aiopsCut=null;
+  let technologyCut=null,technologyBusy=false,portalStatus=null;
   // La renovación del tablero no equivale a actividad humana ni prolonga la sesión.
   function dashboardAllowed(){return location.pathname==="/home"&&session!==null&&serverNow()<session.expiresAt;}
   function renderDashboard(force=false){return preserveConsoleScroll(()=>renderDashboardContent(force));}
@@ -1766,15 +2212,17 @@ function initializeConsole() {
     const H=NetlabHealthUI,now=performance.now(),snapshot=healthCut&&now<healthCut.until?healthCut.snapshot:null;
     const m=H.model(snapshot),selected=dashboardSite.value;
     const diag=dashboardRows(diagnosticCut?{diagnostics:diagnosticCut}:{},now).filter(r=>r.source==="IA_S06"&&r.quality==="VALID");
-    const rca=aiopsCut&&now<aiopsCut.until, intent=aiopsCut&&now<aiopsCut.intentUntil;
-    const signature=JSON.stringify([snapshot?.observed_at_utc,selected,diag.map(r=>r.stamp),!!rca,!!intent]);
+    const advisory=H.advisoryView(aiopsCut,now);
+    const tech=technologyCut&&now<technologyCut.until?technologyCut.snapshot:null;
+    const portal=portalStatus&&now<portalStatus.until?portalStatus.state:null;
+    const signature=JSON.stringify([snapshot?.observed_at_utc,selected,diag.map(r=>r.stamp),advisory.state,advisory.text,tech?.observed_at_utc,portal]);
     if(!force&&signature===dashboardSignature)return;dashboardSignature=signature;
-    H.apply(document.getElementById("network-health-state"),m.global);
+    H.apply(document.getElementById("network-health-state"),portal||m.global);
     for(const key of ["coverage","routers","wan","ospf","vlan","lacp","probe"]){const v=m[key];H.apply(document.getElementById("dash-"+key),v.state,v.text);}
     for(const key of ["ha","sdn"])H.apply(document.getElementById("dash-"+key),m[key]);
     H.apply(document.getElementById("dash-inference"),diag.length===2?"NORMAL":diag.length?"DEGRADED":"UNKNOWN",`${diag.length} / 2 vigentes`);
-    H.apply(document.getElementById("dash-advisory"),rca&&intent?"NORMAL":rca||intent?"DEGRADED":"UNKNOWN",rca||intent?`RCA ${rca?"vigente":"—"} · Intent ${intent?"vigente":"—"}`:"Sin información");
-    dashboardStatus.textContent=snapshot?"Último corte: "+formatPanama(new Date(snapshot.observed_at_utc)):"Sin corte vigente.";
+    H.apply(document.getElementById("dash-advisory"),advisory.state,advisory.text);
+    dashboardStatus.textContent=portal==="RECOVERY"?"En recuperación. Operaciones temporalmente bloqueadas.":portal==="MAINTENANCE"?"En mantenimiento. Operaciones temporalmente bloqueadas.":snapshot?"Último corte: "+formatPanama(new Date(snapshot.observed_at_utc)):"Sin corte vigente.";
     // El selector afecta únicamente el inventario por sede y las filas del dominio multisede.
     const visible=selected==="all"?H.sites:[selected],cards=document.createDocumentFragment();
     // Reutilizamos indicadores compactos dentro de celdas, sin colorear toda la columna.
@@ -1794,13 +2242,34 @@ function initializeConsole() {
       parent.append(tr);
     }
     const resources=document.createDocumentFragment();
+    // Presentamos únicamente denominadores acreditados por el servidor.
+    function scopeText(value){
+      const valid=["NORMAL","DEGRADED","FAULT","OFFLINE","UNKNOWN"];
+      if(!value||!valid.includes(value.state)||!Number.isInteger(value.known)||!Number.isInteger(value.expected)||value.expected<1||value.known<0||value.known>value.expected)return ["UNKNOWN","Sin cobertura acreditada"];
+      return [value.state,`${value.known} / ${value.expected} comprobaciones vigentes`];
+    }
+    if(selected==="all"){
+      const labels={routers:"Routers",wan:"Redundancia WAN",vlan:"VLAN",lacp:"LACP",ha:"HA HTTP",sdn:"SDN",probes:"Sondas"};
+      for(const [key,label] of Object.entries(labels)){
+        const [state,coverage]=scopeText(snapshot?.scopes?.domains?.[key]);
+        row(resources,["Dominio · "+label,H.status(state),coverage]);
+      }
+    }
     for(const site of visible){
       const card=document.createElement("article"),title=document.createElement("h3");card.className="site-card";title.textContent=site;card.append(title);
       const router=m.observed("router:"+site),l=m.observed("noc:LACP-"+site),ids=H.vlans.filter(v=>v.startsWith(String(H.sites.indexOf(site)+1))),vs=H.count(ids.map(v=>m.observed("vlan:"+v)));
       const ws=site==="HQ"?H.links:H.links.filter(k=>k.includes("-"+site+"-"));
       const w=H.count(ws.map(k=>m.network?.wan?.[k]?.state||"UNKNOWN"));
       for(const [label,state,value] of [["Router",router,H.status(router)[0]],["WAN",w.state,w.text],["VLAN",vs.state,vs.text],["LACP",l,H.status(l)[0]]]){const p=document.createElement("p");p.textContent=label+" · "+value;p.dataset.state=H.status(state)[1];card.append(p);}
-      cards.append(card);row(resources,["Router "+site,H.status(router),"Identidad y ejecución"]);
+      // Conservamos el detalle existente y añadimos la agregación acreditada por sede.
+      const [siteState,coverage]=scopeText(snapshot?.scopes?.sites?.[site]);
+      const aggregate=document.createElement("p");
+      aggregate.textContent="Salud · "+H.status(siteState)[0]+" · "+coverage;
+      aggregate.dataset.state=H.status(siteState)[1];
+      card.append(aggregate);
+      cards.append(card);
+      row(resources,["Sede "+site,H.status(siteState),coverage]);
+      row(resources,["Router "+site,H.status(router),"Identidad y ejecución"]);
       for(const id of ids)row(resources,["VLAN "+id,H.status(m.observed("vlan:"+id)),"ICMP cliente → gateway"]);
       row(resources,["LACP "+site,H.status(l),"Miembros de agregación"]);
     }
@@ -1815,33 +2284,90 @@ function initializeConsole() {
       row(measurements,[id,H.status(status),typeof duration==="number"&&Number.isFinite(duration)&&duration>=0?(duration*1000).toFixed(3):"—",typeof availability==="number"&&Number.isFinite(availability)&&availability>=0&&availability<=100?availability.toFixed(2)+" %":"—",w?.quality==="OBSERVED"?"Completa":w?.quality==="PARTIAL"?"Parcial":"—"]);
     }
     reconcileConsole(document.getElementById("health-probe-rows"),measurements);
-    const services=document.createDocumentFragment();
-    for(const [unit,label] of Object.entries(H.units))row(services,[label,H.processes[snapshot?.services?.[unit]]||H.processes.UNKNOWN]);
+    // Conservamos las fechas locales y el catálogo de procesos sin mezclarlos con las versiones.
+    const services=document.createDocumentFragment(), processes=document.createDocumentFragment();
+    const date=value=>typeof value==="string"&&Number.isFinite(Date.parse(value))?formatPanama(new Date(value)):"Sin registro";
+    const rows=H.technologyRows(tech);
+    const installedDate=value=>{if(typeof value!=="string"||!Number.isFinite(Date.parse(value)))return "Sin registro";const parts=Object.fromEntries(new Intl.DateTimeFormat("es-PA",{timeZone:"America/Panama",day:"2-digit",month:"2-digit",year:"numeric"}).formatToParts(new Date(value)).map(p=>[p.type,p.value]));return `${parts.day}/${parts.month}/${parts.year}`;};
+    for(const r of rows)row(services,[r.label,r.version,installedDate(r.installed_at_utc)]);
+    // Conservamos la naturaleza de la evidencia y el estado administrativo.
+    const serviceLabels={...H.units,"resource:frr":"FRRouting","resource:faucet":"Faucet"};
+    for(const [unit,label] of Object.entries(serviceLabels)){
+      const evidence=snapshot?.service_evidence?.[unit];
+      const process=unit.startsWith("resource:")?["No aplica","unknown"]:
+        H.processes[snapshot?.services?.[unit]]||H.processes.UNKNOWN;
+      const modes={TIMER:"Temporizador",SOCKET:"Socket",PERIODIC_ONESHOT:"Periódico",
+        RECOVERY_ONESHOT:"Recuperación",NETWORK_RESOURCE:"Recurso",SERVICE:"Servicio"};
+      const kind=evidence?.kind;
+      const valid=["COVERAGE","RESOURCE"].includes(kind)&&
+        Number.isInteger(evidence.expected)&&Number.isInteger(evidence.known)&&
+        evidence.expected>0&&evidence.known>=0&&evidence.known<=evidence.expected;
+      const state=valid?H.status(evidence.state):H.status("UNKNOWN");
+      const evidenceLabel=valid?[
+        (kind==="COVERAGE"?"Cobertura · ":"Resultado · ")+
+        `${evidence.known} / ${evidence.expected} · ${state[0]}`,state[1]
+      ]:state;
+      const scope=valid?evidence.scope:"Sin comprobación funcional específica";
+      row(processes,[label,process,evidenceLabel,
+        (modes[evidence?.mode]?modes[evidence.mode]+" · ":"")+scope]);
+    }
     reconcileConsole(document.getElementById("health-service-rows"),services);
+    reconcileConsole(document.getElementById("health-process-rows"),processes);
+    document.getElementById("technology-status").textContent=tech?`${rows.length} componentes del proyecto · Inventario local: ${date(tech.observed_at_utc)}`:"Sin inventario tecnológico vigente.";
   }
   // Invalidamos inmediatamente datos de una sesión anterior y solicitudes pendientes.
-  function clearDashboard(){dashboardEpoch++;dashboardBusy=false;dashboardSignature="";healthCut=null;diagnosticCut=null;aiopsCut=null;renderDashboard(true);}
+  function clearDashboard(){dashboardEpoch++;dashboardBusy=false;healthBusy=false;technologyBusy=false;dashboardSignature="";healthCut=null;diagnosticCut=null;aiopsCut=null;technologyCut=null;portalStatus=null;renderDashboard(true);}
+  // Renovamos salud aunque el ciclo de diagnósticos o AIOps esté ocupado.
+  async function refreshDashboardHealth(){
+    if(!dashboardAllowed()||healthBusy||document.hidden||serverNow()>=session.warningAt)return;
+    const epoch=dashboardEpoch,started=performance.now();healthBusy=true;
+    try{
+      const {status,data}=await debugRead("/api/v1/operational-health",524288);
+      if(epoch!==dashboardEpoch||!dashboardAllowed())return;
+      if(status===401||status===403){clearDashboard();void recover();return;}
+      if(status===200){
+        healthCut=NetlabHealthUI.accept(data,started,performance.now());
+        const state=data?.status?.state,ttl=NetlabHealthUI.remaining(data?.status);
+        portalStatus=!healthCut&&["RECOVERY","MAINTENANCE"].includes(state)&&ttl>0?{state,until:started+ttl}:null;
+      }
+      renderDashboard();
+    }catch{if(epoch===dashboardEpoch&&dashboardAllowed())renderDashboard();}
+    finally{if(epoch===dashboardEpoch)healthBusy=false;}
+  }
+  // Actualizamos la tabla de versiones con una lectura autenticada y vigencia independiente.
+  async function refreshTechnology(){
+    if(!dashboardAllowed()||technologyBusy||document.hidden||serverNow()>=session.warningAt)return;
+    const epoch=dashboardEpoch,started=performance.now();technologyBusy=true;
+    try{
+      const {status,data}=await debugRead("/api/v1/technology",262144);
+      if(epoch!==dashboardEpoch||!dashboardAllowed())return;
+      if(status===401||status===403){clearDashboard();void recover();return;}
+      technologyCut=NetlabHealthUI.acceptTechnology(data,status,serverNow(),started,performance.now());
+      renderDashboard();
+    }catch{if(epoch===dashboardEpoch&&dashboardAllowed())renderDashboard();}
+    finally{if(epoch===dashboardEpoch)technologyBusy=false;}
+  }
+  // Coordinamos las adquisiciones del tablero según permisos, vigencia y consultas en curso.
   async function updateDashboard(){
     if(!dashboardAllowed()||dashboardBusy||serverNow()>=session.warningAt)return;
     const epoch=dashboardEpoch;dashboardBusy=true;
     const canAiops=!identityV4||(document.documentElement.getAttribute("data-allowed-pages")||"").split(" ").includes("/incidents");
+    // Descartamos respuestas de ciclos anteriores y tratamos la caducidad de sesión.
     async function get(key,path){
       const started=performance.now();let result;
       try{result=await debugRead(path,key==="aiops"?2097152:524288);}catch{result={status:0,data:null};}
       if(epoch!==dashboardEpoch||!dashboardAllowed())return;
       const {status,data}=result;
-      if(status===401||(status===403&&key==="health")){clearDashboard();void recover();return;}
-      if(key==="health"){healthCut=status===200?NetlabHealthUI.accept(data,started,performance.now()):null;}
+      if(status===401){clearDashboard();void recover();return;}
       if(key==="diagnostics"){
         try{diagnosticCut=status===200?{rows:dashboardBatch(key,data,started)}:null;}catch{diagnosticCut=null;}
       }
       if(key==="aiops"){
-        const ttl=(v,max)=>Number.isInteger(v)&&v>0&&v<=max?v:0;
-        aiopsCut=status===200&&data?.schema==="NETLAB360_S08_AIOPS_RESPONSE_V1"&&data.network_mutations_authorized===false?{until:started+(data.status==="RECENT_WINDOW"&&data.cut?ttl(data.valid_for_ms,60000):0),intentUntil:started+(data.intent_status==="RECENT_WINDOW"&&data.intent?ttl(data.intent_valid_for_ms,30000):0)}:null;
+        aiopsCut=NetlabHealthUI.acceptAdvisory(data,status,started);
       }
     }
     try{
-      const pending=[update(),get("health","/api/v1/operational-health"),get("diagnostics","/api/v1/diagnostics")];
+      const pending=[update(),refreshDashboardHealth(),refreshTechnology(),get("diagnostics","/api/v1/diagnostics")];
       if(canAiops)pending.push(get("aiops","/api/v1/aiops"));else aiopsCut=null;
       await Promise.allSettled(pending);
       if(epoch===dashboardEpoch&&dashboardAllowed())renderDashboard(true);
@@ -1849,6 +2375,9 @@ function initializeConsole() {
   }
   dashboardSite.addEventListener("change",()=>{if(dashboardAllowed())renderDashboard(true);});
   setInterval(()=>{if(dashboardAllowed())renderDashboard();},1000);
+  setInterval(()=>{void refreshDashboardHealth();},2000);
+  setInterval(()=>{void refreshTechnology();},30000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshDashboardHealth();});
 
   // Vistas de dominio: reutilizamos los contratos validados del panel inicial.
   const networkConfig=Object.freeze({
@@ -2646,7 +3175,7 @@ function initializeConsole() {
   const alertsSite=document.getElementById("alerts-site"),alertsExport=document.getElementById("alerts-export");
   const alertNames=Object.freeze({
     NETLAB360S04ExporterUnavailable:"Exportador no disponible",NETLAB360S04CollectorUnknown:"Colector sin observación",
-    NETLAB360S04WANAdminDown:"WAN administrativamente inactiva",NETLAB360S04VLANAdminDown:"VLAN administrativamente inactiva"
+    NETLAB360S04WANAdminDown:"WAN administrativamente inactiva",NETLAB360S04VLANAdminDown:"VLAN administrativamente inactiva",NETLAB360S04RouterStopped:"Router detenido"
   });
   function clearAlerts(){
     alertsData=null;alertsExport.disabled=true;

@@ -27,6 +27,7 @@ def make_item(n):
     }
 
 
+# Comprobamos la clasificación y traducción de etiquetas GitHub y que la migración histórica no se reejecute en el flujo actual.
 class IssuesSpanishTests(unittest.TestCase):
     def test_all_53_issues_exactly_once(self):
         ids=[i for s in m.PHASES.values() for i in s]
@@ -142,6 +143,8 @@ class IssuesSpanishTests(unittest.TestCase):
         rows.append({"number":181,"pull_request":{"url":"..."}})
         self.assertEqual(len(m.check_baseline(rows)),53)
 
+    # Distinguimos las etiquetas heredadas reconocidas del catálogo
+    # desconocido y conservamos el significado explícito de bloqueo.
     def test_accessibility_and_bloqueado_explicit(self):
         self.assertEqual(m.ALIASES["accessibility"], "tipo:accesibilidad")
         self.assertIn("estado:bloqueado", m.DEFINITIONS)

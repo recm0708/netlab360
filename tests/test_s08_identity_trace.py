@@ -39,6 +39,7 @@ class TraceTests(unittest.TestCase):
         return grant
 
     def test_auditor_and_master(self):
+        """Verificamos el alcance completo y la medición sin atribuir duración a solicitudes pendientes."""
         self.seed_requests()
         for role in ('AUDITOR','MASTER'):
             self.grant(role,name='trace-auditor')
@@ -47,7 +48,19 @@ class TraceTests(unittest.TestCase):
             body=response.json()
             self.assertEqual(body['scope'],'full')
             self.assertEqual(body['records'][0]['actor'],'trace-op')
-            self.assertEqual(set(body['records'][0]),{'id','actor','action','state','admin_id','reason'})
+            record = body['records'][0]
+            self.assertEqual(set(record), {
+                'id', 'actor', 'action', 'state',
+                'admin_id', 'reason', 'execution_ms',
+                'execution_live', 'display_seq', 'finished_utc',
+            })
+            self.assertEqual(record['state'], 'PENDING')
+            self.assertIsNone(record['execution_ms'])
+            self.assertIs(record['execution_live'], False)
+            self.assertEqual(record['display_seq'], 1)
+            self.assertIsNone(record['finished_utc'])
+            self.assertNotIn('admin_digest', record)
+            self.assertNotIn('digest', record)
             self.assertFalse(body['execution_enabled'])
 
     def test_support_summary(self):
@@ -76,6 +89,42 @@ class TraceTests(unittest.TestCase):
         self.assertTrue(self.store.dispatch(997,msg)['ok'])
         self.assertTrue(sessions.logout(self.directory,grant['token'],grant['csrf_token']))
         self.assertFalse(self.store.dispatch(997,msg)['ok'])
+
+    def test_v6_trace_scope_and_revocation(self):
+        """El verificador de trazabilidad conserva la separación entre resumen y alcance completo."""
+        from netlab360_accounts_candidate import identity_archive as archive, identity_idle as idle
+        archive.migrate_v5(self.directory)
+        idle.migrate_v6(self.directory)
+        self.test_broker_independent_scope()
+        auditor = self.grant('AUDITOR',name='v6-auditor')
+        digest = hashlib.sha256(auditor['token'].encode()).hexdigest()
+        self.assertTrue(self.verify(auditor['username'],digest,'full'))
+        self.assertFalse(self.verify(auditor['username'],digest,'summary'))
+
+    def test_approval_scope_only_master_and_explicit_activation(self):
+        """Un auditor no recibe el digest de aprobación; MASTER requiere activación expresa."""
+        from fastapi.testclient import TestClient
+        from netlab360_accounts_candidate import main, identity_http as http
+        self.seed_requests()
+        for role in ('AUDITOR', 'SUPPORT', 'OPERATOR'):
+            grant = self.grant(role, name='queue-'+role.lower())
+            digest = hashlib.sha256(grant['token'].encode()).hexdigest()
+            self.assertFalse(self.verify(grant['username'], digest, 'approval'))
+        grant = self.grant('MASTER')
+        self.assertEqual(self.client.get('/api/v1/rfcs/audit?scope=approval').status_code, 403)
+        with TestClient(main.create_app(
+            self.directory, identity_key=self.key,
+            rfc_transport=lambda p: self.store.dispatch(997, p),
+            rfc_approval_transport=lambda p: 'DENIED',
+        ), base_url=fixture.ORIGIN) as client:
+            client.cookies.set(http.COOKIE, grant['token'])
+            response = client.get('/api/v1/rfcs/audit?scope=approval')
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()['records'][0]['actor'], 'trace-op')
+            self.assertRegex(response.json()['records'][0]['digest'], '^[a-f0-9]{64}$')
+            auditor = self.grant('AUDITOR', name='queue-audit2')
+            client.cookies.set(http.COOKIE, auditor['token'])
+            self.assertEqual(client.get('/api/v1/rfcs/audit?scope=approval').status_code, 403)
 
     def test_projection_and_readonly(self):
         self.seed_requests()

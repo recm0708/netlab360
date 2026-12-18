@@ -58,6 +58,7 @@ def evaluate_rows(rows: list[dict], normal_p95: float, factor: float = 3.0) -> d
     total = 0
     before_phase = None
     seen_probes = set()
+    # Separamos transiciones de fase de señales ICMP, FIB estable y RTT; rechazamos sondeos duplicados o tiempos inválidos.
     for row in rows:
         if not NEEDED.issubset(row):
             raise ValueError("Faltan columnas obligatorias")

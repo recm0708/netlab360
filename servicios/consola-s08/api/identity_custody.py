@@ -37,6 +37,7 @@ def load_key(directory):
 def initialize_key(directory):
     """Crear una clave una sola vez; impedir reemplazar una clave perdida con MFA existente."""
     path = _key_path(directory)
+    # La custodia verifica el esquema y que no existan registros MFA incompatibles antes de inicializar el procedimiento.
     with mfa.transaction(directory) as db:
         persistence.validate_current(db)
         if any(db.execute('SELECT 1 FROM '+table+' LIMIT 1').fetchone()

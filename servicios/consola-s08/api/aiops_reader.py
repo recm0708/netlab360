@@ -29,6 +29,7 @@ def read_intent():
         os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     )
 
+    # Abrimos el snapshot mediante un descriptor de directorio comprobado y sin seguir enlaces simbólicos.
     try:
 
         rca.check_directory(os.fstat(parent), group)
@@ -61,6 +62,7 @@ def read_intent():
 def fetch_intent():
     """Distinguir ausencia, error de transporte e integridad."""
 
+    # Distinguimos la ausencia inicial de una publicación de los errores de acceso o integridad de la fuente.
     try:
         return read_intent(), "OK"
 

@@ -139,6 +139,8 @@ if AVAILABLE:
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0,"API S08 sin root y con dependencias")
 class ReaderHttpTests(unittest.TestCase):
     def test_protected_route(self):
+        # Preparamos una sesión de lectura y observaciones NOC sintéticas para
+        # contrastar el acceso al catálogo de lectores.
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)/"estado"
             storage.initialize(directory)

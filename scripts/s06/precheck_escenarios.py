@@ -101,6 +101,7 @@ def check_default(routes: object) -> None:
         raise RuntimeError("Gateway o dispositivo experimental inesperado")
 
 
+# Clasificamos la disciplina raíz sin modificarla: netem preexistente bloquea el ensayo y noqueue es solo un candidato.
 def classify_qdisc(raw: object) -> dict:
     if not isinstance(raw, list):
         raise ValueError("qdisc JSON sin lista")

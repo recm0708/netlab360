@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "servicios/topologia-s05/index.html"
 
 
+# Comprobamos presentación de HA, conversión temporal en Panamá y separación entre selección de backend y ruta WAN.
 class HAUserInterfaceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -24,7 +25,7 @@ class HAUserInterfaceTests(unittest.TestCase):
     # Ejecutamos las funciones de presentación temporal y comprobamos la hora de Panamá.
     def test_real_js_date_in_panama_and_no_raw_iso(self):
         snippet = re.search(
-            r"function formatPanamaStamp\(value\)\{[\s\S]*?\n\}\n"
+            r"function formatPanamaStamp\(value\)\{[\s\S]*?\n\}\n(?:[ \t]*(?://[^\n]*)?\n)*"
             r"function formatVMClock\(data\)\{[\s\S]*?\n\}",
             self.html,
         )

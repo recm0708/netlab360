@@ -39,6 +39,7 @@ def fixture():
                       for route in ("HQ_A_S1","HQ_A_S2")}}
 
 
+# Validamos la proyección de inferencia exploratoria, su alcance de solo lectura y el tratamiento de instantáneas inválidas.
 class InferenceTests(unittest.TestCase):
     def test_scope(self):
         rows = m.project(fixture(),NOW,"OK")
@@ -111,7 +112,11 @@ class InferenceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 m._check_directory(SimpleNamespace(st_uid=0,st_mode=mode))
 
+    # Contrastamos la lectura del corte de inferencia y el rechazo de archivos
+    # ambiguos o enlaces simbólicos.
     def test_snapshot_read_and_link_rejection(self):
+        # Ejercitamos la apertura de archivos en un directorio aislado; los
+        # permisos de propietario se contrastan en pruebas independientes.
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             payload = {**fixture(),"source":m.SOURCE}
@@ -137,6 +142,8 @@ class InferenceTests(unittest.TestCase):
         producer = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(producer)
         raw = {}
+        # Construimos respuestas de inferencia exploratoria con límites
+        # explícitos de generalización y autorización operacional.
         for route in producer.ROUTES:
             raw[route] = {"schema":"NETLAB360_S06_046_FRESH_INFERENCE_V1",
                           "mode":"FRESH_READONLY_EXPLORATORY","route":route,
@@ -237,6 +244,8 @@ class InferenceHttpTests(unittest.TestCase):
             storage.migrate(directory)
             security.create_user(directory,"viewer","synthetic test phrase only","VIEWER")
             token=sessions.issue(directory,"viewer")["token"]
+            # Contrastamos autenticación y selección de rutas diagnósticas
+            # antes de adquirir observaciones del proveedor simulado.
             with TestClient(create_app(directory),base_url="http://127.0.0.1:9140") as client:
                 with patch.object(m,"collect",return_value=m.project(fixture(),NOW,"OK")) as collect:
                     self.assertEqual(client.get("/api/v1/diagnostics").status_code,401)

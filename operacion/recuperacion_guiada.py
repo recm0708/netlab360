@@ -93,6 +93,7 @@ def execute(argv, *, timeout=600):
     )
 
 
+# Calculamos la huella del marcador únicamente después de verificar que es un archivo regular con ruta canónica y sin enlace simbólico.
 def digest(path):
 
     require(
@@ -161,14 +162,17 @@ def observe(expected):
 
     containers = {}
 
+    # Inventariamos los contenedores y comprobamos identidad y estado de los recursos esperados antes de recuperarlos.
     for row in rows:
 
         name = row["Name"].lstrip("/")
 
+        # Solo los contenedores esperados están sujetos a las comprobaciones de propiedad y política de reinicio del laboratorio.
         if name in EXPECTED_CONTAINERS:
 
             labels = row["Config"].get("Labels") or {}
 
+            # Faucet y los routers tienen contratos de propiedad distintos; no se acepta una etiqueta genérica para ambos.
             if name == FAUCET:
 
                 require(
@@ -503,6 +507,7 @@ class GuidedRecovery:
 
         print("RECOVERY_ROUTER_IDENTITIES=3/3")
 
+    # Archivamos solo el marcador autorizado por el catálogo, excepto SDN, contrastando la huella registrada al armar la recuperación.
     def archive(self, name, relative):
 
         require(
@@ -670,6 +675,7 @@ def main():
         print("RECOVERY_APPLIED=NO")
         return
 
+    # La aplicación guiada exige operador no root, sudo validado y contrato de armado compatible antes de recuperar red y servicios.
     if args.apply:
 
         require(

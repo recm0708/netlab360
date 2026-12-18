@@ -21,6 +21,7 @@ def trusted(path, directory=False):
         raise RuntimeError("UNTRUSTED_INSTALLATION")
 
 
+# El punto de entrada protegido verifica ejecución root, ubicación instalada y catálogo exacto de módulos antes de atender al broker.
 def main():
     if os.geteuid() != 0 or Path(__file__) != ROOT / "entry.py":
         raise RuntimeError("INSTALLED_ROOT_SERVICE_REQUIRED")

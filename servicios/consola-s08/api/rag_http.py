@@ -70,17 +70,20 @@ def validate_reply(question, reply):
     status = value.get("status")
     policy = rag.query_policy(question)
 
+    # La política local tiene precedencia sobre cualquier respuesta generativa y se reconstruye el resultado esperado para detectar suplantaciones.
     if policy is not None:
         expected = rag.result(*policy)
 
         if reply["generative_model_used"]:
             raise ValueError("POLICY_BYPASS")
 
+    # La respuesta de conocimiento general requiere selección explícita de modalidad y generación acreditada.
     elif status == "GENERAL":
         if rag.general_question(question) is None or not reply["generative_model_used"]:
             raise ValueError("GENERAL_MODE_REQUIRED")
         expected = rag.general_result(value.get("answer"))
 
+    # Para una respuesta documental comprobamos la modalidad y reconstruimos los fragmentos autorizados antes de admitir las citas.
     elif status == "ANSWERED":
         if rag.general_question(question) is not None:
             raise ValueError("GENERAL_MODE_MISMATCH")
@@ -101,6 +104,7 @@ def validate_reply(question, reply):
             fragments,
         )
 
+    # La abstención debe corresponder a la evidencia disponible y no puede sustituir una consulta general explícita.
     elif status == "ABSTAIN":
 
         if rag.general_question(question) is not None:
@@ -189,6 +193,7 @@ async def read_question(request):
 
         raw.extend(chunk)
 
+    # La solicitud admite únicamente la pregunta con claves únicas y se valida su política antes de resolver el contexto.
     try:
         value = json.loads(
             raw,
@@ -355,6 +360,7 @@ def register_rag(app: FastAPI, directory):
 
         attempts.append(now)
 
+        # Serializamos la resolución contextual y revalidamos la identidad tras consultar el proveedor antes de entregar la respuesta.
         async with gate:
             token = identity_access.session_cookie(request)
             effective = resolve_followup(question, token, actor)

@@ -15,6 +15,8 @@
 /* La seguridad requiere que la navegación con teclado distinga el control activo. */
 .identity-page :is(button,input,select,a):focus-visible { outline:2px solid var(--accent) !important; outline-offset:2px !important; }
 .identity-actions, .identity-photo-row { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; }
+/* Separamos el avatar (foto o inicial) de la acción de identidad sin reservar espacio si está oculta. */
+#profile-panel #username-change-controls:not([hidden]) { margin-block-start:.65rem; }
 .identity-qr { width:min(100%, 260px); height:auto; background:#fff; margin:.4rem 0; }
 .identity-photo,.identity-avatar { width:64px; height:64px; border-radius:50%; object-fit:cover; }
 .identity-avatar { display:grid; place-items:center; background:var(--table-head); font-weight:700; font-size:1.5rem; }
@@ -96,7 +98,7 @@
 .identity-page:not([data-access-layout="full"]) .identity-content h2 { font-size:clamp(1.5rem,2.3vw,2rem); }
 .identity-page:not([data-access-layout="full"]) #notice { border:0; background:transparent; padding:.2rem 0; font-size:.9rem; color:var(--muted); }
 .identity-page:not([data-access-layout="full"]) #notice[data-error="true"] { color:var(--fault); padding:.65rem .8rem; border:1px solid var(--fault); border-radius:8px; background:var(--fault-bg); }
-.identity-page:not([data-access-layout="full"]) :is(input:not([type=checkbox]),select) { min-height:42px; }
+.identity-page:not([data-access-layout="full"]) :is(input:not([type=checkbox]),select:not(#theme-select)) { min-height:42px; }
 .identity-page:not([data-access-layout="full"]) #signin input[name="code"] { text-align:center; letter-spacing:.15em; }
 .identity-page:not([data-access-layout="full"]) #signin button[type="submit"], .identity-page:not([data-access-layout="full"]) #change-password button[type="submit"] { min-height:42px; }
 .identity-page .identity-header .brand strong { font-size:1.1rem; letter-spacing:.035em; }
@@ -128,7 +130,8 @@
 .identity-header #identity-menu-toggle { padding:.55rem; color:var(--text); border:1px solid var(--line); background:transparent; }
 .identity-page[data-access-layout="full"] .identity-layout { flex:1 1 auto; min-height:0; max-width:none; margin:0; padding:0; gap:0; grid-template-columns:270px minmax(0,1fr); align-items:stretch; animation:none; }
 .identity-page[data-access-layout="full"] .identity-intro { position:static; max-height:none; min-height:0; align-self:stretch; padding:12px 8px; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; background:var(--sidebar); border:0; border-right:1px solid var(--line); border-radius:0; }
-.identity-page[data-access-layout="full"] .identity-intro > :is(.eyebrow,.identity-brand-name,.muted,.login-scope) { display:none; }
+.identity-page[data-access-layout="full"] .identity-intro > :is(.eyebrow,.identity-brand-name,.muted,.login-scope,.nl-login-network) { display:none; }
+.identity-page:not([data-access-layout="full"]) .nl-login-network { color:#c7e2f5; }
 .identity-page[data-access-layout="full"] .identity-content { min-height:0; overflow:auto; overscroll-behavior:contain; padding:18px 20px; scrollbar-gutter:stable; }
 .identity-page[data-access-layout="full"] #session-summary { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem .9rem; margin-bottom:1rem; padding:.65rem .9rem; background:var(--surface); border:1px solid var(--line); border-radius:8px; }
 .identity-page[data-access-layout="full"] #session-summary p { margin:0; }
@@ -197,8 +200,9 @@
 }
 .identity-verify-info p { margin:.35rem 0; }
 #verify-login input[name="code"] { text-align:center; letter-spacing:.14em; }
-.identity-verify-actions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); gap:.7rem; }
-.identity-verify-actions button { min-height:42px; }
+/* Centramos las acciones MFA con dos pistas iguales y adaptación estrecha. */
+.identity-verify-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; width:min(100%,24rem); justify-self:center; }
+.identity-page .identity-verify-actions > button { width:100%; min-height:42px; }
 @media(max-width:430px) { .identity-verify-actions { grid-template-columns:1fr; } }
 
 /* Acotamos las tablas largas; mantenemos todas las filas y sus controles dentro de la región desplazable. */
@@ -272,7 +276,7 @@
 /* Mostramos el rechazo sin desplazar la página de seguridad. */
 .identity-page[data-access-layout="full"] .identity-content #notice[data-error="true"]:not([hidden]) { position:fixed; top:78px; right:24px; z-index:100; max-width:min(480px,calc(100vw - 48px)); border-color:var(--fault); background:var(--surface); box-shadow:0 4px 16px #0004; }
 
-/* Cambio de cuenta exclusivo de ADMIN: reutilizamos el acceso y MFA existentes. */
+/* Conservamos las propiedades de los diálogos de cambio de cuenta y MFA existentes. */
 .identity-page #identity-nav #switch-user { display:flex; align-items:center; justify-content:center; gap:10px; width:calc(100% - 12px); min-height:42px; margin:.5rem 6px; padding:8px 10px; color:var(--text); background:var(--surface); border:1px solid var(--control-line); }
 .identity-page #identity-nav #switch-user:hover { color:var(--accent); background:var(--table-head); }
 .identity-page.identity-menu-collapsed #identity-nav #switch-user { width:42px; margin:.5rem auto; padding:8px 2px; }
@@ -286,3 +290,34 @@
 /* Duplicamos únicamente el acceso de navegación, con la misma autorización y destino. */
 .identity-header-actions { display:flex; align-items:center; gap:8px; margin-left:auto; flex:0 0 auto; }
 .identity-page .identity-header #return-console-header { width:36px; height:36px; padding:0; flex:0 0 36px; }
+
+/* Homologamos el diálogo de inactividad y las acciones de cuentas protegidas con los componentes existentes. */
+#idle-policy-dialog { width:min(480px,calc(100% - 28px)); max-width:480px; max-height:calc(100dvh - 28px); overflow:auto; margin:auto; }
+#idle-policy-dialog .nl-dialog-content { text-align:left; }
+#idle-policy-dialog #idle-policy-description { margin:0; }
+#accounts-panel button.identity-account-icon:disabled { color:var(--muted); opacity:.65; cursor:not-allowed; background:transparent; border-color:transparent; }
+.identity-page .identity-header #logout.header-icon { width:36px; height:36px; min-height:36px; min-width:36px; flex:0 0 36px; padding:0; margin:0; }
+.identity-page .identity-header #logout.header-icon .nav-text { display:none; }
+.identity-page .identity-header #logout.header-icon svg { width:20px; height:20px; }
+
+/* Alineamos los controles de sesión de todos los perfiles completos. */
+.identity-page .identity-header #switch-user.header-icon { width:36px; height:36px; min-width:36px; min-height:36px; padding:0; margin:0; flex:0 0 36px; }
+.identity-page .identity-header #switch-user.header-icon .nav-text { display:none; }
+.identity-page .identity-header #switch-user.header-icon svg { width:20px; height:20px; }
+.identity-page .identity-header-actions { flex-wrap:wrap; justify-content:flex-end; min-width:0; flex:0 1 auto; }
+.identity-page .identity-header #switch-user[hidden] { display:none; }
+#idle-policy-dialog { width:min(410px,calc(100vw - 28px)); max-width:410px; }
+.identity-account-confirm form { gap:.8rem; }
+.switch-auth-dialog { width:min(410px,calc(100vw - 28px)); max-width:410px; padding:16px; }
+@media(max-width:640px) { .identity-page .identity-header { flex-wrap:wrap; } }
+
+/* Compartimos el contorno del sistema visual sin sobrescribir iconos de contraseña. */
+.identity-page .identity-header .header-icon { border:1px solid var(--button-outline); border-radius:var(--button-radius); }
+#accounts-panel button.identity-account-icon:not(:disabled) { border:1px solid var(--button-outline); border-radius:var(--button-radius); }
+#accounts-panel button.identity-account-icon:disabled { border-width:1px; border-radius:var(--button-radius); }
+
+/* Centramos el acceso inicial dentro del panel derecho; preservamos los otros formularios y mensajes útiles. */
+.identity-page:not([data-access-layout="full"]) .identity-content:has(> #login-panel:not([hidden])) > :is(#login-panel,#notice) { max-width:400px; margin-inline:auto; }
+@media (min-width:801px) {
+  .identity-page:not([data-access-layout="full"]) .identity-content:has(> #login-panel:not([hidden])) { padding-block-end:calc(clamp(1.5rem,5vw,5rem) + 1.5rem); }
+}

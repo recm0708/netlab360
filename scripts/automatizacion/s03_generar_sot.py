@@ -33,6 +33,7 @@ def build(data: dict) -> tuple[dict, dict]:
         raise ValueError("Inventario S02 en estado inesperado")
     devices = {}
     ansible_hosts = {}
+    # Contrastamos la identidad de sede, VLAN y prefijos WAN antes de producir el SoT y el inventario Ansible.
     for site in sorted(CONTAINERS):
         row = data["sites"][site]
         hostname = row["router"]

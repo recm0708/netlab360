@@ -11,6 +11,8 @@ on:
       - 'operacion/**'
       - 'requirements-cientifico.txt'
       - 'requirements-identidad.txt'
+      - 'requirements-api-s08.txt'
+      - 'requirements-pruebas-s08.txt'
       - 'servicios/**'
       - 'inventario/**'
       - 'ansible/**'
@@ -42,8 +44,14 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Dependencias minimas para IPAM
-        run: python -m pip install --disable-pip-version-check PyYAML==6.0.2
+      - name: Instalar dependencias de regresion offline
+        run: |
+          # Reutilizamos la versión criptográfica declarada para S08.
+          CRYPTO=$(grep -E '^cryptography==' requirements-api-s08.txt)
+          test -n "$CRYPTO"
+          python -m pip install --disable-pip-version-check PyYAML==6.0.2 "$CRYPTO"
+          python -m pip check
+          python -c "import yaml, cryptography"
 
       - name: Compilar sintaxis Python
         run: python -m compileall -q scripts servicios operacion tests
@@ -67,6 +75,14 @@ jobs:
           result = unittest.TextTestRunner(verbosity=2).run(suite)
           raise SystemExit(0 if result.wasSuccessful() else 1)
           PYTHON
+
+      - name: Validar avisos de notificaciones con Node.js del ejecutor
+        run: |
+          node --version
+          node --check servicios/consola-s08/ui/static/app.js
+          node --check servicios/consola-s08/ui/static/identity-access.js
+          node tests/test_s08_notification_toast.cjs
+          node tests/test_s08_rfc_selector.cjs
 
       - name: Auditar comentarios y estructura editorial
         run: python scripts/validacion/auditar_estilo_repositorio.py
@@ -107,11 +123,11 @@ jobs:
       - name: Instalar dependencias API segun inventario
         run: |
           python --version
-          python -m pip install --disable-pip-version-check -c requirements-cientifico.txt fastapi uvicorn pydantic httpx plotly pillow cryptography==46.0.5
+          python -m pip install --disable-pip-version-check -r requirements-pruebas-s08.txt
           # La rueda QR se instala sin dependencias implícitas y con identidad verificada.
           python -m pip install --disable-pip-version-check --no-deps --require-hashes -r requirements-identidad.txt
           python -m pip check
-          python -c "import fastapi, uvicorn, pydantic, httpx, cryptography, PIL, qrcode; from qrcode.image.pil import PilImage"
+          python -c "import fastapi, uvicorn, pydantic, httpx, httpx2, cryptography, PIL, qrcode; from qrcode.image.pil import PilImage"
 
       # No aceptamos que la integración de identidad desaparezca por omisiones o por falta de dependencias.
       - name: Validar contrato y rutas S08
@@ -126,7 +142,8 @@ jobs:
               else:
                   yield node
           identity = {case.id() for case in cases(suite) if case.id().startswith('test_s08_identity_')}
-          assert len(identity) == 172, f'Inventario de pruebas de identidad inesperado: {len(identity)} != 172'
+          assert len(identity) == 214, f'Inventario de pruebas de identidad inesperado: {len(identity)} != 214'
+          assert 'test_s08_identity_trace.TraceTests.test_approval_scope_only_master_and_explicit_activation' in identity, 'Falta el caso de cola RFC de MASTER'
           assert 'test_s08_identity_http.IdentityHttpTests.test_account_transition_revokes_previous_session' in identity, 'Falta el caso de cambio de cuenta'
           assert sum(case.startswith('test_s08_identity_archive.ArchiveTests.') for case in identity) == 4, 'Faltan casos de archivado'
           result = unittest.TextTestRunner(verbosity=2).run(suite)

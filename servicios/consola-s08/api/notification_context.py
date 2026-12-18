@@ -31,6 +31,7 @@ SECURITY_EVENTS = {
     'MFA_ROTATION_CONFIRMED': 'Autenticador renovado',
 }
 SECURITY_LIMIT = 100
+SECURITY_MAX_PAGES = 20
 SCHEMA = 'NETLAB360_NOTIFICATION_CONTEXT_V1'
 
 
@@ -44,10 +45,12 @@ def security_projection(rows, now=None):
     out = empty()
     if rows is None:
         return out
+    # La proyección de seguridad rechaza catálogos malformados o superiores al límite de página.
     try:
         if not isinstance(rows,list) or len(rows)>SECURITY_LIMIT:
             raise ValueError('SECURITY_CATALOG')
         result=[]; seen=set()
+        # Comprobamos identificadores únicos y fechas de los eventos antes de proyectar el registro de seguridad.
         for row in rows:
             eid=row['id']; kind=row['event']
             stamp=A.timestamp(row['observed_at_utc']); when=datetime.fromisoformat(stamp)
@@ -69,9 +72,25 @@ def security_projection(rows, now=None):
 
 
 def collect_security(directory, token):
+    """Recorrer páginas autorizadas y acotadas, conservando cobertura parcial ante el límite."""
     from . import identity_audit
+    # Recorremos páginas descendentes sin duplicados; si se alcanza el límite se informa cobertura parcial.
     try:
-        return security_projection(identity_audit.read(directory,token,global_view=True,limit=SECURITY_LIMIT))
+        now=datetime.now(timezone.utc)
+        records=[];before=None
+        for _ in range(SECURITY_MAX_PAGES):
+            page=identity_audit.read(directory,token,global_view=True,before=before,limit=SECURITY_LIMIT)
+            section=security_projection(page,now)
+            if section['transport']!='OK':
+                return section
+            ids=[row['id'] for row in page]
+            if ids!=sorted(set(ids),reverse=True) or (before is not None and any(i>=before for i in ids)):
+                return empty('INVALID')
+            records.extend(section['records'])
+            if len(page)<SECURITY_LIMIT:
+                return {'transport':'OK','records':records,'truncated':False}
+            before=ids[-1]
+        return {'transport':'OK','records':records,'truncated':True}
     except (OSError,ValueError,TypeError,RuntimeError,KeyError,sqlite3.Error):
         return empty()
 
@@ -79,6 +98,7 @@ def collect_security(directory, token):
 def service_projection(status, snapshot):
     """El estado de una unidad no equivale a disponibilidad de red."""
     from . import health_summary as H
+    # Los servicios solo se proyectan a partir de un corte de salud todavía vigente.
     try:
         if not snapshot or status.get('valid_for_ms',0)<=0:
             return empty()

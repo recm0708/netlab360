@@ -45,6 +45,7 @@ def project(raw, scope):
             or len(result["records"]) != min(result["total"], 200)):
         raise ValueError("NOTIFICATION_RESULT")
     rows = []
+    # Validamos identidad, alcance y estado de cada registro devuelto por el lector de notificaciones.
     for row in result["records"]:
         if (type(row["id"]) is not int or row["id"] <= 0 or row["scope"] != scope
                 or row["status"] not in ("firing", "resolved")):
@@ -56,14 +57,21 @@ def project(raw, scope):
         name = row["alertname"]
         if labels.get("alertname") != name:
             raise ValueError("NOTIFICATION_NAME")
+        # Validamos el ámbito y la procedencia de las alertas antes de
+        # incorporar sus transiciones al historial autorizado.
         if scope == "operational":
             if "synthetic" in labels or not (
                 name in alerts_reader.RULES and labels.get("phase") == "s04"
                 or name in S08 and labels.get("phase") == "s08"
                 and labels.get("probe_id") in slo_contract.PROBES
                 and labels.get("laboratory") == "netlab360-lab"
+                or name in slo_contract.BACKEND_RULES
             ):
                 raise ValueError("NOTIFICATION_SCOPE")
+            if name in slo_contract.BACKEND_RULES:
+                slo_contract.backend_resource(labels)
+            if name == "NETLAB360S04RouterStopped":
+                alerts_reader.router_site(labels)
         elif (name != "NETLAB360S08Validation" or labels.get("phase") != "validation"
               or labels.get("synthetic") != "true"):
             raise ValueError("NOTIFICATION_SCOPE")
@@ -90,6 +98,7 @@ def collect(scope):
               "transport": "UNKNOWN", "total": None, "records": [], "truncated": False}
     try:
         identity()
+        # Contrastamos las credenciales del extremo UNIX antes de confiar en la respuesta del servicio de lectura.
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
             conn.settimeout(3)
             conn.connect(str(SOCKET))
@@ -117,4 +126,40 @@ def collect(scope):
     except (ValueError, TypeError, AttributeError, OverflowError, RecursionError):
         result["transport"] = "INVALID"
     result["queried_at_utc"] = readers.now_utc()
+    return result
+
+# Reunimos los dos ámbitos autorizados sin modificar el protocolo del lector.
+# Si alguna fuente no es válida, no presentamos un total parcial como completo.
+def collect_all():
+    result = {"source": "ALERTMANAGER_WEBHOOK", "scope": "all",
+              "transport": "UNKNOWN", "total": None, "records": [],
+              "truncated": False}
+
+    batches = [collect(scope) for scope in SCOPES]
+    states = {batch["transport"] for batch in batches}
+
+    if states != {"OK"}:
+        result["transport"] = (
+            "INVALID" if "INVALID" in states else
+            "UNAVAILABLE" if "UNAVAILABLE" in states else "UNKNOWN"
+        )
+    else:
+        rows = [row for batch in batches for row in batch["records"]]
+        ids = [row["id"] for row in rows]
+        total = sum(batch["total"] for batch in batches)
+
+        if len(ids) != len(set(ids)):
+            result["transport"] = "INVALID"
+        else:
+            rows = sorted(rows, key=lambda row: row["id"], reverse=True)[:200]
+            result.update(transport="OK", total=total, records=rows,
+                          truncated=total > len(rows))
+
+    result["queried_at_utc"] = readers.now_utc()
+
+    # Conservamos el límite de respuesta consumido por la consola.
+    if len(json.dumps(result).encode("utf-8")) > MAX_RESPONSE:
+        result.update(transport="INVALID", total=None, records=[],
+                      truncated=False)
+
     return result

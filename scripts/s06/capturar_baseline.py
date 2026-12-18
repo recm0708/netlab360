@@ -71,6 +71,7 @@ def parse_prom_vector(payload: dict, *, s04_only: bool) -> list[dict]:
     if not isinstance(results, list) or len(results) > 300:
         raise ValueError("Cantidad de series inesperada")
     items = []
+    # Solo incorporamos series con nombres autorizados, estructura y valores válidos; las etiquetas deben preservar su representación textual.
     for entry in results:
         labels = entry.get("metric")
         value = entry.get("value")
@@ -273,8 +274,10 @@ def main() -> None:
     count_ok = 0
     count_recorded = 0
     first = time.monotonic()
+    # Conservamos metadatos y huella de las observaciones aun si la captura termina antes de completar todas las muestras.
     try:
         with observations_path.open("x", encoding="utf-8") as stream:
+            # Programamos los sondeos con reloj monotónico; un error de captura queda como muestra UNKNOWN, no como estado saludable.
             for i in range(args.samples):
                 remaining = first + i * args.interval - time.monotonic()
                 if remaining > 0:

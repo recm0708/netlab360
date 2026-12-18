@@ -22,6 +22,7 @@ NONPERSISTENT = (
 
 TEMPLATE = "netlab360-s08-alert-read@.service"
 
+# Convertimos definiciones transitorias permitidas en persistentes, retirando solo el indicador Transient y comprobando su sección operativa.
 def persistent_definition(name, text):
 
     if name not in {*NONPERSISTENT, TEMPLATE}:
@@ -30,6 +31,8 @@ def persistent_definition(name, text):
     section = None
     result = []
 
+    # Conservamos las directivas originales y retiramos exclusivamente el
+    # indicador de unidad transitoria dentro de su sección.
     for line in text.splitlines():
 
         value = line.strip()

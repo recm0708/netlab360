@@ -117,6 +117,7 @@ class TopologyGraphTests(unittest.TestCase):
             self.build(ext=ext)
 
 
+    # Contrastamos la selección de FIB principal y respaldo standby para ambas sedes, sin equiparar estado de enlace a selección de ruta.
     def test_fib_primary_selected_and_backup_standby(self):
         snap = self.active_snapshot()
         fib = {

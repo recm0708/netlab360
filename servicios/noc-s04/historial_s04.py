@@ -25,6 +25,7 @@ def initialize(path: Path = DEFAULT_DB) -> None:
         raise RuntimeError("Base de datos invalida")
     with closing(sqlite3.connect(path, timeout=5)) as db:
         db.execute("PRAGMA journal_mode=WAL")
+        # Creamos el registro histórico y el conjunto de alertas activas en una misma transacción de inicialización.
         with db:
             db.execute("""
               CREATE TABLE IF NOT EXISTS events(
@@ -51,6 +52,7 @@ def initialize(path: Path = DEFAULT_DB) -> None:
     path.chmod(0o600)
 
 
+# Solo conciliamos transiciones cuando Prometheus conoce el conjunto de alertas activas; una fuente indisponible no resuelve incidentes.
 def record(overview: dict, path: Path = DEFAULT_DB) -> int:
     prom = overview.get("prometheus", {})
     if prom.get("available") is not True or prom.get("alerts_known") is not True:
@@ -77,6 +79,7 @@ def record(overview: dict, path: Path = DEFAULT_DB) -> int:
     changes = 0
     with closing(sqlite3.connect(path, timeout=5)) as db:
         db.row_factory = sqlite3.Row
+        # Comparamos el corte activo anterior con el nuevo dentro de una transacción para que el historial y el estado activo no diverjan.
         with db:
             old = {row["fingerprint"]: row for row in db.execute(
                 "SELECT fingerprint,active_at_utc,labels_json,state FROM active"
@@ -206,6 +209,7 @@ def import_g3(path: Path = G3_LOG, db_path: Path = DEFAULT_DB) -> int:
     entries = parse_verified_g3(path.read_bytes())
     inserted = 0
     with closing(sqlite3.connect(db_path, timeout=5)) as db:
+        # Importamos las filas históricas en una sola transacción y evitamos duplicar eventos ya registrados.
         with db:
             for e in entries:
                 present = db.execute(

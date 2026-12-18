@@ -120,6 +120,7 @@ def set_link(pf,ids,expected,up):
     if identity(pf,ids)!=(expected,up):
         raise ValueError("LINK_POSTCONDITION_FAILED")
 
+# Limitamos la guarda WAN a las operaciones root de comprobación, inicio, restauración y cierre, con errores explícitos.
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("op",choices=["check","start","restore","finish"])
@@ -127,9 +128,11 @@ def main():
     a=p.parse_args()
     if os.geteuid()!=0: p.error("root required")
     os.umask(0o077)
+    # La guarda WAN valida la referencia de routers antes de operar; los errores salen sin declarar una restauración no comprobada.
     try:
         pf=load_pf()
         ids=pf.read_pin(PSTATE/"router-pin.json")
+        # El lock compartido con preflight protege la observación y las transiciones del ensayo frente a operaciones concurrentes.
         with pf.exclusive(PSTATE/"preflight.lock"):
             if a.op=="check":
                 if a.id: raise ValueError("UNEXPECTED_ID")
@@ -137,6 +140,7 @@ def main():
                 print(json.dumps({"ok":True,"mode":"READ_ONLY","target":"HQ/s1p",
                                   "identity":target,"admin_up":up},indent=2))
                 return
+            # El inicio exige ausencia de ensayos sin resolver, configuración conforme y comprobación del recurso objetivo antes de la intervención.
             if a.op=="start":
                 if a.id: raise ValueError("UNEXPECTED_ID")
                 for prev in STATE.glob("*.json"):
@@ -168,6 +172,7 @@ def main():
                 name=unit(a.id)
                 path=STATE/(a.id+".json")
                 d=read(path,pf)
+                # La restauración conserva la identidad registrada y verifica la línea base antes de marcar el ensayo como terminado.
                 if a.op=="restore":
                     if d["status"]=="VERIFIED":
                         pass

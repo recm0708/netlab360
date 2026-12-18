@@ -44,6 +44,7 @@ class NOCFailoverContractTests(unittest.TestCase):
                           "route replace", "sudo -n systemctl reboot"):
             self.assertNotIn(forbidden, source)
 
+    # Simulamos un corte NOC con tres extensiones y FIB válida para comprobar que la fase HTTP principal resulta reconocible.
     def test_sample_requires_three_nodes_and_fib(self):
         class Result:
             def __enter__(self): return self

@@ -71,6 +71,7 @@
   }
   // Validamos las notificaciones y su alcance antes de presentarlas.
   function validateNotifications(data,scope){
+    requireValue(["operational","validation","all"].includes(scope));
     requireValue(data?.source==="ALERTMANAGER_WEBHOOK"&&data.scope===scope&&
       ["OK","INVALID","UNAVAILABLE","UNKNOWN"].includes(data.transport)&&Array.isArray(data.records)&&
       data.records.length<=200);
@@ -78,7 +79,7 @@
     requireValue(count(data.total)&&data.records.length===Math.min(data.total,200)&&data.truncated===(data.total>data.records.length));
     let previous=Infinity;
     for(const r of data.records){
-      requireValue(count(r.id)&&r.id>0&&r.id<previous&&r.scope===scope&&
+      requireValue(count(r.id)&&r.id>0&&r.id<previous&&(scope==="all"?["operational","validation"].includes(r.scope):r.scope===scope)&&
         ["firing","resolved"].includes(r.status)&&typeof r.alertname==="string"&&r.alertname.length<=200&&
         Number.isFinite(Date.parse(r.starts_at_utc))&&Number.isFinite(Date.parse(r.received_at_utc))&&
         (r.status==="resolved"?Number.isFinite(Date.parse(r.ends_at_utc)):r.ends_at_utc===null));
@@ -126,7 +127,7 @@
     });
   }
   // Construimos series temporales a partir de muestras y del intervalo elegido.
-  function figure(data,key,format,colors,span){
+  function figure(data,key,format,colors,span,width=900){
     requireValue(["scrape_up","probe_success","duration_seconds"].includes(key)&&minutes.includes(span));
     const start=data.window_end_unix-span*60,end=data.window_end_unix, duration=key==="duration_seconds";
     const traces=[];
@@ -156,11 +157,14 @@
           showlegend:false,hovertemplate:names[id]+"<br>%{customdata[0]}<br>%{customdata[1]}<extra></extra>"});
       }
     }
-    const ticks=Array.from({length:5},(_,i)=>start+(end-start)*(i+0.5)/5);
-    return {traces,layout:{height:duration?400:215,autosize:true,paper_bgcolor:colors.surface,plot_bgcolor:colors.surface,
-      font:{color:colors.text,size:12},margin:{l:duration?65:185,r:22,t:12,b:duration?105:45},
+    const left=duration?65:185,right=22;
+    // Reducimos solo las marcas de presentación según el espacio útil, conservando todas las muestras.
+    const tickCount=Math.max(1,Math.min(5,Math.floor((width-left-right)/105)));
+    const ticks=Array.from({length:tickCount},(_,i)=>start+(end-start)*(i+0.5)/tickCount);
+    return {traces,layout:{height:duration?420:250,autosize:true,paper_bgcolor:colors.surface,plot_bgcolor:colors.surface,
+      font:{color:colors.text,size:12},margin:{l:left,r:right,t:12,b:duration?125:75},
       hovermode:"closest",dragmode:"zoom",separators:".,",
-      xaxis:{type:"linear",range:[start,end],tickmode:"array",ticklabelstandoff:duration?12:0,tickvals:ticks,ticktext:globalThis.NetlabTime.ticks(ticks),gridcolor:colors.line},
+      xaxis:{type:"linear",range:[start,end],tickmode:"array",tickangle:0,automargin:true,ticklabelstandoff:duration?12:4,tickvals:ticks,ticktext:globalThis.NetlabTime.plotTicks(ticks),gridcolor:colors.line},
       yaxis:duration?{title:{text:"Duración (ms)"},rangemode:"tozero",gridcolor:colors.line}:
         {tickmode:"array",tickvals:ids.map((_,i)=>ids.length-1-i),ticktext:ids.map(id=>names[id]),ticklabelstandoff:12,range:[-0.6,4.6],fixedrange:true,gridcolor:colors.line,zeroline:false},
       legend:{orientation:"h",x:0.5,xanchor:"center",y:-0.24,yanchor:"top",entrywidth:138,entrywidthmode:"pixels",font:{size:11},traceorder:"normal"},uirevision:"sondas-"+key+"-"+span,showlegend:duration}};
@@ -224,11 +228,16 @@
     // Ajustamos los controles de consulta a las condiciones de la vista activa.
     function controls(){
       const active=permitted();
-      scope.disabled=!active;
+      if(scope.disabled===active)scope.disabled=!active;
       el("http-export").disabled=!active||!data||!httpHistory(data,Number(el("span").value)).rows.length;
       const option=scope.querySelector('option[value="validation"]');
-      option.hidden=!["OPERATOR","MASTER"].includes(context()?.role);option.disabled=option.hidden;
-      if(option.hidden&&scope.value==="validation"){scope.value="operational";table("notifications",[]);text("notify-status","Esperando notificaciones operacionales.");}
+      const hidden=!["OPERATOR","MASTER"].includes(context()?.role);
+      if(option.hidden!==hidden)option.hidden=hidden;
+      if(option.disabled!==hidden)option.disabled=hidden;
+      const allOption=scope.querySelector('option[value="all"]');
+      if(allOption.hidden!==hidden)allOption.hidden=hidden;
+      if(allOption.disabled!==hidden)allOption.disabled=hidden;
+      if(hidden&&["validation","all"].includes(scope.value)){scope.value="operational";table("notifications",[]);text("notify-status","Esperando notificaciones operacionales.");}
     }
     // Preservamos la posición de lectura al actualizar la observabilidad.
     function render(result){
@@ -324,8 +333,9 @@
         const colors={light:document.documentElement.dataset.theme==="light",surface:color("surface"),text:color("text"),line:color("line"),ok:color("ok"),fault:color("fault")};
         for(const key of charts){
           if(!same(e,actor)||current!==data)return;
-          const node=el(key),f=figure(current,key,format,colors,Number(el("span").value));
+          const node=el(key);
           node.hidden=false;
+          const f=figure(current,key,format,colors,Number(el("span").value),node.clientWidth||900);
           await plot.react(node,f.traces,f.layout,{responsive:true,displaylogo:false,modeBarButtonsToRemove:["lasso2d","select2d","toImage"]});
           if(!same(e,actor))node.hidden=true;
         }
@@ -368,7 +378,7 @@
     async function queryNotifications(sequence,retry){
       if(!permitted()||document.hidden||sequence!==notifySequence)return;
       const e=epoch,actor=context().key,selected=scope.value;
-      if(!["operational","validation"].includes(selected)||(selected==="validation"&&!["OPERATOR","MASTER"].includes(context().role)))return;
+      if(!["operational","validation","all"].includes(selected)||(selected!=="operational"&&!["OPERATOR","MASTER"].includes(context().role)))return;
       controls();text("notify-status","Consultando notificaciones…");
       try{
         const {status,data:result}=await read("/api/v1/alerts/notifications/"+selected,2097152);
@@ -381,19 +391,40 @@
         if(status!==200)throw Error("HTTP_"+status);
         const batch=validateNotifications(result,selected);
         text("notify-status",batch.transport==="OK"?number(batch.total,"count")+" registros · "+(batch.truncated?"Últimos 200 · ":"")+
-          (selected==="validation"?"Validación sintética, no operacional.":batch.total===0?"No hay notificaciones operacionales registradas.":"Notificaciones operacionales."):"Fuente "+batch.transport+"; cantidad no confirmada.");
+          (selected==="all"?"Notificaciones operacionales y de validación sintética.":selected==="validation"?"Validación sintética, no operacional.":batch.total===0?"No hay notificaciones operacionales registradas.":"Notificaciones operacionales."):"Fuente "+batch.transport+"; cantidad no confirmada.");
         const labels=Object.freeze({
+          // Homologamos las descripciones conocidas con el catálogo de la consola.
+          NETLAB360S04ExporterUnavailable:"Exportador no disponible",
+          NETLAB360S04CollectorUnknown:"Colector sin observación",
+          NETLAB360S04WANAdminDown:"WAN administrativamente inactiva",
+          NETLAB360S04VLANAdminDown:"VLAN administrativamente inactiva",
+          NETLAB360S04RouterStopped:"Router detenido",
           NETLAB360S08ProbeFailed:"Fallo medido de la sonda",
           NETLAB360S08ProbeAcquisitionFailed:"Fallo de adquisición de métricas",
           NETLAB360S08ProbeMetricMissing:"Métrica de resultado ausente",
+          NETLAB360S08BackendUnreachable:"Backend HTTP no alcanzable o inválido",
+          NETLAB360S08BackendUnknown:"Backend HTTP sin observación",
           NETLAB360S08Validation:"Validación sintética de notificaciones"
         });
         table("notifications",batch.records.map(r=>{
-          const row=rowOf([labels[r.alertname]||"Alerta sin descripción catalogada",names[r.labels?.probe_id]??"—",
+          const row=rowOf([labels[r.alertname]||"Alerta sin descripción catalogada",names[r.labels?.probe_id]??({"s2-backend-hq":"Backend HQ","s2-backend-s1":"Backend S1"}[r.labels?.probe_id])??"—",
             r.status==="firing"?["Activación","fault"]:["Resolución","recovery"],
             format(new Date(r.starts_at_utc)),r.ends_at_utc?format(new Date(r.ends_at_utc)):"—",
             format(new Date(r.received_at_utc))]);
-          const id=document.createElement("small");id.className="muted obs-alert-id";id.textContent=r.alertname;row.firstChild.append(id);return row;
+          // Separamos el ámbito visible de la referencia técnica original.
+          const category=document.createElement("small");
+          category.className="muted obs-alert-id";
+          category.textContent=r.scope==="validation"?"Validación sintética":"Operacional";
+          const detail=document.createElement("details");
+          const title=document.createElement("summary");
+          const id=document.createElement("code");
+          title.textContent="Referencia técnica";
+          id.className="obs-alert-id";
+          id.style.overflowWrap="anywhere";
+          id.textContent=r.alertname;
+          detail.append(title,id);
+          row.firstChild.append(category,detail);
+          return row;
         }));
       }catch(error){if(same(e,actor)&&scope.value===selected&&sequence===notifySequence){
         table("notifications",[]);

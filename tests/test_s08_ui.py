@@ -103,7 +103,11 @@ class StructureTests(unittest.TestCase):
         rfc_js = (UI / "static/rfcs.js").read_text(encoding="utf-8")
         self.assertIn("propose.hidden = !mayRequest()", rfc_js)
         self.assertIn('getElementById("rfc-own-panel").hidden = !mayRequest()', rfc_js)
-        self.assertIn("select.disabled = busy || !canRead() || !catalog.length", rfc_js)
+        self.assertIn("const disabled = !canRead() || !catalog.length", rfc_js)
+        self.assertIn("if(select.disabled!==disabled)select.disabled=disabled", rfc_js)
+        self.assertIn("document.activeElement!==select", rfc_js)
+        self.assertIn("signature!==catalogSignature", rfc_js)
+        self.assertNotIn('id="rfc-reload"', (UI / "index.html").read_text())
         self.assertNotIn("scrollIntoView", jobs_js)
         self.assertIn(
             "authRequest, formatPanama, preserveConsoleScroll)",
@@ -123,7 +127,15 @@ class StructureTests(unittest.TestCase):
         self.assertIn('if(reason==="auto"&&(!autoPage||!refreshPreference.auto))return', js)
         self.assertIn("scheduler.configure({...refreshPreference,auto:autoPage&&refreshPreference.auto})", js)
         self.assertIn('await debugRead(path,key==="aiops"?2097152:524288)', js)
-        self.assertIn('get("health","/api/v1/operational-health")', js)
+        # Salud se adquiere independientemente sin ampliar su vigencia.
+        self.assertIn('async function refreshDashboardHealth()', js)
+        self.assertIn('await debugRead("/api/v1/operational-health",524288)', js)
+        self.assertIn('setInterval(()=>{void refreshDashboardHealth();},2000)', js)
+        self.assertIn('if(!dashboardAllowed()||healthBusy||document.hidden||serverNow()>=session.warningAt)return;', js)
+        self.assertIn('if(epoch!==dashboardEpoch||!dashboardAllowed())return;', js)
+        self.assertIn('if(status===401||status===403){clearDashboard();void recover();return;}', js)
+        self.assertIn('healthCut=NetlabHealthUI.accept(data,started,performance.now())', js)
+        self.assertIn('healthCut&&now<healthCut.until', js)
         self.assertIn('await debugRead(dashboardPaths[key])', js)
         self.assertIn('const dashboardPaths = Object.freeze({', js)
         self.assertIn("clearDashboard();", js)
@@ -207,9 +219,17 @@ class StructureTests(unittest.TestCase):
         self.assertIn("profileStillCurrent(owner, epoch)", js)
         self.assertLess(html.index('id="session-panel"'), html.index('id="console-mode"'))
 
+    # Limitamos el almacenamiento persistente a preferencias enumeradas, sin datos de sesión ni eventos.
     def test_theme_storage_is_enum_only(self):
         js = (UI / "static/app.js").read_text(encoding="utf-8")
-        self.assertEqual(js.count("localStorage."), 4)
+        self.assertEqual(js.count("localStorage."), 6)
+        calls = re.findall(r"localStorage\.(getItem|setItem)\(\s*([A-Za-z][A-Za-z0-9_]*)\s*(?:,|\))", js)
+        self.assertEqual(sorted(calls), sorted((op, key) for op in ("getItem", "setItem")
+                         for key in ("themeKey", "preferenceKey", "SOUND_KEY")))
+        self.assertIn('localStorage.setItem(SOUND_KEY,pref?"on":"off")', js)
+        self.assertIn('localStorage.getItem(SOUND_KEY)==="on"', js)
+        self.assertNotIn("netlab360.toast.ledger", js)
+        self.assertIn('localStorage.setItem(preferenceKey,value)', js)
         self.assertIn('const themeKey = "netlab360.theme.v1"', js)
         self.assertIn('const themes = ["auto", "light", "dark"]', js)
         self.assertIn("themePreference = validTheme(value)", js)
@@ -240,6 +260,8 @@ class StructureTests(unittest.TestCase):
             return (high + 0.05) / (low + 0.05)
 
         history = (UI / "static/history.js").read_text(encoding="utf-8")
+        # Contrastamos las relaciones de luminancia de los tokens semánticos
+        # en los temas oscuro, claro y automático.
         for selector in (":root", ':root[data-theme="light"]', ":root:not([data-theme])"):
             colors = palette(selector)
             for state in ("ok", "warn", "fault", "recovery", "unknown", "text", "muted", "accent"):
@@ -407,6 +429,7 @@ class UIHttpTests(unittest.TestCase):
             self.assertEqual(r.headers["x-content-type-options"], "nosniff")
             self.assertEqual(self.client.post(path).status_code, 405)
 
+    # Contrastamos CSP de observabilidad con el resto de vistas y exigimos que Plotly sea local, autenticado y sin orígenes externos.
     def test_observability_csp_is_delimited(self):
         self.assertEqual(self.client.get("/ui/static/plotly.js").status_code,401)
         security.create_user(self.directory,"viewer","synthetic test phrase only","VIEWER")
@@ -570,7 +593,42 @@ class CompactConsoleTests(unittest.TestCase):
         self.assertNotIn("#main > .content-tools:has(#refresh-slot", css)
         self.assertIn('id="refresh-menu"', html.split("</header>")[0])
         self.assertIn("refresh.hidden=automatic", js)
-        self.assertIn(".appearance-menu .header-popover-panel { width:min(168px", css)
+        # Verificamos geometría compartida sin depender del orden CSS.
+        import re
+        panel = re.findall(
+            r"\.appearance-menu \.header-popover-panel\s*\{([^}]+)\}",
+            css
+        )
+        self.assertEqual(len(panel), 1)
+        declarations = {
+            key.strip(): value.strip()
+            for key, value in (
+                item.split(":", 1)
+                for item in panel[0].split(";") if ":" in item
+            )
+        }
+        self.assertEqual(
+            declarations.get("width"),
+            "min(168px,calc(100vw - 24px))"
+        )
+        self.assertEqual(declarations.get("box-sizing"), "border-box")
+        self.assertEqual(declarations.get("padding"), "12px")
+        selector = re.search(
+            r"\.header-popover\.appearance-menu \.theme-control select"
+            r"\s*\{([^}]+)\}", css
+        )
+        self.assertIsNotNone(selector)
+        select_properties = {
+            key.strip(): value.strip()
+            for key, value in (
+                item.split(":", 1)
+                for item in selector.group(1).split(";") if ":" in item
+            )
+        }
+        self.assertEqual(select_properties.get("height"), "34px")
+        self.assertEqual(select_properties.get("min-height"), "34px")
+        self.assertEqual(select_properties.get("box-sizing"), "border-box")
+        self.assertEqual(select_properties.get("width"), "100%")
         self.assertIn("#refresh-menu #refresh-auto-label { gap:8px; }", css)
         self.assertIn('M20 11a8 8 0 0 0-14-5L3 9', html)
         self.assertIn(

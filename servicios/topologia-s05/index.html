@@ -333,7 +333,9 @@ const topologyLabels={
  "unknown":"SIN DATOS"
 };
 // Traducimos los estados de topología y aplicaciones para su presentación.
+// Traducimos estados de topología sin convertir valores desconocidos en observaciones válidas.
 function topologyText(value){return topologyLabels[value]||"SIN DATOS";}
+// Identificamos el tipo de recurso mediante su categoría declarada.
 function typeText(value){
  return ({wan:"Enlace WAN",router:"Enrutador",switch:"Conmutador",host:"Equipo final",server:"Servidor HTTP",redundancy:"Ruta de aplicación",access:"Acceso VLAN"})[value]||String(value||"No especificado");
 }
@@ -351,6 +353,7 @@ function formatPanamaStamp(value){
  });
  return fmt.format(stamp)+" · Panamá (UTC−5)";
 }
+// Presentamos el reloj observado de la VM y señalamos las muestras inválidas.
 function formatVMClock(data){
  const value=(data.vm_clock||{}).panama||data.observed_at_utc;
  const formatted=formatPanamaStamp(value);
@@ -365,9 +368,11 @@ function routeText(value){
   unknown:"Ruta FIB no verificada"
  })[value]||"Ruta FIB no verificada";
 }
+// Proyectamos los estados observados sin inferir conectividad.
 function statusText(value){
  return displayStates[value]||String(value||"No observado");
 }
+// Distinguimos selección del backend, espera y falta de información.
 function appText(value){
  return ({selected:"Backend elegido por healthcheck HTTP",
   standby:"Backend disponible en espera",
@@ -390,11 +395,13 @@ const wanGeometry={
  "WAN-RESPALDO-HQ-S2":{sx:278,sy:424,kneeX:535,laneY:644,entryX:958,tailY:669,dx:1172,dy:669,lx:777,ly:644}
 };
 let selected="ALL",latest=null,selectedId=null;
+// Creamos elementos SVG dentro del espacio de nombres correspondiente.
 function el(tag,attrs={},parent=svg){
  const node=document.createElementNS(NS,tag);
  for(const [name,value] of Object.entries(attrs))node.setAttribute(name,value);
  parent.appendChild(node);return node;
 }
+// Asignamos contenido textual a las etiquetas del diagrama.
 function txt(str,x,y,cls,parent=svg){
  const t=el("text",{x,y,class:cls},parent);t.textContent=str;return t;
 }
@@ -412,6 +419,7 @@ function attach(group,item){
  });
 }
 // Separa la interacción de la actualización periódica: un refresco no hace clic.
+// Retiramos los datos del inspector cuando no existe una selección vigente.
 function clearInspector(){
  $("info-title").textContent="Selecciona un equipo";
  $("info-desc").textContent="Pulsa sobre un enrutador, conmutador, equipo final o enlace para examinar su función, dirección IP, VLAN y origen de los datos.";
@@ -449,11 +457,13 @@ function renderSelection(){
  }
 }
 // Actualizamos la selección y su inspector sin intervenir la infraestructura.
+// Alternamos la selección del recurso sin modificar la topología.
 function pick(id){
  // Pulsar el mismo equipo dos veces cancela la selección.
  selectedId=selectedId===id?null:id;
  renderSelection();
 }
+// Representamos cada dispositivo mediante su tipo e identidad observados.
 function drawDevice(item,x,y,parent=svg){
  const g=el("g",{class:"device "+item.type+" "+item.status},parent);
  if(item.type==="router"){
@@ -479,6 +489,7 @@ function drawDevice(item,x,y,parent=svg){
  attach(g,item);return g;
 }
 // Dibujamos la agrupación de dispositivos dentro de cada sede.
+// Delimitamos el área gráfica de cada sede y su selección visual.
 function drawSiteBox(site,nodes,parent){
  const b=siteGeometry[site],g=el("g",{
    class:"site-background",opacity:selected!=="ALL"&&selected!==site?".4":"1"
@@ -498,6 +509,7 @@ function drawSiteBox(site,nodes,parent){
  txt(label,badgeX+47,badgeY+20,"site-state-text",g);
 }
 // Representamos los enlaces WAN como conjuntos de conexiones independientes.
+// Reservamos espacios independientes para los circuitos WAN de las sucursales.
 function drawWanBundles(parent){
  for(const e of [{site:"S1",y:155},{site:"S2",y:510}]){
   const g=el("g",{class:"wan-bundle"},parent);
@@ -508,6 +520,7 @@ function drawWanBundles(parent){
  }
 }
 // Calculamos la geometría del enlace WAN dentro del mapa.
+// Construimos la trayectoria visual desde la geometría del enlace.
 function wanPath(w){
  const g=wanGeometry[w.id];
  if(!g)return "";
@@ -516,6 +529,7 @@ function wanPath(w){
         " H "+g.entryX+" V "+g.tailY+" H "+g.dx;
 }
 // Mostramos el indicador del enlace y su estado observado.
+// Representamos las etiquetas WAN mediante sus estados, roles y rutas observados.
 function wanBadge(w,parent){
  const g=wanGeometry[w.id];
  if(!g)return;
@@ -528,6 +542,7 @@ function wanBadge(w,parent){
  attach(badge,w);
 }
 // Dibujamos el enlace y su estado observado sin confundirlo con un flujo medido.
+// Dibujamos los circuitos y sus estados sin atribuir tráfico no medido.
 function drawWan(w,parent){
  const g=wanGeometry[w.id];
  if(!g)return;
@@ -541,6 +556,7 @@ function drawWan(w,parent){
  wanBadge(w,parent);
 }
 // Distribuimos los elementos internos de una sede en el diagrama.
+// Organizamos los dispositivos y accesos de cada sede.
 function drawInSite(site,nodes,parent){
  const b=siteGeometry[site],g=el("g",{
    opacity:selected!=="ALL"&&selected!==site?".35":"1"
@@ -566,6 +582,7 @@ function drawInSite(site,nodes,parent){
  hosts.forEach((host,i)=>drawDevice(host,xs[i],b.hy,g));
 }
 // Representamos las extensiones HA, LACP y SDN con sus datos disponibles.
+// Representamos los recursos adicionales de HA, LACP y SDN fuera del núcleo básico.
 function drawExtensions(data){
  const basic=new Set(["R-HQ","SW-HQ","R-S1","SW-S1","R-S2","SW-S2",
    "H-HQ-110","H-HQ-120","H-HQ-130","H-S1-210","H-S1-220",
@@ -627,6 +644,7 @@ function drawExtensions(data){
  });
 }
 // Presentamos las fuentes de observación independientemente del grafo.
+// Actualizamos la presentación de fuentes observadas conservando los estados desconocidos.
 function renderObservedSources(data){
  const lacp=data.lacp||{},sites=lacp.sites||{};
  for(const site of ["HQ","S1","S2"]){
@@ -654,6 +672,7 @@ function renderObservedSources(data){
   " · Estado observado, sin inferir disponibilidad desde JSON persistido";
 }
 // Reconstruimos las capas gráficas a partir de la proyección recibida.
+// Sincronizamos el diagrama y sus indicadores con el último corte recibido.
 function render(data){
  latest=data;
  renderObservedSources(data);
@@ -702,6 +721,7 @@ function render(data){
 
 /* S06-047: el panel IA tiene su propio circuito de consulta; si falla,
    nunca reutiliza un NORMAL de una respuesta anterior. */
+// Proyectamos los resultados de diagnóstico según su disponibilidad y ruta correspondiente.
 function aiRenderRoute(route, data){
  const suffix=route==="HQ_A_S1"?"s1":"s2";
  const state=$("ai-"+suffix+"-state");
@@ -738,6 +758,7 @@ function aiRenderRoute(route, data){
  }
 }
 // Actualizamos la inferencia mediante su circuito independiente de consulta.
+// Validamos el contrato recibido del adaptador de diagnóstico antes de presentarlo.
 async function updateAI(){
  try{
   const response=await fetch("/api/v1/s06/diagnostics",{cache:"no-store"});
@@ -752,6 +773,7 @@ async function updateAI(){
  }
 }
 // Recuperamos el corte topológico y actualizamos la vista de supervisión.
+// Actualizamos el grafo desde su fuente HTTP y conservamos el tratamiento de errores.
 async function update(){
  try{
   const response=await fetch("/api/v1/graph",{cache:"no-store"});

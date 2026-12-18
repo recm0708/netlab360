@@ -30,8 +30,11 @@ def check_file(path):
 
 
 def verify(db, app_id, tables):
-    if db.execute('PRAGMA application_id').fetchone()[0]!=app_id or db.execute('PRAGMA user_version').fetchone()[0]!=1:
+    version=db.execute('PRAGMA user_version').fetchone()[0]
+    if db.execute('PRAGMA application_id').fetchone()[0]!=app_id or (version!=1 and not (app_id==0x4E4C4E43 and version==2)):
         raise ValueError('BACKUP_SCHEMA_IDENTITY')
+    if version==2:
+        tables=tables|{'read_log'}
     if {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}!=tables:
         raise ValueError('BACKUP_SCHEMA_TABLES')
     if db.execute('PRAGMA integrity_check').fetchall()!=[('ok',)] or db.execute('PRAGMA foreign_key_check').fetchall():
@@ -48,6 +51,7 @@ def backup(source, destination):
         raise ValueError('BACKUP_SEPARATION')
     output=Path(tempfile.mkdtemp(prefix='notificaciones-',dir=destination))
     records=[]
+    # El respaldo abre la base fuente en solo lectura, registra las ausentes y verifica la copia y su esquema antes de aceptarla.
     for name,(app_id,tables) in DATABASES.items():
         path=source/name
         try: check_file(path)
@@ -61,8 +65,9 @@ def backup(source, destination):
             verify(src,app_id,tables)
             src.backup(dst)
             verify(dst,app_id,tables)
+            version=src.execute('PRAGMA user_version').fetchone()[0]
         check_file(target)
-        records.append({'database':name,'status':'COPIED','schema_version':1,'integrity':'OK'})
+        records.append({'database':name,'status':'COPIED','schema_version':version,'integrity':'OK'})
     # Solo una ejecución íntegra publica el manifiesto de aceptación; los parciales no se restauran.
     manifest={'schema':'NETLAB360_NOTIFICATION_BACKUP_V1','records':records,'consistent_per_database':True,
               'cross_database_quiescence_verified':False,'restore_authorized':False}

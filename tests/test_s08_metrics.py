@@ -106,12 +106,16 @@ if AVAILABLE:
 @unittest.skipUnless(AVAILABLE and os.geteuid()!=0,"API S08 con dependencias y sin root")
 class MetricsHttpTests(unittest.TestCase):
     def test_protected_metrics_and_json_alias(self):
+        # Preparamos una cuenta de lectura y un almacenamiento independiente
+        # para verificar el contrato HTTP de métricas.
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)/"estado"
             storage.initialize(directory)
             storage.migrate(directory)
             security.create_user(directory,"viewer","synthetic test phrase only","VIEWER")
             token = sessions.issue(directory,"viewer")["token"]
+            # Comprobamos las denegaciones anteriores a la adquisición y la
+            # respuesta autorizada del catálogo fijo.
             with TestClient(create_app(directory),base_url="http://127.0.0.1:9140") as client:
                 with patch.object(m,"collect",return_value=m.project(fixture(),NOW,"OK")) as collect:
                     self.assertEqual(client.get("/api/v1/metrics").status_code,401)

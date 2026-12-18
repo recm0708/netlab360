@@ -201,6 +201,7 @@ def verify_ownership(state: dict, current: dict) -> None:
             raise RuntimeError(f"Router reemplazado; no modificar red: {logical}")
 
 
+# Verificamos la propiedad antes de retirar veth y loopbacks; restauramos el reenvío previo y conservamos el marcador si la gestión no coincide.
 def cleanup(records: list[dict], current: dict) -> None:
     if not STATE.is_file() or STATE.is_symlink():
         raise RuntimeError("Sin estado WAN S02 seguro para retirar interfaces")
@@ -250,6 +251,7 @@ def up(records: list[dict], current: dict) -> None:
     }
     with STATE.open("x", encoding="utf-8") as fh:
         json.dump(value, fh, indent=2)
+    # La configuración WAN se aplica después de registrar el estado anterior; un fallo provoca la retirada exclusiva de los recursos del ensayo.
     try:
         for logical, loop in (("R-HQ", "10.79.0.1/32"), ("R-S1", "10.79.0.2/32"), ("R-S2", "10.79.0.3/32")):
             ns(current, logical, "ip", "link", "set", "lo", "up")
@@ -258,6 +260,7 @@ def up(records: list[dict], current: dict) -> None:
         for logical in ROUTERS:
             ns(current, logical, "sysctl", "-qw", "net.ipv4.ip_forward=1")
             print(f"S02_IP_FORWARD_NAMESPACE={logical}:1")
+        # Cada par veth se traslada a los namespaces de los routers correspondientes antes de asignar direcciones y activar ambos extremos.
         for v in records:
             h = v["temporary_hq"]
             b = v["temporary_branch"]

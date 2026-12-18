@@ -26,32 +26,45 @@
       <a class="brand" href="/home"><span class="brand-mark" aria-hidden="true">N</span><span><strong>NETLAB360</strong><small>Consola de operaciones</small></span></a>
       <p class="eyebrow">CENTRO DE OPERACIONES DE RED</p>
       <h1>Supervisión y gestión de redes</h1>
+      <svg class="nl-login-network" viewBox="0 0 260 156" fill="none" aria-hidden="true" focusable="false">
+        <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="130" cy="78" r="66" stroke-dasharray="3 6" opacity=".45"/>
+          <path d="M106 65 53 32M154 65 207 32M106 91 53 124M154 91 207 124M53 32v92M207 32v92M53 124h154" opacity=".75"/>
+          <rect x="106" y="54" width="48" height="48" rx="12" stroke-width="2"/>
+          <path d="M118 66h24v16h-24zM124 90h12M130 82v8"/>
+          <rect x="38" y="20" width="30" height="24" rx="5"/><rect x="192" y="20" width="30" height="24" rx="5"/>
+          <path d="M45 28h16M45 35h16M199 28h16M199 35h16"/>
+          <rect x="38" y="112" width="30" height="24" rx="5"/><rect x="192" y="112" width="30" height="24" rx="5"/>
+          <path d="M45 120h16M45 127h16M199 120h16M199 127h16"/>
+          <circle cx="130" cy="12" r="4"/><circle cx="130" cy="144" r="4"/>
+        </g>
+      </svg>
       <p class="muted">Acceso centralizado a topología, observabilidad y diagnóstico de infraestructura.</p>
       <p class="login-scope">Acceso autorizado · Conexión local</p>
     </section>
+    <!-- Agrupamos los controles de acceso sin anticipar la autenticación. -->
     <section class="panel access-panel login-card" aria-labelledby="access-heading">
       <h2 id="access-heading">Iniciar sesión</h2>
-      <p class="muted">Ingrese sus credenciales para acceder a la consola.</p>
           <!-- El formulario se habilita tras comprobar el contrato de acceso vigente. -->
           <form id="login-form" method="post" autocomplete="on">
             <fieldset id="login-fields" disabled>
               <legend class="muted">Cuenta local</legend>
               <div class="login-grid">
                 <label for="username">Usuario
-                  <input id="username" name="username" autocomplete="username" required maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}">
+                  <input id="username" name="username" autocomplete="username" required maxlength="32" pattern="[a-z][a-z0-9_\-]{2,31}" placeholder="Ingrese el usuario">
                 </label>
                 <label for="password">Contraseña
-                  <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256">
+                  <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256" placeholder="Ingrese su contraseña">
                 </label>
                 <button id="login-button" type="submit">Iniciar sesión</button>
               </div>
             </fieldset>
           </form>
 
-      <p id="auth-notice" role="status" aria-live="polite">Ingrese su cuenta local.</p>
+      <p id="auth-notice" role="status" aria-live="polite"></p>
       <noscript>El acceso requiere JavaScript local.</noscript>
     </section>
   </main>
-  <footer class="nl-copyright">© 2026 Ruben Enrique Cañizares Miranda · NETLAB360</footer>
+  <footer class="nl-copyright">© 2026 Ruben Enrique Cañizares Miranda · NETLAB360<span class="nl-product-version">Versión no disponible</span></footer>
 </body>
 </html>

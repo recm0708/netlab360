@@ -46,6 +46,7 @@ def contrast(first, second):
 def measure(shared, swagger):
     """Contrastamos los pares declarados; no inferimos estilos calculados del navegador."""
     rows, palettes, methods_by_theme, candidates = [], {}, {}, []
+    # Evaluamos las paletas de consola y Swagger para cada tema de forma independiente, incluyendo sus métodos HTTP.
     for name, selector in THEMES:
         colors = palette(shared, selector)
         methods = palette(swagger, selector)

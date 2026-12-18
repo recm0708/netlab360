@@ -117,6 +117,7 @@ class IdentityHttpTests(unittest.TestCase):
         self.assertEqual(self.post('/password',{'password':'incorrect','new_password':self.Q},csrf=grant['csrf_token']).status_code,403)
         self.assertEqual(self.client.get(PREFIX+'/me').status_code,200)
 
+    # Verificamos que VIEWER solo modifica su perfil y foto, rechaza cambiar el usuario objetivo y puede retirar la imagen propia.
     def test_profile_isolation_and_photo(self):
         self.ordinary()
         grant = self.login('test-view')

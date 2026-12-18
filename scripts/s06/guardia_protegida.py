@@ -68,6 +68,7 @@ def command(*args: str) -> str:
     return result.stdout
 
 
+# Verificamos gestión del host, inventario de namespaces, dirección y gateway del cliente y ausencia de netem antes de armar el ensayo NOOP.
 def baseline() -> dict:
     host = command("ip", "-4", "-o", "addr", "show", "dev", "ens33")
     route = command("ip", "-4", "route", "show", "default")
@@ -163,6 +164,7 @@ def write_state(data: dict) -> None:
             os.unlink(name)
 
 
+# Impedimos operaciones simultáneas de la guarda mediante un lock privado sin seguir enlaces y liberamos el descriptor al finalizar.
 @contextmanager
 def exclusive():
     ensure_dir()
@@ -194,9 +196,11 @@ def timer_args(token: str, ttl: int) -> list[str]:
     ]
 
 
+# Persistimos la línea base y el token antes de programar el timer NOOP; registramos expresamente un fallo de armado sin aplicar qdisc.
 def schedule_test(ttl: int) -> dict:
     if type(ttl) is not int or not MIN_TTL <= ttl <= MAX_TTL:
         raise ValueError("invalid_ttl")
+    # Serializamos el armado de la guarda y rechazamos cualquier estado previo que aún requiera limpieza.
     with exclusive():
         if read_state() is not None:
             raise RuntimeError("existing_state_requires_cleanup")
@@ -224,9 +228,11 @@ def schedule_test(ttl: int) -> dict:
         return plan
 
 
+# Verificamos el token y el estado antes de comprobar la línea base al expirar; una divergencia se escala sin mutación automática.
 def expire(token: str) -> dict:
     if len(token) != 16 or any(c not in "0123456789abcdef" for c in token):
         raise ValueError("invalid_token")
+    # La expiración solo puede consumir el token armado correspondiente; los estados terminales se devuelven sin repetir la operación.
     with exclusive():
         plan = read_state()
         if plan is None or plan.get("token") != token:
@@ -259,6 +265,7 @@ def cleanup() -> None:
         STATE.unlink()
 
 
+# Exponemos únicamente las operaciones de auditoría y ensayo NOOP de la guarda; exigimos instalación confiable antes de despacharlas.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
@@ -272,10 +279,13 @@ def main() -> None:
     args = parser.parse_args()
     os.umask(0o077)
     trusted_install()
+    # El despacho distingue la auditoría de línea base de las operaciones de armado, expiración y consulta de la guarda.
     if args.action == "audit":
         result = baseline()
         print("S06_038_ROOT_AUDIT=OK")
         print("S06_038_BASELINE=" + json.dumps(result, sort_keys=True))
+    # Programamos el ensayo del temporizador protegido sin atribuirle todavía
+    # una restauración real de qdisc.
     elif args.action == "arm-test":
         plan = schedule_test(args.ttl)
         print("S06_038_ROOT_TIMER_ARMED=OK")

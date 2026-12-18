@@ -13,7 +13,9 @@ IPB=198.18.251.2
 BASE="$HOME/netlab360-bootstrap/s05/evidencias/lacp-p1"
 ROOT="$HOME/proyectos/netlab360"
 OWNED=""
+# Delimitamos las etapas registradas del piloto de transferencia.
 section() { printf '\n========== %s ==========\n' "$1"; }
+# Interrumpimos el piloto cuando una guarda rechaza la operación.
 fail() { echo "S05_ERROR=$*" >&2; exit 2; }
 # Verificamos la identidad del laboratorio, la gestión y las dependencias antes de crear namespaces.
 precheck() {

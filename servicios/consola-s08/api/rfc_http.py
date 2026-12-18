@@ -5,8 +5,10 @@ from fastapi import FastAPI, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 from . import sessions, identity_access, rfc_trace
 from .auth_http import COOKIE, MAX_BODY, require_origin
-from .rfc_contract import catalog, preview
+from .rfc_contract import catalog, preview, supervised_catalog, supervised_preview
 from . import resilience_catalog
+
+from .rfc_web_approval import EXECUTABLE_ACTIONS
 
 
 def unique_object(pairs):
@@ -19,8 +21,8 @@ def unique_object(pairs):
     return out
 
 
-def register_rfc(app: FastAPI, directory, transport=None):
-    """Registrar solicitudes solo con transporte explícito; nunca ejecutar por HTTP."""
+def register_rfc(app: FastAPI, directory, transport=None, approval_transport=None):
+    """Registramos solicitudes y aprobación mediante transportes separados."""
     async def identity(request, *, operator=False, csrf=False):
         # Conservamos catálogo de lectura y solicitudes propias, sin proyectar roles efectivos.
         permission = "rfcs:create" if operator else "network:read"
@@ -34,7 +36,9 @@ def register_rfc(app: FastAPI, directory, transport=None):
         if request.query_params:
             raise HTTPException(400)
         return {"schema": "NETLAB360_S08_RFC_CATALOG_V1", "mode": "PREVIEW_ONLY",
-                "scenarios": catalog(), "resilience": resilience_catalog.project(), "supervised_requests_enabled": transport is not None and (not identity_access.v4_enabled(request) or actor["role"] in ("OPERATOR", "MASTER")), "approval_granted": False,
+                "scenarios": supervised_catalog() if transport is not None else catalog(), "resilience": resilience_catalog.project(supervised=transport is not None), "supervised_requests_enabled": transport is not None and (not identity_access.v4_enabled(request) or actor["role"] in ("OPERATOR", "MASTER")), "approval_granted": False,
+                "web_executable_actions": sorted(EXECUTABLE_ACTIONS) if approval_transport is not None else [],
+                "web_approval_enabled": approval_transport is not None and identity_access.v4_enabled(request) and actor["role"] == "MASTER",
                 "network_mutations_authorized": False}
 
     # Exigimos operador, CSRF y una solicitud JSON válida para la vista previa sin ejecución.
@@ -51,7 +55,8 @@ def register_rfc(app: FastAPI, directory, transport=None):
                 raise HTTPException(413)
             raw.extend(chunk)
         try:
-            result = preview(json.loads(bytes(raw), object_pairs_hook=unique_object))
+            selector = supervised_preview if transport is not None else preview
+            result = selector(json.loads(bytes(raw), object_pairs_hook=unique_object))
         except (ValueError, TypeError, RecursionError, UnicodeError):
             raise HTTPException(400) from None
         if await identity(request, operator=True, csrf=True) != actor:
@@ -71,12 +76,17 @@ def register_rfc(app: FastAPI, directory, transport=None):
         if role not in ('MASTER','AUDITOR','SUPPORT'):
             raise HTTPException(403)
         scope='summary' if role=='SUPPORT' else 'full'
+        params=list(request.query_params.multi_items())
+        if ('scope','approval') in params:
+            if role!='MASTER' or approval_transport is None:
+                raise HTTPException(403)
+            scope='approval'
+            params.remove(('scope','approval'))
         permission='rfcs:read:limited' if scope=='summary' else 'rfcs:audit'
         async def authorized():
             return await run_in_threadpool(identity_access.authorize,request,directory,permission)
         if await authorized()!=actor:
             raise HTTPException(403)
-        params=list(request.query_params.multi_items())
         if params and (len(params)!=1 or params[0][0]!='offset' or not re.fullmatch(r'[0-9]{1,5}',params[0][1])):
             raise HTTPException(400)
         offset=int(params[0][1]) if params else 0
@@ -142,7 +152,7 @@ def register_rfc(app: FastAPI, directory, transport=None):
         owner=await own(request,write=True)
         data=await body(request)
         if set(data)!={'id','action'} or type(data['id']) is not str or not re.fullmatch(r'[0-9a-f]{32}',data['id']): raise HTTPException(400)
-        try: preview({'action':data['action']})
+        try: supervised_preview({'action':data['action']})
         except ValueError: raise HTTPException(400) from None
         return await send(request,owner,'request',write=True,id=data['id'],action=data['action'])
 
@@ -158,3 +168,82 @@ def register_rfc(app: FastAPI, directory, transport=None):
         if not re.fullmatch(r'[0-9a-f]{32}',rid): raise HTTPException(404)
         if await body(request)!={}: raise HTTPException(400)
         return await send(request,owner,'cancel',write=True,id=rid)
+
+
+    if approval_transport is None:
+        return
+
+    @app.post(
+        "/api/v1/rfcs/requests/{rid}/approve",
+        summary="Autorizar intervención supervisada mediante MFA",
+    )
+    async def approve_request(rid: str, request: Request):
+        """Delegamos la aprobación vinculada sin ejecutar comandos en FastAPI."""
+        from .rfc_web_approval import validate
+
+        if not identity_access.v4_enabled(request):
+            raise HTTPException(404)
+
+        actor = await run_in_threadpool(
+            identity_access.authorize,
+            request, directory, "rfcs:audit", write=True,
+        )
+
+        if actor.get("role") != "MASTER":
+            raise HTTPException(403)
+
+        if request.query_params or not re.fullmatch(
+            r"[0-9a-f]{32}", rid
+        ):
+            raise HTTPException(400)
+
+        data = await body(request)
+
+        if set(data) != {"digest", "password", "code"}:
+            raise HTTPException(400)
+
+        payload = dict(
+            data,
+            id=rid,
+            token=identity_access.session_cookie(request),
+            csrf=request.headers.get("X-CSRF-Token"),
+        )
+
+        try:
+            validate(payload)
+        except (ValueError, TypeError, UnicodeError):
+            raise HTTPException(400) from None
+
+        try:
+            state = await run_in_threadpool(
+                approval_transport, payload
+            )
+        except (OSError, ValueError, TypeError):
+            # Una respuesta perdida no permite repetir automáticamente.
+            raise HTTPException(503, "RESULT_UNCONFIRMED") from None
+        finally:
+            payload.clear()
+            data.clear()
+
+        if state == "DENIED":
+            raise HTTPException(403)
+
+        if state not in (
+            "VERIFIED", "FAILED_NO_STIMULUS", "REVIEW_REQUIRED"
+        ):
+            raise HTTPException(503, "RESULT_UNCONFIRMED")
+
+        current = await run_in_threadpool(
+            identity_access.authorize,
+            request, directory, "rfcs:audit",
+        )
+
+        if current != actor:
+            raise HTTPException(403)
+
+        return {
+            "id": rid,
+            "state": state,
+            "restoration_verified": state == "VERIFIED",
+            "network_mutations_authorized": False,
+        }

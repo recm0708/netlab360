@@ -18,6 +18,7 @@ mod = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(mod)
 
 
+# Comprobamos endpoints HTTP únicos, comportamiento de procesos y denegaciones ACL sin iniciar servicios reales.
 class TestS02HTTP(unittest.TestCase):
     def test_four_service_endpoints_unique(self):
         self.assertEqual(len(mod.SERVICES), 4)

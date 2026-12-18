@@ -64,6 +64,7 @@ def render_dashboard(data):
     origin = html.escape(str(data.get("origen", "sin especificar")))
     table_rows = []
     bars = []
+    # Representamos las fases con sus muestras históricas y escapamos las etiquetas y rutas antes de construir HTML.
     for key, label in PHASES:
         entry = data["fases"][key]
         n, received, lost = (
@@ -150,6 +151,7 @@ visualizarlo desde Windows.</footer>
             .replace("__ORIGIN__", origin)).encode("utf-8")
 
 
+# Servimos el NOC histórico con respuestas explícitas de tipo y longitud, sin caché, y registramos las solicitudes con fecha local.
 class Handler(BaseHTTPRequestHandler):
     def reply(self, status, body, content_type):
         self.send_response(status)
@@ -162,6 +164,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    # Limitamos el NOC histórico a las rutas publicadas y devolvemos indisponibilidad si no podemos validar los archivos originales.
     def do_GET(self):
         path = urlsplit(self.path).path
         if path not in ("/", "/healthz", "/api/v1/baseline", "/metrics"):

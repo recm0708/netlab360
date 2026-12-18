@@ -116,6 +116,7 @@ def validated_session(log: str, expected: str, token: str,
     observed_rtt = []
     guard_status = "APPLIED" if expected == "DEGRADED" else "RESTORED"
     expected_qdisc = "OWN_NETEM" if expected == "DEGRADED" else "BASELINE"
+    # Rechazamos ventanas duplicadas o ajenas a la sesión y exigimos etiquetas verificadas en el alcance de egreso de HQ.
     for row in rows:
         index = row.get("window_index")
         if (not isinstance(index, int) or index in seen
@@ -170,9 +171,11 @@ def save_manifest(path: Path, doc: dict) -> None:
     tmp.replace(path)
 
 
+# Esperamos una restauración autónoma vinculada al token original; no damos por recuperado un ciclo con otro watchdog.
 def wait_recovery(token: str, timeout: int = 75) -> dict:
     stop = time.monotonic() + timeout
     last = None
+    # El plazo monotónico acota la espera; un estado escalado o una identidad distinta impiden continuar el lote.
     while time.monotonic() < stop:
         try:
             last = guard_state()
@@ -197,6 +200,7 @@ def wait_recovery(token: str, timeout: int = 75) -> dict:
     raise RuntimeError("watchdog_timeout_leave_state_untouched")
 
 
+# Registramos el ciclo antes de solicitar la intervención para conservar evidencia incluso si el inicio queda incompleto.
 def run_one(index: int, folder: Path, report: dict, packets: int = 2) -> dict:
     check_ready()
     label = f"{index:02d}"
@@ -299,6 +303,7 @@ def orchestrate(cycles: int, approval: str, packets: int = 2) -> dict:
     manifest = folder / "manifest.json"
     save_manifest(manifest, report)
     print("S06_043_DIRECTORIO=" + str(folder), flush=True)
+    # Un ciclo incompleto detiene la secuencia y conserva el manifiesto para revisión, sin declarar completo el conjunto.
     try:
         for i in range(1, cycles + 1):
             if packets == 2:

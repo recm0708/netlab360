@@ -53,6 +53,7 @@ def sample(route="HQ_A_S1", observed=None):
     }
 
 
+# Simulamos una respuesta HTTP JSON con longitud declarada y lectura acotada para probar el puente de inferencia sin conexión real.
 class StubReply:
     status = 200
 

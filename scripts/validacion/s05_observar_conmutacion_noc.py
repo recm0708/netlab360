@@ -104,7 +104,9 @@ def observar(sede: str, seconds: int, interval: float) -> int:
     errors = 0
     print(f"S05_NOC_ARCHIVO={path}", flush=True)
     print(f"S05_NOC_OBSERVADOR_LISTO={sede}", flush=True)
+    # Creamos un registro de observación exclusivo para preservar el historial de conmutación anterior.
     with path.open("x", encoding="utf-8") as stream:
+        # La ventana de observación es acotada y registra los errores de consulta como tales en lugar de presentarlos como cambios de ruta.
         while time.monotonic() - started < seconds:
             try:
                 state = clasificar(consultar(), sede)
@@ -141,6 +143,7 @@ def observar(sede: str, seconds: int, interval: float) -> int:
     return 0 if ok else 2
 
 
+# Separamos precheck de observación temporal de conmutación para una sede catalogada y propagamos el resultado de cada modo.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_mutually_exclusive_group(required=True)

@@ -18,6 +18,7 @@ def key(): return uuid4().hex
 def write(path,d):
     path.write_text(json.dumps(d,indent=2,ensure_ascii=False,allow_nan=False)+"\n")
 
+# Cada comprobación HTTP conserva la respuesta real antes de validar el código y la razón contractual esperados.
 def accept(directory):
     assert os.geteuid()!=0 and directory.is_dir()
     def req(name,method,route,body=None,k=None,code=200,reason=None):

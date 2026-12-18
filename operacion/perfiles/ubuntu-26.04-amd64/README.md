@@ -5,10 +5,7 @@
 Utilizamos Ubuntu Desktop 26.04.1 LTS sobre arquitectura
 amd64 como plataforma de referencia de NETLAB360.
 
-Registramos las versiones observadas antes de incorporar
-la consola interactiva. El inventario no constituye una
-garantía de disponibilidad futura de versiones idénticas
-ni acredita una instalación desde un sistema limpio.
+Conciliamos las versiones observadas de todos los paquetes del perfil de reconstrucción de NETLAB360, incluidas las dependencias de red, virtualización, automatización, Python, SQLite y las utilidades auxiliares. Conservamos las referencias anteriores en el historial versionado. El inventario no garantiza la disponibilidad futura de versiones idénticas ni acredita una instalación desde un sistema limpio.
 
 ## Dependencias
 
@@ -26,6 +23,12 @@ Conservamos las dependencias científicas en
 [requirements-cientifico.txt](../../../requirements-cientifico.txt)
 y las referencias de imágenes en
 [imagenes.tsv](../../imagenes.tsv).
+
+Distinguimos el inventario científico histórico del entorno aislado de inferencia y de las dependencias de consola y pruebas. No exigimos que cada entorno contenga todas las bibliotecas del inventario histórico ni modificamos los modelos congelados para igualar inventarios con finalidades diferentes.
+
+Incluimos `python3-charset-normalizer` en el perfil base para satisfacer los metadatos de dependencias de `python-debian` y conservar la comprobación de integridad del Python del sistema. Utilizamos el paquete de Ubuntu, sin instalar distribuciones mediante pip global ni modificar los entornos científicos aislados.
+
+Registramos las versiones efectivas del entorno protegido de inferencia en [requirements-inferencia-s08.txt](../../../requirements-inferencia-s08.txt). Conservamos por separado las dependencias de la consola, identidad, regresión y experimentos científicos históricos.
 
 ## Compatibilidad
 

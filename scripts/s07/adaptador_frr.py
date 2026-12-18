@@ -87,6 +87,7 @@ def parse_neighbors(site, raw):
         return None
     result = {}
     header = False
+    # El analizador tolera encabezados FRR de instancia y VRF, pero no interpreta filas sin una cabecera reconocida.
     for line in raw.splitlines():
         line = line.strip()
         if not line:
@@ -184,8 +185,10 @@ def collect():
     management()
     ids=ownership()
     records={}
+    # Cada sede conserva su propia observación y una marca de recepción para evitar atribuirle datos de otra sede.
     for site in SITES:
         record={"neighbors":None,"routes":{},"received_at_utc":now()}
+        # La identidad del contenedor se verifica antes de consultar vecinos o rutas; los errores de adquisición dejan datos ausentes.
         try:
             expected=ids["R-"+site]
             pid=inspect(site,expected)

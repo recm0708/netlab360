@@ -89,6 +89,7 @@ def audit(routers: list[str]) -> int:
         raise RuntimeError("Red de gestion inesperada")
     totals = 0
     drifts = []
+    # La identidad registrada del router, su estado y su red aislada deben coincidir antes de consultar FRR.
     for router in routers:
         cname = sot["devices"][router]["container"]
         data = json.loads(command("sudo", "-n", "docker", "inspect", cname))[0]

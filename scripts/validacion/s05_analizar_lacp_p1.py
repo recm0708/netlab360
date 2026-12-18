@@ -43,6 +43,7 @@ def manifest_check(folder: Path) -> bool:
         return False
     failures = 0
     checked = set()
+    # Cada entrada del manifiesto debe tener el formato SHA-256 previsto antes de contrastar el archivo asociado.
     for row in path.read_text(encoding="utf-8").splitlines():
         if not row.strip():
             continue
@@ -87,6 +88,7 @@ def show(label: str, data: dict, expected_flows: int) -> None:
     cpu = end.get("cpu_utilization_percent") or {}
     print(f"S05_{label}_CPU_LOCAL_PCT={cpu.get('host_total','NO_REPORTADO')}")
     print(f"S05_{label}_CPU_REMOTA_PCT={cpu.get('remote_total','NO_REPORTADO')}")
+    # En el ensayo de falla y retorno conservamos los intervalos de rendimiento y su referencia temporal para correlacionarlos con la intervención.
     if label == "FALLA_RETORNO":
         timing = (start.get("timestamp") or {}).get("timesecs")
         if timing is not None:

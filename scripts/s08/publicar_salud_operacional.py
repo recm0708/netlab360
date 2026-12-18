@@ -23,6 +23,7 @@ def verify_source():
             raise RuntimeError('UNTRUSTED_SOURCE')
 
 
+# El publicador verifica su origen y obtiene observaciones de salud y servicios antes de publicar el snapshot de forma protegida.
 def main():
     verify_source()
     if len(sys.argv) != 1:

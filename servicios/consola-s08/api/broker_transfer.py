@@ -90,12 +90,14 @@ def execute(selection, uid, gid):
               "observed_at_utc": datetime.now(timezone.utc).isoformat(),
               "transport": "ERROR", "measurement": None, "error": None}
     started = time.monotonic()
+    # La transferencia requiere acreditar las identidades de ambos extremos y los puertos libres antes de crear el receptor.
     try:
         verify_identity(src, dst, invoke)
         verify_identity(dst, src, invoke)
         if listener(src, port) or listener(dst, port):
             raise ValueError("PORT_NOT_FREE")
         try:
+            # Esperamos la escucha del receptor en el extremo previsto sin reutilizar un puerto ocupado ni aceptar un proceso terminado.
             with managed(dst.namespace, server, st) as (receiver, out, _):
                 for _ in range(30):
                     if receiver.poll() is not None:

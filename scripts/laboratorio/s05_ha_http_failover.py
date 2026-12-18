@@ -120,6 +120,7 @@ def experiment(hold: int) -> None:
     log("S05_HTTP_NEXT_HOP_INTERSEDE=SE_OBSERVA_S1_POR_VLAN")
     log(f"S05_HTTP_VENTANA_RESPALDO_SOLICITADA={hold}_SEG")
     paused = False
+    # Mantenemos la observación del backend alternativo durante el intervalo previsto y volvemos a iniciar HQ si llegó a detenerse.
     try:
         sudo("systemctl", "stop", ROOT)
         paused = True

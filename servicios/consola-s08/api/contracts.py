@@ -51,6 +51,7 @@ def source_metadata(*, source: str, transport: str,
     maximum, kind = SOURCES[source]
     observed = None
     age = None
+    # La calidad de una observación distingue formato inválido, ausencia y antigüedad antes de presentar un estado utilizable.
     if transport == "INVALID":
         quality = "INVALID"
     elif transport != "OK" or observed_at_utc is None:

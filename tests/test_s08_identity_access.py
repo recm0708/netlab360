@@ -20,6 +20,8 @@ class OperationalAccessTests(unittest.TestCase):
     admin_call = fixture.IdentityHttpTests.admin_call
     create = fixture.IdentityHttpTests.create
 
+    # Registramos los consumidores operacionales sobre la aplicación aislada
+    # de identidad para contrastar sus permisos efectivos.
     def setUp(self):
         fixture.IdentityHttpTests.setUp(self)
         app = self.client.app

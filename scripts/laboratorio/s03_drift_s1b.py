@@ -216,6 +216,7 @@ def perform(action:str,snapshot:bool)->None:
         print("S03_OPERACION_INSPECT=OK")
         return
 
+    # La inyección requiere aprobación explícita, ausencia de estado previo y costo original verificado; el marcador se escribe antes del cambio.
     if action=="inject":
         if not snapshot:
             raise RuntimeError("Falta --snapshot-confirmado")
@@ -233,6 +234,7 @@ def perform(action:str,snapshot:bool)->None:
         with STATE.open("x",encoding="utf-8") as fh:
             json.dump(record,fh,indent=2)
         os.chmod(STATE,0o644)
+        # Si la modificación del costo no supera las comprobaciones, intentamos restaurar el valor original y preservamos el marcador si no se confirma.
         try:
             vtysh_set_cost(current,INJECTED_COST)
             verify(current,desired,150,before)

@@ -60,6 +60,7 @@ def parse_matrix(payload):
         return {}
     expected = expected_keys()
     result, seen, repeated = {}, set(), set()
+    # Solo incorporamos series del laboratorio y contexto autorizados, con etiquetas textuales y clave esperada.
     for row in rows:
         if not isinstance(row, dict) or not isinstance(row.get("metric"), dict):
             continue
@@ -134,6 +135,7 @@ def project(payload, received):
     add("TOPOLOGY", "MULTISEDE", modes[mode] if mode else None,
         details={"scope": "ROUTER_EXISTENCE_ONLY", "reported_topology": mode} if mode else {})
 
+    # Separamos existencia del router, estado administrativo WAN y VLAN para no confundirlos con disponibilidad de tráfico.
     for site, interfaces in WAN.items():
         row = sample(PREFIX+"router_running", router="R-"+site)
         add("METRIC", "R-"+site, row, site=site,

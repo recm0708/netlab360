@@ -25,6 +25,7 @@ def dispatch(directory, job_id, transport, stream_transport=None, *, auth=None):
     except (ValueError, OSError):
         LOG.warning("No se pudo reclamar el trabajo %s", job_id)
         return
+    # Seleccionamos el transporte de streaming solo si está configurado y el trabajo lo autoriza.
     try:
         if job["data"].get("stream_enabled") is True:
             if stream_transport is None:

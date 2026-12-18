@@ -25,6 +25,7 @@ def series(payload, metric, end):
             or data.get("resultType") != "matrix" or not isinstance(data.get("result"), list)):
         raise ValueError("INVALID_OBSERVATION_RESPONSE")
     result = {}
+    # Cada serie se vincula a la sonda y métrica del catálogo, sin aceptar duplicados ni etiquetas ajenas.
     for item in data["result"]:
         labels = item["metric"]
         key = labels["probe_id"]
@@ -79,6 +80,7 @@ def fetch_pair(end):
     payload, _, transport = readers._fetch_fixed(9091, path, MAX_BYTES)
     if transport != "OK":
         return {metric: (transport, {}) for metric in metrics}
+    # La adquisición Prometheus exige éxito, ausencia de advertencias y el tipo de resultado esperado.
     try:
         root = readers.obj(payload)
         data = readers.obj(root.get("data"))
@@ -114,6 +116,7 @@ def collect(end=None):
     sources.update({metric: fetch(metric, end) for metric in METRICS[2:]})
     transport = {metric: row[0] for metric, row in sources.items()}
     rows = []
+    # Una sonda conserva calidad desconocida hasta disponer de las fuentes necesarias para sus ventanas y muestras.
     for key in S.PROBES:
         row = {"probe": S.probe(key), "windows": [], "samples": [],
                "latest": None, "quality": "UNKNOWN"}

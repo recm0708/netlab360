@@ -151,6 +151,7 @@ def precheck(mod):
     return pids, host
 
 
+# Correlacionamos las transiciones de Prometheus y NOC durante el corte WAN, verificamos el respaldo y exigimos restitución y resolución de la alerta.
 def observed_failure(mod, pids, host, seconds):
     h, s1 = pids["R-HQ"], pids["R-S1"]
     pending = False
@@ -167,6 +168,7 @@ def observed_failure(mod, pids, host, seconds):
         mod.ns(h, "ip", "link", "set", "s1p", "down")
         print("S04_G3_HQ_s1p=DOWN", flush=True)
         began = time.monotonic()
+        # Registramos pending y firing por separado; la confirmación NOC debe corresponder a la misma interfaz y alerta observadas.
         while time.monotonic() - began < seconds:
             current = alert_state()
             if current != last:

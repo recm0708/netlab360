@@ -120,6 +120,8 @@ class TopologyHttpTests(unittest.TestCase):
         from fastapi.testclient import TestClient
         from netlab360_s08_topology import storage, security, sessions
         from netlab360_s08_topology.main import create_app
+        # Preparamos un almacenamiento y una sesión sintéticos para comprobar
+        # el acceso a la representación de topología.
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp) / "estado"
             storage.initialize(directory)

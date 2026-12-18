@@ -4,17 +4,43 @@
 
 Consolidamos observaciones vigentes de HQ, S1, S2 y el dominio SDN independiente. El catálogo contiene cuatro enlaces WAN, ocho extremos OSPF, nueve gateways VLAN y cuatro pruebas SDN de alcance fijo. Una respuesta ICMP a un gateway no certifica todos los servicios ni todas las ACL. Una ausencia esperada de respuesta SDN se interpreta junto con la conectividad positiva, el controlador y los puertos observados.
 
+## Implementación vigente
+
+La adquisición periódica protegida y el lector HTTP están instalados. Inicio utiliza cortes vigentes de salud, indicadores funcionales por sede, estados de servicios independientes del catálogo tecnológico y consultas autorizadas de inferencia, RCA e Intent. El catálogo visible se limita a las dependencias propias de NETLAB360 y muestra componente, versión instalada y fecha local acreditada; el inventario técnico original permanece separado. La versión del producto se presenta en el pie de página. Acreditamos el arranque integrado del consumidor tras el reinicio del invitado y la recuperación en caliente de las revisiones de interfaz. La aceptación visual comunicada por el usuario no sustituye los ensayos de falla, permisos efectivos ni la validación de todos los navegadores.
+
+Los apartados de pilotos y refinamientos que siguen describen resultados y limitaciones de sus cortes históricos, no el estado vigente de instalación.
+
+## Agregación por sede y dominio
+
+La revisión candidata centraliza la cobertura de salud en el backend, mediante un catálogo de 24 comprobaciones: tres routers, dos evaluaciones de redundancia WAN, nueve gateways VLAN, tres agregaciones LACP, un frontal HTTP, un dominio SDN y cinco sondas. Conservamos los denominadores esperados, las cantidades conocidas, normales, degradadas, en fallo y desconocidas.
+
+Cada sede contiene sus recursos locales y las rutas compartidas que le corresponden. No sumamos los denominadores de las sedes para reconstruir el total global porque algunas comprobaciones pertenecen a ambos extremos. El dominio SDN independiente se conserva separado de las sedes. La salud no constituye atribución causal ni demuestra disponibilidad de todos los servicios.
+
+Proyectamos las nuevas agregaciones exclusivamente en el detalle autenticado, desde el mismo corte vigente. Conservamos el contrato público mínimo, los plazos de caducidad y las restricciones de autorización. El frontend presenta los resultados del servidor y muestra ausencia de cobertura cuando faltan esos datos.
+
+Esta ampliación no genera nuevas adquisiciones ni modifica los ejecutores de red. Las pruebas reales, la medición de sobrecarga, el despliegue protegido y la aceptación visual permanecen pendientes.
+
+## Evidencia funcional de servicios y diagnóstico asesor
+
+La revisión candidata separa los estados administrativos de 29 unidades y dos recursos lógicos, FRRouting y Faucet, de sus comprobaciones observadas. La evidencia distingue cobertura de adquisición y resultado funcional de recursos. Una falla de conectividad medida correctamente conserva la adquisición como disponible, sin atribuir la falla a Prometheus o Blackbox.
+
+Reutilizamos los cortes existentes de routers, WAN, SDN, HTTP y NOC. Los componentes sin comprobación funcional específica conservan estado desconocido, incluso cuando su proceso está activo. Los resultados compartidos no demuestran causalidad ni certifican la totalidad de funciones de un servicio.
+
+El resumen RCA e Intent conserva vigencias independientes, candidatos y brechas de cobertura. Diferenciamos abstención, histórico, ausencia, errores y resultados recientes. La ausencia de candidatos no acredita ausencia de incidentes reales.
+
+Conservamos la autorización, el contrato público, el inventario tecnológico y la frecuencia de adquisición. Las comprobaciones específicas restantes de productores, escenarios reales y aceptación del despliegue permanecen pendientes.
+
 ## Adquisición y contratos
 
 El piloto de adquisición verifica el registro protegido de identidades FRR y consulta exclusivamente destinos del inventario. El publicador combina estas observaciones con HA, LACP y las cinco sondas reales de Blackbox. La salud global es una evaluación del alcance medido, no una garantía de ausencia de incidentes. Conservamos separados el estado de proceso de systemd, la salud funcional y los indicadores históricos de disponibilidad. Una fuente ausente o caducada nunca se convierte en normalidad. Los procesos periódicos en espera no se interpretan como fallas.
 
-El publicador administrativo candidato usa una copia root no modificable por la aplicación ni por el operador. Genera un corte atómico de lectura para el grupo de la consola, ligado al identificador de arranque y a la vigencia de sus fuentes. La API pública proyecta únicamente estado, esquema y fecha del corte; la API de detalle exige autorización de red. El endpoint de salud de FastAPI conserva su contrato anterior. Ninguna de estas rutas ejecuta adquisición ni intervenciones.
+El publicador administrativo usa una copia root no modificable por la aplicación ni por el operador. Genera un corte atómico de lectura para el grupo de la consola, ligado al identificador de arranque y a la vigencia de sus fuentes. La API pública proyecta únicamente estado, esquema, fecha del corte y plazo restante de vigencia; la API de detalle exige autorización de red. El endpoint de salud de FastAPI conserva su contrato anterior. Ninguna de estas rutas ejecuta adquisición ni intervenciones.
 
 ## Operación y aceptación
 
 Probamos primero la adquisición en la instalación existente sin activar el temporizador. Las unidades systemd y la regla tmpfiles son candidatas; su instalación permanente y orden de inicio requieren conciliación con la recuperación autónoma. No habilitamos autoinicio ni alteramos la política sudo en esta intervención. El piloto con espera de diez segundos publicó cuatro cortes normales, pero solo 31 de 61 muestras fueron vigentes. Optimizamos las pruebas ICMP de alcance fijo (dos paquetes espaciados 200 ms, espera de un segundo y concurrencia máxima de tres en VLAN o dos en SDN) y proponemos tres segundos de espera entre ciclos. Conservamos las ventanas de vigencia; exigimos contrastar la continuidad y coste antes de instalar permanentemente. Los estados de mantenimiento y recuperación requieren fuentes autorizadas adicionales antes de usarse. Las publicaciones reales de inferencia, RCA e Intent, el estado funcional de proveedores y el tablero/login se integran en los incrementos siguientes.
 
-## Continuidad del desarrollo
+## Continuidad del desarrollo (registro histórico)
 
 Seguimiento: [#293](https://github.com/recm0708/netlab360/issues/293), [#205](https://github.com/recm0708/netlab360/issues/205), [#242](https://github.com/recm0708/netlab360/issues/242), [#294](https://github.com/recm0708/netlab360/issues/294), [#295](https://github.com/recm0708/netlab360/issues/295) y [#211](https://github.com/recm0708/netlab360/issues/211). Conservamos el avance en la rama `s08/salud-operacional` y un PR borrador con los controles no acreditados. Las etapas siguientes abarcan despliegue periódico protegido, acceso y tablero, componentes visuales reutilizables, sesiones, notificaciones, resiliencia y regresión. El mantenimiento tecnológico #283 permanece suspendido durante el desarrollo activo. Los cortes y registros reales se custodian fuera de Git.
 
@@ -79,3 +105,9 @@ El entorno de auditoría reutiliza Playwright 1.66.0, Playwright Core 1.66.0 y a
 | webkit | 27.2 | 10/10 | 14/14 | 0 | 6 | APROBADO_EN_ALCANCE |
 
 Las pruebas abarcan el acceso real sin sesión y un fixture sintético. Un error de arranque no acredita incompatibilidad; cero infracciones en una auditoría no ejecutada tampoco acredita conformidad. Los resultados incompletos requieren comprobación manual. Conservamos el sandbox de Chromium y las restricciones del anfitrión. No se reinician servicios ni se modifica la red. La activación del lector de FastAPI y el arranque frío se reservan para la aceptación coordinada.
+
+## Refinamiento consolidado del candidato
+
+La adquisición protegida y el lector operacional se mantienen separados. En Inicio, el cliente consulta la salud independientemente de diagnósticos y otras fuentes, con intervalo de dos segundos; no amplía la vigencia de un corte. Una respuesta inválida no se convierte en normalidad. La presentación candidata admite seis tarjetas por fila en escritorio amplio, con reducción responsive y sin cambiar las métricas de origen.
+
+El corte de regresión consolidado de diciembre de 2026 acreditó 306 pruebas dirigidas sin fallos ni omisiones; la instalación activa seguía NORMAL y las tres unidades comprobadas activas. Esta evidencia no acredita todavía la presentación nueva instalada, continuidad indefinida, arranque frío ni estados de mantenimiento. La aceptación de accesibilidad real y de ambos temas permanece pendiente.

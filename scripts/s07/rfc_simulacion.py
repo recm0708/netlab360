@@ -107,6 +107,7 @@ class Ledger:
         r["status"]="CANCELLED"
         self._log(body["rfc_id"],actor,"CANCELLED",now)
 
+    # Consumimos una aprobación simulada solo si actor, vinculación, instante e Intent siguen siendo válidos; el resultado permanece NOOP.
     def consume_preview(self,actor,body,current_intent,now):
         self._role(actor,"REQUESTER")
         r=self._check(body,now,"APPROVED_SIMULATION")

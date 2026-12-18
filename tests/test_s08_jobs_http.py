@@ -33,6 +33,7 @@ def reply(selection):
                        "route": selection["route"], "transport": "OK", "measurement": {"status": "NO_REPLY"}}}
 
 
+# Contrastamos permisos, aislamiento por propietario y ciclo de trabajos HTTP usando un transporte simulado, sin ejecutar sondas reales.
 @unittest.skipUnless(AVAILABLE and os.geteuid() != 0, "API S08 con dependencias y usuario sin root")
 class JobHttpTests(unittest.TestCase):
     def setUp(self):
@@ -173,6 +174,8 @@ class JobHttpTests(unittest.TestCase):
             self.assertEqual(result["status"],"SUCCEEDED")
             self.assertEqual([row["mbps"] for row in result["data"]["progress"]],[80.0,72.0,80.0])
 
+    # Verificamos que cancelar un trabajo no implique declararlo finalizado
+    # antes de comprobar la liberación de sus recursos.
     def test_stream_cancellation_requires_confirmation(self):
         selection = {"action":"test.content.tcp","route":"HQ_A_S1","profile":"content-100mb"}
         job = jobs.enqueue(self.directory,"operator",selection,stream_enabled=True)

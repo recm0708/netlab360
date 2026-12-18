@@ -16,6 +16,8 @@ from . import identity_accounts as accounts, identity_audit as audit, identity_a
 from . import identity_mfa as mfa, identity_profiles as profiles, identity_rotation as rotation
 from . import identity_sessions as sessions, identity_storage as persistence
 from . import security, identity_admin as admin, identity_qr as qr, identity_passwords as passwords
+from . import identity_idle as idle, identity_names as names
+from . import identity_coordination as coordination
 from .auth_http import require_origin
 
 COOKIE = 'netlab360_identity'
@@ -57,6 +59,11 @@ class Change(Reauth):
     new_password: str
 
 
+class Rename(Reauth):
+    """El nombre nuevo no identifica otra cuenta ni modifica su rol."""
+    new_username: str
+
+
 class RotationConfirm(Input):
     password: str
     new_code: str
@@ -84,6 +91,11 @@ class Enabled(Reauth):
 
 class Assign(Reauth):
     role: str
+
+
+class IdlePolicy(Reauth):
+    """Plazo entero en segundos; el dominio verifica límites y granularidad."""
+    idle_seconds: int
 
 
 class Profile(Input):
@@ -121,8 +133,14 @@ async def payload(request, model):
         raise HTTPException(400) from None
 
 
-def register_identity(app, directory, key):
+def register_identity(app, directory, key, *, rename_enabled=False, rename_operation=None):
     """Registrar solo contratos de identidad sobre una base v4 íntegra y una clave explícita."""
+    if type(rename_enabled) is not bool:
+        raise ValueError("INVALID_RENAME_GATE")
+    # La aplicación operacional utiliza el inode protegido; solo la factoría ASGI aislada inyecta el núcleo de prueba.
+    if rename_operation is not None and not callable(rename_operation):
+        raise ValueError('INVALID_RENAME_OPERATION')
+    perform_rename = coordination.rename_self if rename_operation is None else rename_operation
     persistence.inspect(directory)
     mfa._cipher(key)
     attempts = deque()
@@ -285,6 +303,37 @@ def register_identity(app, directory, key):
         clear(response)
         return {'changed': True, 'reauthentication_required': True}
 
+    # La ruta no se activa por migrar SQLite: exigimos habilitación explícita tras conciliar ejecutores.
+    def username_change_available():
+        """Comprobar la versión en lectura; el indicador de interfaz no concede autorización."""
+        if not rename_enabled or (rename_operation is None and not coordination.ready()):
+            return False
+        with closing(sessions._read(directory)) as db:
+            return persistence.current_version(db) == names.VERSION
+
+    @app.get('/api/v1/identity/username-change', summary='Consultar disponibilidad de cambio de usuario')
+    async def username_change_status(request: Request):
+        await authorize(request, 'profile:write:self')
+        return {'available': await invoke(username_change_available)}
+
+    @app.post('/api/v1/identity/username-change', summary='Cambiar el nombre de la cuenta propia')
+    async def username_change(request: Request, response: Response):
+        """Revalidar origen, CSRF, sesión completa y factores; no aceptar otra cuenta objetivo."""
+        await authorize(request, 'profile:write:self', write=True)
+        if not await invoke(username_change_available):
+            raise HTTPException(403)
+        data = await payload(request, Rename)
+        # La función de dominio vuelve a comprobar autorización en la escritura y revoca sesiones al confirmar.
+        result_or_deny(await invoke(perform_rename, directory, cookie(request), csrf(request),
+                                    data.password, data.code, key, data.new_username, expensive=True))
+        discard = getattr(app.state, 'rag_discard', None)
+        if discard is not None:
+            discard(cookie(request))
+        challenges.cancel(request.cookies.get(CHALLENGE_COOKIE))
+        clear_challenge(response)
+        clear(response)
+        return {'changed': True, 'reauthentication_required': True}
+
     @app.get('/api/v1/identity/profile')
     async def profile(request: Request):
         await authorize(request, 'profile:read:self')
@@ -436,6 +485,17 @@ def register_identity(app, directory, key):
                        data.code, key, target, data.role, _binding=(cookie(request), csrf(request)), expensive=True))
         return {'updated': True}
 
+    @app.post('/api/v1/identity/accounts/{target}/idle-policy', summary='Modificar política de inactividad')
+    async def account_idle_policy(request: Request, target: str):
+        """Reautenticar dentro de la transacción y recalcular la vigencia sin reactivar sesiones."""
+        actor, data = await delegated(request, 'accounts:assign', IdlePolicy)
+        if not idle.valid(data.idle_seconds):
+            raise HTTPException(400)
+        result_or_deny(await invoke(idle.set_policy, directory, actor['username'], data.password,
+                       data.code, key, target, data.idle_seconds,
+                       _binding=(cookie(request), csrf(request)), expensive=True))
+        return {'updated': True, 'idle_seconds': data.idle_seconds}
+
     @app.post('/api/v1/identity/accounts/{target}/sessions/revoke')
     async def account_revoke(request: Request, target: str):
         actor, data = await delegated(request, 'sessions:revoke:others', Reauth)
@@ -444,7 +504,7 @@ def register_identity(app, directory, key):
         return {'revoked': True}
 
 
-def create_identity_app(directory, key, *, port=9140):
+def create_identity_app(directory, key, *, port=9140, rename_enabled=False):
     """Aplicación ASGI aislada para pruebas; no registra módulos operacionales ni inicia listeners."""
     if port not in (9140, 9145):
         raise ValueError('INVALID_CONSOLE_PORT')
@@ -472,5 +532,5 @@ def create_identity_app(directory, key, *, port=9140):
 
     from starlette.middleware.trustedhost import TrustedHostMiddleware
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=['127.0.0.1', 'localhost'], www_redirect=False)
-    register_identity(app, directory, key)
+    register_identity(app, directory, key, rename_enabled=rename_enabled, rename_operation=names.rename_self)
     return app

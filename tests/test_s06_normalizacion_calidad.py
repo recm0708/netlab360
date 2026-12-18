@@ -81,6 +81,8 @@ def create_data(root):
             (PERF_ID, "mediciones.jsonl", "data_digest_sha256",
              [sample_perf(i) for i in range(12)],
              "NETLAB360_S06_PERFORMANCE_OBSERVATIONAL_V1")]
+    # Serializamos las sesiones sintéticas y sus metadatos para comprobar la
+    # normalización y procedencia de las muestras.
     for session, filename, key, rows, schema in data:
         folder = root / "raw" / session
         folder.mkdir(parents=True)

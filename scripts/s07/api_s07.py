@@ -47,10 +47,12 @@ class Replay:
         c=sqlite3.connect(self.path,timeout=5,isolation_level=None)
         c.execute("PRAGMA synchronous=FULL")
         return c
+    # Reservamos la clave de idempotencia por UID, ruta y cuerpo antes de actuar; guardamos el resultado para no repetir una solicitud consumida.
     def apply(self,uid,route,key,body,fn):
         if not isinstance(key,str) or not KEY.fullmatch(key):
             return deny(400,"IDEMPOTENCY_KEY_REQUIRED")
         raw=canon(body)
+        # Reservamos la clave idempotente antes de ejecutar la acción; un resultado incierto no permite repetir automáticamente la intervención.
         with closing(self.connect()) as c:
             c.execute("BEGIN IMMEDIATE")
             row=c.execute("SELECT body,code,result FROM requests WHERE uid=? AND route=? AND key=?",
@@ -69,6 +71,7 @@ class Replay:
                       (code,canon(out),uid,route,key))
             return code,out
 
+# Centralizamos el despacho HTTP Unix de consultas asesoras y solicitudes RFC, manteniendo exclusión, autorización e idempotencia en sus fronteras.
 class API:
     def __init__(self,broker,replay,advisory,audit,lock):
         self.b=broker;self.replay=replay;self.advisory=advisory
@@ -79,6 +82,7 @@ class API:
         reason=d.get("reason","BROKER_DENIED")
         status=403 if reason in ("ROLE_DENIED","PEER_DENIED","CONFIRMATION_REQUIRED") else 409
         return deny(status,reason)
+    # Contrastamos el estado observado con la línea base de la RFC propia y proyectamos una recomendación sin confirmar causa ni autorizar cambios.
     def intent(self,rid):
         t=self.b.trial(rid);d=t.load()
         if "broker_rfc" not in d or d["requester_uid"]!=self.b.uid:
@@ -100,6 +104,7 @@ class API:
             "icmp_samples":len(current["icmp"]),"http":current["http"]["status"],
             "recommendation":recommendation,"confirmed_root_cause":None,
             "network_mutations_authorized":False,"continuous_availability_measured":False})
+    # Validamos identidad del peer, método y ruta contra el contrato fijo; las escrituras pasan por exclusión e idempotencia.
     def dispatch(self,uid,method,path,body=None,key=None):
         if uid not in (0,self.b.uid): return deny(403,"PEER_DENIED")
         if method=="GET":
@@ -140,6 +145,7 @@ class API:
                 return self.invoke(uid,msg)
         return self.replay.apply(uid,path,key,body,perform)
 
+# Atendemos HTTP local con tiempo límite y respuestas sin caché; el procesamiento obtiene la identidad del peer del socket.
 class Handler(BaseHTTPRequestHandler):
     protocol_version="HTTP/1.0"
     def setup(self):
@@ -149,9 +155,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self): self.process("POST")
     def do_PUT(self): self.process("PUT")
     def do_DELETE(self): self.process("DELETE")
+    # Validamos el framing HTTP y el cuerpo antes de despachar con SO_PEERCRED; respondemos JSON sin caché ni trazas de autenticación.
     def process(self,method):
         _,uid,_=struct.unpack("3i",self.request.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,struct.calcsize("3i")))
         try:
+            # Rechazamos encuadres ambiguos y cuerpos no autorizados antes de despachar la solicitud al contrato de la API.
             if self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length",[]))>1:
                 code,out=deny(400,"FRAMING_DENIED")
             elif method=="POST":
@@ -187,6 +195,7 @@ def load_module(path,name):
     spec=importlib.util.spec_from_file_location(name,path)
     m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
 
+# Inicializamos el servidor Unix desde fuentes y directorios protegidos, con socket limitado al grupo autorizado y broker bajo exclusión.
 def serve():
     if os.geteuid()!=0: raise RuntimeError("ROOT_REQUIRED")
     os.umask(0o077)
@@ -235,6 +244,7 @@ def call(method,path,body=None,key=None):
         return r.status,json.loads(raw)
     finally: c.close()
 
+# Separamos el servidor de la aprobación interactiva root; mostramos la vinculación solicitada antes de transmitir la confirmación y la clave.
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("op",choices=("serve","approve"))

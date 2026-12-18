@@ -75,6 +75,7 @@ class CommandCatalogTests(unittest.TestCase):
                 r"S06_(?:BASELINE|PERF)_20\d{6}T",
             )
 
+    # Revisamos bloques bash del catálogo documental para impedir que ejemplos de consulta incluyan comandos de intervención automática.
     def test_no_automatic_intervention_commands(self):
         for path in CATALOG.glob("*.md"):
             text = path.read_text()

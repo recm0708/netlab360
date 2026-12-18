@@ -66,6 +66,7 @@ def fetch(source):
 def _fetch_fixed(port, path, max_bytes):
     """Transporte interno para destinos definidos por el código, no por HTTP."""
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=TIMEOUT)
+    # La lectura HTTP valida estado, tipo y codificación de contenido y limita la cantidad de bytes antes de decodificar JSON.
     try:
         conn.request("GET", path, headers={"Accept": "application/json",
                                           "Accept-Encoding": "identity",

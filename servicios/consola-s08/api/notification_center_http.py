@@ -54,6 +54,15 @@ def register_notification_center(app, directory, rfc_transport=None):
             raise HTTPException(403)
         return result
 
+    def present(result):
+        # Contamos sobre el catálogo adquirido completo; la página muestra primero avisos pendientes.
+        if 'security' in result:
+            section=result['security'];rows=section['records']
+            ordered=sorted(rows,key=lambda row: row['read'])
+            result['security']={**section,'records':ordered[:X.SECURITY_LIMIT],
+                                'display_truncated':len(rows)>X.SECURITY_LIMIT}
+        return result
+
     async def read(request,security_only=False):
         nonlocal last
         permission='security:audit' if security_only else 'alerts:read'
@@ -64,19 +73,18 @@ def register_notification_center(app, directory, rfc_transport=None):
             raise HTTPException(429,headers={'Retry-After':'2'})
         async with gate:
             last=time.monotonic()
-            return await acquire(request,before,security_only=security_only)
+            return present(await acquire(request,before,security_only=security_only))
 
-    @app.get('/api/v1/notification-center')
+    @app.get('/api/v1/notification-center', summary='Consultar notificaciones')
     async def center(request: Request):
         return await read(request)
 
-    @app.get('/api/v1/notification-security')
+    @app.get('/api/v1/notification-security', summary='Consultar notificaciones de seguridad')
     async def security_center(request: Request):
         return await read(request,True)
 
     # Verificamos que el evento siga visible y que la acción sea compatible con el rol antes de escribir sus marcas o atención.
     async def mark(request,key,action,security_only=False):
-        nonlocal last
         permission='security:audit' if security_only else 'alerts:read'
         before=await authorize(request,True,permission)
         actor,identity=before
@@ -84,27 +92,28 @@ def register_notification_center(app, directory, rfc_transport=None):
             raise HTTPException(400)
         if action!='read' and (security_only or actor['role'] not in P.ACK_ROLES):
             raise HTTPException(403)
-        if gate.locked() or time.monotonic()-last<2:
-            raise HTTPException(429,headers={'Retry-After':'2'})
+        # Solo GET tiene intervalo mínimo. Las escrituras se serializan y revalidan al adquirir la fuente.
         async with gate:
-            last=time.monotonic()
             result=await acquire(request,before,True,security_only)
             # La escritura se vincula a un único registro de una fuente válida en el corte recién adquirido.
-            rows=[row for kind in ('current','history','security') if kind in result and result[kind]['transport']=='OK'
+            rows=[(kind,row) for kind in ('current','history','security') if kind in result and result[kind]['transport']=='OK'
                   for row in result[kind]['records'] if row['key']==key]
             if len(rows)!=1:
                 raise HTTPException(404)
             # Las acciones distintas de lectura exigen una alerta activa y permiso operacional aplicable.
-            if action!='read' and not rows[0]['can_acknowledge']:
+            kind,row=rows[0]
+            if action!='read' and not row['can_acknowledge']:
                 raise HTTPException(409)
             if await authorize(request,True,permission)!=before:
                 raise HTTPException(403)
+            if kind=='security' and await authorize(request,True,'security:audit')!=before:
+                raise HTTPException(403)
             try:
-                # Separamos las transacciones de atención compartida de las marcas personales.
+                # La atención y la primera lectura tienen contratos independientes.
                 if action in T.ACTIONS:
                     await run_in_threadpool(T.change,directory,identity,actor['role'],key,action)
                 else:
-                    await run_in_threadpool(P.mark,directory,identity,key,action)
+                    await run_in_threadpool(P.mark,directory,identity,key,action,actor=actor,kind=kind,row=row)
                 # Las marcas personales y la coordinación se proyectan sin cambiar los hechos adquiridos.
                 result=await run_in_threadpool(P.personalize,directory,identity,actor['role'],result)
                 result=await run_in_threadpool(T.decorate,directory,identity,actor['role'],result)
@@ -114,18 +123,88 @@ def register_notification_center(app, directory, rfc_transport=None):
                 raise HTTPException(503) from None
             if await authorize(request,True,permission)!=before:
                 raise HTTPException(403)
-            return result
+            if 'security' in result and await authorize(request,True,'security:audit')!=before:
+                raise HTTPException(403)
+            return present(result)
 
-    @app.post('/api/v1/notification-center/{key}/{action}')
+    @app.post('/api/v1/notification-center/{key}/{action}', summary='Actualizar estado de una notificación')
     async def center_mark(request:Request,key:str,action:str):
         return await mark(request,key,action)
 
-    @app.post('/api/v1/notification-security/{key}/read')
+    @app.post('/api/v1/notification-security/{key}/read', summary='Marcar aviso de seguridad como leído')
     async def security_mark(request:Request,key:str):
         return await mark(request,key,'read',True)
 
+    # El servidor determina el catálogo completo autorizado, antes de aplicar el límite de presentación.
+    async def read_all(request,security_only=False):
+        permission='security:audit' if security_only else 'alerts:read'
+        before=await authorize(request,True,permission)
+        actor,identity=before
+        if request.query_params or request.headers.get('x-netlab360-read-all')!='confirmed':
+            raise HTTPException(400)
+        # Las escrituras esperan la adquisición en curso; el intervalo de GET no rechaza una lectura válida.
+        async with gate:
+            result=await acquire(request,before,True,security_only)
+            complete=result['unread_complete'] is True
+            rows=[(kind,row) for kind in ('current','history','security')
+                  if kind in result and result[kind]['transport']=='OK'
+                  for row in result[kind]['records'] if row['read'] is False]
+            if await authorize(request,True,permission)!=before:
+                raise HTTPException(403)
+            if 'security' in result and await authorize(request,True,'security:audit')!=before:
+                raise HTTPException(403)
+            try:
+                counts=await run_in_threadpool(P.mark_many,directory,identity,actor,rows)
+                result=await run_in_threadpool(P.personalize,directory,identity,actor['role'],result)
+                result=await run_in_threadpool(T.decorate,directory,identity,actor['role'],result)
+            except (ValueError,OSError,KeyError,TypeError,sqlite3.Error):
+                raise HTTPException(503) from None
+            if await authorize(request,True,permission)!=before:
+                raise HTTPException(403)
+            if 'security' in result and await authorize(request,True,'security:audit')!=before:
+                raise HTTPException(403)
+            result['bulk_read']={**counts,'coverage_complete':complete,
+                                 'scope':'security-authorized' if security_only else 'all-authorized'}
+            return present(result)
+
+    @app.post('/api/v1/notification-center/read-all', summary='Leer todos los avisos autorizados')
+    async def center_read_all(request:Request):
+        return await read_all(request)
+
+    @app.post('/api/v1/notification-security/read-all', summary='Leer todos los avisos de seguridad autorizados')
+    async def security_read_all(request:Request):
+        return await read_all(request,True)
+
+    # El historial no consulta la red ni renueva la sesión; el alcance se deriva en servidor.
+    @app.get('/api/v1/notification-read-log', summary='Consultar registro de lecturas de notificaciones')
+    async def read_log(request:Request):
+        if not identity_access.v4_enabled(request):
+            raise HTTPException(403)
+        before=await authorize(request,permission='profile:read:self')
+        actor,identity=before
+        params=request.query_params
+        if set(params)-{'before'} or len(params.getlist('before'))>1:
+            raise HTTPException(400)
+        cursor=params.get('before')
+        if cursor is not None and (not cursor.isascii() or not cursor.isdigit() or len(cursor)>19 or not 1<=int(cursor)<2**63):
+            raise HTTPException(400)
+        async def revalidate():
+            if await authorize(request,permission='profile:read:self')!=before:
+                raise HTTPException(403)
+            if actor['role'] in ('MASTER','ADMIN','AUDITOR') and await authorize(request,permission='security:audit')!=before:
+                raise HTTPException(403)
+            if actor['role']!='ADMIN' and await authorize(request)!=before:
+                raise HTTPException(403)
+        await revalidate()
+        try:
+            result=await run_in_threadpool(P.journal,directory,identity,actor['role'],int(cursor) if cursor else None)
+        except (ValueError,OSError,sqlite3.Error):
+            raise HTTPException(503) from None
+        await revalidate()
+        return result
+
     # Separamos el sondeo contextual de la campana y consultamos únicamente fuentes permitidas para la sesión vigente.
-    @app.get('/api/v1/notification-center/context')
+    @app.get('/api/v1/notification-center/context', summary='Consultar contexto operacional')
     async def context(request:Request):
         nonlocal context_last
         before=await authorize(request)
@@ -142,6 +221,7 @@ def register_notification_center(app, directory, rfc_transport=None):
             if await authorize(request,permission=permission)!=before:
                 raise HTTPException(403)
             return result
+        # Serializamos la adquisición contextual y revalidamos permisos de cada fuente y de la sesión antes de responder.
         async with context_gate:
             context_last=time.monotonic()
             sources={'services':await source('network:read',X.collect_services)}

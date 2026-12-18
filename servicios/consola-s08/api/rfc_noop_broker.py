@@ -49,6 +49,7 @@ def listen(path, gid):
         raise
 
 
+# El piloto no-op solo se inicia como root en un directorio autorizado bajo /run y vinculado a la identidad de la API.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--pilot-dir', required=True, type=Path)

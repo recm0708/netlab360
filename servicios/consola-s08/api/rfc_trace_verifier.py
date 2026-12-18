@@ -37,7 +37,7 @@ def valid_payload(value):
     return (type(value) is list and len(value)==3 and type(value[0]) is str
             and re.fullmatch(r'[a-z][a-z0-9_-]{2,31}',value[0]) is not None
             and type(value[1]) is str and re.fullmatch(r'[0-9a-f]{64}',value[1]) is not None
-            and value[2] in ('full','summary'))
+            and value[2] in ('full','summary','approval'))
 
 
 def trusted_socket():

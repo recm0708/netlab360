@@ -29,8 +29,13 @@ sin duplicar sus implementaciones.
 | [instalar.sh](instalar.sh) | Instalar dependencias del laboratorio |
 | [verificar.sh](verificar.sh) | Comprobar requisitos del sistema sin instalar paquetes |
 | [imagenes.tsv](imagenes.tsv) | Registrar referencias inmutables de imágenes OCI |
+| [artefactos-externos.tsv](artefactos-externos.tsv) | Versiones y procedencia verificable de Prometheus, Alertmanager, Blackbox Exporter, Grafana y Ollama |
 | [Perfil Ubuntu 26.04](perfiles/ubuntu-26.04-amd64/README.md) | Inventario de dependencias del sistema |
-| [Dependencias científicas](../requirements-cientifico.txt) | Versiones de bibliotecas Python observadas |
+| [Dependencias científicas](../requirements-cientifico.txt) | Versiones de bibliotecas Python del entorno científico de referencia |
+| [Dependencias API](../requirements-api-s08.txt) | Versiones fijadas de la consola operacional |
+| [Dependencias de inferencia](../requirements-inferencia-s08.txt) | Versiones observadas del entorno protegido de inferencia científica |
+| [Dependencias de identidad](../requirements-identidad.txt) | Artefactos y versiones verificadas de identidad |
+| [Dependencias de regresión](../requirements-pruebas-s08.txt) | Entorno de pruebas HTTP separado de producción y de los modelos congelados |
 
 ## Verificación inicial
 
@@ -89,6 +94,14 @@ fuentes APT, entornos virtuales ni contenedores para repetirla.
 El modo de instalación real aún requiere una validación
 independiente desde un sistema limpio. El modo de planificación
 no acredita por sí solo el éxito de la instalación.
+
+## Entornos tecnológicos de ejecución
+
+Diferenciamos las dependencias del Python del sistema, el entorno científico histórico, el entorno protegido de inferencia y las dependencias de la consola y sus pruebas. No instalamos bibliotecas globales mediante pip para resolver diferencias entre estos entornos.
+
+Prometheus opera como servicio nativo en la instalación de referencia, con su binario acreditado y escucha local en el puerto 9091. El inventario OCI conserva referencias inmutables para los procedimientos de reconstrucción; la ausencia de una imagen local no demuestra que el servicio nativo esté indisponible.
+
+La inferencia utiliza una identidad de servicio dedicada y un entorno aislado con acceso restringido. Comprobamos su intérprete efectivo, las importaciones científicas y las publicaciones vigentes, sin ampliar permisos ni confundir un servicio oneshot inactivo entre adquisiciones con una falla operacional.
 
 ## Preparación de configuraciones
 
@@ -412,3 +425,20 @@ de aceptación técnica.
 - [Preparación de Ubuntu](../docs/infraestructura/ubuntu-desktop-y-ssh.md).
 - [Arquitectura multisede](../docs/arquitectura/arquitectura-multisede-implementada.md).
 - [Cobertura académica](../docs/gestion/cobertura-academica-netlab360.md).
+
+## Perfil de configuración de observabilidad
+
+Distinguimos la configuración histórica de Prometheus de la
+preparada en una VM nueva. Los desplegadores de sondas continuas
+y alertas conservan el perfil histórico por defecto y permiten
+seleccionar explícitamente el perfil limpio mediante `--perfil limpio`.
+
+La plantilla de instalación utiliza 180 días de retención, en
+concordancia con las precondiciones de los desplegadores S08.
+Conservamos las verificaciones de identidad, ruta de configuración,
+directorio TSDB, privilegios y estado previo a cualquier despliegue.
+
+La selección del perfil no sustituye las precondiciones de
+aprovisionamiento ni acredita por sí sola una reconstrucción
+independiente completa. No ejecutamos los desplegadores sobre
+servicios operacionales existentes para validar este ajuste.

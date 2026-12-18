@@ -51,6 +51,7 @@ def csv_summary(path):
 def jsonl_summary(path):
     counter = Counter()
     first = last = None
+    # Validamos tamaño, tipo, evento y fecha de cada fila JSONL antes de incluirla en el resumen.
     with path.open(encoding="utf-8") as source:
         for index, line in enumerate(source, start=1):
             if not line.strip():
@@ -73,6 +74,7 @@ def jsonl_summary(path):
             "first": first, "last": last}
 
 
+# Auditamos exclusivamente archivos históricos observados y distinguimos la ausencia de muestras normales independientes.
 def inspect():
     source_names = sorted(BASE.glob("17-b2-convergencia-*.csv"))
     baseline = BASE / "b3-linea-base/b3-resumen-convergencia.json"

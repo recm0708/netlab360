@@ -45,6 +45,7 @@ def project(payload, received, transport):
 
     events = adapter.project(root if transport == "OK" else None, received)
     rows = []
+    # Conservamos el alcance real de cada evento Prometheus; un indicador de presencia o estado administrativo no acredita disponibilidad de extremo a extremo.
     for event in events:
         resource = event["resource_id"]
         scope = {

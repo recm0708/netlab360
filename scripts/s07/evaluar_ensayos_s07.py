@@ -71,6 +71,7 @@ def review(services,network,compound,watchdog,human,denial):
     for case,directory in (("HTTP",services),("LACP",services),("WAN",network),("SDN",network),("COMPOUND",compound)):
         summary=load(directory/(case.lower()+"-summary.json"))
         require(summary["restored"] is True,"RESTORATION_NOT_VERIFIED")
+        # Recalculamos diagnóstico y recomendación desde cada ventana histórica y exigimos igualdad con lo registrado.
         for stage in STAGES:
             name=summary[stage.lower()]
             if isinstance(name,dict): name=name["file"]
@@ -129,6 +130,8 @@ def show(d,section):
     print("Modalidad: EVALUACION HISTORICA | SOLO LECTURA")
     print("Zona horaria del laboratorio: America/Panama")
     rule()
+    # Presentamos la evidencia de cada etapa y distinguimos las hipótesis
+    # observadas de las brechas que requieren adquisición adicional.
     if section in TARGETS:
         rows=[r for r in d["rows"] if r["case"]==section]
         print(f"{'ETAPA':12} {'HIPOTESIS':>10} {'BRECHAS':>10} {'VENTANA (s)':>14}  DECISION")
@@ -138,6 +141,8 @@ def show(d,section):
                   f" {r['observed']:10} {r['coverage_gaps']:10} {r['window_seconds']:14.6f}  "+
                   ("REVISAR" if r["hypotheses"] else "RECOPILAR EVIDENCIA" if r["coverage_gaps"] else "SIN INTERVENCION"))
         rule()
+        # Separamos la evidencia directa del puerto SDN de las hipótesis
+        # inferenciales y declaramos expresamente sus límites de detección.
         if section=="SDN":
             print(f"{'ETAPA':12} {'PUERTO':8} {'A-B':12} {'B-C':12} FAUCET")
             for r in rows:
@@ -157,6 +162,8 @@ def show(d,section):
                 print("  "+a)
         print(color("RESTAURACION VERIFICADA","green"))
         status="ESCENARIO VALIDADO"
+    # Presentamos los resultados históricos mediante el contraste de hipótesis
+    # esperadas, observadas y recomendaciones verificadas.
     elif section=="EVALUACION":
         print(f"{'ESCENARIO':12} {'ETAPA':12} {'ESPERADAS':>10} {'OBSERVADAS':>12} {'CORRECTAS':>12}")
         for r in d["rows"]:

@@ -1,7 +1,7 @@
 /* Interfaz de identidad: solicitudes locales, estado efímero y contenido sin HTML dinámico. */
 "use strict";
 const byId = id => document.getElementById(id);
-const panels = ["login", "verify", "enroll", "password", "recovery", "profile", "mfa", "history", "codes", "accounts", "global-audit"];
+const panels = ["login", "verify", "enroll", "password", "recovery", "profile", "mfa", "history", "codes", "accounts", "global-audit", "notification-log"];
 const prefix = "/api/v1/identity";
 let session = null;
 let busy = false;
@@ -36,14 +36,19 @@ function identityNavigation(names) {
   nav.hidden = !full; toggle.hidden = !full;
   local.replaceChildren();
   const canReturn = full && allowedConsoleReturn();
-  byId("return-console").hidden = !canReturn;
   byId("return-console-header").hidden = !canReturn;
   const logout = byId("logout");
-  if (!full) { byId("switch-user").hidden = true; summary.append(logout); intro.insertBefore(summary,nav); return; }
-  nav.append(logout);
+  // Un único conjunto de controles en cabecera para las sesiones completas.
+  const headerLogout = full && session?.scope === "FULL";
   const switchUser = byId("switch-user");
-  nav.append(switchUser);
-  switchUser.hidden = session?.scope !== "FULL" || session.role !== "ADMIN" || session.mfa_verified !== true;
+  logout.classList.toggle("header-icon",headerLogout);
+  switchUser.classList.toggle("header-icon",headerLogout);
+  if (!full) {
+    switchUser.hidden=true; summary.append(logout); intro.insertBefore(summary,nav);
+    globalThis.NetlabHeaderIdentity.paint(byId("identity-active-user"),null); return;
+  }
+  byId("appearance-menu").after(switchUser,logout);
+  switchUser.hidden=!canSwitchAccount();
   document.querySelector(".identity-content").prepend(summary);
   // Cada enlace corresponde a un panel autorizado; el menú no altera los permisos del servidor.
   for (const item of byId("identity-sections-template").content.children) {
@@ -52,6 +57,7 @@ function identityNavigation(names) {
     link.addEventListener("click",()=>{
       local.querySelectorAll("a").forEach(a=>{a.classList.remove("current");a.removeAttribute("aria-current");});
       link.classList.add("current"); link.setAttribute("aria-current","location");
+      if(item.dataset.panel==="notification-log")void refreshNotificationLog(true);
     });
     local.append(link);
   }
@@ -65,7 +71,6 @@ function allowedConsoleReturn() {
 function returnToConsole() {
   if (allowedConsoleReturn()) location.assign("/home");
 }
-byId("return-console").addEventListener("click", returnToConsole);
 byId("return-console-header").addEventListener("click", returnToConsole);
 // Conservamos el estado visual durante la página; ningún dato de identidad se guarda en el navegador.
 let identityCollapsed = matchMedia("(max-width: 800px)").matches;
@@ -97,6 +102,9 @@ function clearSecrets() {
   recoveryCodes = [];
   clearAccountSecret();
   clearAccountConfirmation();
+  closeIdlePolicy();
+  closeUsernameChange();byId("username-change-controls").hidden=true;
+  globalThis.NetlabHeaderIdentity.paint(byId("identity-active-user"),null);
 }
 // Aceptamos solo la representación Base64 acotada del PNG local.
 function qr(id, data) {
@@ -182,8 +190,13 @@ credentialsDialog.addEventListener("cancel", event => {
 verifyDialog.addEventListener("cancel", event => {
   event.preventDefault(); if (!busy) byId("cancel-verify").click();
 });
+// El cambio de cuenta destruye la sesión anterior y nunca concede un rol nuevo.
+function canSwitchAccount() {
+  return session?.scope==="FULL" && ["MASTER","ADMIN","OPERATOR","SUPPORT","AUDITOR","VIEWER"].includes(session.role) &&
+    (!["MASTER","ADMIN"].includes(session.role)||session.mfa_verified===true);
+}
 action("switch-user", async () => {
-  if (!session || session.scope !== "FULL" || session.role !== "ADMIN" || session.mfa_verified !== true) return;
+  if (!canSwitchAccount() || !window.confirm("¿Cambiar usuario? Se cerrará la sesión actual y deberá autenticarse nuevamente.")) return;
   const result = await request("/logout", "POST");
   if (result.logged_out !== true) throw new Error("LOGOUT_NOT_CONFIRMED");
   clearSecrets(); session = null; stopSecurityAudit(); clearSecurityNotifications();
@@ -224,10 +237,12 @@ function timing() {
   const remaining = Math.max(0, session.expires_at - Math.floor(serverAnchor + (performance.now()-monotonicAnchor)/1000));
   const full = session.scope === "FULL";
   const dialog = byId("identity-idle-dialog");
+  globalThis.NetlabIdleWarning.paint(dialog,remaining,full && remaining <= session.expires_at-session.warning_at);
   byId("session-expiry").hidden = full;
   byId("session-expiry").textContent = full ? "" : "Vence en " + Math.floor(remaining/60) + " min " + (remaining%60) + " s";
   if (remaining === 0) {
-    if (!busy) loginAgain("La sesión ha vencido.");
+    byId("identity-idle-countdown").textContent="00:00";
+    if (!busy && !activityPending) void syncIdentityDeadline(true);
     return;
   }
   const warning = full && remaining <= session.expires_at - session.warning_at;
@@ -248,7 +263,11 @@ function timing() {
 function dateText(value) {
   return globalThis.NetlabTime.format(value);
 }
-const eventLabels = Object.freeze({LOGIN_ACCEPTED:"Inicio de sesión", LOGIN_FAILED:"Acceso fallido", SESSION_LOGOUT:"Cierre de sesión", LOGIN_RECOVERY_RESTRICTED:"Acceso de recuperación", PASSWORD_CHANGED:"Contraseña modificada", PASSWORD_RESET:"Contraseña restablecida", PASSWORD_RESET_RANDOM:"Contraseña aleatoria restablecida", PASSWORD_RESET_EXCEPTION:"Excepción de contraseña", PROFILE_NAME_UPDATED:"Nombre modificado", PROFILE_EMAIL_UPDATED:"Correo modificado", PROFILE_THEME_UPDATED:"Tema modificado", PROFILE_PHOTO_UPDATED:"Fotografía actualizada", PROFILE_PHOTO_REMOVED:"Fotografía eliminada", MFA_ROTATION_STARTED:"Renovación iniciada", MFA_ROTATION_CONFIRMED:"MFA renovado", MFA_ROTATION_FAILED:"Renovación rechazada", MFA_ROTATION_CANCELLED:"Renovación cancelada", MFA_SUPERVISED_STARTED:"Recuperación supervisada iniciada", MFA_SUPERVISED_FAILED:"Recuperación supervisada rechazada", MFA_SUPERVISED_CONFIRMED:"Recuperación supervisada confirmada", MFA_SUPERVISED_CANCELLED:"Recuperación supervisada cancelada", MFA_CONFIRMED:"MFA confirmado", MFA_ENROLL_PENDING:"Enrolamiento pendiente", MASTER_MFA_CONFIRMED:"MFA maestro confirmado", SESSIONS_REVOKED:"Sesiones revocadas", ACCOUNT_ROLE_CHANGED:"Rol modificado", ACCOUNT_DISABLED:"Cuenta deshabilitada", ACCOUNT_ARCHIVED:"Cuenta archivada", ACCOUNT_ENABLED:"Cuenta habilitada", REAUTH_FAILED:"Reautenticación rechazada", ACCOUNT_CREATED:"Cuenta creada", ACCOUNT_CREATED_RANDOM:"Cuenta creada con contraseña aleatoria", ACCOUNT_CREATED_MANUAL:"Cuenta creada con contraseña manual"});
+function auditEventLabel(item){
+  const label=eventLabels[item.event]||"Evento de seguridad";
+  return item.event==="SESSION_IDLE_POLICY_CHANGED"&&Number.isInteger(item.previous_idle_seconds)&&Number.isInteger(item.idle_seconds)?label+" ("+item.previous_idle_seconds/60+" → "+item.idle_seconds/60+" min)":label;
+}
+const eventLabels = Object.freeze({LOGIN_ACCEPTED:"Inicio de sesión", LOGIN_FAILED:"Acceso fallido", SESSION_LOGOUT:"Cierre de sesión", LOGIN_RECOVERY_RESTRICTED:"Acceso de recuperación", PASSWORD_CHANGED:"Contraseña modificada", PASSWORD_RESET:"Contraseña restablecida", PASSWORD_RESET_RANDOM:"Contraseña aleatoria restablecida", PASSWORD_RESET_EXCEPTION:"Excepción de contraseña", PROFILE_NAME_UPDATED:"Nombre modificado", PROFILE_EMAIL_UPDATED:"Correo modificado", PROFILE_THEME_UPDATED:"Tema modificado", PROFILE_PHOTO_UPDATED:"Fotografía actualizada", PROFILE_PHOTO_REMOVED:"Fotografía eliminada", MFA_ROTATION_STARTED:"Renovación iniciada", MFA_ROTATION_CONFIRMED:"MFA renovado", MFA_ROTATION_FAILED:"Renovación rechazada", MFA_ROTATION_CANCELLED:"Renovación cancelada", MFA_SUPERVISED_STARTED:"Recuperación supervisada iniciada", MFA_SUPERVISED_FAILED:"Recuperación supervisada rechazada", MFA_SUPERVISED_CONFIRMED:"Recuperación supervisada confirmada", MFA_SUPERVISED_CANCELLED:"Recuperación supervisada cancelada", MFA_CONFIRMED:"MFA confirmado", MFA_ENROLL_PENDING:"Enrolamiento pendiente", MASTER_MFA_CONFIRMED:"MFA maestro confirmado", SESSIONS_REVOKED:"Sesiones revocadas", SESSION_IDLE_POLICY_CHANGED:"Política de inactividad modificada", ACCOUNT_ROLE_CHANGED:"Rol modificado", ACCOUNT_USERNAME_CHANGED:"Usuario modificado", ACCOUNT_DISABLED:"Cuenta deshabilitada", ACCOUNT_ARCHIVED:"Cuenta archivada", ACCOUNT_ENABLED:"Cuenta habilitada", REAUTH_FAILED:"Reautenticación rechazada", ACCOUNT_CREATED:"Cuenta creada", ACCOUNT_CREATED_RANDOM:"Cuenta creada con contraseña aleatoria", ACCOUNT_CREATED_MANUAL:"Cuenta creada con contraseña manual"});
 // Proyectamos solo el historial autorizado del titular.
 async function audit() {
   const owner = session;
@@ -260,7 +279,7 @@ async function audit() {
   // Los eventos y los identificadores se representan como texto, nunca como marcado.
   for (const item of events) {
     const row = document.createElement("tr");
-    for (const value of [dateText(item.observed_at_utc), eventLabels[item.event] || "Evento de seguridad", item.actor, item.target]) {
+    for (const value of [dateText(item.observed_at_utc), auditEventLabel(item), item.actor, item.target]) {
       const cell = document.createElement("td"); cell.textContent = value; row.append(cell);
     }
     target.append(row);
@@ -271,11 +290,60 @@ async function audit() {
   if (owner !== session) return;
   byId("session-detail").textContent = rows.length ? "Inicio: " + dateText(rows[0].created_at) + " · MFA: " + (rows[0].mfa_verified ? "Verificado" : "No configurado") : "Sin sesiones disponibles.";
 }
+// La disponibilidad proviene del servidor; ni el botón ni la URL activan el cambio.
+async function refreshUsernameChange(owner) {
+  const controls=byId("username-change-controls");controls.hidden=true;
+  if(!owner||owner!==session||owner.scope!=="FULL")return;
+  try {
+    const result=await request("/username-change");
+    if(owner===session&&owner.scope==="FULL")controls.hidden=result.available!==true;
+  } catch(error) {
+    if(owner===session)controls.hidden=true;
+  }
+}
+function closeUsernameChange(restoreFocus=false) {
+  const dialog=byId("username-change-dialog"), open=dialog.open;
+  byId("username-change-form").reset();
+  const message=byId("username-change-error");message.textContent="";message.hidden=true;
+  if(open)dialog.close();
+  if(open&&restoreFocus&&!byId("username-change-controls").hidden)byId("username-change-open").focus();
+}
+// Reutilizamos la sesión completa y nunca aceptamos un usuario objetivo proporcionado por el formulario.
+byId("username-change-open").addEventListener("click",()=>{
+  if(busy||session?.scope!=="FULL"||byId("username-change-controls").hidden||document.querySelector("dialog[open]"))return;
+  closeUsernameChange();
+  const form=byId("username-change-form");
+  form.elements.new_username.value="";
+  byId("username-change-factor").hidden=!session.mfa_verified;
+  form.elements.code.required=session.mfa_verified===true;
+  byId("username-change-dialog").showModal();
+});
+for(const id of ["username-change-close","username-change-cancel"]){
+  byId(id).addEventListener("click",()=>{if(!busy)closeUsernameChange(true);});
+}
+byId("username-change-dialog").addEventListener("cancel",event=>{event.preventDefault();if(!busy)closeUsernameChange(true);});
+submit("username-change-form",async data=>{
+  const owner=session, message=byId("username-change-error");
+  if(!owner||owner.scope!=="FULL"||!byId("username-change-dialog").open||byId("username-change-controls").hidden)return;
+  message.hidden=true;message.textContent="";
+  try {
+    const result=await request("/username-change","POST",{new_username:data.new_username,password:data.password,code:owner.mfa_verified?data.code:null});
+    if(result.changed!==true||result.reauthentication_required!==true)throw new Error("CAMBIO_NO_CONFIRMADO");
+    closeUsernameChange();loginAgain("Usuario modificado. Inicie sesión con su nuevo nombre.");
+  } catch(error) {
+    if(error.status===401)throw error;
+    if(owner!==session)return;
+    message.textContent=error.status===429?"Espere un minuto antes de reintentar.":"No se confirmó el cambio. El nombre debe cumplir la política y estar disponible para esta cuenta; verifique su contraseña y, si corresponde, utilice un código MFA nuevo. Si hubo un error de conexión, compruebe su sesión antes de reintentar.";
+    message.hidden=false;
+  }
+});
+
 // Cargamos los atributos propios y la fotografía desde la sesión vigente.
 async function profile(savedTheme = false) {
   const owner = session;
   const data = await request("/profile");
   if (!owner || owner !== session || data.username !== owner.username || data.role !== owner.role) return;
+  globalThis.NetlabHeaderIdentity.paint(byId("identity-active-user"),owner,data.display_name);
   byId("profile-user").textContent = data.username;
   byId("profile-role").textContent = data.role;
   const form = byId("profile");
@@ -286,11 +354,14 @@ async function profile(savedTheme = false) {
   const photo = byId("photo"); photo.removeAttribute("src");
   photo.hidden = !data.has_photo; byId("no-photo").hidden = data.has_photo;
   if (data.has_photo) photo.src = prefix + "/photo";
+  void refreshUsernameChange(owner);
 }
 // Mostramos vistas según el alcance comprobado por la API.
 async function render(grant) {
   // El alcance se determina en el servidor; una sesión temporal no lee perfil ni auditoría.
   clearSecurityNotifications();
+  clearNotificationLog();
+  closeUsernameChange();byId("username-change-controls").hidden=true;
   session = grant; setClock(grant); lastActivity = performance.now();
   securityBell.hidden=!securityAllowed();
   byId("session-summary").hidden = false;
@@ -306,14 +377,17 @@ async function render(grant) {
   } else if (grant.scope === "FULL") {
     byId("password-heading").textContent = "Cambiar contraseña";
     byId("mfa-state").textContent = grant.mfa_verified ? "Autenticador verificado · Renovación disponible" : "Puede configurar un autenticador personal";
-    const sections = ["profile", "password", "mfa", "history"];
+    const sections = ["profile", "password", "mfa", "history", "notification-log"];
     if (grant.mfa_verified && ["MASTER", "ADMIN"].includes(grant.role)) sections.push("accounts");
     if (["MASTER", "ADMIN", "AUDITOR"].includes(grant.role)) sections.push("global-audit");
     show(...sections);
+    globalThis.NetlabHeaderIdentity.paint(byId("identity-active-user"),grant);
     await profile(); await audit();
     if (sections.includes("accounts")) await loadAccounts();
     if (sections.includes("global-audit")) await loadGlobalAudit();
     startSecurityAudit();
+    void refreshNotificationLog(true);
+    setTimeout(()=>void querySecurityNotifications(),0);
     notice("");
   } else { loginAgain("Alcance de sesión no reconocido."); return; }
   for (const [id,label] of [["change-password","password-code-label"],["rotate-start","rotate-code-label"]]) {
@@ -454,6 +528,25 @@ async function recordActivity(event) {
 for (const name of ["pointerdown", "keydown"]) document.addEventListener(name, recordActivity);
 window.addEventListener("pagehide", clearSecrets);
 window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
+// La reanudación consulta el reloj de sesión sin tocar la última actividad.
+async function syncIdentityDeadline(expired=false){
+  const owner=session;
+  if(!owner||busy||activityPending||(!expired&&(document.hidden||owner.scope!=="FULL")))return;
+  activityPending=true;
+  let accepted=false;
+  try{
+    const grant=await request("/resume","POST",undefined,{"X-Netlab360-Resume":"1"});
+    if(session!==owner||busy)return;
+    if(grant.username!==owner.username||grant.role!==owner.role||grant.scope!==owner.scope||grant.csrf_token!==owner.csrf_token){loginAgain("La sesión ha cambiado.");return;}
+    if(!Number.isSafeInteger(grant.server_now)||!Number.isSafeInteger(grant.expires_at)||!Number.isSafeInteger(grant.warning_at)||!Number.isSafeInteger(grant.absolute_expires_at)||grant.expires_at<=grant.server_now||grant.warning_at>grant.expires_at||grant.expires_at>grant.absolute_expires_at)return;
+    if(expired||grant.expires_at!==owner.expires_at||grant.warning_at!==owner.warning_at||grant.absolute_expires_at!==owner.absolute_expires_at){session=grant;setClock(grant);}
+    accepted=true;timing();
+  }catch(error){if(session===owner&&error.status===401)loginAgain("La sesión ha vencido.");}
+  finally{activityPending=false;if(expired&&!accepted&&session===owner&&!busy)loginAgain("La sesión ha vencido.");}
+}
+setInterval(()=>void syncIdentityDeadline(),15000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)void syncIdentityDeadline();});
+
 // La administración presenta únicamente las cuentas autorizadas y usa reautenticación por operación.
 let accountTarget = null;
 let accountNext = null;
@@ -479,7 +572,11 @@ function appendCells(row, cells) {
 function configureRoles() {
   const roles = ["VIEWER", "OPERATOR", "SUPPORT", "AUDITOR"];
   if (session?.role === "MASTER") roles.push("ADMIN");
-  accountForm.elements.role.replaceChildren(...roles.map(role => new Option(role, role)));
+  const field=accountForm.elements.role, previous=field.value;
+  if(JSON.stringify(Array.from(field.options,o=>o.value))!==JSON.stringify(roles)){
+    field.replaceChildren(...roles.map(role => new Option(role, role)));
+    if(roles.includes(previous))field.value=previous;
+  }
 }
 // Alternamos campos y obligatoriedad según la operación, sin enviar campos ajenos al contrato.
 function accountFields() {
@@ -516,8 +613,16 @@ function accountIconButton(name, label, handler) {
   const button = document.createElement("button"); button.type = "button";
   button.className = "identity-account-icon identity-account-" + name;
   button.title = label; button.setAttribute("aria-label", label);
-  button.append(accountSymbol(name)); button.addEventListener("click",handler);
+  button.append(accountSymbol(name));
+  // Los iconos protegidos carecen de manejador y quedan deshabilitados de forma nativa.
+  button.disabled = typeof handler !== "function";
+  if (!button.disabled) button.addEventListener("click",handler);
   return button;
+}
+function protectedOwnAccount(item){
+  return item.manageable === false && item.idle_manageable === true && !item.archived &&
+    session?.scope === "FULL" && session.username === item.username && session.role === item.role &&
+    ["MASTER","ADMIN"].includes(item.role);
 }
 byId("account-refresh").prepend(accountSymbol("refresh"));
 // Cada página se solicita con un cursor devuelto por el inventario autorizado.
@@ -531,7 +636,7 @@ async function loadAccounts(after = "") {
     const row = rows.insertRow();
     // Mostramos el estado efectivo de MFA; la obligatoriedad se conserva como información adicional.
     const mfaState = item.archived ? "Retirado" : item.enrollment_pending ? "Pendiente" : item.enabled && item.mfa_confirmed ? "Activado" : "Deshabilitado";
-    appendCells(row, [item.username,item.role,item.archived?"Archivada":item.enabled?"Habilitada":item.enrollment_pending?"Enrolamiento pendiente":"Deshabilitada",mfaState,item.archived?"Invalidada":item.must_change?"Cambio pendiente":"Vigente"]);
+    appendCells(row, [item.username,item.role,item.archived?"Archivada":item.enabled?"Habilitada":item.enrollment_pending?"Enrolamiento pendiente":"Deshabilitada",mfaState,item.archived?"Invalidada":item.must_change?"Cambio pendiente":"Vigente",Number.isInteger(item.idle_seconds)?item.idle_seconds/60+" min":"No aplica"]);
     if (item.archived_at_utc) row.cells[2].title = "Archivada: " + dateText(item.archived_at_utc);
     row.cells[2].dataset.accountState = item.archived ? "archived" : item.enabled ? "enabled" : item.enrollment_pending ? "pending" : "disabled";
     row.cells[3].dataset.mfaState = mfaState;
@@ -549,10 +654,46 @@ async function loadAccounts(after = "") {
         actions.append(accountIconButton("trash","Archivar definitivamente: " + item.username,()=>openAccountRetirement(item)));
       }
       cell.append(actions);
-    } else cell.textContent = item.archived ? "Solo historial" : "No delegable";
+    } else if(protectedOwnAccount(item)){
+      const actions=document.createElement("div");actions.className="identity-account-actions";
+      actions.setAttribute("role","group");actions.setAttribute("aria-label","Cuenta propia protegida: gestión y archivo no disponibles; inactividad autorizada");
+      actions.append(accountIconButton("gear","Gestionar: cuenta propia protegida",null),
+                     accountIconButton("trash","Archivar: cuenta propia protegida",null));
+      cell.append(actions);
+    } else cell.textContent = item.archived ? "Solo historial" : item.idle_manageable ? "" : "No delegable";
+    if(item.idle_manageable===true){
+      const button=accountIconButton("clock","Configurar inactividad: "+item.username,()=>openIdlePolicy(item));
+      button.classList.add("identity-idle-action");
+      (cell.querySelector(".identity-account-actions")||cell).append(button);
+    }
   }
-  if (!data.accounts.length) { const cell=rows.insertRow().insertCell(); cell.colSpan=6; cell.textContent="No hay cuentas en esta página."; }
+  if (!data.accounts.length) { const cell=rows.insertRow().insertCell(); cell.colSpan=7; cell.textContent="No hay cuentas en esta página."; }
 }
+// El diálogo solo contiene el objetivo autorizado y los factores del administrador actual.
+let idlePolicyTarget=null;
+function closeIdlePolicy(){
+  idlePolicyTarget=null;byId("idle-policy-form").reset();byId("idle-policy-target").textContent="";
+  if(byId("idle-policy-dialog").open)byId("idle-policy-dialog").close();
+}
+function openIdlePolicy(item){
+  if(busy||session?.scope!=="FULL"||session.mfa_verified!==true||!["MASTER","ADMIN"].includes(session.role)||item.idle_manageable!==true||document.querySelector("dialog[open]"))return;
+  closeIdlePolicy();idlePolicyTarget=item.username;byId("idle-policy-target").textContent="Usuario: "+item.username;
+  byId("idle-policy-form").elements.minutes.value=item.idle_seconds/60;
+  byId("idle-policy-dialog").showModal();
+}
+byId("idle-policy-cancel").addEventListener("click",()=>{if(!busy)closeIdlePolicy();});
+byId("idle-policy-close").addEventListener("click",()=>{if(!busy)closeIdlePolicy();});
+byId("idle-policy-dialog").addEventListener("cancel",event=>{event.preventDefault();if(!busy)closeIdlePolicy();});
+submit("idle-policy-form",async data=>{
+  const target=idlePolicyTarget,minutes=Number(data.minutes);
+  if(!target||!byId("idle-policy-dialog").open||!Number.isInteger(minutes)||minutes<2||minutes>30)return;
+  closeIdlePolicy();
+  const result=await request("/accounts/"+encodeURIComponent(target)+"/idle-policy","POST",{idle_seconds:minutes*60,password:data.password,code:data.code});
+  if(result.updated!==true||result.idle_seconds!==minutes*60)throw new Error("POLITICA_NO_CONFIRMADA");
+  // La propia sesión puede haber sido acortada o revocada por el nuevo valor.
+  if(target===session?.username){const grant=await request("/resume","POST",undefined,{"X-Netlab360-Resume":"1"});session=grant;setClock(grant);}
+  await loadAccounts();notice("Política de inactividad actualizada: "+target+".",false,true);
+});
 // La contraseña devuelta nunca se persiste ni aparece en el historial de auditoría.
 function accountResult(result, op, username) {
   clearAccountSecret(); accountForm.reset(); accountForm.hidden = true;
@@ -651,7 +792,7 @@ function renderGlobalAudit() {
   const rows=byId("global-rows"), region=rows.closest(".identity-table-scroll"), scroll=region?.scrollTop || 0;
   rows.replaceChildren();
   for (const item of globalEvents) {
-    const cells=[dateText(item.observed_at_utc),eventLabels[item.event]||"Evento de seguridad",item.actor,item.target];
+    const cells=[dateText(item.observed_at_utc),auditEventLabel(item),item.actor,item.target];
     if(cells.join(" ").toLocaleLowerCase("es-PA").includes(term))appendCells(rows.insertRow(),cells);
   }
   if(!rows.rows.length){const cell=rows.insertRow().insertCell();cell.colSpan=4;cell.textContent="Sin eventos para esta página o filtro.";}
@@ -674,6 +815,7 @@ byId("global-filter").addEventListener("input",renderGlobalAudit);
 function stopSecurityAudit(){
   if(auditTimer!==null)clearInterval(auditTimer);
   auditTimer=null; auditDirty=false; globalEpoch++;
+  clearNotificationLog();
 }
 async function refreshSecurityAudit(){
   if(auditRefreshing || busy || !session || session.scope!=="FULL" || document.hidden) return;
@@ -686,58 +828,180 @@ async function refreshSecurityAudit(){
     if(session===owner && error.status===401)loginAgain("La sesión ha vencido.");
   } finally { auditRefreshing=false; }
 }
+// Reiniciamos exclusivamente el temporizador de actualización de auditoría.
 function startSecurityAudit(){
   stopSecurityAudit();
   auditTimer=setInterval(()=>void refreshSecurityAudit(),5000);
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshSecurityAudit();});
-// El centro de seguridad reutiliza las marcas del mismo titular y no consulta recursos de red.
+// El historial conserva su propio cursor; las consultas recientes no desplazan las páginas históricas.
+let notificationLogEpoch=0, notificationLogNext=null, notificationLogBefore=null, notificationLogBusy=false, notificationLogSignature=null;
+function clearNotificationLog(){
+  notificationLogEpoch++;notificationLogNext=null;notificationLogBefore=null;notificationLogBusy=false;notificationLogSignature=null;
+  byId("notification-log-rows").replaceChildren();
+  byId("notification-log-next").hidden=true;byId("notification-log-first").hidden=true;
+  byId("notification-log-status").textContent="Sin consultar";
+}
+async function loadNotificationLog(before=null){
+  if(session?.scope!=="FULL"||byId("notification-log-panel").hidden)return;
+  const owner=session,epoch=++notificationLogEpoch;notificationLogBusy=true;
+  const current=()=>session===owner&&epoch===notificationLogEpoch&&!byId("notification-log-panel").hidden;
+  try{
+    const response=await fetch("/api/v1/notification-read-log"+(before===null?"":"?before="+encodeURIComponent(before)),{credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
+    if(!current())return;
+    if(!response.ok){const error=new Error("NOTIFICATION_LOG");error.status=response.status;throw error;}
+    const data=await response.json();
+    if(!current())return;
+    if(data.schema!=="NETLAB360_NOTIFICATION_READ_LOG_V1"||data.network_mutations_authorized!==false||!Array.isArray(data.records)||data.records.length>50)throw Error("NOTIFICATION_LOG_CONTRACT");
+    const body=byId("notification-log-rows"),region=body.closest(".identity-table-scroll");
+    const signature=JSON.stringify([before,data.scope,data.records,data.next_before]);
+    // Si no hay cambios no sustituimos el DOM: preservamos foco, selección y posición de desplazamiento.
+    if(signature!==notificationLogSignature){
+      const x=region.scrollLeft,y=region.scrollTop;
+      body.replaceChildren();
+      const categories={current:"Alerta actual",history:"Recepción histórica",security:"Seguridad"};
+      for(const row of data.records)appendCells(body.insertRow(),[dateText(row.event_at_utc),row.title,row.resource,categories[row.category]||"Sin información",row.actor,row.role,dateText(row.read_at_utc),row.action==="acknowledge"?"Reconocimiento y lectura":"Lectura"]);
+      if(!body.rows.length){const cell=body.insertRow().insertCell();cell.colSpan=8;cell.textContent="No hay lecturas registradas en este alcance.";}
+      region.scrollLeft=x;region.scrollTop=y;notificationLogSignature=signature;
+    }
+    notificationLogBefore=before;
+    notificationLogNext=Number.isSafeInteger(data.next_before)&&data.next_before>0?data.next_before:null;
+    byId("notification-log-next").hidden=notificationLogNext===null;
+    byId("notification-log-first").hidden=before===null;
+    byId("notification-log-status").textContent=(data.scope==="global"?"Registro autorizado global":"Lecturas propias")+" · "+data.records.length+" registros"+(before===null?" · Actualización automática":" · Página histórica");
+  }catch(error){
+    if(current()){
+      if(error.status===401){loginAgain("La sesión ha vencido.");return;}
+      if(error.status===403){clearNotificationLog();byId("notification-log-status").textContent="Consulta no autorizada.";return;}
+      byId("notification-log-status").textContent="No se pudo actualizar el registro; los datos anteriores no están confirmados.";
+    }
+  }finally{if(epoch===notificationLogEpoch)notificationLogBusy=false;}
+}
+// Actualizamos el registro reciente sin sustituir las páginas históricas seleccionadas.
+async function refreshNotificationLog(force=false){
+  if(session?.scope!=="FULL"||notificationLogBefore!==null||notificationLogBusy||document.hidden)return;
+  if(serverAnchor+(performance.now()-monotonicAnchor)/1000>=session.warning_at)return;
+  const panel=byId("notification-log-panel");if(panel.hidden)return;
+  const bounds=panel.getBoundingClientRect();
+  if(force||(bounds.bottom>0&&bounds.top<window.innerHeight))await loadNotificationLog();
+}
+action("notification-log-next",async()=>{if(notificationLogNext!==null)await loadNotificationLog(notificationLogNext);});
+action("notification-log-first",async()=>loadNotificationLog());
+setInterval(()=>void refreshNotificationLog(),5000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refreshNotificationLog();});
+window.addEventListener("focus",()=>void refreshNotificationLog());
+// Compartimos las fuentes autorizadas con la consola sin ampliar el ámbito de cada rol.
 const securityBell=byId("security-notification-menu");
-let securityEpoch=0,securityBusy=false,securityLast=-Infinity;
-function securityAllowed(){return session?.scope==="FULL"&&["MASTER","ADMIN","AUDITOR"].includes(session.role)&&(!["MASTER","ADMIN"].includes(session.role)||session.mfa_verified===true)&&serverAnchor+(performance.now()-monotonicAnchor)/1000<session.warning_at;}
+let securityEpoch=0,securityBusy=false,securityLast=-Infinity,securityKnown=0,securityData=null;
+const securityFilter=byId("security-notification-filter");
+function securityAllowed(){return canSwitchAccount()&&serverAnchor+(performance.now()-monotonicAnchor)/1000<session.warning_at;}
+function securityOnly(){return session?.role==="ADMIN";}
 function clearSecurityNotifications(){
-  securityEpoch++;securityBusy=false;securityLast=-Infinity;securityBell.open=false;securityBell.hidden=true;
+  globalThis.NetlabToast.reset();
+  securityEpoch++;securityBusy=false;securityLast=-Infinity;securityKnown=0;securityData=null;securityBell.open=false;securityBell.hidden=true;
+  securityFilter.value="all";byId("security-notification-filter-label").hidden=true;
+  byId("security-notification-read-all").disabled=true;
   byId("security-notification-list").replaceChildren();byId("security-notification-badge").hidden=true;
   byId("security-notification-count").textContent="Sin consulta.";byId("security-notification-status").textContent="";
 }
+// Filtramos únicamente secciones devueltas por el servidor y conservamos la primera lectura compartida.
+function drawIdentityNotifications(){
+  const data=securityData;if(!data||!securityAllowed())return;
+  const only=securityOnly();
+  byId("security-notification-heading").textContent=only?"Notificaciones de seguridad":"Notificaciones";
+  byId("security-notification-filter-label").hidden=only;
+  const securityOption=byId("identity-notification-security-option");
+  securityOption.hidden=!data.security;securityOption.disabled=!data.security;
+  if(!data.security&&securityFilter.value==="security")securityFilter.value="all";
+  const names=only?["security"]:["current","history",...(data.security?["security"]:[])];
+  const sections=names.map(kind=>data[kind]);
+  const section=only||securityFilter.value==="all"?{
+    transport:sections.some(s=>s.transport==="OK")?"OK":"UNAVAILABLE",
+    truncated:sections.some(s=>s.transport!=="OK"||s.truncated),
+    display_truncated:sections.some(s=>s.display_truncated),
+    records:sections.filter(s=>s.transport==="OK").flatMap(s=>s.records)
+      .sort((a,b)=>Date.parse(b.received_at_utc||b.started_at_utc)-Date.parse(a.received_at_utc||a.started_at_utc))
+  }:data[securityFilter.value];
+  if(!section)return;
+  const exact=Number.isSafeInteger(data.unread_count)&&data.unread_count>=0;
+  const known=Number.isSafeInteger(data.unread_visible_count)&&data.unread_visible_count>=0?data.unread_visible_count:0;
+  const count=exact?String(data.unread_count):known?"Al menos "+known:"Sin información";
+  securityKnown=known;byId("security-notification-read-all").disabled=known===0;
+  const badge=byId("security-notification-badge");badge.hidden=exact&&data.unread_count===0;badge.textContent=exact?String(data.unread_count):known?known+"+":"?";
+  byId("security-notification-bell").setAttribute("aria-label","Notificaciones · No leídas: "+count);
+  const active=data.current?.transport==="OK"&&!data.current.truncated&&Number.isSafeInteger(data.current.firing_count)?String(data.current.firing_count):"Sin información";
+  byId("security-notification-count").textContent=(only?"":"Activas: "+active+" · ")+"No leídas: "+count;
+  const unread=section.transport==="OK"?section.records.filter(row=>row.read===false):[];
+  byId("security-notification-status").textContent=section.transport!=="OK"?"Fuente no disponible.":section.truncated?"Cobertura parcial; se muestran los avisos conocidos.":section.display_truncated?"Página de avisos pendientes; el contador cubre el catálogo adquirido.":unread.length?"":"Sin avisos no leídos en el alcance consultado.";
+  const list=byId("security-notification-list"),scroll=list.scrollTop;
+  list.replaceChildren();
+  const routes=new Set((document.documentElement.dataset.allowedPages||"").split(" "));
+  const labels={firing:"Activación",pending:"Pendiente",resolved:"Resolución recibida",security:"Evento de seguridad"};
+  for(const row of unread){
+    if(!/^[a-f0-9]{64}$/.test(row.key))continue;
+    const article=document.createElement("article"),title=document.createElement("strong"),detail=document.createElement("p"),actions=document.createElement("div");
+    title.textContent=row.title+" · "+row.resource;
+    detail.textContent=(labels[row.state||row.event]||"Aviso")+" · "+dateText(row.received_at_utc||row.started_at_utc)+" · No leída";
+    detail.className="muted";actions.className="notification-actions";
+    if(!only&&["/wan","/lan","/observability","/administration","/topology","/services"].includes(row.route)&&routes.has(row.route)){
+      const link=document.createElement("a");link.href=row.route;link.textContent="Ver recurso";actions.append(link);
+    }
+    const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Leer";
+    button.addEventListener("click",async()=>{if(button.disabled)return;button.disabled=true;try{await querySecurityNotifications(row.key);}finally{button.disabled=false;}});
+    actions.append(button);article.append(title,detail,actions);list.append(article);
+  }
+  list.scrollTop=scroll;
+  const alertsLink=byId("identity-alerts-link");alertsLink.hidden=only||!routes.has("/observability");
+}
+// Vinculamos las consultas de seguridad a la identidad, sesión y permisos vigentes.
 async function querySecurityNotifications(key=null){
-  if(!securityAllowed()||securityBusy||busy)return;
-  if(!key&&performance.now()-securityLast<2200)return;
+  if(!securityAllowed())return;
   const epoch=securityEpoch,owner=session.username,role=session.role,csrf=session.csrf_token;
   const current=()=>epoch===securityEpoch&&securityAllowed()&&session.username===owner&&session.role===role&&session.csrf_token===csrf;
+  // Las escrituras esperan consultas en tránsito; nunca sobreviven a un cambio de sesión.
+  if(key){while(securityBusy||busy){await new Promise(resolve=>setTimeout(resolve,50));if(!current())return;}}
+  if(!current()||securityBusy||busy||(!key&&performance.now()-securityLast<2200))return;
+  const bulk=key==="read-all",only=securityOnly();
   securityBusy=true;securityLast=performance.now();
   try{
-    const path="/api/v1/notification-security"+(key?"/"+key+"/read":"");
-    const response=await fetch(path,{method:key?"POST":"GET",headers:key?{"X-CSRF-Token":csrf}:{},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
+    const path=(only?"/api/v1/notification-security":"/api/v1/notification-center")+(bulk?"/read-all":key?"/"+key+"/read":"");
+    const headers=key?{"X-CSRF-Token":csrf,...(bulk?{"X-Netlab360-Read-All":"confirmed"}:{})}:{};
+    const response=await fetch(path,{method:key?"POST":"GET",headers,credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(key?60000:20000)});
     if(!current())return;
     if(response.status===401||response.status===403){clearSecurityNotifications();return;}
-    if(response.status===429){byId("security-notification-status").textContent="Consulta reciente. Intente nuevamente.";return;}
-    if(!response.ok)throw Error("SECURITY_NOTIFICATIONS_UNAVAILABLE");
+    if(response.status===429){if(key)byId("security-notification-status").textContent="No se confirmó la escritura; vuelva a consultar.";else if(!securityData)byId("security-notification-status").textContent="Consulta en curso; se actualizará automáticamente.";return;}
+    if(!response.ok)throw Error("NOTIFICATIONS_UNAVAILABLE");
     const data=await response.json();if(!current())return;
-    if(data.schema!=="NETLAB360_NOTIFICATION_CENTER_V1"||data.network_mutations_authorized!==false||!data.security||!Array.isArray(data.security.records)||data.security.records.length>100)throw Error("SECURITY_NOTIFICATIONS_INVALID");
-    const count=Number.isSafeInteger(data.unread_count)&&data.unread_count>=0?String(data.unread_count):"Sin información";
-    const badge=byId("security-notification-badge");badge.hidden=count==="Sin información"||data.unread_count===0;badge.textContent=badge.hidden?"":count;
-    byId("security-notification-bell").setAttribute("aria-label","Notificaciones de seguridad · No leídas: "+count);
-    byId("security-notification-count").textContent="No leídas: "+count;
-    byId("security-notification-status").textContent=data.security.transport!=="OK"?"Fuente no disponible.":data.security.truncated?"Cobertura parcial de auditoría.":data.security.records.length?"":"Sin avisos en el alcance consultado.";
-    const list=byId("security-notification-list");list.replaceChildren();
-    for(const row of data.security.records){
-      if(!/^[a-f0-9]{64}$/.test(row.key)||row.event!=="security")continue;
-      const article=document.createElement("article"),title=document.createElement("strong"),detail=document.createElement("p");
-      title.textContent=row.title+" · "+row.resource;detail.textContent=dateText(row.started_at_utc)+" · "+(row.read?"Leída":"No leída");detail.className="muted";article.append(title,detail);
-      if(!row.read){const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Marcar leída";button.addEventListener("click",()=>void querySecurityNotifications(row.key));article.append(button);}
-      list.append(article);
+    const permittedSecurity=["MASTER","ADMIN","AUDITOR"].includes(role);
+    const validSection=x=>x&&Array.isArray(x.records)&&x.records.length<=200;
+    if(data.schema!=="NETLAB360_NOTIFICATION_CENTER_V1"||data.network_mutations_authorized!==false||
+      (only?(!validSection(data.security)||data.current||data.history):(!validSection(data.current)||!validSection(data.history)))||
+      (data.security&&(!permittedSecurity||!validSection(data.security))))throw Error("NOTIFICATIONS_INVALID");
+    securityData=data;drawIdentityNotifications();
+    void globalThis.NetlabToast.ingest(data,csrf,(serverAnchor+(performance.now()-monotonicAnchor)/1000)*1000,securityBell,current).catch(()=>{});
+    if(bulk){
+      const b=data.bulk_read;
+      if(!b||!Number.isSafeInteger(b.marked_count)||b.marked_count<0||b.scope!==(only?"security-authorized":"all-authorized")||typeof b.coverage_complete!=="boolean")throw Error("BULK_READ_CONTRACT");
+      byId("security-notification-status").textContent=b.marked_count+" lecturas nuevas confirmadas. "+(b.coverage_complete?"Catálogo autorizado consultado completo.":"Cobertura parcial: solo se leyeron los avisos conocidos; pueden existir otros.");
     }
-  }catch{if(current()){byId("security-notification-list").replaceChildren();byId("security-notification-badge").hidden=true;byId("security-notification-count").textContent="Sin información.";byId("security-notification-status").textContent="Consulta no disponible.";}}
+    if(key)void refreshNotificationLog(true);
+  }catch{if(current()){securityData=null;securityKnown=0;byId("security-notification-read-all").disabled=true;byId("security-notification-list").replaceChildren();byId("security-notification-badge").hidden=true;byId("security-notification-count").textContent="Sin información.";byId("security-notification-status").textContent="Consulta no disponible.";}}
   finally{if(epoch===securityEpoch)securityBusy=false;}
 }
 securityBell.addEventListener("toggle",()=>{if(securityBell.open)void querySecurityNotifications();});
+securityFilter.addEventListener("change",drawIdentityNotifications);
 byId("security-notification-refresh").addEventListener("click",()=>void querySecurityNotifications());
+byId("security-notification-read-all").addEventListener("click",async event=>{
+  const button=event.currentTarget;if(!securityAllowed()||button.disabled)return;
+  if(!window.confirm("¿Leer todos los avisos autorizados, incluidos los no visibles? Si la fuente es parcial, solo se leerán los conocidos. Las alertas activas y su atención no cambiarán."))return;
+  button.disabled=true;try{await querySecurityNotifications("read-all");}finally{button.disabled=!securityAllowed()||securityKnown===0;}
+});
 setInterval(()=>{if(!securityAllowed()){if(!securityBell.hidden)clearSecurityNotifications();}else{securityBell.hidden=false;if(!document.hidden)void querySecurityNotifications();}},30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&securityAllowed())void querySecurityNotifications();});
+window.addEventListener("focus",()=>{if(!document.hidden&&securityAllowed())void querySecurityNotifications();});
 
 // La reanudación obtiene CSRF desde el servidor sin guardar credenciales en el navegador.
-if (location.pathname === "/login") { show("login"); notice("Ingrese su cuenta local."); }
+if (location.pathname === "/login") { show("login"); notice(""); }
 else void perform(async () => {
   try { await render(await request("/resume","POST",undefined,{"X-Netlab360-Resume":"1"})); }
   catch (error) { if (error.status === 401) loginAgain("Inicie sesión."); else throw error; }

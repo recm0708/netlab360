@@ -40,6 +40,8 @@ class BinaryEvaluationTests(unittest.TestCase):
         folder = m.RAW / session
         folder.mkdir()
         rows=[]
+        # Representamos estados controlados de degradación y restauración con
+        # referencias de autorización y qdisc verificables.
         for i in range(1,windows + 1):
             state = "APPLIED" if kind=="DEGRADED" else "RESTORED"
             qs = "OWN_NETEM" if kind=="DEGRADED" else "BASELINE"

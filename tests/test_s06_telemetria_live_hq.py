@@ -62,6 +62,8 @@ def sample(*, timestamp=None):
         "target": "nl360-s02-h-hq-120/eth0",
     }
     records = []
+    # Construimos mediciones ICMP para los destinos fijos del catálogo y
+    # conservamos sus identidades de origen.
     for route, source in m.PROBE_TARGETS.items():
         records.append({
             "probe_id": route,

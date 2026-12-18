@@ -322,8 +322,10 @@ def main() -> None:
     store(meta_file, meta)
     samples = 0
     complete = 0
+    # Conservamos el metadato de calidad y la huella del JSONL aun si una ronda se interrumpe; una captura parcial no equivale a una sesión completa.
     try:
         with data_file.open("x", encoding="utf-8") as stream:
+            # Cada ronda conserva la identidad de sesión y el orden de las muestras, incluso si una medición se registra como desconocida.
             for round_no in range(1, args.rounds + 1):
                 if round_no > 1 and args.pause:
                     time.sleep(args.pause)

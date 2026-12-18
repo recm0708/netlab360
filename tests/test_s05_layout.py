@@ -8,6 +8,7 @@ PAGE = (Path(__file__).resolve().parents[1] /
         "servicios/topologia-s05/index.html")
 
 
+# Verificamos la geometría del mapa y la presentación de estados sin alterar la topología operacional.
 class GeometryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -59,6 +60,8 @@ class GeometryTests(unittest.TestCase):
             )))
         return result
 
+    # Comprobamos que los cuatro enlaces WAN respeten los extremos de los
+    # routers y los carriles asignados a cada sede.
     def test_wan_links_connect_router_ports_and_have_lanes(self):
         links = self.wan_paths()
         self.assertEqual(len(links), 4)

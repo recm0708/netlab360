@@ -120,6 +120,7 @@ def response(status, result=None):
 
 def handle(conn, allowed_uid, lock_factory=global_lock, executor=run_probe, transfer=None, selection=None):
     """Autorizar al par y reservar la plaza antes de llamar al ejecutor."""
+    # La petición de sonda se rechaza si el UID del par no coincide con la identidad autorizada.
     try:
         if type(allowed_uid) is not int or allowed_uid <= 0 or peer_uid(conn) != allowed_uid:
             return response("DENIED")
@@ -146,14 +147,17 @@ def handle(conn, allowed_uid, lock_factory=global_lock, executor=run_probe, tran
 
 def serve(conn, allowed_uid, transfer=None, worker=None):
     """Una conexión, una respuesta acotada; sin acceso a SQLite ni shell."""
+    # Verificamos la identidad del par Unix antes de interpretar el encuadre o permitir una operación del broker.
     if type(allowed_uid) is not int or allowed_uid <= 0 or peer_uid(conn) != allowed_uid:
         result = response("DENIED")
     else:
+        # El broker exige una trama JSON acotada y terminada por un único salto de línea antes de interpretar la petición.
         try:
             raw_request = read_frame(conn)
             if len(raw_request) > MAX_REQUEST or raw_request.count(b"\n") != 1 or not raw_request.endswith(b"\n"):
                 raise ValueError("INVALID_FRAME")
             data = json.loads(raw_request.decode("utf-8"), object_pairs_hook=unique_object)
+            # El flujo de streaming exige una acción del catálogo y un trabajador habilitado; el bloqueo global evita ejecuciones simultáneas.
             if type(data) is dict and data.get("stream") is True:
                 from . import broker_stream
                 from .stream_protocol import STREAM_ACTIONS

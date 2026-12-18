@@ -58,6 +58,7 @@ def _check_file(info, group):
 def _read_snapshot():
     """Abrir una sola versión inmutable, sin seguir enlaces ni aceptar rutas externas."""
     parent = os.open(DIRECTORY, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    # Abrimos el corte de inferencia mediante el descriptor del directorio validado y sin seguir enlaces.
     try:
         info = os.fstat(parent)
         _check_directory(info)

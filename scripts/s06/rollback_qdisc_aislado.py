@@ -77,6 +77,7 @@ def private_dir() -> None:
         raise RuntimeError("runtime_directory_not_private")
 
 
+# Protegemos la prueba aislada con un lock privado; el modo de espera permite al recuperador obtenerlo después del controlador.
 @contextmanager
 def exclusive(*, wait: bool = False):
     private_dir()
@@ -111,6 +112,7 @@ def read_state() -> dict | None:
     return data
 
 
+# Guardamos el estado del ensayo dummy mediante reemplazo atómico de un temporal privado, previa comprobación del estado existente.
 def save_state(data: dict) -> None:
     private_dir()
     read_state()
@@ -148,6 +150,7 @@ def namespace_identity() -> list[int]:
     return [s.st_dev, s.st_ino]
 
 
+# Verificamos que el dummy aislado no tenga direcciones IP ni ruta por defecto antes de confiar en el alcance del ensayo.
 def inspect_dummy() -> None:
     info = json.loads(run("ip", "-n", NS, "-j", "-d", "link",
                           "show", "dev", IFACE))
@@ -195,6 +198,7 @@ def verify_owned_namespace(state: dict) -> None:
     inspect_dummy()
 
 
+# Reservamos el estado de la prueba antes de crear el namespace, con identidad aleatoria y línea base administrativa verificada.
 def prepare() -> dict:
     with exclusive():
         management()
@@ -241,6 +245,7 @@ def timer_command(token: str) -> tuple[str, ...]:
     )
 
 
+# El watchdog debe quedar activo antes de modificar la disciplina del dispositivo aislado.
 def start() -> dict:
     with exclusive():
         state = read_state()
@@ -300,6 +305,7 @@ def expire(token: str) -> dict:
             "ARMED", "APPLY_PENDING", "APPLIED", "APPLY_UNKNOWN"
         ):
             raise RuntimeError("expiration_not_authorized")
+        # No retiramos disciplinas ajenas: únicamente se elimina el netem propio y se confirma el retorno a BASELINE.
         try:
             management()
             verify_owned_namespace(state)
@@ -322,6 +328,7 @@ def expire(token: str) -> dict:
         return state
 
 
+# Solo retiramos el entorno propio después de acreditar la restauración a la disciplina de referencia.
 def cleanup() -> None:
     with exclusive():
         state = read_state()
@@ -341,6 +348,7 @@ def cleanup() -> None:
         STATE.unlink()
 
 
+# Leemos el estado del dummy bajo exclusión y distinguimos namespace ausente de qdisc no verificable sin alterar el ensayo.
 def status() -> None:
     with exclusive():
         s = read_state()
@@ -361,6 +369,7 @@ def status() -> None:
             print("S06_038B_FAILURE=" + s["failure"])
 
 
+# Despachamos preparación, inicio, expiración y limpieza del dummy solo desde la instalación verificada; conservamos el alcance aislado.
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     actions = p.add_subparsers(dest="action", required=True)
@@ -371,6 +380,8 @@ def main() -> None:
     args = p.parse_args()
     os.umask(0o077)
     verify_installed()
+    # Coordinamos las etapas del ensayo aislado de qdisc y distinguimos sus
+    # resultados de la red operacional.
     if args.action == "prepare":
         data = prepare()
         print("S06_038B_PREPARED=" + data["token"])

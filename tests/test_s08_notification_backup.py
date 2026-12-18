@@ -43,6 +43,17 @@ class BackupTests(unittest.TestCase):
             with closing(sqlite3.connect(path)) as db, db:
                 for table in B['DATABASES'][row['database']][1]:self.assertEqual(db.execute('SELECT value FROM '+table).fetchall(),[('synthetic',)])
 
+    def test_copy_version_two_with_read_log(self):
+        name='notificaciones-personales.sqlite3';path=self.make(name)
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute('CREATE TABLE read_log(value TEXT)');db.execute("INSERT INTO read_log VALUES ('synthetic')")
+            db.execute('PRAGMA user_version=2')
+        out,result=B['backup'](self.source,self.dest)
+        record=next(r for r in result['records'] if r['database']==name)
+        self.assertEqual(record['schema_version'],2)
+        with closing(sqlite3.connect(out/name)) as db:
+            self.assertEqual(db.execute('SELECT value FROM read_log').fetchall(),[('synthetic',)])
+
     def test_symlink_and_bad_schema(self):
         name=next(iter(B['DATABASES']));path=self.source/name
         path.symlink_to(self.dest/'missing')

@@ -27,6 +27,7 @@ RID = "a" * 32
 UID = 1000
 
 
+# Ejercitamos el ciclo RFC NOOP sobre almacenamiento temporal y reloj controlado, incluidos caducidad, vinculación y cambios de catálogo sin mutación.
 class NoopTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

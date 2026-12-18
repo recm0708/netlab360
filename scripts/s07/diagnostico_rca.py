@@ -12,6 +12,7 @@ UNKNOWN = {"UNAVAILABLE", "INCONSISTENT", "ADMIN_UNKNOWN", "ICMP_UNKNOWN",
            "HTTP_UNKNOWN", "ROUTER_UNKNOWN", "TOPOLOGY_UNKNOWN"}
 
 
+# Las hipótesis se fundamentan en referencias utilizables y pares correlacionados, conservando oposición, brechas e incertidumbre.
 def diagnose(acquisition):
     corr = correlate(acquisition)
     ev = {e["event_id"]: e for e in corr["evidence"]}
@@ -57,12 +58,17 @@ def diagnose(acquisition):
     def unknown(rows):
         return [r for r in rows if r["classification"] in UNKNOWN or not r["usable"]]
 
+    # No se generan hipótesis de una ventana que no supera la compuerta temporal.
     if corr["temporal_gate"]:
+        # Cada contexto registra sus brechas antes de evaluar las reglas correspondientes; las observaciones de otros contextos no las sustituyen.
         for name,g in sorted(groups.items()):
             rows=group_rows(name)
             missing=unknown(rows)
             if missing:
                 gaps.append({"context_id":name,"event_ids":sorted(r["event_id"] for r in missing)})
+            # Distinguimos las desviaciones administrativas WAN de las
+            # adyacencias OSPF y conservamos evidencia contradictoria sin
+            # atribuir causas no demostradas.
             if g["kind"]=="WAN_LINK":
                 down=select(rows,{"ADMIN_DOWN"})
                 full=select(rows,{"OSPF_FULL"})
@@ -85,6 +91,8 @@ def diagnose(acquisition):
                     unknown(primary),
                     "El primer salto local utiliza la ruta de respaldo.",
                     "La selección no prueba pérdida de tráfico ni una causa raíz. FULL no excluye cambios de costo.")
+            # Evaluamos LACP, existencia del router y estado administrativo de
+            # cada VLAN dentro de su contexto correspondiente.
             elif g["kind"]=="SITE":
                 lacp=[r for r in rows if r["subject"]=="LACP"]
                 add("LACP_MEMBER_DEVIATION",name,select(lacp,{"LACP_REDUCED","LACP_DOWN"}),[],[],unknown(lacp),
@@ -101,6 +109,8 @@ def diagnose(acquisition):
                         select(v,{"ADMIN_UP"}),unknown(v),
                         "Estado administrativo VLAN distinto del diseño UP.",
                         "No confirma drift de configuración persistente ni conectividad de usuarios.")
+            # Delimitamos las hipótesis HTTP al alcance del monitor, sin
+            # atribuir automáticamente la desviación a WAN o a un backend.
             elif g["kind"]=="HTTP_SERVICE":
                 for label,rule in (("HTTP_BACKUP","HTTP_BACKUP_SELECTED"),("HTTP_OFFLINE","HTTP_SERVICE_OFFLINE")):
                     add(rule,name,select(rows,{label}),[],[],missing,

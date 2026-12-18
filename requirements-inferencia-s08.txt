@@ -1,0 +1,10 @@
+# Inventariamos las dependencias efectivas del entorno protegido de inferencia.
+# Conservamos las versiones compatibles con los modelos científicos utilizados.
+# No constituye un lockfile con hashes ni acredita una instalación independiente.
+cloudpickle==3.1.3
+joblib==1.6.0
+narwhals==2.29.0
+numpy==2.5.5
+scikit-learn==1.9.1
+scipy==1.18.1
+threadpoolctl==3.8.0

@@ -92,6 +92,8 @@ class PersistentUnitTests(unittest.TestCase):
             "/etc/systemd/system/" + units.TEMPLATE
         )
 
+        # Sustituimos la lectura de una definición systemd para contrastar su
+        # tratamiento sin consultar archivos instalados.
         with patch.object(
             runtime, "read",
             return_value=(
@@ -138,11 +140,11 @@ class ServiceRuntimeTests(unittest.TestCase):
     def test_complete_catalog(self):
 
         self.assertEqual(
-            len(runtime.UNITS_S08), 17
+            len(runtime.UNITS_S08), 19
         )
 
         self.assertEqual(
-            len(set(runtime.UNITS_ALL)), 25
+            len(set(runtime.UNITS_ALL)), 29
         )
 
     def test_missing_handlers_abort(self):
@@ -258,14 +260,14 @@ class ServiceRuntimeTests(unittest.TestCase):
             )
 
     @staticmethod
-    def rows(value):
+    def rows(value, expected=runtime.PROBES):
 
         return [
             {
                 "metric": {"probe_id": probe},
                 "value": [time.time(), str(value)],
             }
-            for probe in sorted(runtime.PROBES)
+            for probe in sorted(expected)
         ]
 
     def test_fresh_probes_accepted(self):
@@ -275,9 +277,28 @@ class ServiceRuntimeTests(unittest.TestCase):
             side_effect=[
                 self.rows(1),
                 self.rows(time.time()),
+                self.rows(1, runtime.BACKENDS),
+                self.rows(time.time(), runtime.BACKENDS),
             ],
         ):
             self.assertTrue(runtime.probes_ready())
+
+    def test_missing_or_stale_backend_rejected(self):
+        """La salud del frontal no sustituye las dos observaciones independientes."""
+        for rows in ([], self.rows(1, {"s2-backend-hq"})):
+            with patch.object(runtime, "prom_query", side_effect=[self.rows(1), self.rows(time.time()), rows]):
+                self.assertFalse(runtime.probes_ready())
+        with patch.object(runtime, "prom_query", side_effect=[self.rows(1), self.rows(time.time()), self.rows(1, runtime.BACKENDS), self.rows(time.time()-600, runtime.BACKENDS)]):
+            self.assertFalse(runtime.probes_ready())
+
+    def test_target_inventory_requires_backends(self):
+        """Verificamos un exportador, cinco sondas SLO y dos destinos de backend."""
+        rows=[{"labels":{"job":"netlab360-s04-multisede"},"health":"up"}]
+        for job, identifiers in ((runtime.JOB,runtime.PROBES),(runtime.BACKEND_JOB,runtime.BACKENDS)):
+            rows.extend({"labels":{"job":job,"probe_id":name},"health":"up"} for name in identifiers)
+        for targets, wanted in ((rows,True),(rows[:-1],False)):
+            with patch.object(runtime,"get_json",return_value={"status":"success","data":{"activeTargets":targets}}):
+                self.assertEqual(runtime.prometheus_ready(),wanted)
 
     def test_stale_probes_rejected(self):
 
@@ -320,6 +341,8 @@ class DropInContractTests(unittest.TestCase):
 
         unit = runtime.CONSOLE_UNIT
 
+        # Representamos una definición efectiva con el complemento autorizado
+        # de la consola.
         with patch.object(
             runtime,
             "read",
@@ -341,6 +364,8 @@ class DropInContractTests(unittest.TestCase):
 
         unit = runtime.CONSOLE_UNIT
 
+        # Contrastamos el rechazo de complementos ajenos agregados a la
+        # definición efectiva.
         with patch.object(
             runtime,
             "read",
@@ -364,6 +389,8 @@ class DropInContractTests(unittest.TestCase):
 
         unit = runtime.CONSOLE_UNIT
 
+        # Simulamos una unidad sin el complemento esperado para comprobar las
+        # restricciones de recuperación.
         with patch.object(
             runtime,
             "read",
@@ -396,7 +423,7 @@ class DropInContractTests(unittest.TestCase):
                 manifest, {}
             )
 
-    # Contrastamos las 25 unidades y el complemento con sus hashes, sin acceder al systemd del anfitrión.
+    # Contrastamos las 29 unidades y el complemento con sus hashes, sin acceder al systemd del anfitrión.
     def test_complete_definition_manifest(self):
 
         manifest = {
@@ -419,6 +446,8 @@ class DropInContractTests(unittest.TestCase):
 
             return Path("/etc/systemd/system") / unit
 
+        # Sustituimos la adquisición de unidades efectivas para verificar el
+        # alcance de las definiciones comprobadas.
         with (
             patch.object(
                 runtime, "effective_unit",
@@ -433,7 +462,7 @@ class DropInContractTests(unittest.TestCase):
                 manifest, dropins
             )
 
-            self.assertEqual(verify.call_count, 26)
+            self.assertEqual(verify.call_count, 30)
 
             verify.assert_called_with(
                 Path(runtime.CONSOLE_DROPIN),
@@ -475,6 +504,8 @@ class ProtectedMetadataTests(unittest.TestCase):
         path = Path(runtime.CONSOLE_DROPIN)
         data = b"protected configuration"
 
+        # Reproducimos una denegación de lectura de metadatos para comprobar
+        # el tratamiento seguro de la ruta.
         with (
             patch.object(
                 Path, "lstat",
@@ -507,6 +538,8 @@ class ProtectedMetadataTests(unittest.TestCase):
 
         path = Path(runtime.CONSOLE_DROPIN)
 
+        # Representamos metadatos de un propietario no autorizado para
+        # verificar la guarda de custodia.
         with (
             patch.object(
                 runtime, "read",
@@ -548,6 +581,8 @@ class ProtectedMetadataTests(unittest.TestCase):
 
         path = Path(runtime.CONSOLE_DROPIN)
 
+        # Simulamos las respuestas sucesivas de metadatos protegidos para
+        # comprobar la validación de las definiciones.
         with (
             patch.object(
                 runtime, "read",

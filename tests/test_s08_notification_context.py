@@ -37,6 +37,28 @@ class ContextTests(unittest.TestCase):
             self.assertEqual(X.security_projection(rows,NOW)['transport'],'INVALID')
         self.assertTrue(X.security_projection([event(i) for i in range(1,101)],NOW)['truncated'])
 
+    # Contrastamos la paginación completa de auditoría, sus límites y el
+    # rechazo de páginas repetidas.
+    def test_security_pagination_complete_and_bounded(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        now=datetime.now(timezone.utc)
+        pages=[[event(i,when=now) for i in range(150,50,-1)],
+               [event(i,when=now) for i in range(50,0,-1)]]
+        # Aislamos el proveedor de auditoría en el paquete de prueba: la paginación no necesita MFA ni criptografía.
+        # Las pruebas HTTP e identidad independientes conservan el proveedor real y sus controles de autorización.
+        identity_audit=SimpleNamespace(read=Mock())
+        with patch.object(module,'identity_audit',identity_audit,create=True):
+            with patch.object(identity_audit,'read',side_effect=pages) as read:
+                result=X.collect_security(None,'synthetic')
+                self.assertEqual(len(result['records']),150);self.assertFalse(result['truncated'])
+                self.assertEqual(read.call_args.kwargs['before'],51)
+            with patch.object(identity_audit,'read',return_value=pages[0]),patch.object(X,'SECURITY_MAX_PAGES',1):
+                result=X.collect_security(None,'synthetic')
+                self.assertTrue(result['truncated']);self.assertEqual(len(result['records']),100)
+            with patch.object(identity_audit,'read',side_effect=[pages[0],pages[0]]):
+                self.assertEqual(X.collect_security(None,'synthetic')['transport'],'INVALID')
+
     def test_services_waiting_not_failure(self):
         status={'observed_at_utc':NOW.isoformat(),'valid_for_ms':1500}
         snapshot={'services':{u:'WAITING' for u in H.UNITS}}
@@ -91,6 +113,7 @@ class SixRoleTests(unittest.TestCase):
         self.fixture.setUp(self)
 
     def test_six_roles_and_marks(self):
+        """Contrastamos lectura individual y masiva por los seis roles, con sesiones sintéticas y catálogo acotado."""
         from fastapi.testclient import TestClient
         from netlab360_accounts_candidate import main, identity_sessions as sessions, identity_accounts as accounts
         from netlab360_accounts_candidate import identity_http as http, notification_context as ctx, notification_center as center
@@ -110,18 +133,31 @@ class SixRoleTests(unittest.TestCase):
         self.assertIsNotNone(accounts.confirm_enrollment(self.directory,'test-admin',self.P,self.fresh(seed),self.key))
         grants['ADMIN']=sessions.login(self.directory,'test-admin',self.P,self.fresh(seed),self.key)
         grants['MASTER']=sessions.login(self.directory,self.M,self.P,self.fresh(),self.key)
+        read_shared=False
+        # Sustituimos las fuentes operacionales y de seguridad para comprobar
+        # los alcances sin adquirir registros privados.
         with patch.object(center,'collect',side_effect=alerts) as operational, patch.object(ctx,'collect_security',side_effect=sec) as security:
+            # Contrastamos individualmente las sesiones y los permisos
+            # esperados de cada perfil.
             for role,grant in grants.items():
                 self.assertIsNotNone(grant,role)
                 self.assertEqual(grant['scope'],'FULL',role)
+                # Verificamos el alcance del registro de lecturas, su
+                # paginación y la separación entre consultas propias y
+                # globales.
                 with TestClient(main.create_app(self.directory,identity_key=self.key),base_url='http://127.0.0.1:9140') as client:
                     client.cookies.set(http.COOKIE,grant['token'])
                     expected=role in ctx.SECURITY_ROLES
+                    log=client.get('/api/v1/notification-read-log')
+                    self.assertEqual(log.status_code,200,role)
+                    self.assertEqual(log.json()['scope'],'global' if role in ('ADMIN','MASTER') else 'own')
+                    self.assertEqual(client.get('/api/v1/notification-read-log?before=-1').status_code,400)
+                    if role not in ('MASTER','ADMIN'):self.assertEqual(log.json()['records'],[])
                     first=client.get('/api/v1/notification-security')
                     self.assertEqual(first.status_code,200 if expected else 403,role)
                     if expected:
                         self.assertNotIn('current',first.json());self.assertFalse(first.json()['acknowledgement_available'])
-                        self.assertEqual(first.json()['unread_count'],1)
+                        self.assertEqual(first.json()['unread_count'],0 if read_shared else 1)
                         key=first.json()['security']['records'][0]['key']
                         self.assertEqual(client.post('/api/v1/notification-security/'+key+'/read').status_code,403)
                 # Una instancia nueva conserva la marca pero elimina la guarda temporal de consultas del test.
@@ -139,7 +175,33 @@ class SixRoleTests(unittest.TestCase):
                         response=client.post('/api/v1/notification-security/'+key+'/read',headers=headers)
                         self.assertEqual(response.status_code,200,role);self.assertEqual(response.json()['unread_count'],0)
                         self.assertTrue(response.json()['security']['records'][0]['read'])
+                        read_shared=True
+                        log=client.get('/api/v1/notification-read-log')
+                        self.assertEqual(log.status_code,200,role)
+                        self.assertEqual(len(log.json()['records']),1)
+                        self.assertEqual(log.json()['records'][0]['actor'],'test-auditor')
             self.assertGreater(security.call_count,0)
+            # Una nueva fuente con 150 avisos prueba que el servidor no confunde la presentación de cien con el catálogo completo.
+            def many_security(*args):
+                """Proyectamos un catálogo sintético que supera el máximo visible."""
+                return {'transport':'OK','records':[ctx.security_projection([event(i)],NOW)['records'][0] for i in range(10,160)],'truncated':False}
+            # Simulamos una fuente de seguridad extensa para comprobar la
+            # lectura masiva autorizada y sus límites por perfil.
+            with patch.object(ctx,'collect_security',side_effect=many_security):
+                for role in ('VIEWER','OPERATOR','SUPPORT','AUDITOR','ADMIN','MASTER'):
+                    grant=grants[role]
+                    with TestClient(main.create_app(self.directory,identity_key=self.key),base_url='http://127.0.0.1:9140') as client:
+                        client.cookies.set(http.COOKIE,grant['token'])
+                        headers={'Origin':'http://127.0.0.1:9140','X-CSRF-Token':grant['csrf_token'],'X-Netlab360-Read-All':'confirmed'}
+                        url='/api/v1/notification-security/read-all'
+                        response=client.post(url,headers=headers)
+                        self.assertEqual(response.status_code,200 if role in ctx.SECURITY_ROLES else 403,role)
+                        if role in ctx.SECURITY_ROLES:
+                            result=response.json();self.assertEqual(result['bulk_read']['marked_count'],150 if role=='AUDITOR' else 0)
+                            self.assertTrue(result['bulk_read']['coverage_complete']);self.assertEqual(result['unread_count'],0)
+                            self.assertLessEqual(len(result['security']['records']),100)
+                        operational_response=client.post('/api/v1/notification-center/read-all',headers=headers)
+                        self.assertEqual(operational_response.status_code,403 if role=='ADMIN' else 200,role)
 
 
 class VisualTests(unittest.TestCase):
