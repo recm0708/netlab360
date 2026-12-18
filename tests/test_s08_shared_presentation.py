@@ -44,6 +44,17 @@ assert.deepEqual(t.plotTicks([null]),["No disponible"]);
             self.assertIn("NetlabTime.ticks(" if name == "history.js" else "NetlabTime.plotTicks(",source)
             self.assertNotIn("new Intl.DateTimeFormat",source)
 
+    def test_mfa_actions_centered(self):
+        """Comprobamos la igualdad de las acciones MFA y su adaptación estrecha."""
+        page = (UI/"identity-access.html").read_text(encoding="utf-8")
+        css = (UI/"static/identity-access.css").read_text(encoding="utf-8")
+        self.assertIn('class="identity-actions identity-verify-actions"', page)
+        self.assertIn('id="cancel-verify" type="button"', page)
+        self.assertIn('<button type="submit">Verificar código</button>', page)
+        self.assertIn(".identity-verify-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; width:min(100%,24rem); justify-self:center; }", css)
+        self.assertIn(".identity-page .identity-verify-actions > button { width:100%; min-height:42px; }", css)
+        self.assertIn("@media(max-width:430px) { .identity-verify-actions { grid-template-columns:1fr; } }", css)
+
     def test_profile_avatar_action_spacing(self):
         page = (UI/"identity-access.html").read_text(encoding="utf-8")
         css = (UI/"static/identity-access.css").read_text(encoding="utf-8")
