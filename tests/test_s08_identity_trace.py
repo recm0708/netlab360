@@ -147,4 +147,3 @@ class TraceTests(unittest.TestCase):
             with service_runtime.dedicated_app(self.directory,identity_v4=True) as app:
                 self.assertTrue(app.state.identity_v4_enabled)
             recover.assert_called_once_with(self.directory)
-

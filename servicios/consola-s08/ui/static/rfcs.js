@@ -467,4 +467,3 @@ function createRfcView(identity, request, onTransition=()=>{}) {
   window.addEventListener("pagehide",reset);
   return {sync, reset, controls};
 }
-

@@ -247,4 +247,3 @@ def register_rfc(app: FastAPI, directory, transport=None, approval_transport=Non
             "restoration_verified": state == "VERIFIED",
             "network_mutations_authorized": False,
         }
-

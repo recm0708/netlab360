@@ -157,4 +157,3 @@ def main():
         with identity_coordination.exclusive() as coordination_fd:
             result=execute(store,args.id,args.digest,controller=lambda *values:admin(*values,coordination_fd=coordination_fd))
     print(json.dumps(result,ensure_ascii=False,indent=2))
-

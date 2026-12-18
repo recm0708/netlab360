@@ -6,7 +6,7 @@ bpftool	7.7.0+7.0.0-48.48	opcional
 build-essential	12.12ubuntu2.26.04.2	base
 ca-certificates	20261130ubuntu0.26.04.1	base
 containerd.io	2.4.3-1~ubuntu.26.04~resolute	externo
-curl	8.18.0-1ubuntu2.8	base
+curl	8.18.0-1ubuntu2.9	base
 docker-buildx-plugin	0.39.1-1~ubuntu.26.04~resolute	externo
 docker-ce	5:29.10.2-1~ubuntu.26.04~resolute	externo
 docker-ce-cli	5:29.10.2-1~ubuntu.26.04~resolute	externo
@@ -55,6 +55,6 @@ traceroute	1:2.1.6-1build1	base
 tree	2.3.1-1	opcional
 unzip	6.0-29ubuntu1	opcional
 util-linux	2.41.3-3ubuntu2.4	base
-wget	1.25.0-2ubuntu4.4	base
+wget	1.25.0-2ubuntu4.5	base
 yq	3.4.3-2	base
 zip	3.0-15ubuntu3.1	opcional

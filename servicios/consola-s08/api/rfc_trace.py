@@ -88,4 +88,3 @@ def projection(value, scope, offset):
         result.append({k:row[k] for k in fields|timing_fields|display_fields})
     return {'scope':scope,'offset':offset,'next_offset':value.get('next_offset'),'records':result,
             'approval_granted':False,'execution_enabled':False,'network_mutations_authorized':False}
-

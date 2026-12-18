@@ -96,4 +96,3 @@ def approve(store, payload, *, verify_master, verify_requester=admin.session_val
             controller=lambda *args: controller(*args, coordination_fd=fd),
             allowed_actions=EXECUTABLE_ACTIONS,
         )
-
