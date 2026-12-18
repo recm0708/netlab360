@@ -325,6 +325,8 @@ assert.equal(M.httpHistory(d,60).rows.length,360);
 assert.equal(M.httpHistory(d,60).counts.reduce((n,r)=>n+r[1],0),360);
 """, result)
 
+    # Verificamos los ámbitos individuales y conjuntos, el rechazo de ámbitos
+    # ajenos, los registros duplicados y la ausencia de totales no confirmados.
     def test_notification_scope(self):
         self.run_node("""
 const assert=require("node:assert/strict");
