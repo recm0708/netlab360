@@ -71,6 +71,7 @@
   }
   // Validamos las notificaciones y su alcance antes de presentarlas.
   function validateNotifications(data,scope){
+    requireValue(["operational","validation","all"].includes(scope));
     requireValue(data?.source==="ALERTMANAGER_WEBHOOK"&&data.scope===scope&&
       ["OK","INVALID","UNAVAILABLE","UNKNOWN"].includes(data.transport)&&Array.isArray(data.records)&&
       data.records.length<=200);
@@ -78,7 +79,7 @@
     requireValue(count(data.total)&&data.records.length===Math.min(data.total,200)&&data.truncated===(data.total>data.records.length));
     let previous=Infinity;
     for(const r of data.records){
-      requireValue(count(r.id)&&r.id>0&&r.id<previous&&r.scope===scope&&
+      requireValue(count(r.id)&&r.id>0&&r.id<previous&&(scope==="all"?["operational","validation"].includes(r.scope):r.scope===scope)&&
         ["firing","resolved"].includes(r.status)&&typeof r.alertname==="string"&&r.alertname.length<=200&&
         Number.isFinite(Date.parse(r.starts_at_utc))&&Number.isFinite(Date.parse(r.received_at_utc))&&
         (r.status==="resolved"?Number.isFinite(Date.parse(r.ends_at_utc)):r.ends_at_utc===null));
@@ -233,7 +234,10 @@
       const hidden=!["OPERATOR","MASTER"].includes(context()?.role);
       if(option.hidden!==hidden)option.hidden=hidden;
       if(option.disabled!==hidden)option.disabled=hidden;
-      if(option.hidden&&scope.value==="validation"){scope.value="operational";table("notifications",[]);text("notify-status","Esperando notificaciones operacionales.");}
+      const allOption=scope.querySelector('option[value="all"]');
+      if(allOption.hidden!==hidden)allOption.hidden=hidden;
+      if(allOption.disabled!==hidden)allOption.disabled=hidden;
+      if(hidden&&["validation","all"].includes(scope.value)){scope.value="operational";table("notifications",[]);text("notify-status","Esperando notificaciones operacionales.");}
     }
     // Preservamos la posición de lectura al actualizar la observabilidad.
     function render(result){
@@ -374,7 +378,7 @@
     async function queryNotifications(sequence,retry){
       if(!permitted()||document.hidden||sequence!==notifySequence)return;
       const e=epoch,actor=context().key,selected=scope.value;
-      if(!["operational","validation"].includes(selected)||(selected==="validation"&&!["OPERATOR","MASTER"].includes(context().role)))return;
+      if(!["operational","validation","all"].includes(selected)||(selected!=="operational"&&!["OPERATOR","MASTER"].includes(context().role)))return;
       controls();text("notify-status","Consultando notificaciones…");
       try{
         const {status,data:result}=await read("/api/v1/alerts/notifications/"+selected,2097152);
@@ -387,7 +391,7 @@
         if(status!==200)throw Error("HTTP_"+status);
         const batch=validateNotifications(result,selected);
         text("notify-status",batch.transport==="OK"?number(batch.total,"count")+" registros · "+(batch.truncated?"Últimos 200 · ":"")+
-          (selected==="validation"?"Validación sintética, no operacional.":batch.total===0?"No hay notificaciones operacionales registradas.":"Notificaciones operacionales."):"Fuente "+batch.transport+"; cantidad no confirmada.");
+          (selected==="all"?"Notificaciones operacionales y de validación sintética.":selected==="validation"?"Validación sintética, no operacional.":batch.total===0?"No hay notificaciones operacionales registradas.":"Notificaciones operacionales."):"Fuente "+batch.transport+"; cantidad no confirmada.");
         const labels=Object.freeze({
           // Homologamos las descripciones conocidas con el catálogo de la consola.
           NETLAB360S04ExporterUnavailable:"Exportador no disponible",
@@ -407,7 +411,20 @@
             r.status==="firing"?["Activación","fault"]:["Resolución","recovery"],
             format(new Date(r.starts_at_utc)),r.ends_at_utc?format(new Date(r.ends_at_utc)):"—",
             format(new Date(r.received_at_utc))]);
-          const id=document.createElement("small");id.className="muted obs-alert-id";id.textContent=r.alertname;row.firstChild.append(id);return row;
+          // Separamos el ámbito visible de la referencia técnica original.
+          const category=document.createElement("small");
+          category.className="muted obs-alert-id";
+          category.textContent=r.scope==="validation"?"Validación sintética":"Operacional";
+          const detail=document.createElement("details");
+          const title=document.createElement("summary");
+          const id=document.createElement("code");
+          title.textContent="Referencia técnica";
+          id.className="obs-alert-id";
+          id.style.overflowWrap="anywhere";
+          id.textContent=r.alertname;
+          detail.append(title,id);
+          row.firstChild.append(category,detail);
+          return row;
         }));
       }catch(error){if(same(e,actor)&&scope.value===selected&&sequence===notifySequence){
         table("notifications",[]);

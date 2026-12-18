@@ -42,9 +42,9 @@ def register_alerts(app, directory):
     async def notifications(request: Request, scope: str):
         nonlocal notification_last
         identity = await actor(request)
-        if request.query_params or scope not in notification_reader.SCOPES:
+        if request.query_params or scope not in (*notification_reader.SCOPES, "all"):
             raise HTTPException(400)
-        if scope == "validation":
+        if scope in ("validation", "all"):
             # La validación no se concede por acceso general a las alertas.
             if identity_access.v4_enabled(request):
                 await run_in_threadpool(identity_access.authorize, request, directory, 'probes:execute')
@@ -54,8 +54,12 @@ def register_alerts(app, directory):
             raise HTTPException(429, headers={"Retry-After": "2"})
         async with notification_gate:
             notification_last = time.monotonic()
-            result = await run_in_threadpool(notification_reader.collect, scope)
-            if scope == 'validation' and identity_access.v4_enabled(request):
+            # Aplicamos a la consulta conjunta la autorización de ambos ámbitos.
+            if scope == "all":
+                result = await run_in_threadpool(notification_reader.collect_all)
+            else:
+                result = await run_in_threadpool(notification_reader.collect, scope)
+            if scope in ('validation', 'all') and identity_access.v4_enabled(request):
                 await run_in_threadpool(identity_access.authorize, request, directory, 'probes:execute')
             if await actor(request) != identity:
                 raise HTTPException(403)

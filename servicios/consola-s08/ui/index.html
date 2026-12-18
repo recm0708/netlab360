@@ -389,7 +389,7 @@
           <!-- Notificaciones recibidas de Alertmanager, independientes de los indicadores de sondas. -->
           <section class="panel" aria-label="Notificaciones de Alertmanager">
             <h2>Notificaciones de Alertmanager</h2><p class="muted">Historial de eventos recibidos; las activaciones anteriores no implican alertas vigentes. El ámbito determina la consulta.</p>
-            <div class="action-row"><label for="obs-scope">Ámbito <select id="obs-scope"><option value="operational">Operacional</option><option value="validation" hidden disabled>Validación sintética (operador)</option></select></label></div>
+            <div class="action-row"><label for="obs-scope">Ámbito <select id="obs-scope"><option value="operational">Operacional</option><option value="validation" hidden disabled>Validación sintética (operador)</option><option value="all" hidden disabled>Todas</option></select></label></div>
             <p id="obs-notify-status" role="status" aria-live="polite">Sin consulta de notificaciones.</p>
             <div class="dashboard-table-wrap" tabindex="0" role="region" aria-label="Notificaciones de observabilidad"><table class="dashboard-table"><thead><tr><th>Alerta</th><th>Sonda</th><th>Evento notificado</th><th>Inicio</th><th>Resolución</th><th>Recepción</th></tr></thead><tbody id="obs-notifications"></tbody></table></div>
           </section>

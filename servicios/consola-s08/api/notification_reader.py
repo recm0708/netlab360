@@ -127,3 +127,39 @@ def collect(scope):
         result["transport"] = "INVALID"
     result["queried_at_utc"] = readers.now_utc()
     return result
+
+# Reunimos los dos ámbitos autorizados sin modificar el protocolo del lector.
+# Si alguna fuente no es válida, no presentamos un total parcial como completo.
+def collect_all():
+    result = {"source": "ALERTMANAGER_WEBHOOK", "scope": "all",
+              "transport": "UNKNOWN", "total": None, "records": [],
+              "truncated": False}
+
+    batches = [collect(scope) for scope in SCOPES]
+    states = {batch["transport"] for batch in batches}
+
+    if states != {"OK"}:
+        result["transport"] = (
+            "INVALID" if "INVALID" in states else
+            "UNAVAILABLE" if "UNAVAILABLE" in states else "UNKNOWN"
+        )
+    else:
+        rows = [row for batch in batches for row in batch["records"]]
+        ids = [row["id"] for row in rows]
+        total = sum(batch["total"] for batch in batches)
+
+        if len(ids) != len(set(ids)):
+            result["transport"] = "INVALID"
+        else:
+            rows = sorted(rows, key=lambda row: row["id"], reverse=True)[:200]
+            result.update(transport="OK", total=total, records=rows,
+                          truncated=total > len(rows))
+
+    result["queried_at_utc"] = readers.now_utc()
+
+    # Conservamos el límite de respuesta consumido por la consola.
+    if len(json.dumps(result).encode("utf-8")) > MAX_RESPONSE:
+        result.update(transport="INVALID", total=None, records=[],
+                      truncated=False)
+
+    return result

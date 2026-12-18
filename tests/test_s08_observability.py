@@ -332,10 +332,52 @@ require(process.argv[1]);
 const M=globalThis.NetlabObservation;
 const empty={source:"ALERTMANAGER_WEBHOOK",scope:"operational",transport:"OK",total:0,records:[],truncated:false};
 assert.equal(M.validateNotifications(empty,"operational").total,0);
+const combined={...empty,scope:"all"};
+assert.equal(M.validateNotifications(combined,"all").total,0);
+assert.throws(()=>M.validateNotifications(combined,"validation"));
+const record={id:1,scope:"validation",status:"firing",alertname:"TEST",
+ starts_at_utc:"2026-12-18T12:00:00Z",received_at_utc:"2026-12-18T12:00:01Z",ends_at_utc:null};
+const mixed={...combined,total:2,records:[{...record,id:2,scope:"operational"},record]};
+assert.equal(M.validateNotifications(mixed,"all").records.length,2);
+assert.throws(()=>M.validateNotifications({...mixed,records:[{...record,scope:"foreign"},record]},"all"));
+assert.throws(()=>M.validateNotifications({...mixed,records:[record,record]},"all"));
 assert.throws(()=>M.validateNotifications(empty,"validation"));
 assert.throws(()=>M.validateNotifications({...empty,transport:"UNAVAILABLE"},"operational"));
 assert.equal(M.validateNotifications({...empty,transport:"UNAVAILABLE",total:null},"operational").total,null);
 """, None)
+
+    # Contrastamos la unión de ámbitos, el límite de registros y los fallos parciales.
+    def test_combined_notification_reader(self):
+        from netlab360_s08_observation import notification_reader as N
+
+        def batch(scope):
+            return {"transport": "OK", "total": 150,
+                    "records": [{"id": i, "scope": scope}
+                                for i in range(1 if scope == "operational" else 151,
+                                               151 if scope == "operational" else 301)]}
+
+        with patch.object(N, "collect", side_effect=batch):
+            result = N.collect_all()
+
+        self.assertEqual(result["transport"], "OK")
+        self.assertEqual(result["scope"], "all")
+        self.assertEqual(result["total"], 300)
+        self.assertEqual(len(result["records"]), 200)
+        self.assertTrue(result["truncated"])
+        self.assertEqual(result["records"][0]["id"], 300)
+        self.assertEqual({r["scope"] for r in result["records"]},
+                         {"operational", "validation"})
+
+        with patch.object(N, "collect", side_effect=[
+                batch("operational"), {"transport": "UNAVAILABLE"}]):
+            result = N.collect_all()
+
+        self.assertEqual(result["transport"], "UNAVAILABLE")
+        self.assertIsNone(result["total"])
+        self.assertEqual(result["records"], [])
+
+        with patch.object(N, "collect", return_value=batch("operational")):
+            self.assertEqual(N.collect_all()["transport"], "INVALID")
 
     def test_http_samples_compact_panel(self):
         ui = ROOT / "servicios/consola-s08/ui"
@@ -365,9 +407,9 @@ assert.equal(M.validateNotifications({...empty,transport:"UNAVAILABLE",total:nul
         self.assertIn('const hidden=!["OPERATOR","MASTER"].includes(context()?.role);', js)
         self.assertIn('if(option.hidden!==hidden)option.hidden=hidden;', js)
         self.assertIn('if(option.disabled!==hidden)option.disabled=hidden;', js)
-        self.assertIn('if(option.hidden&&scope.value==="validation"){scope.value="operational";', js)
+        self.assertIn('if(hidden&&["validation","all"].includes(scope.value)){scope.value="operational";', js)
         self.assertIn('if(scope.disabled===active)scope.disabled=!active;', js)
-        self.assertIn('selected==="validation"&&!["OPERATOR","MASTER"].includes(context().role)', js)
+        self.assertIn('selected!=="operational"&&!["OPERATOR","MASTER"].includes(context().role)', js)
         self.assertIn("observationView.clear();", (ui / "static/app.js").read_text())
         self.assertIn('rel="noopener noreferrer">Abrir Grafana', (ui / "index.html").read_text())
 
