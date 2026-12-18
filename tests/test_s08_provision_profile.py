@@ -11,6 +11,7 @@ SELECT = runpy.run_path(
 )["config_for_profile"]
 
 
+# Verificamos la selección de configuraciones histórica y limpia, el rechazo de perfiles desconocidos y la retención prevista de Prometheus.
 class ProvisionProfileTests(unittest.TestCase):
     def test_historical_profile(self):
         self.assertEqual(
