@@ -27,7 +27,11 @@
     const multiDay = new Set(rows.filter(Boolean).map(p=>p.date)).size > 1;
     return rows.map(p=>p ? (multiDay ? p.date + " · " : "") + p.time : "No disponible");
   }
-  globalThis.NetlabTime = Object.freeze({format, ticks});
+  // En gráficas dividimos la fecha y la hora en dos líneas para evitar recortar etiquetas.
+  function plotTicks(values) {
+    return values.map(value=>{const p=parts(value);return p?p.date+"<br>"+p.time:"No disponible";});
+  }
+  globalThis.NetlabTime = Object.freeze({format, ticks, plotTicks});
 })();
 
 /* Mejoras compartidas de formularios: no solicitan datos ni conservan credenciales. */

@@ -224,7 +224,7 @@ function createJobsView(context, request, formatDate, preserve = operation => op
     if(focused)Array.from(history.querySelectorAll("tr[data-job-id]")).find(row=>row.dataset.jobId===focused)?.querySelector("button")?.focus({preventScroll:true});
     });
     }
-    text("history-status",number(body.jobs.length,"count")+" trabajos · Historial actualizado automáticamente.");
+    text("history-status",number(body.jobs.length,"count")+(body.jobs.length===1?" trabajo":" trabajos")+" · Historial actualizado automáticamente.");
     const id=preferred || body.jobs.find(active)?.job_id || selected?.job_id;
     if(id&&uuid(id)&&(preferred||active(selected)||selected?.job_id!==id)){
       const job=await call("/api/v1/jobs/"+id);

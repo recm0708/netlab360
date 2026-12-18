@@ -126,7 +126,7 @@
     });
   }
   // Construimos series temporales a partir de muestras y del intervalo elegido.
-  function figure(data,key,format,colors,span){
+  function figure(data,key,format,colors,span,width=900){
     requireValue(["scrape_up","probe_success","duration_seconds"].includes(key)&&minutes.includes(span));
     const start=data.window_end_unix-span*60,end=data.window_end_unix, duration=key==="duration_seconds";
     const traces=[];
@@ -156,11 +156,14 @@
           showlegend:false,hovertemplate:names[id]+"<br>%{customdata[0]}<br>%{customdata[1]}<extra></extra>"});
       }
     }
-    const ticks=Array.from({length:5},(_,i)=>start+(end-start)*(i+0.5)/5);
-    return {traces,layout:{height:duration?400:215,autosize:true,paper_bgcolor:colors.surface,plot_bgcolor:colors.surface,
-      font:{color:colors.text,size:12},margin:{l:duration?65:185,r:22,t:12,b:duration?105:45},
+    const left=duration?65:185,right=22;
+    // Reducimos solo las marcas de presentación según el espacio útil, conservando todas las muestras.
+    const tickCount=Math.max(1,Math.min(5,Math.floor((width-left-right)/105)));
+    const ticks=Array.from({length:tickCount},(_,i)=>start+(end-start)*(i+0.5)/tickCount);
+    return {traces,layout:{height:duration?420:250,autosize:true,paper_bgcolor:colors.surface,plot_bgcolor:colors.surface,
+      font:{color:colors.text,size:12},margin:{l:left,r:right,t:12,b:duration?125:75},
       hovermode:"closest",dragmode:"zoom",separators:".,",
-      xaxis:{type:"linear",range:[start,end],tickmode:"array",ticklabelstandoff:duration?12:0,tickvals:ticks,ticktext:globalThis.NetlabTime.ticks(ticks),gridcolor:colors.line},
+      xaxis:{type:"linear",range:[start,end],tickmode:"array",tickangle:0,automargin:true,ticklabelstandoff:duration?12:4,tickvals:ticks,ticktext:globalThis.NetlabTime.plotTicks(ticks),gridcolor:colors.line},
       yaxis:duration?{title:{text:"Duración (ms)"},rangemode:"tozero",gridcolor:colors.line}:
         {tickmode:"array",tickvals:ids.map((_,i)=>ids.length-1-i),ticktext:ids.map(id=>names[id]),ticklabelstandoff:12,range:[-0.6,4.6],fixedrange:true,gridcolor:colors.line,zeroline:false},
       legend:{orientation:"h",x:0.5,xanchor:"center",y:-0.24,yanchor:"top",entrywidth:138,entrywidthmode:"pixels",font:{size:11},traceorder:"normal"},uirevision:"sondas-"+key+"-"+span,showlegend:duration}};
@@ -326,8 +329,9 @@
         const colors={light:document.documentElement.dataset.theme==="light",surface:color("surface"),text:color("text"),line:color("line"),ok:color("ok"),fault:color("fault")};
         for(const key of charts){
           if(!same(e,actor)||current!==data)return;
-          const node=el(key),f=figure(current,key,format,colors,Number(el("span").value));
+          const node=el(key);
           node.hidden=false;
+          const f=figure(current,key,format,colors,Number(el("span").value),node.clientWidth||900);
           await plot.react(node,f.traces,f.layout,{responsive:true,displaylogo:false,modeBarButtonsToRemove:["lasso2d","select2d","toImage"]});
           if(!same(e,actor))node.hidden=true;
         }

@@ -199,14 +199,31 @@ const fmt=x=>x.toISOString();
 for(const metric of ["scrape_up","probe_success","duration_seconds"]){
   const f=M.figure(d,metric,fmt,colors,5);
   assert(f.layout.xaxis.ticktext.every(s=>
-    /^(?:\d{2}\/\d{2}\/\d{4} · )?(0[1-9]|1[0-2]):\d{2}:\d{2}/.test(s)&&/(AM|PM)$/.test(s)));
+    /^\d{2}\/\d{2}\/\d{4}<br>(0[1-9]|1[0-2]):\d{2}:\d{2} (AM|PM)$/.test(s)));
   assert.equal(f.traces.length,5);
+  assert.equal(f.layout.xaxis.tickangle,0);
+  assert.equal(f.layout.xaxis.automargin,true);
+  for(const span of [5,15,60]){
+    const wide=M.figure(d,metric,fmt,colors,span,1100);
+    const narrow=M.figure(d,metric,fmt,colors,span,420);
+    assert.equal(wide.layout.xaxis.tickvals.length,5);
+    assert(narrow.layout.xaxis.tickvals.length<wide.layout.xaxis.tickvals.length);
+    assert.equal(narrow.layout.xaxis.tickvals.length,narrow.layout.xaxis.ticktext.length);
+    assert.deepEqual(wide.traces,narrow.traces);
+    assert.deepEqual(wide.layout.xaxis.range,narrow.layout.xaxis.range);
+    assert(wide.layout.xaxis.ticktext.every(s=>s.includes("<br>")));
+  }
+  if(metric!=="duration_seconds"){
+    assert.equal(f.layout.height,250);
+    assert(f.layout.margin.b>=75);
+  }
+
   assert.equal(
     f.layout.xaxis.ticklabelstandoff,
-    metric==="duration_seconds"?12:0
+    metric==="duration_seconds"?12:4
   );
   if(metric==="duration_seconds"){
-    assert.equal(f.layout.height,400);
+    assert.equal(f.layout.height,420);
     assert.equal(f.layout.yaxis.rangemode,"tozero");
     assert.equal(f.layout.legend.x,0.5);
     assert.equal(f.layout.legend.xanchor,"center");
